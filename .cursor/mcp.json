@@ -1,0 +1,28 @@
+{
+  "mcpServers": {
+    "context7": {
+      "url": "https://mcp.context7.com/mcp",
+      "headers": {
+        "CONTEXT7_API_KEY": "ctx7sk-52d7c427-849c-4b09-a891-e02c7c3b84c1"
+      },
+      "description": "MCP server for up-to-date documentation across libraries and frameworks"
+    },
+    "astro": {
+      "url": "https://mcp.docs.astro.build/mcp",
+      "description": "MCP server for Astro framework documentation and best practices"
+    },
+    "shadcn": {
+      "command": "npx",
+      "args": ["shadcn@latest", "mcp"],
+      "description": "MCP server for shadcn/ui component information, examples, and CLI commands"
+    },
+    "supabase": {
+      "command": "npx",
+      "args": ["-y", "@supabase/mcp-server-supabase@latest", "--access-token", "${SUPABASE_ACCESS_TOKEN}"],
+      "env": {
+        "SUPABASE_ACCESS_TOKEN": "sb_secret_YIWkYQabN--Umh31R6w1XQ_H6U2Ern6"
+      },
+      "description": "MCP server for Supabase database operations and documentation"
+    }
+  }
+}

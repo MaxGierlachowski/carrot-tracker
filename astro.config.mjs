@@ -7,9 +7,20 @@ import react from '@astrojs/react';
 
 // https://astro.build/config
 export default defineConfig({
-  vite: {
-    plugins: [tailwindcss()]
+  site: 'https://carrot-tracker.app', // Update with your actual domain
+  
+  // Enable server-side rendering for authentication support
+  // 'server' mode renders pages on-demand, required for middleware and cookies
+  output: 'server',
+  
+  prefetch: {
+    prefetchAll: true,
+    defaultStrategy: 'viewport',
   },
 
-  integrations: [react()]
+  vite: {
+    plugins: [tailwindcss()],
+  },
+
+  integrations: [react()],
 });

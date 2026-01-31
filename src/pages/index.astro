@@ -1,44 +1,15 @@
 ---
-import "../styles/global.css";
-import ExpenseForm from "../components/ExpenseForm";
-import ExpenseTable from "../components/ExpenseTable";
-import SummaryCards from "../components/SummaryCards";
-import BankStatementUpload from "../components/BankStatementUpload";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import AuthForm from "../components/react/AuthForm";
+
+// Get error message from URL query params (e.g., from failed auth callbacks)
+const errorMessage = Astro.url.searchParams.get("error") || undefined;
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Spending Tracker</title>
-	</head>
-	<body>
-		<div class="min-h-screen bg-background">
-			<div class="container mx-auto px-4 py-8 max-w-7xl">
-				<!-- Header -->
-				<div class="mb-8">
-					<h1 class="text-4xl font-bold tracking-tight mb-2">Spending Tracker</h1>
-					<p class="text-muted-foreground">Track and manage your expenses</p>
-				</div>
-
-				<!-- Summary Cards -->
-				<SummaryCards client:load />
-
-				<!-- Bank Statement Upload and Add Expense Form -->
-				<div class="grid gap-4 md:grid-cols-3 mb-8 items-stretch">
-					<div class="md:col-span-2">
-						<ExpenseForm client:load />
-					</div>
-					<div class="md:col-span-1">
-						<BankStatementUpload client:load />
-					</div>
-				</div>
-
-				<!-- Expenses Table -->
-				<ExpenseTable client:load />
-			</div>
-		</div>
-	</body>
-</html>
+<BaseLayout
+	title="Login - Spending Tracker"
+	description="Sign in or create an account to start tracking your personal expenses and manage your budget."
+	keywords={["login", "sign up", "expense tracker", "spending tracker", "personal finance"]}
+>
+	<AuthForm client:load errorMessage={errorMessage} />
+</BaseLayout>
