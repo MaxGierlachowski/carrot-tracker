@@ -1,0 +1,121 @@
+---
+description: SEO and GEO optimization guidelines
+globs: ["src/pages/**/*", "src/layouts/**/*", "src/components/SEO.astro"]
+---
+
+# SEO & GEO Optimization Guidelines
+
+This document outlines the SEO and Generative Engine Optimization (GEO) best practices for this project.
+
+## 📊 SEO Fundamentals
+
+### Page Requirements
+Every page MUST have:
+1. **Unique title** (50-60 characters)
+2. **Meta description** (150-160 characters)
+3. **Canonical URL**
+4. **Open Graph tags**
+5. **Twitter Card tags**
+6. **Structured data (JSON-LD)**
+
+### SEO Component Usage
+Use the SEO.astro component:
+<SEO
+  title="Page Title - Be specific and include keywords"
+  description="Compelling description with primary keywords. Answer user intent."
+  image="/og-image-1200x630.png"
+  type="website" | "article" | "product"
+  keywords={['keyword1', 'keyword2']}
+  publishedTime="2024-01-01"
+  author="Author Name"
+/>
+
+## 🌍 GEO - Generative Engine Optimization
+
+### What is GEO?
+GEO optimizes content for AI-powered search engines (ChatGPT, Perplexity, Google AI Overviews).
+
+### GEO Best Practices
+
+1. **Clear, Direct Answers**
+   - Start content with a direct answer to the query
+   - Use the "inverted pyramid" style
+   - AI models prefer concise, factual content
+
+2. **Structured Content**
+   - Use clear headings (H1, H2, H3)
+   - Include bullet points and numbered lists
+   - Add tables for comparative data
+   - Use definition lists for terms
+
+3. **Cite Sources**
+   - Include statistics with sources
+   - Link to authoritative references
+   - Add quotes from experts
+
+4. **FAQ Sections**
+   - Add FAQ schema markup
+   - Answer common questions directly
+   - Use question-based headings
+
+5. **Fluency & Readability**
+   - Write at 8th-grade reading level
+   - Use short paragraphs (2-3 sentences)
+   - Avoid jargon unless necessary
+
+## 📝 Content Structure Template
+
+# [Primary Keyword in Title]
+
+[Direct answer/definition in first paragraph - 2-3 sentences]
+
+## What is [Topic]?
+[Clear definition with key facts]
+
+## Key Benefits/Features
+- Benefit 1: [Explanation]
+- Benefit 2: [Explanation]
+- Benefit 3: [Explanation]
+
+## How [Topic] Works
+1. Step one
+2. Step two
+3. Step three
+
+## FAQ
+### [Common Question 1]?
+[Direct answer]
+
+### [Common Question 2]?
+[Direct answer]
+
+## 🖼️ Image Optimization
+
+1. **Alt Text**: Descriptive, keyword-rich (not keyword-stuffed)
+2. **File Names**: Use descriptive names (e.g., blue-widget-product.jpg)
+3. **Formats**: WebP with fallbacks
+4. **Sizes**: Provide responsive sizes
+5. **Lazy Loading**: Use for below-fold images
+
+## 📱 Core Web Vitals
+
+Monitor and optimize for:
+- **LCP** (Largest Contentful Paint): < 2.5s
+- **INP** (Interaction to Next Paint): < 200ms
+- **CLS** (Cumulative Layout Shift): < 0.1
+
+## ✅ SEO Checklist
+
+Before publishing any page:
+- [ ] Title tag (50-60 chars)
+- [ ] Meta description (150-160 chars)
+- [ ] H1 tag (one per page)
+- [ ] Proper heading hierarchy
+- [ ] Alt text on all images
+- [ ] Internal links (2-3 minimum)
+- [ ] External links to authority sources
+- [ ] Structured data
+- [ ] Mobile responsive
+- [ ] Page speed < 3s
+- [ ] No broken links
+- [ ] Canonical URL set

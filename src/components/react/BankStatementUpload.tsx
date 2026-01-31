@@ -166,8 +166,9 @@ export default function BankStatementUpload() {
 							accept=".csv,text/csv"
 							onChange={handleFileSelect}
 							className="hidden"
+							aria-label="Upload CSV file"
 						/>
-						<Upload className="mx-auto h-8 w-8 text-muted-foreground mb-3" />
+						<Upload className="mx-auto h-8 w-8 text-muted-foreground mb-3" aria-hidden="true" />
 						<div className="space-y-1">
 							<p className="text-sm font-medium">
 								{isDragging ? "Drop file here" : "Click or drag to upload"}
@@ -179,7 +180,7 @@ export default function BankStatementUpload() {
 
 				{uploadedFile && isProcessing && (
 					<div className="border rounded-lg p-4 text-center">
-						<Loader2 className="mx-auto h-8 w-8 text-primary animate-spin mb-3" />
+						<Loader2 className="mx-auto h-8 w-8 text-primary animate-spin mb-3" aria-hidden="true" />
 						<p className="text-sm font-medium">Processing...</p>
 						<p className="text-xs text-muted-foreground mt-1">
 							Matching transactions
@@ -191,7 +192,7 @@ export default function BankStatementUpload() {
 					<div className="space-y-3 flex-1 flex flex-col min-h-0">
 						<div className="flex items-center justify-between p-3 bg-muted rounded-lg shrink-0">
 							<div className="flex items-center gap-2 min-w-0 flex-1">
-								<FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+								<FileText className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
 								<div className="min-w-0 flex-1">
 									<p className="font-medium text-sm truncate">{uploadedFile.name}</p>
 									<p className="text-xs text-muted-foreground">
@@ -199,7 +200,13 @@ export default function BankStatementUpload() {
 									</p>
 								</div>
 							</div>
-							<Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={handleRemoveFile}>
+							<Button 
+								variant="ghost" 
+								size="icon" 
+								className="h-6 w-6 shrink-0" 
+								onClick={handleRemoveFile}
+								aria-label="Remove file"
+							>
 								<X className="h-3 w-3" />
 							</Button>
 						</div>
@@ -208,11 +215,11 @@ export default function BankStatementUpload() {
 							<Tabs defaultValue="matched" className="w-full flex-1 flex flex-col min-h-0">
 								<TabsList className="grid w-full grid-cols-2 h-8">
 									<TabsTrigger value="matched" className="text-xs px-2">
-										<CheckCircle2 className="mr-1 h-3 w-3" />
+										<CheckCircle2 className="mr-1 h-3 w-3" aria-hidden="true" />
 										Matched ({results.matched.length})
 									</TabsTrigger>
 									<TabsTrigger value="new" className="text-xs px-2">
-										<PlusCircle className="mr-1 h-3 w-3" />
+										<PlusCircle className="mr-1 h-3 w-3" aria-hidden="true" />
 										New ({results.new.length})
 									</TabsTrigger>
 								</TabsList>
@@ -251,7 +258,7 @@ export default function BankStatementUpload() {
 									</div>
 									{results.matched.length > 0 && (
 										<Button onClick={handleAcceptMatches} className="w-full text-xs h-8 shrink-0">
-											<CheckCircle2 className="mr-2 h-3 w-3" />
+											<CheckCircle2 className="mr-2 h-3 w-3" aria-hidden="true" />
 											Accept Matched
 										</Button>
 									)}
@@ -291,7 +298,7 @@ export default function BankStatementUpload() {
 									</div>
 									{results.new.length > 0 && (
 										<Button onClick={handleAddNewExpenses} className="w-full text-xs h-8 shrink-0">
-											<PlusCircle className="mr-2 h-3 w-3" />
+											<PlusCircle className="mr-2 h-3 w-3" aria-hidden="true" />
 											Add All New
 										</Button>
 									)}
@@ -304,4 +311,3 @@ export default function BankStatementUpload() {
 		</Card>
 	);
 }
-

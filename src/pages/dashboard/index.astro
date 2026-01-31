@@ -1,0 +1,66 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import ExpenseForm from "../../components/react/ExpenseForm";
+import ExpenseTable from "../../components/react/ExpenseTable";
+import SummaryCards from "../../components/react/SummaryCards";
+import BankStatementUpload from "../../components/react/BankStatementUpload";
+
+// Get user session from middleware
+const session = Astro.locals.session;
+const user = session?.user;
+const userEmail = user?.email || "User";
+---
+
+<BaseLayout
+	title="Spending Tracker"
+	description="Track and manage your personal expenses with ease. Monitor your spending, categorize transactions, and upload bank statements for automatic expense matching."
+	keywords={["expense tracker", "spending tracker", "personal finance", "budget management", "expense categories"]}
+>
+	<main class="min-h-screen bg-background">
+		<div class="container mx-auto px-4 py-8 max-w-7xl">
+			<!-- Header with User Info -->
+			<header class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+				<div>
+					<h1 class="text-4xl font-bold tracking-tight mb-2">Spending Tracker</h1>
+					<p class="text-muted-foreground">Track and manage your expenses</p>
+				</div>
+				<div class="flex items-center gap-4">
+					<span class="text-sm text-muted-foreground hidden sm:inline">
+						{userEmail}
+					</span>
+					<form action="/auth/signout" method="POST">
+						<button 
+							type="submit"
+							class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2"
+						>
+							<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-log-out">
+								<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+								<polyline points="16 17 21 12 16 7"/>
+								<line x1="21" x2="9" y1="12" y2="12"/>
+							</svg>
+							Sign Out
+						</button>
+					</form>
+				</div>
+			</header>
+
+			<!-- Summary Cards -->
+			<SummaryCards client:load />
+
+			<!-- Bank Statement Upload and Add Expense Form -->
+			<section class="grid gap-4 md:grid-cols-3 mb-8 items-stretch" aria-label="Add expenses">
+				<div class="md:col-span-2">
+					<ExpenseForm client:load />
+				</div>
+				<div class="md:col-span-1">
+					<BankStatementUpload client:load />
+				</div>
+			</section>
+
+			<!-- Expenses Table -->
+			<section aria-label="Recent expenses">
+				<ExpenseTable client:load />
+			</section>
+		</div>
+	</main>
+</BaseLayout>
