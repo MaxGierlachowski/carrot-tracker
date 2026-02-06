@@ -85,6 +85,9 @@ export default function IncomeTable() {
 
 			// Remove from local state immediately for responsiveness
 			setIncomes((prev) => prev.filter((i) => i.id !== id));
+
+			// Notify other components (e.g. SummaryCards) that an income was deleted
+			window.dispatchEvent(new CustomEvent("income-deleted"));
 		} catch {
 			setError("Network error. Please try again.");
 		} finally {
