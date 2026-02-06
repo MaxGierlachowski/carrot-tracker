@@ -2,50 +2,51 @@ import { defineMiddleware } from "astro:middleware";
 import { createSupabaseServerClient } from "@/lib/supabase";
 
 // Routes that require authentication
-const protectedRoutes = ["/dashboard"];
-
-// Routes that should redirect to dashboard if already authenticated
-const authRoutes = ["/"];
+const protectedRoutes = ["/dashboard", "/api"];
 
 export const onRequest = defineMiddleware(async (context, next) => {
-  const { cookies, url, redirect, locals } = context;
+  const { cookies, url, redirect, locals, request } = context;
   const pathname = url.pathname;
 
-  // Create a server-side Supabase client
-  const supabase = createSupabaseServerClient(cookies);
+  // Create a server-side Supabase client (passing request for reliable cookie parsing)
+  const supabase = createSupabaseServerClient(cookies, request);
 
-  // Get the current session
+  // Store supabase client in locals for use in pages and API routes
+  locals.supabase = supabase;
+
+  // Use getUser() instead of getSession() — getUser() contacts the Supabase Auth
+  // server to verify the JWT, whereas getSession() reads unverified data from cookies.
   const {
-    data: { session },
+    data: { user },
     error,
-  } = await supabase.auth.getSession();
+  } = await supabase.auth.getUser();
 
   if (error) {
-    console.error("Session error:", error.message);
+    // Don't log "Auth session missing" — that's normal for unauthenticated visitors
+    if (error.message !== "Auth session missing!") {
+      console.error("Auth error:", error.message);
+    }
   }
 
-  // Store session and supabase client in locals for use in pages
-  locals.session = session;
-  locals.supabase = supabase;
+  // Store the verified user in locals
+  locals.user = user;
 
   // Check if the current route is protected
   const isProtectedRoute = protectedRoutes.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`)
   );
 
-  // Check if the current route is an auth route (login/signup)
-  const isAuthRoute = authRoutes.includes(pathname);
-
   // Redirect unauthenticated users away from protected routes
-  if (isProtectedRoute && !session) {
+  if (isProtectedRoute && !user) {
+    // For API routes, return 401 JSON response instead of redirect
+    if (pathname.startsWith("/api")) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
     return redirect("/");
   }
-
-  // Optionally redirect authenticated users away from auth routes
-  // Uncomment the following if you want to auto-redirect logged-in users from the login page
-  // if (isAuthRoute && session) {
-  //   return redirect("/dashboard");
-  // }
 
   return next();
 });

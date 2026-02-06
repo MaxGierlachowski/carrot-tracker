@@ -1,20 +1,18 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import ExpenseForm from "../../components/react/ExpenseForm";
 import ExpenseTable from "../../components/react/ExpenseTable";
+import IncomeTable from "../../components/react/IncomeTable";
 import SummaryCards from "../../components/react/SummaryCards";
-import BankStatementUpload from "../../components/react/BankStatementUpload";
 
-// Get user session from middleware
-const session = Astro.locals.session;
-const user = session?.user;
+// Get verified user from middleware (authenticated via supabase.auth.getUser())
+const user = Astro.locals.user;
 const userEmail = user?.email || "User";
 ---
 
 <BaseLayout
 	title="Spending Tracker"
-	description="Track and manage your personal expenses with ease. Monitor your spending, categorize transactions, and upload bank statements for automatic expense matching."
-	keywords={["expense tracker", "spending tracker", "personal finance", "budget management", "expense categories"]}
+	description="Track and manage your personal finances with ease. Monitor your spending and income, categorize transactions, and upload bank statements for automatic expense matching."
+	keywords={["expense tracker", "spending tracker", "income tracker", "personal finance", "budget management", "expense categories"]}
 >
 	<main class="min-h-screen bg-background">
 		<div class="container mx-auto px-4 py-8 max-w-7xl">
@@ -22,12 +20,43 @@ const userEmail = user?.email || "User";
 			<header class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 				<div>
 					<h1 class="text-4xl font-bold tracking-tight mb-2">Spending Tracker</h1>
-					<p class="text-muted-foreground">Track and manage your expenses</p>
+					<p class="text-muted-foreground">Track and manage your expenses and income</p>
 				</div>
-				<div class="flex items-center gap-4">
+				<div class="flex items-center gap-3">
 					<span class="text-sm text-muted-foreground hidden sm:inline">
 						{userEmail}
 					</span>
+					<a
+						href="/dashboard/upload-statement"
+						class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2"
+					>
+						<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-upload">
+							<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+							<polyline points="17 8 12 3 7 8"/>
+							<line x1="12" x2="12" y1="3" y2="15"/>
+						</svg>
+						<span class="hidden sm:inline">Upload Statement</span>
+					</a>
+					<a
+						href="/dashboard/add-income"
+						class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2"
+					>
+						<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trending-up">
+							<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
+							<polyline points="16 7 22 7 22 13"/>
+						</svg>
+						<span class="hidden sm:inline">Add Income</span>
+					</a>
+					<a
+						href="/dashboard/add-expense"
+						class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-4 py-2"
+					>
+						<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus">
+							<path d="M5 12h14"/>
+							<path d="M12 5v14"/>
+						</svg>
+						<span class="hidden sm:inline">Add Expense</span>
+					</a>
 					<form action="/auth/signout" method="POST">
 						<button 
 							type="submit"
@@ -38,7 +67,7 @@ const userEmail = user?.email || "User";
 								<polyline points="16 17 21 12 16 7"/>
 								<line x1="21" x2="9" y1="12" y2="12"/>
 							</svg>
-							Sign Out
+							<span class="hidden sm:inline">Sign Out</span>
 						</button>
 					</form>
 				</div>
@@ -47,19 +76,16 @@ const userEmail = user?.email || "User";
 			<!-- Summary Cards -->
 			<SummaryCards client:load />
 
-			<!-- Bank Statement Upload and Add Expense Form -->
-			<section class="grid gap-4 md:grid-cols-3 mb-8 items-stretch" aria-label="Add expenses">
-				<div class="md:col-span-2">
-					<ExpenseForm client:load />
-				</div>
-				<div class="md:col-span-1">
-					<BankStatementUpload client:load />
-				</div>
-			</section>
-
 			<!-- Expenses Table -->
 			<section aria-label="Recent expenses">
 				<ExpenseTable client:load />
+			</section>
+
+			<div class="h-8"></div>
+
+			<!-- Incomes Table -->
+			<section aria-label="Recent incomes">
+				<IncomeTable client:load />
 			</section>
 		</div>
 	</main>

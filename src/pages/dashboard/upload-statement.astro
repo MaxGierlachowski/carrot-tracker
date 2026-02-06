@@ -1,0 +1,48 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import BankStatementUpload from "../../components/react/BankStatementUpload";
+
+// Get verified user from middleware (authenticated via supabase.auth.getUser())
+const user = Astro.locals.user;
+const userEmail = user?.email || "User";
+---
+
+<BaseLayout
+	title="Upload Statement - Spending Tracker"
+	description="Upload a bank statement CSV to match and discover expenses automatically."
+	keywords={["upload statement", "bank statement", "CSV upload", "expense matching"]}
+>
+	<main class="min-h-screen bg-background">
+		<div class="container mx-auto px-4 py-8">
+			<!-- Header -->
+			<header class="mb-8 flex items-center justify-between">
+				<a
+					href="/dashboard"
+					class="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+				>
+					<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left">
+						<path d="m12 19-7-7 7-7"/>
+						<path d="M19 12H5"/>
+					</svg>
+					Back to Dashboard
+				</a>
+				<span class="text-sm text-muted-foreground hidden sm:inline">
+					{userEmail}
+				</span>
+			</header>
+
+			<!-- Page Title -->
+			<div class="text-center">
+				<h1 class="text-4xl font-bold tracking-tight mb-2">Upload Bank Statement</h1>
+				<p class="text-muted-foreground text-lg">Upload a CSV file to match transactions and discover new expenses</p>
+			</div>
+
+			<div class="h-8"></div>
+
+			<div class="max-w-3xl md:max-w-2/3 mx-auto">
+				<!-- Bank Statement Upload -->
+				<BankStatementUpload client:load redirectOnSuccess="/dashboard" />
+			</div>
+		</div>
+	</main>
+</BaseLayout>

@@ -1,10 +1,13 @@
 /// <reference types="astro/client" />
 
-import type { SupabaseClient, Session } from "@supabase/supabase-js";
+type SupabaseClient = import("@supabase/supabase-js").SupabaseClient<
+  import("@/lib/database.types").Database
+>;
+type User = import("@supabase/supabase-js").User;
 
 declare namespace App {
   interface Locals {
-    session: Session | null;
+    user: User | null;
     supabase: SupabaseClient;
   }
 }

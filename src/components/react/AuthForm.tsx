@@ -32,15 +32,17 @@ export default function AuthForm({ errorMessage }: AuthFormProps) {
   const supabase = React.useMemo(() => createSupabaseBrowserClient(), []);
 
   // Check if user is already authenticated on mount
+  // Use getUser() instead of getSession() — getUser() verifies the JWT with the
+  // Supabase Auth server, whereas getSession() reads unverified data from cookies.
   React.useEffect(() => {
-    const checkSession = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
+    const checkUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
         // User is already logged in, redirect to dashboard
         window.location.href = "/dashboard";
       }
     };
-    checkSession();
+    checkUser();
   }, [supabase]);
 
   const handleLogin = async (e: React.FormEvent) => {
