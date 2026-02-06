@@ -84,6 +84,9 @@ export default function ExpenseTable() {
 
 			// Remove from local state immediately for responsiveness
 			setExpenses((prev) => prev.filter((e) => e.id !== id));
+
+			// Notify other components (e.g. SummaryCards) that an expense was deleted
+			window.dispatchEvent(new CustomEvent("expense-deleted"));
 		} catch {
 			setError("Network error. Please try again.");
 		} finally {
