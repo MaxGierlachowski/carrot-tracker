@@ -27,7 +27,11 @@ interface NewExpense {
 	suggestedCategory: string;
 }
 
-export default function BankStatementUpload() {
+interface BankStatementUploadProps {
+	redirectOnSuccess?: string;
+}
+
+export default function BankStatementUpload({ redirectOnSuccess }: BankStatementUploadProps = {}) {
 	const [isDragging, setIsDragging] = useState(false);
 	const [isProcessing, setIsProcessing] = useState(false);
 	const [uploadedFile, setUploadedFile] = useState<File | null>(null);
@@ -131,11 +135,17 @@ export default function BankStatementUpload() {
 	const handleAcceptMatches = () => {
 		// In real app, this would update the matched expenses
 		console.log("Accepting matched expenses");
+		if (redirectOnSuccess) {
+			window.location.href = redirectOnSuccess;
+		}
 	};
 
 	const handleAddNewExpenses = () => {
 		// In real app, this would add the new expenses
 		console.log("Adding new expenses");
+		if (redirectOnSuccess) {
+			window.location.href = redirectOnSuccess;
+		}
 	};
 
 	return (

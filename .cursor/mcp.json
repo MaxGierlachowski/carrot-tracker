@@ -17,10 +17,9 @@
       "description": "MCP server for shadcn/ui component information, examples, and CLI commands"
     },
     "supabase": {
-      "command": "npx",
-      "args": ["-y", "@supabase/mcp-server-supabase@latest", "--access-token", "${SUPABASE_ACCESS_TOKEN}"],
-      "env": {
-        "SUPABASE_ACCESS_TOKEN": "sb_secret_YIWkYQabN--Umh31R6w1XQ_H6U2Ern6"
+      "url": "https://mcp.supabase.com/mcp?project_ref=rodsbfarllbrfyfsgarf",
+      "headers": {
+        "Authorization": "Bearer sbp_a28e608c2098982f66398cefdaae9fe040b7954b"
       },
       "description": "MCP server for Supabase database operations and documentation"
     }
