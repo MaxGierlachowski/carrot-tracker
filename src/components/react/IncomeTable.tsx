@@ -30,7 +30,12 @@ const frequencyLabels: Record<string, string> = {
 	yearly: "Yearly",
 };
 
-export default function IncomeTable() {
+interface IncomeTableProps {
+	startDate?: string;
+	endDate?: string;
+}
+
+export default function IncomeTable({ startDate, endDate }: IncomeTableProps) {
 	const [incomes, setIncomes] = useState<Income[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -38,7 +43,11 @@ export default function IncomeTable() {
 
 	const fetchIncomes = useCallback(async () => {
 		try {
-			const response = await fetch("/api/incomes");
+			const params = new URLSearchParams();
+			if (startDate) params.set("startDate", startDate);
+			if (endDate) params.set("endDate", endDate);
+			const qs = params.toString();
+			const response = await fetch(`/api/incomes${qs ? `?${qs}` : ""}`);
 			const result = await response.json();
 
 			if (!response.ok) {
@@ -53,12 +62,11 @@ export default function IncomeTable() {
 		} finally {
 			setIsLoading(false);
 		}
-	}, []);
+	}, [startDate, endDate]);
 
 	useEffect(() => {
 		fetchIncomes();
 
-		// Listen for income-created events from IncomeForm
 		const handleIncomeCreated = () => {
 			fetchIncomes();
 		};

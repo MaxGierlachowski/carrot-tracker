@@ -29,7 +29,12 @@ const frequencyLabels: Record<string, string> = {
 	yearly: "Yearly",
 };
 
-export default function ExpenseTable() {
+interface ExpenseTableProps {
+	startDate?: string;
+	endDate?: string;
+}
+
+export default function ExpenseTable({ startDate, endDate }: ExpenseTableProps) {
 	const [expenses, setExpenses] = useState<Expense[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -37,7 +42,11 @@ export default function ExpenseTable() {
 
 	const fetchExpenses = useCallback(async () => {
 		try {
-			const response = await fetch("/api/expenses");
+			const params = new URLSearchParams();
+			if (startDate) params.set("startDate", startDate);
+			if (endDate) params.set("endDate", endDate);
+			const qs = params.toString();
+			const response = await fetch(`/api/expenses${qs ? `?${qs}` : ""}`);
 			const result = await response.json();
 
 			if (!response.ok) {
@@ -52,12 +61,11 @@ export default function ExpenseTable() {
 		} finally {
 			setIsLoading(false);
 		}
-	}, []);
+	}, [startDate, endDate]);
 
 	useEffect(() => {
 		fetchExpenses();
 
-		// Listen for expense-created events from ExpenseForm
 		const handleExpenseCreated = () => {
 			fetchExpenses();
 		};

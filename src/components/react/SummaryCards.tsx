@@ -6,7 +6,12 @@ interface SummaryData {
 	totalSpent: number;
 	totalIncome: number;
 	remaining: number;
-	month: string;
+	label: string;
+}
+
+interface SummaryCardsProps {
+	startDate?: string;
+	endDate?: string;
 }
 
 function formatCurrency(value: number): string {
@@ -16,21 +21,18 @@ function formatCurrency(value: number): string {
 	}).format(value);
 }
 
-function formatMonth(monthStr: string): string {
-	// monthStr is "YYYY-MM", e.g. "2026-02"
-	const [year, month] = monthStr.split("-");
-	const date = new Date(Number(year), Number(month) - 1);
-	return date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-}
-
-export default function SummaryCards() {
+export default function SummaryCards({ startDate, endDate }: SummaryCardsProps) {
 	const [summary, setSummary] = useState<SummaryData | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
 	const fetchSummary = useCallback(async () => {
 		try {
-			const response = await fetch("/api/summary");
+			const params = new URLSearchParams();
+			if (startDate) params.set("startDate", startDate);
+			if (endDate) params.set("endDate", endDate);
+			const qs = params.toString();
+			const response = await fetch(`/api/summary${qs ? `?${qs}` : ""}`);
 			if (!response.ok) {
 				throw new Error("Failed to fetch summary");
 			}
@@ -43,12 +45,11 @@ export default function SummaryCards() {
 		} finally {
 			setLoading(false);
 		}
-	}, []);
+	}, [startDate, endDate]);
 
 	useEffect(() => {
 		fetchSummary();
 
-		// Listen for expense/income changes to refresh the summary
 		const handleRefresh = () => fetchSummary();
 
 		window.addEventListener("expense-created", handleRefresh);
@@ -64,7 +65,7 @@ export default function SummaryCards() {
 		};
 	}, [fetchSummary]);
 
-	const monthLabel = summary ? formatMonth(summary.month) : "This month";
+	const periodLabel = summary?.label ?? "Selected period";
 	const isPositiveRemaining = (summary?.remaining ?? 0) >= 0;
 
 	return (
@@ -87,7 +88,7 @@ export default function SummaryCards() {
 							<div className="text-2xl font-bold text-red-600 dark:text-red-400">
 								{formatCurrency(summary?.totalSpent ?? 0)}
 							</div>
-							<p className="text-xs text-muted-foreground mt-1">{monthLabel}</p>
+							<p className="text-xs text-muted-foreground mt-1">{periodLabel}</p>
 						</>
 					)}
 				</CardContent>
@@ -111,7 +112,7 @@ export default function SummaryCards() {
 							<div className="text-2xl font-bold text-green-600 dark:text-green-400">
 								{formatCurrency(summary?.totalIncome ?? 0)}
 							</div>
-							<p className="text-xs text-muted-foreground mt-1">{monthLabel}</p>
+							<p className="text-xs text-muted-foreground mt-1">{periodLabel}</p>
 						</>
 					)}
 				</CardContent>
