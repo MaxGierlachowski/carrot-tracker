@@ -1,8 +1,6 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import ExpenseTable from "../../components/react/ExpenseTable";
-import IncomeTable from "../../components/react/IncomeTable";
-import SummaryCards from "../../components/react/SummaryCards";
+import DashboardContent from "../../components/react/DashboardContent";
 
 // Get verified user from middleware (authenticated via supabase.auth.getUser())
 const user = Astro.locals.user;
@@ -73,20 +71,7 @@ const userEmail = user?.email || "User";
 				</div>
 			</header>
 
-			<!-- Summary Cards -->
-			<SummaryCards client:load />
-
-			<!-- Expenses Table -->
-			<section aria-label="Recent expenses">
-				<ExpenseTable client:load />
-			</section>
-
-			<div class="h-8"></div>
-
-			<!-- Incomes Table -->
-			<section aria-label="Recent incomes">
-				<IncomeTable client:load />
-			</section>
+			<DashboardContent client:load />
 		</div>
 	</main>
 </BaseLayout>

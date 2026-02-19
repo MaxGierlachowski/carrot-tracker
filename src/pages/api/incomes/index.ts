@@ -11,12 +11,63 @@
 import type { APIRoute } from "astro";
 import type { TablesInsert } from "@/lib/database.types";
 
-export const GET: APIRoute = async ({ locals }) => {
+export const GET: APIRoute = async ({ locals, url }) => {
   const { supabase, user } = locals;
 
   if (!user) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  const startDate = url.searchParams.get("startDate");
+  const endDate = url.searchParams.get("endDate");
+
+  if (startDate || endDate) {
+    let oneTimeQuery = supabase
+      .from("incomes")
+      .select("*")
+      .eq("is_recurring", false);
+
+    if (startDate) oneTimeQuery = oneTimeQuery.gte("income_date", startDate);
+    if (endDate) oneTimeQuery = oneTimeQuery.lte("income_date", endDate);
+
+    let recurringQuery = supabase
+      .from("incomes")
+      .select("*")
+      .eq("is_recurring", true);
+
+    if (endDate) recurringQuery = recurringQuery.lte("start_date", endDate);
+    if (startDate) recurringQuery = recurringQuery.or(`end_date.is.null,end_date.gte.${startDate}`);
+
+    const [oneTimeResult, recurringResult] = await Promise.all([
+      oneTimeQuery,
+      recurringQuery,
+    ]);
+
+    if (oneTimeResult.error) {
+      console.error("Error fetching one-time incomes:", oneTimeResult.error);
+      return new Response(JSON.stringify({ error: oneTimeResult.error.message }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (recurringResult.error) {
+      console.error("Error fetching recurring incomes:", recurringResult.error);
+      return new Response(JSON.stringify({ error: recurringResult.error.message }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    const combined = [
+      ...(oneTimeResult.data ?? []),
+      ...(recurringResult.data ?? []),
+    ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+    return new Response(JSON.stringify({ data: combined }), {
+      status: 200,
       headers: { "Content-Type": "application/json" },
     });
   }
