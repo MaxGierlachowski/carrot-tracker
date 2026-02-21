@@ -1,21 +1,5 @@
-/**
- * Summary API Endpoint
- *
- * GET /api/summary - Returns aggregated totals for a date range:
- *   - totalSpent: sum of all expenses in the range
- *   - totalIncome: sum of all incomes in the range
- *   - remaining: totalIncome - totalSpent
- *
- * Query params:
- *   - startDate (YYYY-MM-DD) - defaults to first of current month
- *   - endDate (YYYY-MM-DD)   - defaults to today
- *
- * Considers both one-time and recurring entries that fall within the range.
- * All Supabase calls are made server-side using the verified authenticated user.
- * RLS policies enforce data isolation at the database level.
- */
-
 import type { APIRoute } from "astro";
+import { materializeExpenses, materializeIncomes } from "@/lib/recurring";
 
 function getDefaultRange(): { start: string; end: string } {
   const now = new Date();
@@ -44,51 +28,36 @@ export const GET: APIRoute = async ({ locals, url }) => {
   const endOfRange = url.searchParams.get("endDate") || defaults.end;
 
   try {
-    const { data: oneTimeExpenses, error: otExpErr } = await supabase
-      .from("expenses")
-      .select("amount")
-      .eq("is_recurring", false)
-      .gte("expense_date", startOfRange)
-      .lte("expense_date", endOfRange);
+    await Promise.all([
+      materializeExpenses(supabase, user.id, startOfRange, endOfRange),
+      materializeIncomes(supabase, user.id, startOfRange, endOfRange),
+    ]);
 
-    if (otExpErr) throw otExpErr;
+    const [expenseResult, incomeResult] = await Promise.all([
+      supabase
+        .from("expenses")
+        .select("amount")
+        .gte("expense_date", startOfRange)
+        .lte("expense_date", endOfRange),
+      supabase
+        .from("incomes")
+        .select("amount")
+        .gte("income_date", startOfRange)
+        .lte("income_date", endOfRange),
+    ]);
 
-    const { data: recurringExpenses, error: recExpErr } = await supabase
-      .from("expenses")
-      .select("amount")
-      .eq("is_recurring", true)
-      .lte("start_date", endOfRange)
-      .or(`end_date.is.null,end_date.gte.${startOfRange}`);
+    if (expenseResult.error) throw expenseResult.error;
+    if (incomeResult.error) throw incomeResult.error;
 
-    if (recExpErr) throw recExpErr;
+    const totalSpent = (expenseResult.data ?? []).reduce(
+      (sum, row) => sum + Number(row.amount),
+      0,
+    );
 
-    const { data: oneTimeIncomes, error: otIncErr } = await supabase
-      .from("incomes")
-      .select("amount")
-      .eq("is_recurring", false)
-      .gte("income_date", startOfRange)
-      .lte("income_date", endOfRange);
-
-    if (otIncErr) throw otIncErr;
-
-    const { data: recurringIncomes, error: recIncErr } = await supabase
-      .from("incomes")
-      .select("amount")
-      .eq("is_recurring", true)
-      .lte("start_date", endOfRange)
-      .or(`end_date.is.null,end_date.gte.${startOfRange}`);
-
-    if (recIncErr) throw recIncErr;
-
-    const totalSpent = [
-      ...(oneTimeExpenses ?? []),
-      ...(recurringExpenses ?? []),
-    ].reduce((sum, row) => sum + Number(row.amount), 0);
-
-    const totalIncome = [
-      ...(oneTimeIncomes ?? []),
-      ...(recurringIncomes ?? []),
-    ].reduce((sum, row) => sum + Number(row.amount), 0);
+    const totalIncome = (incomeResult.data ?? []).reduce(
+      (sum, row) => sum + Number(row.amount),
+      0,
+    );
 
     const remaining = totalIncome - totalSpent;
 
@@ -104,17 +73,12 @@ export const GET: APIRoute = async ({ locals, url }) => {
 
     return new Response(
       JSON.stringify({
-        data: {
-          totalSpent,
-          totalIncome,
-          remaining,
-          label,
-        },
+        data: { totalSpent, totalIncome, remaining, label },
       }),
       {
         status: 200,
         headers: { "Content-Type": "application/json" },
-      }
+      },
     );
   } catch (error) {
     console.error("Error fetching summary:", error);

@@ -20,12 +20,9 @@ export type Database = {
           category: string
           created_at: string
           description: string
-          end_date: string | null
-          expense_date: string | null
-          frequency: string | null
+          expense_date: string
           id: number
-          is_recurring: boolean
-          start_date: string | null
+          recurring_expense_id: number | null
           updated_at: string
           user_id: string
         }
@@ -34,12 +31,9 @@ export type Database = {
           category: string
           created_at?: string
           description: string
-          end_date?: string | null
-          expense_date?: string | null
-          frequency?: string | null
+          expense_date: string
           id?: never
-          is_recurring?: boolean
-          start_date?: string | null
+          recurring_expense_id?: number | null
           updated_at?: string
           user_id: string
         }
@@ -48,16 +42,21 @@ export type Database = {
           category?: string
           created_at?: string
           description?: string
-          end_date?: string | null
-          expense_date?: string | null
-          frequency?: string | null
+          expense_date?: string
           id?: never
-          is_recurring?: boolean
-          start_date?: string | null
+          recurring_expense_id?: number | null
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "expenses_recurring_expense_id_fkey"
+            columns: ["recurring_expense_id"]
+            isOneToOne: false
+            referencedRelation: "recurring_expenses"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       incomes: {
         Row: {
@@ -65,12 +64,55 @@ export type Database = {
           category: string
           created_at: string
           description: string
-          end_date: string | null
-          frequency: string | null
           id: number
-          income_date: string | null
-          is_recurring: boolean
-          start_date: string | null
+          income_date: string
+          recurring_income_id: number | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          category: string
+          created_at?: string
+          description: string
+          id?: never
+          income_date: string
+          recurring_income_id?: number | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          category?: string
+          created_at?: string
+          description?: string
+          id?: never
+          income_date?: string
+          recurring_income_id?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "incomes_recurring_income_id_fkey"
+            columns: ["recurring_income_id"]
+            isOneToOne: false
+            referencedRelation: "recurring_incomes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recurring_expenses: {
+        Row: {
+          amount: number
+          category: string
+          created_at: string
+          description: string
+          end_date: string | null
+          excluded_dates: Json
+          frequency: string
+          id: number
+          start_date: string
           updated_at: string
           user_id: string
         }
@@ -80,11 +122,10 @@ export type Database = {
           created_at?: string
           description: string
           end_date?: string | null
-          frequency?: string | null
+          excluded_dates?: Json
+          frequency: string
           id?: never
-          income_date?: string | null
-          is_recurring?: boolean
-          start_date?: string | null
+          start_date: string
           updated_at?: string
           user_id: string
         }
@@ -94,11 +135,52 @@ export type Database = {
           created_at?: string
           description?: string
           end_date?: string | null
-          frequency?: string | null
+          excluded_dates?: Json
+          frequency?: string
           id?: never
-          income_date?: string | null
-          is_recurring?: boolean
-          start_date?: string | null
+          start_date?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      recurring_incomes: {
+        Row: {
+          amount: number
+          category: string
+          created_at: string
+          description: string
+          end_date: string | null
+          excluded_dates: Json
+          frequency: string
+          id: number
+          start_date: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          category: string
+          created_at?: string
+          description: string
+          end_date?: string | null
+          excluded_dates?: Json
+          frequency: string
+          id?: never
+          start_date: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          category?: string
+          created_at?: string
+          description?: string
+          end_date?: string | null
+          excluded_dates?: Json
+          frequency?: string
+          id?: never
+          start_date?: string
           updated_at?: string
           user_id?: string
         }
