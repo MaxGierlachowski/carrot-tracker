@@ -1,9 +1,9 @@
 {
   "version": "1.1",
-  "generatedAt": "2026-03-09T19:16:56.266Z",
+  "generatedAt": "2026-03-09T19:18:07.478Z",
   "managedBy": "Veritos",
   "dashboardUrl": "https://app.veritos.io/dashboard/organizations/test/projects/cmmgax3890000psp7aj4elsme/repositories/cmmjkan6l0005psp7i8uih8ja",
-  "checksum": "sha256:f5eb2414fc6f2b6ebdd781e10f7f1240dad805f90d300236d6569594fbcab764",
+  "checksum": "sha256:9c130b8a3e6c9f2584a8175e92c44d0c909f42a29aefc02091e8ea9e00cd54e4",
   "items": [
     {
       "id": "cmmgb18rc0005psp736la1vud",
@@ -15,8 +15,21 @@
       "file": ".claude/skills/vibeops-react-best-practices.md",
       "organizationId": "cmmgah1wx0000psp79lkc26oj",
       "organizationName": "Acme Corp.",
-      "addedAt": "2026-03-09T19:16:56.266Z",
+      "addedAt": "2026-03-09T19:18:07.478Z",
       "contentHash": "sha256:532eaabd9574880dbf76b9b8cc00832c20a6ec113d682299550d7a6e0f345e25"
+    },
+    {
+      "id": "cmmjkczru0008psp7ulr8eyoh",
+      "versionId": "cmmjkczss000apsp773vze0ss",
+      "version": 1,
+      "name": "Typescript best practices",
+      "type": "SKILL",
+      "description": "Everything related to typescript",
+      "file": ".claude/skills/vibeops-typescript-best-practices.md",
+      "organizationId": "cmmgah1wx0000psp79lkc26oj",
+      "organizationName": "Acme Corp.",
+      "addedAt": "2026-03-09T19:18:07.478Z",
+      "contentHash": "sha256:559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd"
     }
   ]
 }
