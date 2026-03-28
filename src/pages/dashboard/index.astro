@@ -1,7 +1,6 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import DashboardContent from "../../components/react/DashboardContent";
-import DebugDataView from "../../components/react/DebugDataView";
 
 // Get verified user from middleware (authenticated via supabase.auth.getUser())
 const user = Astro.locals.user;
@@ -73,10 +72,6 @@ const userEmail = user?.email || "User";
 			</header>
 
 			<DashboardContent client:load />
-
-			<div class="mt-8">
-				<DebugDataView client:load />
-			</div>
 		</div>
 	</main>
 </BaseLayout>
