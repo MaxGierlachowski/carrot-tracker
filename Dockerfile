@@ -40,9 +40,9 @@ USER astro
 # Expose port
 EXPOSE 4321
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD node -e "require('http').get('http://localhost:4321/health', (r) => r.statusCode === 200 ? process.exit(0) : process.exit(1))"
+# Health check - check root path
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD node -e "require('http').get('http://0.0.0.0:4321/', (r) => r.statusCode === 200 || r.statusCode === 307 ? process.exit(0) : process.exit(1))"
 
 # Start the server
 CMD ["node", "./dist/server/entry.mjs"]
