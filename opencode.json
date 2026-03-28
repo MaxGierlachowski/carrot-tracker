@@ -1,51 +1,73 @@
 {
-    "$schema": "https://opencode.ai/config.json",
-    "provider": {
-      "litellm": {
-        "npm": "@ai-sdk/openai-compatible",
-        "name": "LiteLLM",
-        "options": {
-          "baseURL": "https://router.ai.hosting.home.mxgi.io/v1"
-        },
-        "models": {
-          "claude-opus-4-6": {
-            "name": "Opus 4.6",
-            "reasoning": false,
-            "attachment": true,
-            "limit": {
-                "context": 200000,
-                "output": 4096
-            },
-            "modalities": {
-                "input": [
-                "text",
-                "image"
-                ],
-                "output": [
-                "text"
-                ]
-            }
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "litellm": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "LiteLLM",
+      "options": {
+        "baseURL": "https://router.ai.hosting.home.mxgi.io/v1"
+      },
+      "models": {
+        "claude-opus-4-6": {
+          "name": "Opus 4.6",
+          "reasoning": false,
+          "attachment": true,
+          "limit": {
+            "context": 200000,
+            "output": 4096
           },
-          "kimi-k2.5": {
-           "name": "Kimi K2", 
-           "reasoning": true,
-           "attachment": false,
-           "limit": {
-             "context": 262144,
-             "output": 32768
-           },
-           "modalities": {
-             "input": ["text", "image"],
-             "output": ["text"]
-           },
-           "options": {
-             "interleaved": {
-               "field": "reasoning_content"
-             }
-           }
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          }
+        },
+        "kimi-k2.5": {
+          "name": "Kimi K2",
+          "reasoning": true,
+          "attachment": false,
+          "limit": {
+            "context": 262144,
+            "output": 32768
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "options": {
+            "interleaved": {
+              "field": "reasoning_content"
+            }
+          }
+        },
+        "claude-sonnet-4-6": {
+          "name": "Claude Sonnet 4.6",
+          "reasoning": false,
+          "attachment": true,
+          "limit": {
+            "context": 200000,
+            "output": 8192
+          },
+          "modalities": {
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ]
           }
         }
       }
     }
+  }
 }
-  

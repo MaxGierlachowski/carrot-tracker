@@ -5,9 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Loader2, Trash2, Repeat, AlertTriangle } from "lucide-react";
+import { Loader2, Trash2, Repeat, AlertTriangle, Pencil } from "lucide-react";
 import DeleteRecurringDialog, { type DeleteMode } from "./DeleteRecurringDialog";
+import EditRecurringDialog from "./EditRecurringDialog";
+import EditEntryModal from "./EditEntryModal";
 import type { Tables } from "@/lib/database.types";
+import type { EditMode } from "@/lib/edit-types";
 
 type Expense = Tables<"expenses">;
 
@@ -33,6 +36,12 @@ export default function ExpenseTable({ startDate, endDate }: ExpenseTableProps) 
 	const [deletingId, setDeletingId] = useState<number | null>(null);
 	const [deleteDialogExpense, setDeleteDialogExpense] = useState<Expense | null>(null);
 	const [isClearingAll, setIsClearingAll] = useState(false);
+
+	// Edit state
+	const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+	const [showEditRecurringDialog, setShowEditRecurringDialog] = useState(false);
+	const [selectedEditMode, setSelectedEditMode] = useState<EditMode>("single");
+	const [showEditModal, setShowEditModal] = useState(false);
 
 	const fetchExpenses = useCallback(async () => {
 		try {
@@ -64,9 +73,15 @@ export default function ExpenseTable({ startDate, endDate }: ExpenseTableProps) 
 			fetchExpenses();
 		};
 
+		const handleExpenseUpdated = () => {
+			fetchExpenses();
+		};
+
 		window.addEventListener("expense-created", handleExpenseCreated);
+		window.addEventListener("expense-updated", handleExpenseUpdated);
 		return () => {
 			window.removeEventListener("expense-created", handleExpenseCreated);
+			window.removeEventListener("expense-updated", handleExpenseUpdated);
 		};
 	}, [fetchExpenses]);
 
@@ -105,6 +120,39 @@ export default function ExpenseTable({ startDate, endDate }: ExpenseTableProps) 
 		if (!deleteDialogExpense) return;
 		await executeDelete(deleteDialogExpense.id, mode);
 		setDeleteDialogExpense(null);
+	};
+
+	// Edit handlers
+	const handleEditClick = (expense: Expense) => {
+		setEditingExpense(expense);
+
+		if (expense.recurring_expense_id) {
+			// Show dialog to choose between editing single instance or series
+			setShowEditRecurringDialog(true);
+		} else {
+			// One-time expense, directly open edit modal
+			setSelectedEditMode("single");
+			setShowEditModal(true);
+		}
+	};
+
+	const handleEditRecurringSelect = (mode: "single" | "series") => {
+		setShowEditRecurringDialog(false);
+
+		if (mode === "series") {
+			// Default to "future" when editing series (safer default)
+			setSelectedEditMode("future");
+		} else {
+			setSelectedEditMode("single");
+		}
+
+		setShowEditModal(true);
+	};
+
+	const handleEditSuccess = () => {
+		fetchExpenses();
+		setShowEditModal(false);
+		setEditingExpense(null);
 	};
 
 	const handleClearAllData = async () => {
@@ -197,7 +245,7 @@ export default function ExpenseTable({ startDate, endDate }: ExpenseTableProps) 
 									<TableHead>Category</TableHead>
 									<TableHead>Type</TableHead>
 									<TableHead className="text-right">Amount</TableHead>
-									<TableHead className="w-[50px]"></TableHead>
+									<TableHead className="w-[100px]"></TableHead>
 								</TableRow>
 							</TableHeader>
 							<TableBody>
@@ -226,20 +274,31 @@ export default function ExpenseTable({ startDate, endDate }: ExpenseTableProps) 
 											{formatAmount(expense.amount)}
 										</TableCell>
 										<TableCell>
-											<Button
-												variant="ghost"
-												size="icon"
-												className="h-8 w-8 text-muted-foreground hover:text-destructive"
-												onClick={() => handleDeleteClick(expense)}
-												disabled={deletingId === expense.id}
-												aria-label={`Delete ${expense.description}`}
-											>
-												{deletingId === expense.id ? (
-													<Loader2 className="h-4 w-4 animate-spin" />
-												) : (
-													<Trash2 className="h-4 w-4" />
-												)}
-											</Button>
+											<div className="flex items-center justify-end gap-1">
+												<Button
+													variant="ghost"
+													size="icon"
+													className="h-8 w-8 text-muted-foreground hover:text-primary"
+													onClick={() => handleEditClick(expense)}
+													aria-label={`Edit ${expense.description}`}
+												>
+													<Pencil className="h-4 w-4" />
+												</Button>
+												<Button
+													variant="ghost"
+													size="icon"
+													className="h-8 w-8 text-muted-foreground hover:text-destructive"
+													onClick={() => handleDeleteClick(expense)}
+													disabled={deletingId === expense.id}
+													aria-label={`Delete ${expense.description}`}
+												>
+													{deletingId === expense.id ? (
+														<Loader2 className="h-4 w-4 animate-spin" />
+													) : (
+														<Trash2 className="h-4 w-4" />
+													)}
+												</Button>
+											</div>
 										</TableCell>
 									</TableRow>
 								))}
@@ -256,6 +315,32 @@ export default function ExpenseTable({ startDate, endDate }: ExpenseTableProps) 
 				}}
 				onConfirm={handleRecurringDeleteConfirm}
 				itemType="expense"
+			/>
+
+			<EditRecurringDialog
+				open={showEditRecurringDialog}
+				onOpenChange={(open) => {
+					if (!open) {
+						setShowEditRecurringDialog(false);
+						setEditingExpense(null);
+					}
+				}}
+				onSelectMode={handleEditRecurringSelect}
+				itemType="expense"
+			/>
+
+			<EditEntryModal
+				open={showEditModal}
+				onOpenChange={(open) => {
+					if (!open) {
+						setShowEditModal(false);
+						setEditingExpense(null);
+					}
+				}}
+				entry={editingExpense}
+				type="expense"
+				editMode={selectedEditMode}
+				onSuccess={handleEditSuccess}
 			/>
 		</>
 	);
