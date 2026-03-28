@@ -1,21 +1,14 @@
 # Multi-stage Dockerfile for Astro SSR application
-# Stage 1: Dependencies - install dependencies
-FROM node:20-alpine AS deps
+# Stage 1: Builder - install dependencies and build the application
+FROM node:20-alpine AS builder
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
 # Copy package files
 COPY package.json package-lock.json* ./
 
-# Install dependencies
-RUN npm ci --only=production && npm cache clean --force
-
-# Stage 2: Builder - build the application
-FROM node:20-alpine AS builder
-WORKDIR /app
-
-# Copy dependencies from deps stage
-COPY --from=deps /app/node_modules ./node_modules
+# Install all dependencies (including devDependencies needed for build)
+RUN npm ci && npm cache clean --force
 
 # Copy source code
 COPY . .
@@ -23,7 +16,7 @@ COPY . .
 # Build the application
 RUN npm run build
 
-# Stage 3: Runner - minimal production image
+# Stage 2: Runner - minimal production image
 FROM node:20-alpine AS runner
 WORKDIR /app
 
