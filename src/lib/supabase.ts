@@ -2,9 +2,10 @@ import { createBrowserClient, createServerClient, parseCookieHeader } from '@sup
 import type { AstroCookies } from 'astro';
 import type { Database } from './database.types';
 
-// Environment variables (PUBLIC_ prefix makes them available to client code in Astro)
-const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY;
+// Environment variables - support both build-time (import.meta.env) and runtime (process.env)
+// In Docker with Node adapter, process.env is used at runtime
+const supabaseUrl = (import.meta.env.PUBLIC_SUPABASE_URL || process.env.PUBLIC_SUPABASE_URL) as string;
+const supabaseAnonKey = (import.meta.env.PUBLIC_SUPABASE_ANON_KEY || process.env.PUBLIC_SUPABASE_ANON_KEY) as string;
 
 if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error(
@@ -35,7 +36,8 @@ export function createSupabaseServerClient(
       getAll() {
         // Use parseCookieHeader for reliable cookie parsing from the request
         if (request) {
-          return parseCookieHeader(request.headers.get('Cookie') ?? '');
+          const parsed = parseCookieHeader(request.headers.get('Cookie') ?? '');
+          return parsed.filter((c): c is { name: string; value: string } => c.value !== undefined);
         }
 
         // Fallback: manually collect known Supabase cookies
@@ -51,14 +53,14 @@ export function createSupabaseServerClient(
 
         return allCookies;
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet: { name: string; value: string; options: { path?: string; maxAge?: number } }[]) {
         cookiesToSet.forEach(({ name, value, options }) => {
           cookies.set(name, value, {
-            path: options.path ?? '/',
+            path: options?.path ?? '/',
             httpOnly: true,
-            secure: import.meta.env.PROD,
+            secure: import.meta.env.PROD || process.env.NODE_ENV === 'production',
             sameSite: 'lax',
-            maxAge: options.maxAge,
+            maxAge: options?.maxAge,
           });
         });
       },
