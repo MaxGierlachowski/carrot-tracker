@@ -22,6 +22,7 @@ export type Database = {
           description: string
           expense_date: string
           id: number
+          reconciled: boolean
           recurring_expense_id: number | null
           updated_at: string
           user_id: string
@@ -33,6 +34,7 @@ export type Database = {
           description: string
           expense_date: string
           id?: never
+          reconciled?: boolean
           recurring_expense_id?: number | null
           updated_at?: string
           user_id: string
@@ -44,6 +46,7 @@ export type Database = {
           description?: string
           expense_date?: string
           id?: never
+          reconciled?: boolean
           recurring_expense_id?: number | null
           updated_at?: string
           user_id?: string
@@ -66,6 +69,7 @@ export type Database = {
           description: string
           id: number
           income_date: string
+          reconciled: boolean
           recurring_income_id: number | null
           updated_at: string
           user_id: string
@@ -77,6 +81,7 @@ export type Database = {
           description: string
           id?: never
           income_date: string
+          reconciled?: boolean
           recurring_income_id?: number | null
           updated_at?: string
           user_id: string
@@ -88,6 +93,7 @@ export type Database = {
           description?: string
           id?: never
           income_date?: string
+          reconciled?: boolean
           recurring_income_id?: number | null
           updated_at?: string
           user_id?: string

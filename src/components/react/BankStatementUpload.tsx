@@ -6,54 +6,51 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Upload, FileText, CheckCircle2, PlusCircle, Loader2, X } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Upload, FileText, CheckCircle2, PlusCircle, Loader2, X, AlertCircle, TrendingUp, TrendingDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import ColumnMapping from "./ColumnMapping";
+import type { ColumnMapping as ColumnMappingType, MatchResult, ParsedTransaction } from "@/lib/parsers/types";
 
-interface MatchedExpense {
-	id: string;
-	description: string;
-	amount: string;
-	date: string;
-	category: string;
-	matchedWith: string;
-	confidence: number;
-}
-
-interface NewExpense {
-	id: string;
-	description: string;
-	amount: string;
-	date: string;
-	suggestedCategory: string;
+interface ProcessingResults {
+	totalTransactions: number;
+	matched: MatchResult[];
+	newExpenses: ParsedTransaction[];
+	newIncomes: ParsedTransaction[];
+	ignored: { transaction: ParsedTransaction; reason: string }[];
+	errors: { row: number; message: string }[];
+	detectedMapping?: ColumnMappingType;
 }
 
 interface BankStatementUploadProps {
 	redirectOnSuccess?: string;
 }
 
+type UploadState =
+	| { type: "idle" }
+	| { type: "uploading" }
+	| { type: "mapping"; headers: string[]; sampleRows: Record<string, string>[]; detectedMapping?: ColumnMappingType }
+	| { type: "processing" }
+	| { type: "review"; results: ProcessingResults }
+	| { type: "saving" }
+	| { type: "success"; expensesCreated: number; incomesCreated: number; expensesUpdated: number; incomesUpdated: number };
+
 export default function BankStatementUpload({ redirectOnSuccess }: BankStatementUploadProps = {}) {
-	const [isDragging, setIsDragging] = useState(false);
-	const [isProcessing, setIsProcessing] = useState(false);
+	const [uploadState, setUploadState] = useState<UploadState>({ type: "idle" });
 	const [uploadedFile, setUploadedFile] = useState<File | null>(null);
-	const [results, setResults] = useState<{
-		matched: MatchedExpense[];
-		new: NewExpense[];
-	} | null>(null);
+	const [error, setError] = useState<string | null>(null);
+	const [selectedMatches, setSelectedMatches] = useState<Set<number>>(new Set());
+	const [selectedNewExpenses, setSelectedNewExpenses] = useState<Set<string>>(new Set());
+	const [selectedNewIncomes, setSelectedNewIncomes] = useState<Set<string>>(new Set());
+	const [updateAmounts, setUpdateAmounts] = useState<Set<number>>(new Set());
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
 	const handleDragOver = (e: React.DragEvent) => {
 		e.preventDefault();
-		setIsDragging(true);
-	};
-
-	const handleDragLeave = (e: React.DragEvent) => {
-		e.preventDefault();
-		setIsDragging(false);
 	};
 
 	const handleDrop = (e: React.DragEvent) => {
 		e.preventDefault();
-		setIsDragging(false);
 		const file = e.dataTransfer.files[0];
 		if (file && (file.type === "text/csv" || file.type === "application/vnd.ms-excel" || file.name.endsWith(".csv"))) {
 			handleFile(file);
@@ -69,105 +66,310 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 
 	const handleFile = async (file: File) => {
 		setUploadedFile(file);
-		setIsProcessing(true);
-		setResults(null);
+		setError(null);
+		setUploadState({ type: "uploading" });
 
-		// Simulate processing - in real app, this would call an API
-		setTimeout(() => {
-			// Mock data for demonstration
-			setResults({
-				matched: [
-					{
-						id: "1",
-						description: "Grocery Shopping",
-						amount: "$125.50",
-						date: "2025-01-15",
-						category: "Food & Dining",
-						matchedWith: "Grocery Shopping",
-						confidence: 95,
-					},
-					{
-						id: "2",
-						description: "Uber Ride",
-						amount: "$28.00",
-						date: "2025-01-14",
-						category: "Transportation",
-						matchedWith: "Uber Ride",
-						confidence: 98,
-					},
-				],
-				new: [
-					{
-						id: "3",
-						description: "AMAZON.COM PURCHASE",
-						amount: "$45.99",
-						date: "2025-01-16",
-						suggestedCategory: "Shopping",
-					},
-					{
-						id: "4",
-						description: "STARBUCKS #1234",
-						amount: "$5.50",
-						date: "2025-01-16",
-						suggestedCategory: "Food & Dining",
-					},
-					{
-						id: "5",
-						description: "SPOTIFY PREMIUM",
-						amount: "$9.99",
-						date: "2025-01-15",
-						suggestedCategory: "Entertainment",
-					},
-				],
+		try {
+			const formData = new FormData();
+			formData.append("file", file);
+
+			const response = await fetch("/api/statements/upload", {
+				method: "POST",
+				body: formData,
 			});
-			setIsProcessing(false);
-		}, 2000);
+
+			const result = await response.json();
+
+			if (!response.ok) {
+				setError(result.error || "Failed to process file");
+				setUploadState({ type: "idle" });
+				return;
+			}
+
+			// Check if manual mapping is required
+			if (result.data.requiresMapping) {
+				setUploadState({
+					type: "mapping",
+					headers: result.data.headers,
+					sampleRows: result.data.sampleRows,
+				});
+				return;
+			}
+
+			// Process successful
+			const results: ProcessingResults = result.data;
+			setUploadState({ type: "review", results });
+
+			// Select all by default
+			setSelectedMatches(new Set(results.matched.map((_, i) => i)));
+			setSelectedNewExpenses(new Set(results.newExpenses.map((t) => `${t.date}-${t.description}`)));
+			setSelectedNewIncomes(new Set(results.newIncomes.map((t) => `${t.date}-${t.description}`)));
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Network error. Please try again.");
+			setUploadState({ type: "idle" });
+		}
+	};
+
+	const handleMappingContinue = async (mapping: ColumnMappingType) => {
+		if (!uploadedFile) return;
+
+		setUploadState({ type: "processing" });
+
+		try {
+			const formData = new FormData();
+			formData.append("file", uploadedFile);
+			formData.append("columnMapping", JSON.stringify(mapping));
+
+			const response = await fetch("/api/statements/upload", {
+				method: "POST",
+				body: formData,
+			});
+
+			const result = await response.json();
+
+			if (!response.ok) {
+				setError(result.error || "Failed to process file");
+				setUploadState({ type: "idle" });
+				return;
+			}
+
+			const results: ProcessingResults = result.data;
+			setUploadState({ type: "review", results });
+
+			// Select all by default
+			setSelectedMatches(new Set(results.matched.map((_, i) => i)));
+			setSelectedNewExpenses(new Set(results.newExpenses.map((t) => `${t.date}-${t.description}`)));
+			setSelectedNewIncomes(new Set(results.newIncomes.map((t) => `${t.date}-${t.description}`)));
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Network error. Please try again.");
+			setUploadState({ type: "idle" });
+		}
 	};
 
 	const handleRemoveFile = () => {
 		setUploadedFile(null);
-		setResults(null);
+		setUploadState({ type: "idle" });
+		setError(null);
+		setSelectedMatches(new Set());
+		setSelectedNewExpenses(new Set());
+		setSelectedNewIncomes(new Set());
+		setUpdateAmounts(new Set());
 		if (fileInputRef.current) {
 			fileInputRef.current.value = "";
 		}
 	};
 
-	const handleAcceptMatches = () => {
-		// In real app, this would update the matched expenses
-		console.log("Accepting matched expenses");
-		if (redirectOnSuccess) {
-			window.location.href = redirectOnSuccess;
+	const handleAcceptMatches = async () => {
+		if (uploadState.type !== "review") return;
+
+		setUploadState({ type: "saving" });
+
+		try {
+			const results = uploadState.results;
+			
+			// Separate expense and income matches
+			const expenseMatches = results.matched
+				.filter((match) => match.type === "expense" && selectedMatches.has(results.matched.indexOf(match)))
+				.map((match) => ({
+					expenseId: match.matchedExpense!.id,
+					csvTransaction: match.csvTransaction,
+					updateAmount: updateAmounts.has(match.matchedExpense!.id),
+				}));
+
+			const incomeMatches = results.matched
+				.filter((match) => match.type === "income" && selectedMatches.has(results.matched.indexOf(match)))
+				.map((match) => ({
+					incomeId: match.matchedIncome!.id,
+					csvTransaction: match.csvTransaction,
+					updateAmount: updateAmounts.has(match.matchedIncome!.id),
+				}));
+
+			// Prepare new expenses and incomes
+			const newExpenses = results.newExpenses
+				.filter((t) => selectedNewExpenses.has(`${t.date}-${t.description}`))
+				.map((t) => ({
+					date: t.date,
+					description: t.description,
+					amount: Math.abs(t.amount),
+					category: t.suggestedCategory || "other",
+				}));
+
+			const newIncomes = results.newIncomes
+				.filter((t) => selectedNewIncomes.has(`${t.date}-${t.description}`))
+				.map((t) => ({
+					date: t.date,
+					description: t.description,
+					amount: Math.abs(t.amount),
+					category: t.suggestedCategory || "other",
+				}));
+
+			let expensesUpdated = 0;
+			let incomesUpdated = 0;
+			let expensesCreated = 0;
+			let incomesCreated = 0;
+
+			// Accept matches
+			if (expenseMatches.length > 0 || incomeMatches.length > 0) {
+				const response = await fetch("/api/statements/accept-matches", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ expenseMatches, incomeMatches }),
+				});
+
+				if (response.ok) {
+					const result = await response.json();
+					expensesUpdated = result.data.expensesUpdated || 0;
+					incomesUpdated = result.data.incomesUpdated || 0;
+				}
+			}
+
+			// Add new transactions
+			if (newExpenses.length > 0 || newIncomes.length > 0) {
+				const response = await fetch("/api/statements/add-new", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ expenses: newExpenses, incomes: newIncomes }),
+				});
+
+				if (response.ok) {
+					const result = await response.json();
+					expensesCreated = result.data.expensesCreated || 0;
+					incomesCreated = result.data.incomesCreated || 0;
+				}
+			}
+
+			// Dispatch events to refresh dashboard
+			window.dispatchEvent(new CustomEvent("expense-created"));
+			window.dispatchEvent(new CustomEvent("income-created"));
+
+			setUploadState({ 
+				type: "success", 
+				expensesCreated, 
+				incomesCreated, 
+				expensesUpdated, 
+				incomesUpdated 
+			});
+
+			if (redirectOnSuccess) {
+				setTimeout(() => {
+					window.location.href = redirectOnSuccess;
+				}, 1500);
+			}
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Failed to save transactions");
+			setUploadState({ type: "review", results: uploadState.results });
 		}
 	};
 
-	const handleAddNewExpenses = () => {
-		// In real app, this would add the new expenses
-		console.log("Adding new expenses");
-		if (redirectOnSuccess) {
-			window.location.href = redirectOnSuccess;
+	const toggleMatchSelection = (index: number) => {
+		const newSet = new Set(selectedMatches);
+		if (newSet.has(index)) {
+			newSet.delete(index);
+		} else {
+			newSet.add(index);
 		}
+		setSelectedMatches(newSet);
 	};
+
+	const toggleNewExpenseSelection = (key: string) => {
+		const newSet = new Set(selectedNewExpenses);
+		if (newSet.has(key)) {
+			newSet.delete(key);
+		} else {
+			newSet.add(key);
+		}
+		setSelectedNewExpenses(newSet);
+	};
+
+	const toggleNewIncomeSelection = (key: string) => {
+		const newSet = new Set(selectedNewIncomes);
+		if (newSet.has(key)) {
+			newSet.delete(key);
+		} else {
+			newSet.add(key);
+		}
+		setSelectedNewIncomes(newSet);
+	};
+
+	const toggleUpdateAmount = (id: number) => {
+		const newSet = new Set(updateAmounts);
+		if (newSet.has(id)) {
+			newSet.delete(id);
+		} else {
+			newSet.add(id);
+		}
+		setUpdateAmounts(newSet);
+	};
+
+	const formatCurrency = (amount: number) => {
+		return new Intl.NumberFormat("de-DE", {
+			style: "currency",
+			currency: "EUR",
+		}).format(Math.abs(amount));
+	};
+
+	const formatDate = (dateStr: string) => {
+		return new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", {
+			month: "short",
+			day: "numeric",
+		});
+	};
+
+	const totalSelected = selectedMatches.size + selectedNewExpenses.size + selectedNewIncomes.size;
+
+	// Render different states
+	if (uploadState.type === "mapping") {
+		return (
+			<ColumnMapping
+				headers={uploadState.headers}
+				sampleRows={uploadState.sampleRows}
+				detectedMapping={uploadState.detectedMapping}
+				onMappingChange={() => {}}
+				onContinue={() => handleMappingContinue(uploadState.detectedMapping!)}
+			/>
+		);
+	}
+
+	if (uploadState.type === "success") {
+		return (
+			<Card>
+				<CardContent className="pt-6 text-center">
+					<CheckCircle2 className="mx-auto h-12 w-12 text-green-500 mb-4" />
+					<h3 className="text-lg font-semibold mb-2">Success!</h3>
+					<p className="text-muted-foreground">
+						{uploadState.expensesCreated > 0 && `${uploadState.expensesCreated} new expenses added. `}
+						{uploadState.incomesCreated > 0 && `${uploadState.incomesCreated} new incomes added. `}
+						{uploadState.expensesUpdated > 0 && `${uploadState.expensesUpdated} expenses reconciled. `}
+						{uploadState.incomesUpdated > 0 && `${uploadState.incomesUpdated} incomes reconciled.`}
+					</p>
+				</CardContent>
+			</Card>
+		);
+	}
 
 	return (
 		<Card className="h-full flex flex-col">
 			<CardHeader>
 				<CardTitle className="text-lg">Upload Bank Statement</CardTitle>
 				<CardDescription className="text-xs">
-					Upload CSV to match expenses and discover new ones
+					Upload CSV to match expenses and income
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4 flex-1 flex flex-col min-h-0">
-				{!uploadedFile && !results && (
+				{error && (
+					<div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive flex items-center gap-2">
+						<AlertCircle className="h-4 w-4" />
+						{error}
+					</div>
+				)}
+
+				{uploadState.type === "idle" && (
 					<div
 						onDragOver={handleDragOver}
-						onDragLeave={handleDragLeave}
 						onDrop={handleDrop}
 						onClick={() => fileInputRef.current?.click()}
 						className={cn(
-							"border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors",
-							isDragging
-								? "border-primary bg-primary/5"
-								: "border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/50"
+							"border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors hover:border-primary/50 hover:bg-muted/50",
 						)}
 					>
 						<input
@@ -180,25 +382,24 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 						/>
 						<Upload className="mx-auto h-8 w-8 text-muted-foreground mb-3" aria-hidden="true" />
 						<div className="space-y-1">
-							<p className="text-sm font-medium">
-								{isDragging ? "Drop file here" : "Click or drag to upload"}
-							</p>
-							<p className="text-xs text-muted-foreground">CSV (MAX. 10MB)</p>
+							<p className="text-sm font-medium">Click or drag to upload</p>
+							<p className="text-xs text-muted-foreground">CSV (MAX. 5MB)</p>
 						</div>
 					</div>
 				)}
 
-				{uploadedFile && isProcessing && (
+				{(uploadState.type === "uploading" || uploadState.type === "processing" || uploadState.type === "saving") && (
 					<div className="border rounded-lg p-4 text-center">
 						<Loader2 className="mx-auto h-8 w-8 text-primary animate-spin mb-3" aria-hidden="true" />
-						<p className="text-sm font-medium">Processing...</p>
-						<p className="text-xs text-muted-foreground mt-1">
-							Matching transactions
+						<p className="text-sm font-medium">
+							{uploadState.type === "uploading" && "Uploading..."}
+							{uploadState.type === "processing" && "Processing transactions..."}
+							{uploadState.type === "saving" && "Saving transactions..."}
 						</p>
 					</div>
 				)}
 
-				{uploadedFile && !isProcessing && (
+				{uploadedFile && uploadState.type !== "idle" && uploadState.type !== "uploading" && (
 					<div className="space-y-3 flex-1 flex flex-col min-h-0">
 						<div className="flex items-center justify-between p-3 bg-muted rounded-lg shrink-0">
 							<div className="flex items-center gap-2 min-w-0 flex-1">
@@ -210,10 +411,10 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 									</p>
 								</div>
 							</div>
-							<Button 
-								variant="ghost" 
-								size="icon" 
-								className="h-6 w-6 shrink-0" 
+							<Button
+								variant="ghost"
+								size="icon"
+								className="h-6 w-6 shrink-0"
 								onClick={handleRemoveFile}
 								aria-label="Remove file"
 							>
@@ -221,16 +422,20 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 							</Button>
 						</div>
 
-						{results && (
+						{uploadState.type === "review" && (
 							<Tabs defaultValue="matched" className="w-full flex-1 flex flex-col min-h-0">
-								<TabsList className="grid w-full grid-cols-2 h-8">
+								<TabsList className="grid w-full grid-cols-3 h-8">
 									<TabsTrigger value="matched" className="text-xs px-2">
 										<CheckCircle2 className="mr-1 h-3 w-3" aria-hidden="true" />
-										Matched ({results.matched.length})
+										Matched ({uploadState.results.matched.length})
 									</TabsTrigger>
-									<TabsTrigger value="new" className="text-xs px-2">
-										<PlusCircle className="mr-1 h-3 w-3" aria-hidden="true" />
-										New ({results.new.length})
+									<TabsTrigger value="expenses" className="text-xs px-2">
+										<TrendingDown className="mr-1 h-3 w-3" aria-hidden="true" />
+										New Expenses ({uploadState.results.newExpenses.length})
+									</TabsTrigger>
+									<TabsTrigger value="incomes" className="text-xs px-2">
+										<TrendingUp className="mr-1 h-3 w-3" aria-hidden="true" />
+										New Incomes ({uploadState.results.newIncomes.length})
 									</TabsTrigger>
 								</TabsList>
 
@@ -239,81 +444,213 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 										<Table>
 											<TableHeader>
 												<TableRow>
+													<TableHead className="w-[30px]">
+														<Checkbox
+															checked={selectedMatches.size === uploadState.results.matched.length}
+																onCheckedChange={(checked) => {
+																	if (checked) {
+																		setSelectedMatches(new Set(uploadState.results.matched.map((_, i) => i)));
+																	} else {
+																		setSelectedMatches(new Set());
+																	}
+																}}
+														/>
+													</TableHead>
 													<TableHead className="text-xs">Description</TableHead>
 													<TableHead className="text-xs">Amount</TableHead>
+													<TableHead className="text-xs">Type</TableHead>
 													<TableHead className="text-xs">Confidence</TableHead>
 												</TableRow>
 											</TableHeader>
 											<TableBody>
-												{results.matched.map((expense) => (
-													<TableRow key={expense.id}>
-														<TableCell className="font-medium text-xs py-2">
-															<div className="truncate max-w-[120px]" title={expense.description}>
-																{expense.description}
-															</div>
-															<div className="text-xs text-muted-foreground mt-0.5">
-																{expense.date}
-															</div>
-														</TableCell>
-														<TableCell className="text-xs py-2">{expense.amount}</TableCell>
-														<TableCell className="py-2">
-															<Badge variant={expense.confidence >= 90 ? "default" : "outline"} className="text-xs">
-																{expense.confidence}%
-															</Badge>
-														</TableCell>
-													</TableRow>
-												))}
+												{uploadState.results.matched.map((match, idx) => {
+													const matchedItem = match.type === "expense" ? match.matchedExpense : match.matchedIncome;
+													const matchedId = matchedItem?.id;
+													return (
+														<TableRow key={idx}>
+															<TableCell>
+																<Checkbox
+																	checked={selectedMatches.has(idx)}
+																	onCheckedChange={() => toggleMatchSelection(idx)}
+																/>
+															</TableCell>
+															<TableCell className="font-medium text-xs py-2">
+																<div className="truncate max-w-[120px]" title={match.csvTransaction.description}>
+																	{match.csvTransaction.description}
+																</div>
+																<div className="text-xs text-muted-foreground mt-0.5">
+																	{formatDate(match.csvTransaction.date)}
+																</div>
+															</TableCell>
+															<TableCell className="text-xs py-2">
+																{matchedItem && (
+																	<div className="space-y-1">
+																		<div className={cn(
+																			"line-through text-muted-foreground",
+																			matchedId && updateAmounts.has(matchedId) && "no-underline"
+																		)}>
+																			{formatCurrency(matchedItem.amount)}
+																		</div>
+																		{Math.abs(match.csvTransaction.amount) !== matchedItem.amount && (
+																			<div className="flex items-center gap-2">
+																				<span className={match.type === "income" ? "text-green-600" : "text-orange-600"}>
+																					{formatCurrency(match.csvTransaction.amount)}
+																				</span>
+																				{matchedId && (
+																					<Checkbox
+																						checked={updateAmounts.has(matchedId)}
+																						onCheckedChange={() => toggleUpdateAmount(matchedId)}
+																					/>
+																				)}
+																				<span className="text-xs">Update</span>
+																			</div>
+																		)}
+																	</div>
+																)}
+															</TableCell>
+															<TableCell className="py-2">
+																<Badge variant={match.type === "income" ? "default" : "secondary"} className="text-xs">
+																	{match.type === "income" ? "Income" : "Expense"}
+																</Badge>
+															</TableCell>
+															<TableCell className="py-2">
+																<Badge variant={match.confidence >= 90 ? "default" : "outline"} className="text-xs">
+																	{match.confidence}%
+																</Badge>
+															</TableCell>
+														</TableRow>
+													);
+												})}
 											</TableBody>
 										</Table>
 									</div>
-									{results.matched.length > 0 && (
-										<Button onClick={handleAcceptMatches} className="w-full text-xs h-8 shrink-0">
-											<CheckCircle2 className="mr-2 h-3 w-3" aria-hidden="true" />
-											Accept Matched
-										</Button>
-									)}
 								</TabsContent>
 
-								<TabsContent value="new" className="space-y-3 flex-1 flex flex-col min-h-0">
+								<TabsContent value="expenses" className="space-y-3 flex-1 flex flex-col min-h-0">
 									<div className="rounded-lg border flex-1 overflow-y-auto min-h-0">
 										<Table>
 											<TableHeader>
 												<TableRow>
+													<TableHead className="w-[30px]">
+														<Checkbox
+															checked={selectedNewExpenses.size === uploadState.results.newExpenses.length}
+																onCheckedChange={(checked) => {
+																	if (checked) {
+																		setSelectedNewExpenses(new Set(uploadState.results.newExpenses.map((t) => `${t.date}-${t.description}`)));
+																	} else {
+																		setSelectedNewExpenses(new Set());
+																	}
+																}}
+														/>
+													</TableHead>
 													<TableHead className="text-xs">Description</TableHead>
 													<TableHead className="text-xs">Amount</TableHead>
 													<TableHead className="text-xs">Category</TableHead>
 												</TableRow>
 											</TableHeader>
 											<TableBody>
-												{results.new.map((expense) => (
-													<TableRow key={expense.id}>
-														<TableCell className="font-medium text-xs py-2">
-															<div className="truncate max-w-[120px]" title={expense.description}>
-																{expense.description}
-															</div>
-															<div className="text-xs text-muted-foreground mt-0.5">
-																{expense.date}
-															</div>
-														</TableCell>
-														<TableCell className="text-xs py-2">{expense.amount}</TableCell>
-														<TableCell className="py-2">
-															<Badge variant="outline" className="text-xs">
-																{expense.suggestedCategory}
-															</Badge>
-														</TableCell>
-													</TableRow>
-												))}
+												{uploadState.results.newExpenses.map((transaction) => {
+													const key = `${transaction.date}-${transaction.description}`;
+													return (
+														<TableRow key={key}>
+															<TableCell>
+																<Checkbox
+																	checked={selectedNewExpenses.has(key)}
+																	onCheckedChange={() => toggleNewExpenseSelection(key)}
+																/>
+															</TableCell>
+															<TableCell className="font-medium text-xs py-2">
+																<div className="truncate max-w-[120px]" title={transaction.description}>
+																	{transaction.description}
+																</div>
+																<div className="text-xs text-muted-foreground mt-0.5">
+																	{formatDate(transaction.date)}
+																</div>
+															</TableCell>
+															<TableCell className="text-xs py-2 text-orange-600">
+																{formatCurrency(transaction.amount)}
+															</TableCell>
+															<TableCell className="py-2">
+																<Badge variant="outline" className="text-xs">
+																	{transaction.suggestedCategory || "other"}
+																</Badge>
+															</TableCell>
+														</TableRow>
+													);
+												})}
 											</TableBody>
 										</Table>
 									</div>
-									{results.new.length > 0 && (
-										<Button onClick={handleAddNewExpenses} className="w-full text-xs h-8 shrink-0">
-											<PlusCircle className="mr-2 h-3 w-3" aria-hidden="true" />
-											Add All New
-										</Button>
-									)}
 								</TabsContent>
-							</Tabs>
+
+								<TabsContent value="incomes" className="space-y-3 flex-1 flex flex-col min-h-0">
+									<div className="rounded-lg border flex-1 overflow-y-auto min-h-0">
+										<Table>
+											<TableHeader>
+												<TableRow>
+													<TableHead className="w-[30px]">
+														<Checkbox
+															checked={selectedNewIncomes.size === uploadState.results.newIncomes.length}
+																onCheckedChange={(checked) => {
+																	if (checked) {
+																		setSelectedNewIncomes(new Set(uploadState.results.newIncomes.map((t) => `${t.date}-${t.description}`)));
+																	} else {
+																		setSelectedNewIncomes(new Set());
+																	}
+																}}
+														/>
+													</TableHead>
+													<TableHead className="text-xs">Description</TableHead>
+													<TableHead className="text-xs">Amount</TableHead>
+													<TableHead className="text-xs">Category</TableHead>
+												</TableRow>
+											</TableHeader>
+											<TableBody>
+												{uploadState.results.newIncomes.map((transaction) => {
+													const key = `${transaction.date}-${transaction.description}`;
+													return (
+														<TableRow key={key}>
+															<TableCell>
+																<Checkbox
+																	checked={selectedNewIncomes.has(key)}
+																	onCheckedChange={() => toggleNewIncomeSelection(key)}
+																/>
+															</TableCell>
+															<TableCell className="font-medium text-xs py-2">
+																<div className="truncate max-w-[120px]" title={transaction.description}>
+																	{transaction.description}
+																</div>
+																<div className="text-xs text-muted-foreground mt-0.5">
+																	{formatDate(transaction.date)}
+																</div>
+															</TableCell>
+															<TableCell className="text-xs py-2 text-green-600">
+																{formatCurrency(transaction.amount)}
+															</TableCell>
+															<TableCell className="py-2">
+																<Badge variant="outline" className="text-xs">
+																	{transaction.suggestedCategory || "other"}
+																</Badge>
+															</TableCell>
+														</TableRow>
+													);
+												})}
+											</TableBody>
+										</Table>
+									</div>
+								</TabsContent>
+								</Tabs>
+							)}
+
+						{uploadState.type === "review" && (
+							<Button
+								onClick={handleAcceptMatches}
+								disabled={totalSelected === 0}
+								className="w-full"
+							>
+								<CheckCircle2 className="mr-2 h-4 w-4" />
+								Import {totalSelected} Transactions
+							</Button>
 						)}
 					</div>
 				)}

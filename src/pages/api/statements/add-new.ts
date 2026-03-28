@@ -1,0 +1,171 @@
+import type { APIRoute } from "astro";
+import type { TablesInsert } from "@/lib/database.types";
+
+interface NewTransaction {
+	date: string;
+	description: string;
+	amount: number;
+	category?: string;
+}
+
+interface AddNewRequest {
+	expenses: NewTransaction[];
+	incomes: NewTransaction[];
+}
+
+const validExpenseCategories = [
+	"food", "transport", "shopping", "bills", "entertainment", "health", "other",
+];
+
+const validIncomeCategories = [
+	"salary", "freelance", "investment", "refund", "gift", "other",
+];
+
+function validateTransaction(
+	t: NewTransaction,
+	index: number,
+	validCategories: string[],
+	type: "expense" | "income",
+): { valid: boolean; error?: string } {
+	// Validate required fields
+	if (!t.date || !t.description || t.amount === undefined) {
+		return { valid: false, error: `${type} ${index + 1}: Missing required fields` };
+	}
+
+	// Validate date format (YYYY-MM-DD)
+	const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+	if (!dateRegex.test(t.date)) {
+		return { valid: false, error: `${type} ${index + 1}: Invalid date format. Expected YYYY-MM-DD` };
+	}
+
+	// Validate category
+	const category = t.category || "other";
+	if (!validCategories.includes(category)) {
+		return { valid: false, error: `${type} ${index + 1}: Invalid category "${category}"` };
+	}
+
+	return { valid: true };
+}
+
+export const POST: APIRoute = async ({ request, locals }) => {
+	const { supabase, user } = locals;
+
+	if (!user) {
+		return new Response(JSON.stringify({ error: "Unauthorized" }), {
+			status: 401,
+			headers: { "Content-Type": "application/json" },
+		});
+	}
+
+	try {
+		const body = await request.json();
+		const { expenses = [], incomes = [] } = body as AddNewRequest;
+
+		if (expenses.length === 0 && incomes.length === 0) {
+			return new Response(
+				JSON.stringify({ error: "No transactions provided" }),
+				{ status: 400, headers: { "Content-Type": "application/json" } },
+			);
+		}
+
+		// Validate and prepare expense data
+		const expensesToInsert: TablesInsert<"expenses">[] = [];
+		const validationErrors: string[] = [];
+
+		for (let i = 0; i < expenses.length; i++) {
+			const t = expenses[i];
+			const validation = validateTransaction(t, i, validExpenseCategories, "expense");
+
+			if (!validation.valid) {
+				validationErrors.push(validation.error!);
+				continue;
+			}
+
+			expensesToInsert.push({
+				user_id: user.id,
+				description: t.description.trim(),
+				amount: Math.abs(t.amount),
+				category: t.category || "other",
+				expense_date: t.date,
+				reconciled: true,
+			});
+		}
+
+		// Validate and prepare income data
+		const incomesToInsert: TablesInsert<"incomes">[] = [];
+
+		for (let i = 0; i < incomes.length; i++) {
+			const t = incomes[i];
+			const validation = validateTransaction(t, i, validIncomeCategories, "income");
+
+			if (!validation.valid) {
+				validationErrors.push(validation.error!);
+				continue;
+			}
+
+			incomesToInsert.push({
+				user_id: user.id,
+				description: t.description.trim(),
+				amount: Math.abs(t.amount),
+				category: t.category || "other",
+				income_date: t.date,
+				reconciled: true,
+			});
+		}
+
+		if (expensesToInsert.length === 0 && incomesToInsert.length === 0) {
+			return new Response(
+				JSON.stringify({
+					error: "No valid transactions to add",
+					details: validationErrors,
+				}),
+				{ status: 400, headers: { "Content-Type": "application/json" } },
+			);
+		}
+
+		// Insert expenses and incomes in parallel
+		const [expenseResult, incomeResult] = await Promise.all([
+			expensesToInsert.length > 0
+				? supabase.from("expenses").insert(expensesToInsert).select()
+				: Promise.resolve({ data: [], error: null }),
+			incomesToInsert.length > 0
+				? supabase.from("incomes").insert(incomesToInsert).select()
+				: Promise.resolve({ data: [], error: null }),
+		]);
+
+		if (expenseResult.error) {
+			console.error("Error inserting expenses:", expenseResult.error);
+			return new Response(
+				JSON.stringify({ error: `Failed to add expenses: ${expenseResult.error.message}` }),
+				{ status: 500, headers: { "Content-Type": "application/json" } },
+			);
+		}
+
+		if (incomeResult.error) {
+			console.error("Error inserting incomes:", incomeResult.error);
+			return new Response(
+				JSON.stringify({ error: `Failed to add incomes: ${incomeResult.error.message}` }),
+				{ status: 500, headers: { "Content-Type": "application/json" } },
+			);
+		}
+
+		return new Response(
+			JSON.stringify({
+				data: {
+					expensesCreated: expenseResult.data?.length || 0,
+					incomesCreated: incomeResult.data?.length || 0,
+					failed: validationErrors.length,
+					errors: validationErrors,
+				},
+			}),
+			{ status: 201, headers: { "Content-Type": "application/json" } },
+		);
+	} catch (error) {
+		console.error("Error adding new transactions:", error);
+		const message = error instanceof Error ? error.message : "Unknown error";
+		return new Response(JSON.stringify({ error: message }), {
+			status: 500,
+			headers: { "Content-Type": "application/json" },
+		});
+	}
+};

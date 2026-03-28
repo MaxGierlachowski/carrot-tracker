@@ -1,0 +1,142 @@
+# AGENTS.md
+
+## Project Overview
+
+Carrot Tracker is a personal finance web app built with Astro 5 (SSR), React 19, Supabase (auth + Postgres), shadcn/ui (new-york style), and Tailwind CSS v4. TypeScript strict mode throughout.
+
+## Build & Dev Commands
+
+```bash
+npm run dev        # Start dev server at localhost:4321
+npm run build      # Production build to ./dist/
+npm run preview    # Preview production build locally
+npm run astro ...  # Run Astro CLI commands (e.g., astro check, astro add)
+```
+
+There is **no linter, formatter, or test runner configured**. No ESLint, Prettier, Biome, Vitest, Jest, or Playwright. No CI/CD pipeline exists. If you add tests, use Vitest (recommended by Astro/the component rules). Run `npx astro check` for TypeScript diagnostics.
+
+## Project Structure
+
+```
+src/
+  components/
+    react/          # Interactive React components (.tsx)
+    ui/             # shadcn/ui primitives (do not edit manually)
+    *.astro         # Astro components (static/layout)
+  layouts/          # Page layouts (BaseLayout.astro)
+  pages/            # File-based routing
+    api/            # REST API routes (GET/POST/DELETE handlers)
+    auth/           # Auth callback and signout
+    dashboard/      # Protected dashboard pages
+  lib/              # Utilities, Supabase client, DB types, business logic
+  styles/           # global.css (Tailwind v4 config, CSS variables, themes)
+  middleware.ts     # Auth middleware (protects /dashboard and /api routes)
+supabase/           # Supabase local dev config (config.toml)
+```
+
+## Code Style
+
+### TypeScript
+
+- Strict mode (`"extends": "astro/tsconfigs/strict"`). Never use `any`.
+- Use `interface` for component props (named `ComponentNameProps`).
+- Use `type` for unions, utility types, and type aliases.
+- Import types with `import type { ... }` when importing only types.
+- Path alias: `@/*` maps to `./src/*`. Always use `@/` imports for project files.
+
+### Imports (ordering observed in codebase)
+
+1. Framework/library imports (`react`, `astro`, `date-fns`, etc.)
+2. Type-only imports (`import type { ... }`)
+3. Internal absolute imports using `@/` alias (`@/lib/...`, `@/components/...`)
+4. Relative imports (sibling components only, e.g., `./DateRangePicker`)
+
+### Formatting
+
+- Double quotes for strings in TypeScript/TSX files.
+- Tabs for indentation in React components; 2-space indentation in Astro/config files.
+- Trailing commas in multi-line arrays, objects, and parameter lists.
+- Semicolons at end of statements.
+- No unused imports or variables.
+
+### Naming Conventions
+
+- **Files**: PascalCase for components (`ExpenseForm.tsx`, `SEO.astro`), camelCase for utilities (`supabase.ts`, `recurring.ts`), kebab-case for pages (`add-expense.astro`).
+- **Components**: PascalCase, named exports preferred for sub-components, default exports for page-level components.
+- **Variables/functions**: camelCase. Prefix boolean state with `is`/`has` (`isSubmitting`, `hasEndDate`).
+- **Types/interfaces**: PascalCase (`ExpenseFormProps`, `Frequency`, `DateRange`).
+- **Constants**: camelCase for module-level constants (`protectedRoutes`, `validCategories`).
+- **Database columns**: snake_case (`expense_date`, `recurring_expense_id`), matching Supabase schema.
+
+### React Components
+
+- Place in `src/components/react/`.
+- Use `"use client"` directive at top of files with client-side-only features.
+- Use `cn()` from `@/lib/utils` for all dynamic className merging.
+- Use shadcn/ui primitives from `@/components/ui/` -- install via `npx shadcn@latest add [component]`.
+- Use design token classes (`bg-background`, `text-foreground`, `border-border`), never hardcoded colors.
+- Support dark mode (`.dark` class variant via `tw-animate-css`).
+- Cross-component communication via `window.dispatchEvent(new CustomEvent("event-name"))`.
+- Icons from `lucide-react`.
+
+### Astro Components & Pages
+
+- Use Astro components for static content, layouts, and SEO-critical content.
+- Use React via client directives: `client:load` (immediate), `client:visible` (lazy), `client:idle` (low priority).
+- API routes export typed handlers: `export const GET: APIRoute`, `export const POST: APIRoute`.
+- API responses always return JSON with `Content-Type: application/json` header.
+
+### Error Handling
+
+- API routes: wrap in try/catch blocks. Return structured JSON errors with appropriate HTTP status codes (400 for validation, 401 for auth, 500 for server errors).
+- Use `error instanceof Error ? error.message : "Unknown error"` pattern for catch blocks.
+- Log server errors with `console.error("Context:", error)`.
+- Client-side: show error/success feedback inline with styled alert divs. Clear success messages after timeout.
+- Validate all user input server-side before database operations.
+
+### Supabase Patterns
+
+- Server-side: use `createSupabaseServerClient(cookies, request)` from `@/lib/supabase`.
+- Client-side (React): use `createSupabaseBrowserClient()` from `@/lib/supabase`.
+- Access via middleware `locals`: `const { supabase, user } = locals;` in API routes and pages.
+- Always check auth (`if (!user)`) at the start of API handlers, even though middleware guards routes.
+- Database types are auto-generated in `src/lib/database.types.ts`. Use `Tables<"table_name">`, `TablesInsert<"table_name">`, `TablesUpdate<"table_name">` for typed DB operations.
+- Row Level Security (RLS) is enabled -- queries are scoped to the authenticated user.
+
+### Accessibility
+
+- Use semantic HTML elements (`section`, `nav`, `main`, `button`).
+- Add `aria-label` to sections and icon-only buttons.
+- Ensure keyboard navigation and visible focus states.
+- Use `.sr-only` class for screen-reader-only text.
+
+## Environment Variables
+
+Defined in `.env` (not committed). See `.env.example`:
+```
+PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
+PUBLIC_SUPABASE_ANON_KEY=your-anon-key-here
+```
+
+The `PUBLIC_` prefix exposes variables to client-side code in Astro.
+
+## Cursor Rules (from .cursor/rules/)
+
+The project has three Cursor rule files that provide additional context:
+
+### project.mdc (applies to all files)
+- Use MCP servers (shadcn, Astro, Context7, Supabase) for up-to-date docs.
+- Mobile-first responsive design with Tailwind v4 CSS variables.
+- Prefer smaller, focused packages; check bundle size before adding dependencies.
+- Document complex logic only; do not comment obvious code.
+
+### components.mdc (applies to src/components/**)
+- Astro for static/server content; React only for interactive features.
+- Every component needs: TypeScript props interface, default values for optional props, responsive design, dark mode support, loading states, error states.
+- Use `cn()` for all dynamic class composition.
+- Client directives: `client:load` (above fold), `client:visible` (below fold), `client:idle` (low priority), `client:media` (breakpoint-specific).
+
+### seo.mdc (applies to pages/layouts/SEO component)
+- Every page must have: unique title (50-60 chars), meta description (150-160 chars), canonical URL, Open Graph tags, Twitter Card tags, JSON-LD structured data.
+- Use the `SEO.astro` component on every page.
+- Core Web Vitals targets: LCP < 2.5s, INP < 200ms, CLS < 0.1.
