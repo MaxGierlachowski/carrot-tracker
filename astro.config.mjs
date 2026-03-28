@@ -20,6 +20,12 @@ export default defineConfig({
     mode: 'standalone'
   }),
 
+  // Server configuration for Docker - listen on all interfaces
+  server: {
+    host: '0.0.0.0',
+    port: 4321
+  },
+
   prefetch: {
     prefetchAll: true,
     defaultStrategy: 'viewport',
