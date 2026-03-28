@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,17 +8,56 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
-import { Plus, Calendar, Repeat, Loader2 } from "lucide-react";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Plus, Calendar, Repeat, Loader2, Save, X } from "lucide-react";
+import TypeConversionDialog from "./TypeConversionDialog";
+import type { Tables } from "@/lib/database.types";
+import type { EditMode } from "@/lib/edit-types";
 
-interface ExpenseFormProps {
+type Expense = Tables<"expenses">;
+
+export interface ExpenseFormProps {
 	redirectOnSuccess?: string;
+	// Edit mode props
+	expense?: Expense;
+	mode?: "create" | "edit";
+	editMode?: EditMode;
+	onCancel?: () => void;
+	onSuccess?: () => void;
 }
 
-export default function ExpenseForm({ redirectOnSuccess }: ExpenseFormProps = {}) {
+export default function ExpenseForm({
+	redirectOnSuccess,
+	expense,
+	mode = "create",
+	editMode = "single",
+	onCancel,
+	onSuccess,
+}: ExpenseFormProps) {
+	const isEditMode = mode === "edit";
+	const expenseId = expense?.id;
+	const isOriginallyRecurring = !!expense?.recurring_expense_id;
+	const originalExpenseDate = expense?.expense_date;
+
 	const [hasEndDate, setHasEndDate] = useState(false);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [success, setSuccess] = useState<string | null>(null);
+
+	// Track current tab for type conversion detection
+	const [activeTab, setActiveTab] = useState<"one-time" | "recurring">(
+		isEditMode && isOriginallyRecurring ? "recurring" : "one-time"
+	);
+
+	// Series scope for recurring edits (only when editing series)
+	const [seriesScope, setSeriesScope] = useState<"all" | "future">("future");
+
+	// Type conversion dialog
+	const [showTypeConversionDialog, setShowTypeConversionDialog] = useState(false);
+	const [pendingSubmitData, setPendingSubmitData] = useState<{
+		isRecurring: boolean;
+		formData: Record<string, unknown>;
+	} | null>(null);
 
 	// One-time form state
 	const [otDescription, setOtDescription] = useState("");
@@ -33,6 +72,28 @@ export default function ExpenseForm({ redirectOnSuccess }: ExpenseFormProps = {}
 	const [recFrequency, setRecFrequency] = useState("");
 	const [recStartDate, setRecStartDate] = useState("");
 	const [recEndDate, setRecEndDate] = useState("");
+
+	// Initialize form with expense data when editing
+	useEffect(() => {
+		if (isEditMode && expense) {
+			// Pre-populate BOTH one-time and recurring fields with expense data
+			// This ensures data is available when switching tabs
+			setOtDescription(expense.description);
+			setOtAmount(expense.amount.toString());
+			setOtCategory(expense.category);
+			setOtDate(expense.expense_date);
+
+			setRecDescription(expense.description);
+			setRecAmount(expense.amount.toString());
+			setRecCategory(expense.category);
+			setRecStartDate(expense.expense_date);
+			// Note: frequency and end_date come from the template, which we'd need to fetch
+			// For now, set defaults and let user adjust
+			setRecFrequency("monthly");
+			setHasEndDate(false);
+			setRecEndDate("");
+		}
+	}, [isEditMode, expense, isOriginallyRecurring]);
 
 	const resetOneTimeForm = () => {
 		setOtDescription("");
@@ -51,311 +112,429 @@ export default function ExpenseForm({ redirectOnSuccess }: ExpenseFormProps = {}
 		setHasEndDate(false);
 	};
 
-	const handleOneTimeSubmit = async (e: FormEvent) => {
-		e.preventDefault();
+	const handleTabChange = (value: string) => {
+		setActiveTab(value as "one-time" | "recurring");
+	};
+
+	const checkTypeConversion = (isRecurring: boolean) => {
+		const isCurrentlyRecurring = activeTab === "recurring";
+		const originallyRecurring = isEditMode && isOriginallyRecurring;
+
+		if (isEditMode && originallyRecurring !== isCurrentlyRecurring) {
+			return true;
+		}
+		return false;
+	};
+
+	const performSubmit = async (isRecurring: boolean, formData: Record<string, unknown>) => {
+		setIsSubmitting(true);
 		setError(null);
 		setSuccess(null);
-		setIsSubmitting(true);
 
 		try {
-			const response = await fetch("/api/expenses", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					description: otDescription,
-					amount: parseFloat(otAmount),
-					category: otCategory,
-					is_recurring: false,
-					expense_date: otDate,
-				}),
-			});
+			if (isEditMode && expenseId) {
+				// PUT request for edit
+				const isTypeConversion = checkTypeConversion(isRecurring);
+				const effectiveEditMode = isOriginallyRecurring && editMode !== "single" ? seriesScope : editMode;
 
-			const result = await response.json();
+				const response = await fetch(`/api/expenses/${expenseId}?mode=${effectiveEditMode}`, {
+					method: "PUT",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						...formData,
+						convert_to_recurring: isTypeConversion && isRecurring,
+					}),
+				});
 
-			if (!response.ok) {
-				setError(result.error || "Failed to create expense");
-				return;
-			}
+				const result = await response.json();
 
-			setSuccess("Expense added successfully!");
-			resetOneTimeForm();
+				if (!response.ok) {
+					setError(result.error || "Failed to update expense");
+					return;
+				}
 
-			// Dispatch custom event so ExpenseTable can refresh
-			window.dispatchEvent(new CustomEvent("expense-created"));
+				setSuccess("Expense updated successfully!");
+				window.dispatchEvent(new CustomEvent("expense-updated"));
 
-			if (redirectOnSuccess) {
-				setTimeout(() => {
-					window.location.href = redirectOnSuccess;
-				}, 1000);
+				if (onSuccess) {
+					onSuccess();
+				}
 			} else {
-				// Clear success message after 3 seconds
-				setTimeout(() => setSuccess(null), 3000);
+				// POST request for create
+				const response = await fetch("/api/expenses", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify(formData),
+				});
+
+				const result = await response.json();
+
+				if (!response.ok) {
+					setError(result.error || "Failed to create expense");
+					return;
+				}
+
+				setSuccess(isRecurring ? "Recurring expense added successfully!" : "Expense added successfully!");
+
+				if (isRecurring) {
+					resetRecurringForm();
+				} else {
+					resetOneTimeForm();
+				}
+
+				window.dispatchEvent(new CustomEvent("expense-created"));
+
+				if (redirectOnSuccess) {
+					setTimeout(() => {
+						window.location.href = redirectOnSuccess;
+					}, 1000);
+				} else {
+					setTimeout(() => setSuccess(null), 3000);
+				}
 			}
 		} catch {
 			setError("Network error. Please try again.");
 		} finally {
 			setIsSubmitting(false);
+			setPendingSubmitData(null);
 		}
+	};
+
+	const handleOneTimeSubmit = async (e: FormEvent) => {
+		e.preventDefault();
+
+		const formData = {
+			description: otDescription,
+			amount: parseFloat(otAmount),
+			category: otCategory,
+			is_recurring: false,
+			expense_date: otDate,
+		};
+
+		if (checkTypeConversion(false)) {
+			setPendingSubmitData({ isRecurring: false, formData });
+			setShowTypeConversionDialog(true);
+			return;
+		}
+
+		await performSubmit(false, formData);
 	};
 
 	const handleRecurringSubmit = async (e: FormEvent) => {
 		e.preventDefault();
-		setError(null);
-		setSuccess(null);
-		setIsSubmitting(true);
 
-		try {
-			const response = await fetch("/api/expenses", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					description: recDescription,
-					amount: parseFloat(recAmount),
-					category: recCategory,
-					is_recurring: true,
-					frequency: recFrequency,
-					start_date: recStartDate,
-					end_date: hasEndDate ? recEndDate : null,
-				}),
-			});
+		const formData = {
+			description: recDescription,
+			amount: parseFloat(recAmount),
+			category: recCategory,
+			is_recurring: true,
+			frequency: recFrequency,
+			start_date: recStartDate,
+			end_date: hasEndDate ? recEndDate : null,
+			expense_date: isEditMode ? originalExpenseDate : recStartDate,
+		};
 
-			const result = await response.json();
-
-			if (!response.ok) {
-				setError(result.error || "Failed to create recurring expense");
-				return;
-			}
-
-			setSuccess("Recurring expense added successfully!");
-			resetRecurringForm();
-
-			// Dispatch custom event so ExpenseTable can refresh
-			window.dispatchEvent(new CustomEvent("expense-created"));
-
-			if (redirectOnSuccess) {
-				setTimeout(() => {
-					window.location.href = redirectOnSuccess;
-				}, 1000);
-			} else {
-				// Clear success message after 3 seconds
-				setTimeout(() => setSuccess(null), 3000);
-			}
-		} catch {
-			setError("Network error. Please try again.");
-		} finally {
-			setIsSubmitting(false);
+		if (checkTypeConversion(true)) {
+			setPendingSubmitData({ isRecurring: true, formData });
+			setShowTypeConversionDialog(true);
+			return;
 		}
+
+		await performSubmit(true, formData);
 	};
 
+	const handleTypeConversionConfirm = () => {
+		if (pendingSubmitData) {
+			performSubmit(pendingSubmitData.isRecurring, pendingSubmitData.formData);
+		}
+		setShowTypeConversionDialog(false);
+	};
+
+	// Determine if we should show series scope selector
+	const showSeriesScope = isEditMode && isOriginallyRecurring && editMode !== "single";
+
 	return (
-		<Card className="h-full flex flex-col">
-			<CardHeader>
-				<CardTitle>Add New Expense</CardTitle>
-				<CardDescription>Record a new expense to track your spending</CardDescription>
-			</CardHeader>
-			<CardContent className="flex-1 flex flex-col">
-				{/* Feedback messages */}
-				{error && (
-					<div className="mb-4 rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
-						{error}
-					</div>
-				)}
-				{success && (
-					<div className="mb-4 rounded-md bg-green-500/10 border border-green-500/20 px-4 py-3 text-sm text-green-700 dark:text-green-400">
-						{success}
-					</div>
-				)}
+		<>
+			<Card className="h-full flex flex-col border-0 shadow-none">
+				<CardHeader>
+					<CardTitle>{isEditMode ? "Edit Expense" : "Add New Expense"}</CardTitle>
+					<CardDescription>
+						{isEditMode
+							? "Update the expense details below"
+							: "Record a new expense to track your spending"}
+					</CardDescription>
+				</CardHeader>
+				<CardContent className="flex-1 flex flex-col">
+					{/* Feedback messages */}
+					{error && (
+						<div className="mb-4 rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
+							{error}
+						</div>
+					)}
+					{success && (
+						<div className="mb-4 rounded-md bg-green-500/10 border border-green-500/20 px-4 py-3 text-sm text-green-700 dark:text-green-400">
+							{success}
+						</div>
+					)}
 
-				<Tabs defaultValue="one-time" className="w-full flex-1 flex flex-col">
-					<TabsList className="grid w-full grid-cols-2 mb-6">
-						<TabsTrigger value="one-time">
-							<Calendar className="mr-2 h-4 w-4" />
-							One-time
-						</TabsTrigger>
-						<TabsTrigger value="recurring">
-							<Repeat className="mr-2 h-4 w-4" />
-							Recurring
-						</TabsTrigger>
-					</TabsList>
+					{/* Series scope selector for recurring edits */}
+					{showSeriesScope && (
+						<div className="mb-6 p-4 rounded-lg bg-muted/50 border border-border">
+							<Label className="text-sm font-medium mb-3 block">Apply changes to:</Label>
+							<RadioGroup
+								value={seriesScope}
+								onValueChange={(value) => setSeriesScope(value as "all" | "future")}
+								className="flex flex-col gap-3"
+							>
+								<div className="flex items-center space-x-2">
+									<RadioGroupItem value="all" id="scope-all" />
+									<Label htmlFor="scope-all" className="text-sm font-normal cursor-pointer">
+										All events in series (past and future)
+									</Label>
+								</div>
+								<div className="flex items-center space-x-2">
+									<RadioGroupItem value="future" id="scope-future" />
+									<Label htmlFor="scope-future" className="text-sm font-normal cursor-pointer">
+										Future events only (from{" "}
+										{originalExpenseDate
+											? new Date(originalExpenseDate + "T00:00:00").toLocaleDateString()
+											: "today"}{" "}
+										onwards)
+									</Label>
+								</div>
+							</RadioGroup>
+						</div>
+					)}
 
-					{/* One-time Expense Form */}
-					<TabsContent value="one-time" className="flex-1">
-						<form onSubmit={handleOneTimeSubmit} className="space-y-4 h-full flex flex-col">
-							<div className="grid gap-4 md:grid-cols-2">
-								<div className="space-y-2">
-									<Label htmlFor="description">Description</Label>
-									<Input
-										id="description"
-										placeholder="e.g., Groceries, Coffee, etc."
-										value={otDescription}
-										onChange={(e) => setOtDescription(e.target.value)}
-										required
-									/>
-								</div>
-								<div className="space-y-2">
-									<Label htmlFor="amount">Amount</Label>
-									<Input
-										id="amount"
-										type="number"
-										placeholder="0.00"
-										step="0.01"
-										min="0.01"
-										value={otAmount}
-										onChange={(e) => setOtAmount(e.target.value)}
-										required
-									/>
-								</div>
-							</div>
-							<div className="grid gap-4 md:grid-cols-2">
-								<div className="space-y-2">
-									<Label htmlFor="category">Category</Label>
-									<Select value={otCategory} onValueChange={setOtCategory} required>
-										<SelectTrigger id="category">
-											<SelectValue placeholder="Select category" />
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value="food">Food & Dining</SelectItem>
-											<SelectItem value="transport">Transportation</SelectItem>
-											<SelectItem value="shopping">Shopping</SelectItem>
-											<SelectItem value="bills">Bills & Utilities</SelectItem>
-											<SelectItem value="entertainment">Entertainment</SelectItem>
-											<SelectItem value="health">Health & Fitness</SelectItem>
-											<SelectItem value="other">Other</SelectItem>
-										</SelectContent>
-									</Select>
-								</div>
-								<div className="space-y-2">
-									<Label htmlFor="date">Date</Label>
-									<Input
-										id="date"
-										type="date"
-										value={otDate}
-										onChange={(e) => setOtDate(e.target.value)}
-										required
-									/>
-								</div>
-							</div>
-							<Button type="submit" className="w-full md:w-auto" disabled={isSubmitting}>
-								{isSubmitting ? (
-									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-								) : (
-									<Plus className="mr-2 h-4 w-4" />
-								)}
-								{isSubmitting ? "Adding..." : "Add Expense"}
-							</Button>
-						</form>
-					</TabsContent>
+					<Tabs
+						value={activeTab}
+						onValueChange={handleTabChange}
+						className="w-full flex-1 flex flex-col"
+					>
+						<TabsList className="grid w-full grid-cols-2 mb-6">
+							<TabsTrigger value="one-time">
+								<Calendar className="mr-2 h-4 w-4" />
+								One-time
+							</TabsTrigger>
+							<TabsTrigger value="recurring">
+								<Repeat className="mr-2 h-4 w-4" />
+								Recurring
+							</TabsTrigger>
+						</TabsList>
 
-					{/* Recurring Expense Form */}
-					<TabsContent value="recurring" className="flex-1">
-						<form onSubmit={handleRecurringSubmit} className="space-y-4 h-full flex flex-col">
-							<div className="grid gap-4 md:grid-cols-2">
-								<div className="space-y-2">
-									<Label htmlFor="recurring-description">Description</Label>
-									<Input
-										id="recurring-description"
-										placeholder="e.g., Netflix Subscription, Rent, etc."
-										value={recDescription}
-										onChange={(e) => setRecDescription(e.target.value)}
-										required
-									/>
-								</div>
-								<div className="space-y-2">
-									<Label htmlFor="recurring-amount">Amount</Label>
-									<Input
-										id="recurring-amount"
-										type="number"
-										placeholder="0.00"
-										step="0.01"
-										min="0.01"
-										value={recAmount}
-										onChange={(e) => setRecAmount(e.target.value)}
-										required
-									/>
-								</div>
-							</div>
-							<div className="grid gap-4 md:grid-cols-2">
-								<div className="space-y-2">
-									<Label htmlFor="recurring-category">Category</Label>
-									<Select value={recCategory} onValueChange={setRecCategory} required>
-										<SelectTrigger id="recurring-category">
-											<SelectValue placeholder="Select category" />
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value="food">Food & Dining</SelectItem>
-											<SelectItem value="transport">Transportation</SelectItem>
-											<SelectItem value="shopping">Shopping</SelectItem>
-											<SelectItem value="bills">Bills & Utilities</SelectItem>
-											<SelectItem value="entertainment">Entertainment</SelectItem>
-											<SelectItem value="health">Health & Fitness</SelectItem>
-											<SelectItem value="other">Other</SelectItem>
-										</SelectContent>
-									</Select>
-								</div>
-								<div className="space-y-2">
-									<Label htmlFor="frequency">Frequency</Label>
-									<Select value={recFrequency} onValueChange={setRecFrequency} required>
-										<SelectTrigger id="frequency">
-											<SelectValue placeholder="Select frequency" />
-										</SelectTrigger>
-										<SelectContent>
-											<SelectItem value="daily">Daily</SelectItem>
-											<SelectItem value="weekly">Weekly</SelectItem>
-											<SelectItem value="monthly">Monthly</SelectItem>
-											<SelectItem value="yearly">Yearly</SelectItem>
-										</SelectContent>
-									</Select>
-								</div>
-							</div>
-							<div className="grid gap-4 md:grid-cols-2">
-								<div className="space-y-2">
-									<Label htmlFor="start-date">Start Date</Label>
-									<Input
-										id="start-date"
-										type="date"
-										value={recStartDate}
-										onChange={(e) => setRecStartDate(e.target.value)}
-										required
-									/>
-								</div>
-								<div className="space-y-2">
-									<div className="flex items-center justify-between">
-										<Label htmlFor="end-date">End Date (Optional)</Label>
-										<div className="flex items-center space-x-2">
-											<Switch
-												id="has-end-date"
-												checked={hasEndDate}
-												onCheckedChange={setHasEndDate}
-											/>
-											<Label htmlFor="has-end-date" className="text-xs text-muted-foreground">
-												Set end date
-											</Label>
-										</div>
-									</div>
-									{hasEndDate ? (
+						{/* One-time Expense Form */}
+						<TabsContent value="one-time" className="flex-1">
+							<form onSubmit={handleOneTimeSubmit} className="space-y-4 h-full flex flex-col">
+								<div className="grid gap-4 md:grid-cols-2">
+									<div className="space-y-2">
+										<Label htmlFor="description">Description</Label>
 										<Input
-											id="end-date"
-											type="date"
-											value={recEndDate}
-											onChange={(e) => setRecEndDate(e.target.value)}
+											id="description"
+											placeholder="e.g., Groceries, Coffee, etc."
+											value={otDescription}
+											onChange={(e) => setOtDescription(e.target.value)}
+											required
 										/>
-									) : (
-										<Input id="end-date" type="date" disabled placeholder="No end date" />
+									</div>
+									<div className="space-y-2">
+										<Label htmlFor="amount">Amount</Label>
+										<Input
+											id="amount"
+											type="number"
+											placeholder="0.00"
+											step="0.01"
+											min="0.01"
+											value={otAmount}
+											onChange={(e) => setOtAmount(e.target.value)}
+											required
+										/>
+									</div>
+								</div>
+								<div className="grid gap-4 md:grid-cols-2">
+									<div className="space-y-2">
+										<Label htmlFor="category">Category</Label>
+										<Select value={otCategory} onValueChange={setOtCategory} required>
+											<SelectTrigger id="category">
+												<SelectValue placeholder="Select category" />
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value="food">Food & Dining</SelectItem>
+												<SelectItem value="transport">Transportation</SelectItem>
+												<SelectItem value="shopping">Shopping</SelectItem>
+												<SelectItem value="bills">Bills & Utilities</SelectItem>
+												<SelectItem value="entertainment">Entertainment</SelectItem>
+												<SelectItem value="health">Health & Fitness</SelectItem>
+												<SelectItem value="other">Other</SelectItem>
+											</SelectContent>
+										</Select>
+									</div>
+									<div className="space-y-2">
+										<Label htmlFor="date">Date</Label>
+										<Input
+											id="date"
+											type="date"
+											value={otDate}
+											onChange={(e) => setOtDate(e.target.value)}
+											required
+										/>
+									</div>
+								</div>
+								<div className="flex gap-2 pt-4">
+									<Button type="submit" disabled={isSubmitting}>
+										{isSubmitting ? (
+											<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+										) : isEditMode ? (
+											<Save className="mr-2 h-4 w-4" />
+										) : (
+											<Plus className="mr-2 h-4 w-4" />
+										)}
+										{isSubmitting ? "Saving..." : isEditMode ? "Save Changes" : "Add Expense"}
+									</Button>
+									{isEditMode && onCancel && (
+										<Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
+											<X className="mr-2 h-4 w-4" />
+											Cancel
+										</Button>
 									)}
 								</div>
-							</div>
-							<Button type="submit" className="w-full md:w-auto" disabled={isSubmitting}>
-								{isSubmitting ? (
-									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-								) : (
-									<Plus className="mr-2 h-4 w-4" />
-								)}
-								{isSubmitting ? "Adding..." : "Add Recurring Expense"}
-							</Button>
-						</form>
-					</TabsContent>
-				</Tabs>
-			</CardContent>
-		</Card>
+							</form>
+						</TabsContent>
+
+						{/* Recurring Expense Form */}
+						<TabsContent value="recurring" className="flex-1">
+							<form onSubmit={handleRecurringSubmit} className="space-y-4 h-full flex flex-col">
+								<div className="grid gap-4 md:grid-cols-2">
+									<div className="space-y-2">
+										<Label htmlFor="recurring-description">Description</Label>
+										<Input
+											id="recurring-description"
+											placeholder="e.g., Netflix Subscription, Rent, etc."
+											value={recDescription}
+											onChange={(e) => setRecDescription(e.target.value)}
+											required
+										/>
+									</div>
+									<div className="space-y-2">
+										<Label htmlFor="recurring-amount">Amount</Label>
+										<Input
+											id="recurring-amount"
+											type="number"
+											placeholder="0.00"
+											step="0.01"
+											min="0.01"
+											value={recAmount}
+											onChange={(e) => setRecAmount(e.target.value)}
+											required
+										/>
+									</div>
+								</div>
+								<div className="grid gap-4 md:grid-cols-2">
+									<div className="space-y-2">
+										<Label htmlFor="recurring-category">Category</Label>
+										<Select value={recCategory} onValueChange={setRecCategory} required>
+											<SelectTrigger id="recurring-category">
+												<SelectValue placeholder="Select category" />
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value="food">Food & Dining</SelectItem>
+												<SelectItem value="transport">Transportation</SelectItem>
+												<SelectItem value="shopping">Shopping</SelectItem>
+												<SelectItem value="bills">Bills & Utilities</SelectItem>
+												<SelectItem value="entertainment">Entertainment</SelectItem>
+												<SelectItem value="health">Health & Fitness</SelectItem>
+												<SelectItem value="other">Other</SelectItem>
+											</SelectContent>
+										</Select>
+									</div>
+									<div className="space-y-2">
+										<Label htmlFor="frequency">Frequency</Label>
+										<Select value={recFrequency} onValueChange={setRecFrequency} required>
+											<SelectTrigger id="frequency">
+												<SelectValue placeholder="Select frequency" />
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value="daily">Daily</SelectItem>
+												<SelectItem value="weekly">Weekly</SelectItem>
+												<SelectItem value="monthly">Monthly</SelectItem>
+												<SelectItem value="yearly">Yearly</SelectItem>
+											</SelectContent>
+										</Select>
+									</div>
+								</div>
+								<div className="grid gap-4 md:grid-cols-2">
+									<div className="space-y-2">
+										<Label htmlFor="start-date">Start Date</Label>
+										<Input
+											id="start-date"
+											type="date"
+											value={recStartDate}
+											onChange={(e) => setRecStartDate(e.target.value)}
+											required
+										/>
+									</div>
+									<div className="space-y-2">
+										<div className="flex items-center justify-between">
+											<Label htmlFor="end-date">End Date (Optional)</Label>
+											<div className="flex items-center space-x-2">
+												<Switch
+													id="has-end-date"
+													checked={hasEndDate}
+													onCheckedChange={setHasEndDate}
+												/>
+												<Label htmlFor="has-end-date" className="text-xs text-muted-foreground">
+													Set end date
+												</Label>
+											</div>
+										</div>
+										{hasEndDate ? (
+											<Input
+												id="end-date"
+												type="date"
+												value={recEndDate}
+												onChange={(e) => setRecEndDate(e.target.value)}
+											/>
+										) : (
+											<Input id="end-date" type="date" disabled placeholder="No end date" />
+										)}
+									</div>
+								</div>
+								<div className="flex gap-2 pt-4">
+									<Button type="submit" disabled={isSubmitting}>
+										{isSubmitting ? (
+											<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+										) : isEditMode ? (
+											<Save className="mr-2 h-4 w-4" />
+										) : (
+											<Plus className="mr-2 h-4 w-4" />
+										)}
+										{isSubmitting
+											? "Saving..."
+											: isEditMode
+												? "Save Changes"
+												: "Add Recurring Expense"}
+									</Button>
+									{isEditMode && onCancel && (
+										<Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
+											<X className="mr-2 h-4 w-4" />
+											Cancel
+										</Button>
+									)}
+								</div>
+							</form>
+						</TabsContent>
+					</Tabs>
+				</CardContent>
+			</Card>
+
+			<TypeConversionDialog
+				open={showTypeConversionDialog}
+				onOpenChange={setShowTypeConversionDialog}
+				onConfirm={handleTypeConversionConfirm}
+				fromType={isOriginallyRecurring ? "recurring" : "one-time"}
+				toType={activeTab === "recurring" ? "recurring" : "one-time"}
+				itemType="expense"
+				date={originalExpenseDate}
+			/>
+		</>
 	);
 }

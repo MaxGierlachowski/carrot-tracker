@@ -5,9 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Loader2, Trash2, Repeat } from "lucide-react";
+import { Loader2, Trash2, Repeat, Pencil } from "lucide-react";
 import DeleteRecurringDialog, { type DeleteMode } from "./DeleteRecurringDialog";
+import EditRecurringDialog from "./EditRecurringDialog";
+import EditEntryModal from "./EditEntryModal";
 import type { Tables } from "@/lib/database.types";
+import type { EditMode } from "@/lib/edit-types";
 
 type Income = Tables<"incomes">;
 
@@ -33,6 +36,12 @@ export default function IncomeTable({ startDate, endDate }: IncomeTableProps) {
 	const [error, setError] = useState<string | null>(null);
 	const [deletingId, setDeletingId] = useState<number | null>(null);
 	const [deleteDialogIncome, setDeleteDialogIncome] = useState<Income | null>(null);
+
+	// Edit state
+	const [editingIncome, setEditingIncome] = useState<Income | null>(null);
+	const [showEditRecurringDialog, setShowEditRecurringDialog] = useState(false);
+	const [selectedEditMode, setSelectedEditMode] = useState<EditMode>("single");
+	const [showEditModal, setShowEditModal] = useState(false);
 
 	const fetchIncomes = useCallback(async () => {
 		try {
@@ -64,9 +73,15 @@ export default function IncomeTable({ startDate, endDate }: IncomeTableProps) {
 			fetchIncomes();
 		};
 
+		const handleIncomeUpdated = () => {
+			fetchIncomes();
+		};
+
 		window.addEventListener("income-created", handleIncomeCreated);
+		window.addEventListener("income-updated", handleIncomeUpdated);
 		return () => {
 			window.removeEventListener("income-created", handleIncomeCreated);
+			window.removeEventListener("income-updated", handleIncomeUpdated);
 		};
 	}, [fetchIncomes]);
 
@@ -105,6 +120,39 @@ export default function IncomeTable({ startDate, endDate }: IncomeTableProps) {
 		if (!deleteDialogIncome) return;
 		await executeDelete(deleteDialogIncome.id, mode);
 		setDeleteDialogIncome(null);
+	};
+
+	// Edit handlers
+	const handleEditClick = (income: Income) => {
+		setEditingIncome(income);
+
+		if (income.recurring_income_id) {
+			// Show dialog to choose between editing single instance or series
+			setShowEditRecurringDialog(true);
+		} else {
+			// One-time income, directly open edit modal
+			setSelectedEditMode("single");
+			setShowEditModal(true);
+		}
+	};
+
+	const handleEditRecurringSelect = (mode: "single" | "series") => {
+		setShowEditRecurringDialog(false);
+
+		if (mode === "series") {
+			// Default to "future" when editing series (safer default)
+			setSelectedEditMode("future");
+		} else {
+			setSelectedEditMode("single");
+		}
+
+		setShowEditModal(true);
+	};
+
+	const handleEditSuccess = () => {
+		fetchIncomes();
+		setShowEditModal(false);
+		setEditingIncome(null);
 	};
 
 	const formatDate = (dateStr: string) => {
@@ -153,7 +201,7 @@ export default function IncomeTable({ startDate, endDate }: IncomeTableProps) {
 									<TableHead>Category</TableHead>
 									<TableHead>Type</TableHead>
 									<TableHead className="text-right">Amount</TableHead>
-									<TableHead className="w-[50px]"></TableHead>
+									<TableHead className="w-[100px]"></TableHead>
 								</TableRow>
 							</TableHeader>
 							<TableBody>
@@ -182,20 +230,31 @@ export default function IncomeTable({ startDate, endDate }: IncomeTableProps) {
 											{formatAmount(income.amount)}
 										</TableCell>
 										<TableCell>
-											<Button
-												variant="ghost"
-												size="icon"
-												className="h-8 w-8 text-muted-foreground hover:text-destructive"
-												onClick={() => handleDeleteClick(income)}
-												disabled={deletingId === income.id}
-												aria-label={`Delete ${income.description}`}
-											>
-												{deletingId === income.id ? (
-													<Loader2 className="h-4 w-4 animate-spin" />
-												) : (
-													<Trash2 className="h-4 w-4" />
-												)}
-											</Button>
+											<div className="flex items-center justify-end gap-1">
+												<Button
+													variant="ghost"
+													size="icon"
+													className="h-8 w-8 text-muted-foreground hover:text-primary"
+													onClick={() => handleEditClick(income)}
+													aria-label={`Edit ${income.description}`}
+												>
+													<Pencil className="h-4 w-4" />
+												</Button>
+												<Button
+													variant="ghost"
+													size="icon"
+													className="h-8 w-8 text-muted-foreground hover:text-destructive"
+													onClick={() => handleDeleteClick(income)}
+													disabled={deletingId === income.id}
+													aria-label={`Delete ${income.description}`}
+												>
+													{deletingId === income.id ? (
+														<Loader2 className="h-4 w-4 animate-spin" />
+													) : (
+														<Trash2 className="h-4 w-4" />
+													)}
+												</Button>
+											</div>
 										</TableCell>
 									</TableRow>
 								))}
@@ -212,6 +271,32 @@ export default function IncomeTable({ startDate, endDate }: IncomeTableProps) {
 				}}
 				onConfirm={handleRecurringDeleteConfirm}
 				itemType="income"
+			/>
+
+			<EditRecurringDialog
+				open={showEditRecurringDialog}
+				onOpenChange={(open) => {
+					if (!open) {
+						setShowEditRecurringDialog(false);
+						setEditingIncome(null);
+					}
+				}}
+				onSelectMode={handleEditRecurringSelect}
+				itemType="income"
+			/>
+
+			<EditEntryModal
+				open={showEditModal}
+				onOpenChange={(open) => {
+					if (!open) {
+						setShowEditModal(false);
+						setEditingIncome(null);
+					}
+				}}
+				entry={editingIncome}
+				type="income"
+				editMode={selectedEditMode}
+				onSuccess={handleEditSuccess}
 			/>
 		</>
 	);
