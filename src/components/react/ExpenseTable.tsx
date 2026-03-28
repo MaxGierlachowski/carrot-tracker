@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Loader2, Trash2, Repeat } from "lucide-react";
+import { Loader2, Trash2, Repeat, AlertTriangle } from "lucide-react";
 import DeleteRecurringDialog, { type DeleteMode } from "./DeleteRecurringDialog";
 import type { Tables } from "@/lib/database.types";
 
@@ -32,6 +32,7 @@ export default function ExpenseTable({ startDate, endDate }: ExpenseTableProps) 
 	const [error, setError] = useState<string | null>(null);
 	const [deletingId, setDeletingId] = useState<number | null>(null);
 	const [deleteDialogExpense, setDeleteDialogExpense] = useState<Expense | null>(null);
+	const [isClearingAll, setIsClearingAll] = useState(false);
 
 	const fetchExpenses = useCallback(async () => {
 		try {
@@ -106,6 +107,34 @@ export default function ExpenseTable({ startDate, endDate }: ExpenseTableProps) 
 		setDeleteDialogExpense(null);
 	};
 
+	const handleClearAllData = async () => {
+		if (!confirm("WARNING: This will delete ALL your expenses and incomes. This action cannot be undone. Are you sure?")) {
+			return;
+		}
+
+		setIsClearingAll(true);
+		try {
+			const response = await fetch("/api/admin/clear-data", {
+				method: "POST",
+			});
+
+			if (!response.ok) {
+				const result = await response.json();
+				setError(result.error || "Failed to clear data");
+				return;
+			}
+
+			await fetchExpenses();
+			window.dispatchEvent(new CustomEvent("expense-deleted"));
+			window.dispatchEvent(new CustomEvent("income-deleted"));
+			alert("All expenses and incomes have been deleted!");
+		} catch {
+			setError("Network error. Please try again.");
+		} finally {
+			setIsClearingAll(false);
+		}
+	};
+
 	const formatDate = (dateStr: string) => {
 		return new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", {
 			year: "numeric",
@@ -115,18 +144,34 @@ export default function ExpenseTable({ startDate, endDate }: ExpenseTableProps) 
 	};
 
 	const formatAmount = (amount: number) => {
-		return new Intl.NumberFormat("en-US", {
+		return new Intl.NumberFormat("de-DE", {
 			style: "currency",
-			currency: "USD",
+			currency: "EUR",
 		}).format(amount);
 	};
 
 	return (
 		<>
 			<Card>
-				<CardHeader>
-					<CardTitle>Recent Expenses</CardTitle>
-					<CardDescription>A list of your recent spending transactions</CardDescription>
+				<CardHeader className="flex flex-row items-center justify-between">
+					<div>
+						<CardTitle>Recent Expenses</CardTitle>
+						<CardDescription>A list of your recent spending transactions</CardDescription>
+					</div>
+					<Button
+						variant="destructive"
+						size="sm"
+						onClick={handleClearAllData}
+						disabled={isClearingAll || expenses.length === 0}
+						className="gap-2"
+					>
+						{isClearingAll ? (
+							<Loader2 className="h-4 w-4 animate-spin" />
+						) : (
+							<AlertTriangle className="h-4 w-4" />
+						)}
+						Clear All Data
+					</Button>
 				</CardHeader>
 				<CardContent>
 					{isLoading ? (

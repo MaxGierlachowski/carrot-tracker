@@ -1,18 +1,6 @@
 import type { APIRoute } from "astro";
 import { materializeExpenses, materializeIncomes } from "@/lib/recurring";
 
-function getDefaultRange(): { start: string; end: string } {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-
-  const startDate = new Date(year, month, 1);
-  return {
-    start: startDate.toISOString().split("T")[0],
-    end: now.toISOString().split("T")[0],
-  };
-}
-
 export const GET: APIRoute = async ({ locals, url }) => {
   const { supabase, user } = locals;
 
@@ -23,27 +11,35 @@ export const GET: APIRoute = async ({ locals, url }) => {
     });
   }
 
-  const defaults = getDefaultRange();
-  const startOfRange = url.searchParams.get("startDate") || defaults.start;
-  const endOfRange = url.searchParams.get("endDate") || defaults.end;
+  const startDateParam = url.searchParams.get("startDate");
+  const endDateParam = url.searchParams.get("endDate");
+  
+  // If no dates provided, query ALL data (no date filtering)
+  const hasDateFilter = startDateParam && endDateParam;
+  
+  console.log(`Summary API called with range: ${startDateParam || 'ALL'} to ${endDateParam || 'ALL'}`);
 
   try {
-    await Promise.all([
-      materializeExpenses(supabase, user.id, startOfRange, endOfRange),
-      materializeIncomes(supabase, user.id, startOfRange, endOfRange),
-    ]);
+    // Only materialize recurring items if we have a date filter
+    if (hasDateFilter) {
+      await Promise.all([
+        materializeExpenses(supabase, user.id, startDateParam!, endDateParam!),
+        materializeIncomes(supabase, user.id, startDateParam!, endDateParam!),
+      ]);
+    }
+
+    // Build queries - only apply date filters if dates are provided
+    let expenseQuery = supabase.from("expenses").select("amount");
+    let incomeQuery = supabase.from("incomes").select("amount");
+    
+    if (hasDateFilter) {
+      expenseQuery = expenseQuery.gte("expense_date", startDateParam!).lte("expense_date", endDateParam!);
+      incomeQuery = incomeQuery.gte("income_date", startDateParam!).lte("income_date", endDateParam!);
+    }
 
     const [expenseResult, incomeResult] = await Promise.all([
-      supabase
-        .from("expenses")
-        .select("amount")
-        .gte("expense_date", startOfRange)
-        .lte("expense_date", endOfRange),
-      supabase
-        .from("incomes")
-        .select("amount")
-        .gte("income_date", startOfRange)
-        .lte("income_date", endOfRange),
+      expenseQuery,
+      incomeQuery,
     ]);
 
     if (expenseResult.error) throw expenseResult.error;
@@ -63,13 +59,15 @@ export const GET: APIRoute = async ({ locals, url }) => {
 
     const formatDate = (d: string) => {
       const date = new Date(d + "T00:00:00");
-      return date.toLocaleDateString("en-US", {
+      return date.toLocaleDateString("de-DE", {
         month: "short",
         day: "numeric",
         year: "numeric",
       });
     };
-    const label = `${formatDate(startOfRange)} – ${formatDate(endOfRange)}`;
+    const label = hasDateFilter 
+      ? `${formatDate(startDateParam!)} – ${formatDate(endDateParam!)}`
+      : "All time";
 
     return new Response(
       JSON.stringify({
