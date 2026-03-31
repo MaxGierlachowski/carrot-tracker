@@ -120,7 +120,43 @@ PUBLIC_SUPABASE_ANON_KEY=your-anon-key-here
 
 The `PUBLIC_` prefix exposes variables to client-side code in Astro.
 
-## Cursor Rules (from .cursor/rules/)
+## Git Workflow
+
+**IMPORTANT**: All changes to the repository must follow proper git workflow:
+
+1. **Create a feature branch** from main:
+   ```bash
+   git checkout -b feature/descriptive-branch-name
+   ```
+
+2. **Make changes and commit** with descriptive messages:
+   ```bash
+   git add <files>
+   git commit -m "type: description of changes"
+   ```
+
+3. **Push branch to origin**:
+   ```bash
+   git push -u origin feature/descriptive-branch-name
+   ```
+
+4. **Create a Pull Request** using GitHub CLI:
+   ```bash
+   gh pr create --title "Title" --body "Description"
+   ```
+
+5. **Wait for review** before merging to main.
+
+Commit message format: `type: description` where type is one of:
+- `feat:` - New feature
+- `fix:` - Bug fix
+- `docs:` - Documentation changes
+- `style:` - Code style changes (formatting, no logic change)
+- `refactor:` - Code refactoring
+- `test:` - Adding tests
+- `chore:` - Maintenance tasks
+
+## OpenCode Rules (from .opencode/rules/)
 
 The project has three Cursor rule files that provide additional context:
 
@@ -140,3 +176,18 @@ The project has three Cursor rule files that provide additional context:
 - Every page must have: unique title (50-60 chars), meta description (150-160 chars), canonical URL, Open Graph tags, Twitter Card tags, JSON-LD structured data.
 - Use the `SEO.astro` component on every page.
 - Core Web Vitals targets: LCP < 2.5s, INP < 200ms, CLS < 0.1.
+
+## AI Skills (from .opencode/skills/)
+
+The project has specialized AI skills for complex domains:
+
+### supabase-postgres-best-practices
+Postgres performance optimization guide with 31 rules across 8 categories:
+- Query Performance (indexes, composite indexes, covering indexes, partial indexes)
+- Connection Management (pooling, limits, timeouts)
+- Security & RLS (row-level security, privileges)
+- Schema Design (data types, foreign keys, partitioning, primary keys)
+- Concurrency & Locking (transactions, deadlocks, advisory locks)
+- Data Access Patterns (batch inserts, pagination, upsert)
+- Monitoring & Diagnostics (pg_stat_statements, EXPLAIN ANALYZE)
+- Advanced Features (JSONB indexing, full-text search)
