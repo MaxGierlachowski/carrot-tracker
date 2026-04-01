@@ -1,10 +1,18 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import DashboardContent from "../../components/react/DashboardContent";
+import TrackerSwitcher from "../../components/react/TrackerSwitcher";
+import InvitationNotifications from "../../components/react/InvitationNotifications";
 
 // Get verified user from middleware (authenticated via supabase.auth.getUser())
 const user = Astro.locals.user;
 const userEmail = user?.email || "User";
+
+// Get current tracker from cookie
+const currentTrackerIdCookie = Astro.cookies.get("current_tracker_id");
+let currentTrackerId: number | null = currentTrackerIdCookie 
+  ? parseInt(currentTrackerIdCookie.value, 10) 
+  : null;
 ---
 
 <BaseLayout
@@ -16,14 +24,22 @@ const userEmail = user?.email || "User";
 		<div class="container mx-auto px-4 py-6 sm:py-8 max-w-7xl">
 			<!-- Header with User Info -->
 			<header class="mb-6 sm:mb-8">
-				<!-- Top row: title + sign out -->
+				<!-- Top row: title + user actions -->
 				<div class="flex items-start justify-between gap-3 mb-4">
-					<div>
-						<h1 class="text-2xl sm:text-4xl font-bold tracking-tight mb-1">Spending Tracker</h1>
-						<p class="text-sm text-muted-foreground hidden sm:block">Track and manage your expenses and income</p>
+					<div class="flex items-center gap-2">
+						<TrackerSwitcher 
+							client:load 
+							currentTrackerId={currentTrackerId || undefined} 
+						/>
+						<div class="h-6 w-px bg-border hidden sm:block" />
+						<div>
+							<h1 class="text-2xl sm:text-4xl font-bold tracking-tight mb-1">Spending Tracker</h1>
+							<p class="text-sm text-muted-foreground hidden sm:block">Track and manage your expenses and income</p>
+						</div>
 						<p class="text-xs text-muted-foreground sm:hidden">{userEmail}</p>
 					</div>
 					<div class="flex items-center gap-2 shrink-0">
+						<InvitationNotifications client:load />
 						<span class="text-sm text-muted-foreground hidden sm:inline">
 							{userEmail}
 						</span>
