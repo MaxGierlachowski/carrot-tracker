@@ -49,8 +49,13 @@ export default defineConfig({
         name: 'Carrot Tracker',
         short_name: 'Carrot',
         description: 'Personal finance tracker for expenses and income',
-        theme_color: '#2563eb',
-        background_color: '#ffffff',
+        // theme_color matches the light-mode app background. The JS in BaseLayout
+        // updates the <meta name="theme-color"> dynamically for dark mode.
+        theme_color: '#fafafa',
+        background_color: '#fafafa',
+        // standalone: keeps status bar and navigation bar visible.
+        // We achieve the edge-to-edge look via viewport-fit=cover + gradient overlays
+        // in CSS rather than hiding bars with "fullscreen".
         display: 'standalone',
         start_url: '/dashboard',
         scope: '/',

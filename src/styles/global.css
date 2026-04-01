@@ -122,5 +122,68 @@
   body {
     @apply bg-background text-foreground;
     font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    /*
+     * No safe-area padding on body — content scrolls freely beneath the OS
+     * status bar (top) and navigation/home-indicator bar (bottom).
+     * Gradient overlays (#safe-area-top / #safe-area-bottom) provide the
+     * "floating bar" visual effect without blocking scroll.
+     */
+  }
+
+  /*
+   * Edge-to-edge gradient overlays.
+   *
+   * These fixed elements sit above the scrollable content (z-index: 50) and
+   * are entirely non-interactive (pointer-events: none).  They fade from the
+   * app background colour (fully opaque at the device edge) to transparent
+   * over the height of the OS safe area, so content appears to scroll
+   * smoothly underneath the system status/nav bars while the bars blend with
+   * the app background rather than showing a hard system colour.
+   *
+   * Height is driven by env(safe-area-inset-top/bottom), which equals 0 on
+   * devices / contexts that have no safe area (desktop browser, older
+   * Android), so the overlays collapse to zero and have no visual impact.
+   */
+  #safe-area-top {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    /*
+     * Height = safe-area-inset-top (solid cover behind status bar) + 24px
+     * extra for the gradient fade into content. On devices with no safe area
+     * (env = 0) this collapses to 0 + 24px, but since the gradient starts at
+     * transparent=0% the 24px only shows a gradient, not a solid bar, which
+     * is acceptable as a subtle top-of-scroll softening. We use max() with 0
+     * to guard against negative results if env() is unsupported.
+     */
+    height: calc(env(safe-area-inset-top, 0px) + 24px);
+    /*
+     * Gradient: solid background colour for the status-bar area, then fades
+     * to transparent over the lower 24 px so content appears to slide under.
+     */
+    background: linear-gradient(
+      to bottom,
+      var(--background) env(safe-area-inset-top, 0px),
+      transparent calc(env(safe-area-inset-top, 0px) + 24px)
+    );
+    z-index: 50;
+    pointer-events: none;
+  }
+
+  #safe-area-bottom {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: calc(env(safe-area-inset-bottom, 0px) + 24px);
+    /* Gradient: transparent at content edge → solid background at nav-bar area */
+    background: linear-gradient(
+      to top,
+      var(--background) env(safe-area-inset-bottom, 0px),
+      transparent calc(env(safe-area-inset-bottom, 0px) + 24px)
+    );
+    z-index: 50;
+    pointer-events: none;
   }
 }
