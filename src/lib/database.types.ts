@@ -26,6 +26,7 @@ export type Database = {
           recurring_expense_id: number | null
           updated_at: string
           user_id: string
+          tracker_id: number
         }
         Insert: {
           amount: number
@@ -38,6 +39,7 @@ export type Database = {
           recurring_expense_id?: number | null
           updated_at?: string
           user_id: string
+          tracker_id: number
         }
         Update: {
           amount?: number
@@ -50,6 +52,7 @@ export type Database = {
           recurring_expense_id?: number | null
           updated_at?: string
           user_id?: string
+          tracker_id?: number
         }
         Relationships: [
           {
@@ -73,6 +76,7 @@ export type Database = {
           recurring_income_id: number | null
           updated_at: string
           user_id: string
+          tracker_id: number
         }
         Insert: {
           amount: number
@@ -85,6 +89,7 @@ export type Database = {
           recurring_income_id?: number | null
           updated_at?: string
           user_id: string
+          tracker_id: number
         }
         Update: {
           amount?: number
@@ -97,6 +102,7 @@ export type Database = {
           recurring_income_id?: number | null
           updated_at?: string
           user_id?: string
+          tracker_id?: number
         }
         Relationships: [
           {
@@ -121,6 +127,7 @@ export type Database = {
           start_date: string
           updated_at: string
           user_id: string
+          tracker_id: number
         }
         Insert: {
           amount: number
@@ -134,6 +141,7 @@ export type Database = {
           start_date: string
           updated_at?: string
           user_id: string
+          tracker_id: number
         }
         Update: {
           amount?: number
@@ -147,6 +155,7 @@ export type Database = {
           start_date?: string
           updated_at?: string
           user_id?: string
+          tracker_id?: number
         }
         Relationships: []
       }
@@ -163,6 +172,7 @@ export type Database = {
           start_date: string
           updated_at: string
           user_id: string
+          tracker_id: number
         }
         Insert: {
           amount: number
@@ -176,6 +186,7 @@ export type Database = {
           start_date: string
           updated_at?: string
           user_id: string
+          tracker_id: number
         }
         Update: {
           amount?: number
@@ -189,8 +200,115 @@ export type Database = {
           start_date?: string
           updated_at?: string
           user_id?: string
+          tracker_id?: number
         }
         Relationships: []
+      }
+      trackers: {
+        Row: {
+          id: number
+          name: string
+          created_by_user_id: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: never
+          name: string
+          created_by_user_id: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: never
+          name?: string
+          created_by_user_id?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      tracker_memberships: {
+        Row: {
+          tracker_id: number
+          user_id: string
+          role: "owner" | "member"
+          invited_by_user_id: string | null
+          joined_at: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          tracker_id: number
+          user_id: string
+          role?: "owner" | "member"
+          invited_by_user_id?: string | null
+          joined_at?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          tracker_id?: number
+          user_id?: string
+          role?: "owner" | "member"
+          invited_by_user_id?: string | null
+          joined_at?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tracker_memberships_tracker_id_fkey"
+            columns: ["tracker_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      tracker_invitations: {
+        Row: {
+          id: number
+          tracker_id: number
+          invited_email: string
+          invited_by_user_id: string
+          token: string
+          expires_at: string
+          status: "pending" | "accepted" | "declined" | "expired"
+          created_at: string
+          accepted_at: string | null
+        }
+        Insert: {
+          id?: never
+          tracker_id: number
+          invited_email: string
+          invited_by_user_id: string
+          token?: string
+          expires_at?: string
+          status?: "pending" | "accepted" | "declined" | "expired"
+          created_at?: string
+          accepted_at?: string | null
+        }
+        Update: {
+          id?: never
+          tracker_id?: number
+          invited_email?: string
+          invited_by_user_id?: string
+          token?: string
+          expires_at?: string
+          status?: "pending" | "accepted" | "declined" | "expired"
+          created_at?: string
+          accepted_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tracker_invitations_tracker_id_fkey"
+            columns: ["tracker_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id"]
+          }
+        ]
       }
     }
     Views: {

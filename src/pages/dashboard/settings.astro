@@ -1,0 +1,103 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import TrackerSettings from "../../components/react/TrackerSettings";
+import { createSupabaseServerClient } from "@/lib/supabase";
+
+// Get verified user from middleware
+const user = Astro.locals.user;
+const userEmail = user?.email || "User";
+
+// Get current tracker from cookie
+const currentTrackerIdCookie = Astro.cookies.get("current_tracker_id");
+let currentTrackerId: number | null = currentTrackerIdCookie 
+  ? parseInt(currentTrackerIdCookie.value, 10) 
+  : null;
+
+let currentTrackerName = "My Tracker";
+let isOwner = false;
+
+// Verify user has access to this tracker and get details
+if (currentTrackerId && user) {
+  const supabase = Astro.locals.supabase;
+  const { data: membership } = await supabase
+    .from("tracker_memberships")
+    .select(`
+      role,
+      trackers:tracker_id (
+        name
+      )
+    `)
+    .eq("tracker_id", currentTrackerId)
+    .eq("user_id", user.id)
+    .single();
+  
+  if (membership) {
+    currentTrackerName = membership.trackers?.name || "My Tracker";
+    isOwner = membership.role === "owner";
+  } else {
+    // User doesn't have access, redirect to dashboard
+    return Astro.redirect("/dashboard");
+  }
+} else {
+  // No tracker selected, redirect to dashboard
+  return Astro.redirect("/dashboard");
+}
+
+// Get initial tab from URL
+const tab = Astro.url.searchParams.get("tab") || "general";
+---
+
+<BaseLayout
+	title="Tracker Settings - Carrot Tracker"
+	description="Manage your tracker settings, members, and invitations."
+	keywords={["tracker settings", "members", "invitations", "sharing"]}
+>
+	<main class="min-h-screen bg-background">
+		<div class="container mx-auto px-4 py-6 sm:py-8 max-w-4xl">
+			<!-- Header -->
+			<header class="mb-6 sm:mb-8">
+				<div class="flex items-start justify-between gap-3 mb-4">
+					<div>
+						<div class="flex items-center gap-2 mb-1">
+							<a 
+								href="/dashboard" 
+								class="text-sm text-muted-foreground hover:text-foreground transition-colors"
+							>
+								← Back to Dashboard
+							</a>
+						</div>
+						<h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Tracker Settings</h1>
+						<p class="text-sm text-muted-foreground">
+							{currentTrackerName}
+						</p>
+					</div>
+					<div class="flex items-center gap-2 shrink-0">
+						<span class="text-sm text-muted-foreground hidden sm:inline">
+							{userEmail}
+						</span>
+						<form action="/auth/signout" method="POST">
+							<button 
+								type="submit"
+								class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-3 sm:px-4 py-2"
+								aria-label="Sign Out"
+							>
+								<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-log-out">
+									<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+									<polyline points="16 17 21 12 16 7"/>
+									<line x1="21" x2="9" y1="12" y2="12"/>
+								</svg>
+								<span class="hidden sm:inline">Sign Out</span>
+							</button>
+						</form>
+					</div>
+				</div>
+			</header>
+
+			<TrackerSettings 
+				client:load 
+				trackerId={currentTrackerId} 
+				isOwner={isOwner} 
+			/>
+		</div>
+	</main>
+</BaseLayout>
