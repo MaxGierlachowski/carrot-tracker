@@ -49,10 +49,13 @@ export default defineConfig({
         name: 'Carrot Tracker',
         short_name: 'Carrot',
         description: 'Personal finance tracker for expenses and income',
-        // theme_color and background_color match app background (#fafafa ≈ oklch(0.99 0 0))
-        // for seamless status bar blending in standalone PWA mode
+        // theme_color matches the light-mode app background. The JS in BaseLayout
+        // updates the <meta name="theme-color"> dynamically for dark mode.
         theme_color: '#fafafa',
         background_color: '#fafafa',
+        // display_override: prefer fullscreen for true edge-to-edge (no browser chrome),
+        // fall back to standalone for broader compatibility.
+        display_override: ['fullscreen', 'standalone'],
         display: 'standalone',
         start_url: '/dashboard',
         scope: '/',

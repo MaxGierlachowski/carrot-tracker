@@ -27,21 +27,58 @@ const {
     <meta charset="utf-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      viewport-fit=cover: content extends into safe areas (status bar, home indicator).
+      This is the critical flag for edge-to-edge PWA on both iOS and Android.
+      Content is then pulled back using env(safe-area-inset-*) in CSS.
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="generator" content={Astro.generator} />
 
     <!-- PWA meta tags -->
-    <!-- theme-color matches app background for seamless status bar blending -->
-    <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#27251e" media="(prefers-color-scheme: dark)" />
+    <!--
+      black-translucent: iOS status bar becomes transparent, content renders underneath.
+      Requires viewport-fit=cover above to actually extend into the safe area.
+    -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <!-- black-translucent: status bar is transparent, overlaid on app content -->
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Carrot Tracker" />
     <meta name="application-name" content="Carrot Tracker" />
+    <!--
+      theme-color: tints the browser/OS chrome (status bar on Android, tab bar in browsers).
+      Using JS-updated meta tag below for accuracy; these are fallbacks for no-JS.
+    -->
+    <meta id="theme-color-meta" name="theme-color" content="#fafafa" />
     <meta name="msapplication-TileColor" content="#fafafa" />
     <meta name="msapplication-TileImage" content="/icons/icon-144x144.png" />
+
+    <!--
+      Dark mode detection: Apply .dark class immediately (before paint) to prevent FOUC.
+      Also keeps theme-color meta in sync with the actual rendered background.
+    -->
+    <script is:inline>
+      (function () {
+        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (prefersDark) {
+          document.documentElement.classList.add('dark');
+          var meta = document.getElementById('theme-color-meta');
+          if (meta) meta.setAttribute('content', '#27251e');
+        }
+        // Keep theme-color in sync if user changes OS theme while app is open
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+          if (e.matches) {
+            document.documentElement.classList.add('dark');
+            var meta = document.getElementById('theme-color-meta');
+            if (meta) meta.setAttribute('content', '#27251e');
+          } else {
+            document.documentElement.classList.remove('dark');
+            var meta = document.getElementById('theme-color-meta');
+            if (meta) meta.setAttribute('content', '#fafafa');
+          }
+        });
+      })();
+    </script>
 
     <SEO
       title={title}
