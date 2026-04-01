@@ -58,6 +58,15 @@ export function DateRangePicker({
   className,
 }: DateRangePickerProps) {
   const [isOpen, setIsOpen] = React.useState(false)
+  const [isMobile, setIsMobile] = React.useState(false)
+
+  React.useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)")
+    setIsMobile(mq.matches)
+    const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches)
+    mq.addEventListener("change", handler)
+    return () => mq.removeEventListener("change", handler)
+  }, [])
 
   const handlePresetClick = (preset: (typeof presets)[0]) => {
     const value = preset.getValue()
@@ -115,17 +124,19 @@ export function DateRangePicker({
               <p className="text-xs font-semibold text-muted-foreground mb-2 px-2">
                 Voreinstellungen
               </p>
-              {presets.map((preset) => (
-                <Button
-                  key={preset.label}
-                  variant="ghost"
-                  size="sm"
-                  className="w-full justify-start text-left h-8 px-2 text-xs"
-                  onClick={() => handlePresetClick(preset)}
-                >
-                  {preset.label}
-                </Button>
-              ))}
+              <div className="flex sm:flex-col gap-1 flex-wrap">
+                {presets.map((preset) => (
+                  <Button
+                    key={preset.label}
+                    variant="ghost"
+                    size="sm"
+                    className="justify-start text-left h-8 px-2 text-xs"
+                    onClick={() => handlePresetClick(preset)}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
             </div>
 
             {/* Calendar */}
@@ -139,7 +150,7 @@ export function DateRangePicker({
                     setTimeout(() => setIsOpen(false), 200)
                   }
                 }}
-                numberOfMonths={2}
+                numberOfMonths={isMobile ? 1 : 2}
                 locale={de}
                 initialFocus
               />
