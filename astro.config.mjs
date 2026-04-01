@@ -53,9 +53,9 @@ export default defineConfig({
         // updates the <meta name="theme-color"> dynamically for dark mode.
         theme_color: '#fafafa',
         background_color: '#fafafa',
-        // display_override: prefer fullscreen for true edge-to-edge (no browser chrome),
-        // fall back to standalone for broader compatibility.
-        display_override: ['fullscreen', 'standalone'],
+        // standalone: keeps status bar and navigation bar visible.
+        // We achieve the edge-to-edge look via viewport-fit=cover + gradient overlays
+        // in CSS rather than hiding bars with "fullscreen".
         display: 'standalone',
         start_url: '/dashboard',
         scope: '/',

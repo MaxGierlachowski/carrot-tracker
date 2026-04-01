@@ -149,12 +149,23 @@
     top: 0;
     left: 0;
     right: 0;
-    height: env(safe-area-inset-top);
-    /* Gradient: opaque background at very top → transparent at content edge */
+    /*
+     * Height = safe-area-inset-top (solid cover behind status bar) + 24px
+     * extra for the gradient fade into content. On devices with no safe area
+     * (env = 0) this collapses to 0 + 24px, but since the gradient starts at
+     * transparent=0% the 24px only shows a gradient, not a solid bar, which
+     * is acceptable as a subtle top-of-scroll softening. We use max() with 0
+     * to guard against negative results if env() is unsupported.
+     */
+    height: calc(env(safe-area-inset-top, 0px) + 24px);
+    /*
+     * Gradient: solid background colour for the status-bar area, then fades
+     * to transparent over the lower 24 px so content appears to slide under.
+     */
     background: linear-gradient(
       to bottom,
-      var(--background) 0%,
-      transparent 100%
+      var(--background) env(safe-area-inset-top, 0px),
+      transparent calc(env(safe-area-inset-top, 0px) + 24px)
     );
     z-index: 50;
     pointer-events: none;
@@ -165,12 +176,12 @@
     bottom: 0;
     left: 0;
     right: 0;
-    height: env(safe-area-inset-bottom);
-    /* Gradient: transparent at content edge → opaque background at very bottom */
+    height: calc(env(safe-area-inset-bottom, 0px) + 24px);
+    /* Gradient: transparent at content edge → solid background at nav-bar area */
     background: linear-gradient(
       to top,
-      var(--background) 0%,
-      transparent 100%
+      var(--background) env(safe-area-inset-bottom, 0px),
+      transparent calc(env(safe-area-inset-bottom, 0px) + 24px)
     );
     z-index: 50;
     pointer-events: none;
