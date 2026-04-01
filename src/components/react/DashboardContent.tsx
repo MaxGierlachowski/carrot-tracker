@@ -2,8 +2,7 @@ import { useState } from "react";
 import type { DateRange } from "react-day-picker";
 import { DateRangePicker } from "./DateRangePicker";
 import SummaryCards from "./SummaryCards";
-import ExpenseTable from "./ExpenseTable";
-import IncomeTable from "./IncomeTable";
+import TransactionList from "./TransactionList";
 
 function toDateString(date: Date): string {
   // Use local timezone to avoid off-by-one-day issues
@@ -30,17 +29,11 @@ export default function DashboardContent() {
         />
       </div>
 
-      <SummaryCards startDate={startDate} endDate={endDate} />
+			<SummaryCards startDate={startDate} endDate={endDate} />
 
-      <section aria-label="Recent expenses">
-        <ExpenseTable startDate={startDate} endDate={endDate} />
-      </section>
-
-      <div className="h-8" />
-
-      <section aria-label="Recent incomes">
-        <IncomeTable startDate={startDate} endDate={endDate} />
-      </section>
+			<section aria-label="Transaction history">
+				<TransactionList startDate={startDate} endDate={endDate} />
+			</section>
     </>
   );
 }
