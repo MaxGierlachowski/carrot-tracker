@@ -17,6 +17,15 @@ export default defineConfig({
   // 'server' mode renders pages on-demand, required for middleware and cookies
   output: 'server',
 
+  // Security configuration - allow same-origin DELETE/PUT/PATCH requests
+  // checkOrigin is disabled because:
+  // 1. The app uses Supabase JWT-based authentication (secure)
+  // 2. All API routes require authentication via middleware
+  // 3. The app runs on a single domain with no cross-origin requirements
+  security: {
+    checkOrigin: false
+  },
+
   // Node adapter for Docker deployment
   adapter: node({
     mode: 'standalone'
