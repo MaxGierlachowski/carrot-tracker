@@ -49,8 +49,10 @@ export default defineConfig({
         name: 'Carrot Tracker',
         short_name: 'Carrot',
         description: 'Personal finance tracker for expenses and income',
-        theme_color: '#2563eb',
-        background_color: '#ffffff',
+        // theme_color and background_color match app background (#fafafa ≈ oklch(0.99 0 0))
+        // for seamless status bar blending in standalone PWA mode
+        theme_color: '#fafafa',
+        background_color: '#fafafa',
         display: 'standalone',
         start_url: '/dashboard',
         scope: '/',

@@ -31,13 +31,16 @@ const {
     <meta name="generator" content={Astro.generator} />
 
     <!-- PWA meta tags -->
-    <meta name="theme-color" content="#2563eb" />
+    <!-- theme-color matches app background for seamless status bar blending -->
+    <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#27251e" media="(prefers-color-scheme: dark)" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- black-translucent: status bar is transparent, overlaid on app content -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Carrot Tracker" />
     <meta name="application-name" content="Carrot Tracker" />
-    <meta name="msapplication-TileColor" content="#2563eb" />
+    <meta name="msapplication-TileColor" content="#fafafa" />
     <meta name="msapplication-TileImage" content="/icons/icon-144x144.png" />
 
     <SEO
