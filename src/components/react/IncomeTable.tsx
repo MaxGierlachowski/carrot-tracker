@@ -193,44 +193,113 @@ export default function IncomeTable({ startDate, endDate }: IncomeTableProps) {
 							<p className="text-sm mt-1">Add your first income using the button above.</p>
 						</div>
 					) : (
-						<Table>
-							<TableHeader>
-								<TableRow>
-									<TableHead>Date</TableHead>
-									<TableHead>Description</TableHead>
-									<TableHead>Category</TableHead>
-									<TableHead>Type</TableHead>
-									<TableHead className="text-right">Amount</TableHead>
-									<TableHead className="w-[100px]"></TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody>
+						<>
+							{/* Desktop table view */}
+							<div className="hidden sm:block overflow-x-auto">
+								<Table>
+									<TableHeader>
+										<TableRow>
+											<TableHead>Date</TableHead>
+											<TableHead>Description</TableHead>
+											<TableHead>Category</TableHead>
+											<TableHead>Type</TableHead>
+											<TableHead className="text-right">Amount</TableHead>
+											<TableHead className="w-[100px]"></TableHead>
+										</TableRow>
+									</TableHeader>
+									<TableBody>
+										{incomes.map((income) => (
+											<TableRow key={income.id}>
+												<TableCell className="font-medium">
+													{formatDate(income.income_date)}
+												</TableCell>
+												<TableCell>{income.description}</TableCell>
+												<TableCell>
+													<Badge variant="secondary">
+														{categoryLabels[income.category] || income.category}
+													</Badge>
+												</TableCell>
+												<TableCell>
+													{income.recurring_income_id ? (
+														<Badge variant="outline" className="gap-1">
+															<Repeat className="h-3 w-3" />
+															Recurring
+														</Badge>
+													) : (
+														<Badge variant="outline">One-time</Badge>
+													)}
+												</TableCell>
+												<TableCell className="text-right font-medium text-green-600 dark:text-green-400">
+													{formatAmount(income.amount)}
+												</TableCell>
+												<TableCell>
+													<div className="flex items-center justify-end gap-1">
+														<Button
+															variant="ghost"
+															size="icon"
+															className="h-8 w-8 text-muted-foreground hover:text-primary"
+															onClick={() => handleEditClick(income)}
+															aria-label={`Edit ${income.description}`}
+														>
+															<Pencil className="h-4 w-4" />
+														</Button>
+														<Button
+															variant="ghost"
+															size="icon"
+															className="h-8 w-8 text-muted-foreground hover:text-destructive"
+															onClick={() => handleDeleteClick(income)}
+															disabled={deletingId === income.id}
+															aria-label={`Delete ${income.description}`}
+														>
+															{deletingId === income.id ? (
+																<Loader2 className="h-4 w-4 animate-spin" />
+															) : (
+																<Trash2 className="h-4 w-4" />
+															)}
+														</Button>
+													</div>
+												</TableCell>
+											</TableRow>
+										))}
+									</TableBody>
+								</Table>
+							</div>
+
+							{/* Mobile card view */}
+							<div className="sm:hidden space-y-3">
 								{incomes.map((income) => (
-									<TableRow key={income.id}>
-										<TableCell className="font-medium">
-											{formatDate(income.income_date)}
-										</TableCell>
-										<TableCell>{income.description}</TableCell>
-										<TableCell>
-											<Badge variant="secondary">
-												{categoryLabels[income.category] || income.category}
-											</Badge>
-										</TableCell>
-										<TableCell>
-											{income.recurring_income_id ? (
-												<Badge variant="outline" className="gap-1">
-													<Repeat className="h-3 w-3" />
-													Recurring
+									<div
+										key={income.id}
+										className="rounded-lg border p-3 flex flex-col gap-2"
+									>
+										<div className="flex items-start justify-between gap-2">
+											<div className="flex-1 min-w-0">
+												<p className="font-medium text-sm truncate">{income.description}</p>
+												<p className="text-xs text-muted-foreground mt-0.5">
+													{formatDate(income.income_date)}
+												</p>
+											</div>
+											<div className="text-right shrink-0">
+												<p className="font-semibold text-sm text-green-600 dark:text-green-400">
+													{formatAmount(income.amount)}
+												</p>
+											</div>
+										</div>
+										<div className="flex items-center justify-between gap-2">
+											<div className="flex items-center gap-1.5 flex-wrap">
+												<Badge variant="secondary" className="text-xs">
+													{categoryLabels[income.category] || income.category}
 												</Badge>
-											) : (
-												<Badge variant="outline">One-time</Badge>
-											)}
-										</TableCell>
-										<TableCell className="text-right font-medium text-green-600 dark:text-green-400">
-											{formatAmount(income.amount)}
-										</TableCell>
-										<TableCell>
-											<div className="flex items-center justify-end gap-1">
+												{income.recurring_income_id ? (
+													<Badge variant="outline" className="gap-1 text-xs">
+														<Repeat className="h-3 w-3" />
+														Recurring
+													</Badge>
+												) : (
+													<Badge variant="outline" className="text-xs">One-time</Badge>
+												)}
+											</div>
+											<div className="flex items-center gap-1 shrink-0">
 												<Button
 													variant="ghost"
 													size="icon"
@@ -255,11 +324,11 @@ export default function IncomeTable({ startDate, endDate }: IncomeTableProps) {
 													)}
 												</Button>
 											</div>
-										</TableCell>
-									</TableRow>
+										</div>
+									</div>
 								))}
-							</TableBody>
-						</Table>
+							</div>
+						</>
 					)}
 				</CardContent>
 			</Card>
