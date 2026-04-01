@@ -25,8 +25,13 @@ const {
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#4ade80" />
+    <link rel="manifest" href="/site.webmanifest" />
     <!--
       viewport-fit=cover: content extends into safe areas (status bar, home indicator).
       This is the critical flag for edge-to-edge PWA on both iOS and Android.
@@ -50,8 +55,8 @@ const {
       Using JS-updated meta tag below for accuracy; these are fallbacks for no-JS.
     -->
     <meta id="theme-color-meta" name="theme-color" content="#fafafa" />
-    <meta name="msapplication-TileColor" content="#fafafa" />
-    <meta name="msapplication-TileImage" content="/icons/icon-144x144.png" />
+    <meta name="msapplication-TileColor" content="#4ade80" />
+    <meta name="msapplication-TileImage" content="/mstile-150x150.png" />
 
     <!--
       Dark mode detection: Apply .dark class immediately (before paint) to prevent FOUC.
