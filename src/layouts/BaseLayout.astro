@@ -89,6 +89,15 @@ const {
     />
   </head>
   <body class={className}>
+    <!--
+      Edge-to-edge safe-area overlays.
+      Fixed, pointer-events: none — styled in global.css.
+      They render a gradient from the app background colour (at the device
+      edge) to transparent, so content scrolling beneath the OS status bar /
+      navigation bar blends naturally with the system UI.
+    -->
+    <div id="safe-area-top" aria-hidden="true"></div>
+    <div id="safe-area-bottom" aria-hidden="true"></div>
     <slot />
   </body>
 </html>
