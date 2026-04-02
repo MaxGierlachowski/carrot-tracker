@@ -242,11 +242,7 @@ CREATE POLICY "Users can view tracker memberships"
   FOR SELECT
   TO authenticated
   USING (
-    EXISTS (
-      SELECT 1 FROM public.tracker_memberships tm
-      WHERE tm.tracker_id = tracker_memberships.tracker_id
-      AND tm.user_id = (select auth.uid())
-    )
+    is_tracker_member(tracker_memberships.tracker_id, (select auth.uid()))
   );
 
 -- Only owners can add members
@@ -255,12 +251,7 @@ CREATE POLICY "Owners can create memberships"
   FOR INSERT
   TO authenticated
   WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.tracker_memberships tm
-      WHERE tm.tracker_id = tracker_memberships.tracker_id
-      AND tm.user_id = (select auth.uid())
-      AND tm.role = 'owner'
-    )
+    is_tracker_owner(tracker_memberships.tracker_id, (select auth.uid()))
   );
 
 -- Only owners can update memberships (change roles)
@@ -269,12 +260,7 @@ CREATE POLICY "Owners can update memberships"
   FOR UPDATE
   TO authenticated
   USING (
-    EXISTS (
-      SELECT 1 FROM public.tracker_memberships tm
-      WHERE tm.tracker_id = tracker_memberships.tracker_id
-      AND tm.user_id = (select auth.uid())
-      AND tm.role = 'owner'
-    )
+    is_tracker_owner(tracker_memberships.tracker_id, (select auth.uid()))
   );
 
 -- Only owners can remove members
@@ -283,12 +269,7 @@ CREATE POLICY "Owners can delete memberships"
   FOR DELETE
   TO authenticated
   USING (
-    EXISTS (
-      SELECT 1 FROM public.tracker_memberships tm
-      WHERE tm.tracker_id = tracker_memberships.tracker_id
-      AND tm.user_id = (select auth.uid())
-      AND tm.role = 'owner'
-    )
+    is_tracker_owner(tracker_memberships.tracker_id, (select auth.uid()))
   );
 
 -- Tracker invitations policies
