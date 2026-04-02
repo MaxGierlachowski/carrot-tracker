@@ -1,0 +1,538 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Loader2, Trash2, Repeat, AlertTriangle, Pencil } from "lucide-react";
+import DeleteRecurringDialog, { type DeleteMode } from "./DeleteRecurringDialog";
+import EditRecurringDialog from "./EditRecurringDialog";
+import EditEntryModal from "./EditEntryModal";
+import type { EditMode } from "@/lib/edit-types";
+import type { Tables } from "@/lib/database.types";
+
+type Expense = Tables<"expenses">;
+type Income = Tables<"incomes">;
+
+interface Transaction {
+	id: number;
+	type: "expense" | "income";
+	amount: number;
+	description: string;
+	category: string;
+	transaction_date: string;
+	recurring_id: number | null;
+	created_at: string;
+	updated_at: string;
+}
+
+const expenseCategoryLabels: Record<string, string> = {
+	food: "Food & Dining",
+	transport: "Transportation",
+	shopping: "Shopping",
+	bills: "Bills & Utilities",
+	entertainment: "Entertainment",
+	health: "Health & Fitness",
+	other: "Other",
+};
+
+const incomeCategoryLabels: Record<string, string> = {
+	salary: "Salary",
+	freelance: "Freelance",
+	investment: "Investment",
+	rental: "Rental",
+	business: "Business",
+	gift: "Gift",
+	refund: "Refund",
+	other: "Other",
+};
+
+interface TransactionListProps {
+	startDate?: string;
+	endDate?: string;
+}
+
+export default function TransactionList({ startDate, endDate }: TransactionListProps) {
+	const [transactions, setTransactions] = useState<Transaction[]>([]);
+	const [isLoading, setIsLoading] = useState(true);
+	const [error, setError] = useState<string | null>(null);
+	const [deletingId, setDeletingId] = useState<number | null>(null);
+	const [deletingType, setDeletingType] = useState<"expense" | "income" | null>(null);
+	const [deleteDialogTransaction, setDeleteDialogTransaction] = useState<Transaction | null>(null);
+	const [isClearingAll, setIsClearingAll] = useState(false);
+
+	// Edit state
+	const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
+	const [showEditRecurringDialog, setShowEditRecurringDialog] = useState(false);
+	const [selectedEditMode, setSelectedEditMode] = useState<EditMode>("single");
+	const [showEditModal, setShowEditModal] = useState(false);
+
+	const fetchTransactions = useCallback(async () => {
+		try {
+			const params = new URLSearchParams();
+			if (startDate) params.set("startDate", startDate);
+			if (endDate) params.set("endDate", endDate);
+			const qs = params.toString();
+			const response = await fetch(`/api/transactions${qs ? `?${qs}` : ""}`);
+			const result = await response.json();
+
+			if (!response.ok) {
+				setError(result.error || "Failed to fetch transactions");
+				return;
+			}
+
+			setTransactions(result.data ?? []);
+			setError(null);
+		} catch {
+			setError("Network error. Please try again.");
+		} finally {
+			setIsLoading(false);
+		}
+	}, [startDate, endDate]);
+
+	useEffect(() => {
+		fetchTransactions();
+
+		const handleExpenseCreated = () => fetchTransactions();
+		const handleExpenseUpdated = () => fetchTransactions();
+		const handleExpenseDeleted = () => fetchTransactions();
+		const handleIncomeCreated = () => fetchTransactions();
+		const handleIncomeUpdated = () => fetchTransactions();
+		const handleIncomeDeleted = () => fetchTransactions();
+
+		window.addEventListener("expense-created", handleExpenseCreated);
+		window.addEventListener("expense-updated", handleExpenseUpdated);
+		window.addEventListener("expense-deleted", handleExpenseDeleted);
+		window.addEventListener("income-created", handleIncomeCreated);
+		window.addEventListener("income-updated", handleIncomeUpdated);
+		window.addEventListener("income-deleted", handleIncomeDeleted);
+
+		return () => {
+			window.removeEventListener("expense-created", handleExpenseCreated);
+			window.removeEventListener("expense-updated", handleExpenseUpdated);
+			window.removeEventListener("expense-deleted", handleExpenseDeleted);
+			window.removeEventListener("income-created", handleIncomeCreated);
+			window.removeEventListener("income-updated", handleIncomeUpdated);
+			window.removeEventListener("income-deleted", handleIncomeDeleted);
+		};
+	}, [fetchTransactions]);
+
+	const executeDelete = async (id: number, type: "expense" | "income", mode: DeleteMode = "single") => {
+		setDeletingId(id);
+		setDeletingType(type);
+
+		try {
+			const endpoint = type === "expense" ? `/api/expenses/${id}` : `/api/incomes/${id}`;
+			const response = await fetch(`${endpoint}?mode=${mode}`, {
+				method: "DELETE",
+			});
+
+			if (!response.ok) {
+				const result = await response.json();
+				setError(result.error || `Failed to delete ${type}`);
+				return;
+			}
+
+			await fetchTransactions();
+			window.dispatchEvent(new CustomEvent(`${type}-deleted`));
+		} catch {
+			setError("Network error. Please try again.");
+		} finally {
+			setDeletingId(null);
+			setDeletingType(null);
+		}
+	};
+
+	const handleDeleteClick = (transaction: Transaction) => {
+		if (transaction.recurring_id) {
+			setDeleteDialogTransaction(transaction);
+		} else {
+			executeDelete(transaction.id, transaction.type);
+		}
+	};
+
+	const handleRecurringDeleteConfirm = async (mode: DeleteMode) => {
+		if (!deleteDialogTransaction) return;
+		await executeDelete(deleteDialogTransaction.id, deleteDialogTransaction.type, mode);
+		setDeleteDialogTransaction(null);
+	};
+
+	// Edit handlers
+	const handleEditClick = (transaction: Transaction) => {
+		setEditingTransaction(transaction);
+
+		if (transaction.recurring_id) {
+			setShowEditRecurringDialog(true);
+		} else {
+			setSelectedEditMode("single");
+			setShowEditModal(true);
+		}
+	};
+
+	const handleEditRecurringSelect = (mode: "single" | "series") => {
+		setShowEditRecurringDialog(false);
+
+		if (mode === "series") {
+			setSelectedEditMode("future");
+		} else {
+			setSelectedEditMode("single");
+		}
+
+		setShowEditModal(true);
+	};
+
+	const handleEditSuccess = () => {
+		fetchTransactions();
+		setShowEditModal(false);
+		setEditingTransaction(null);
+	};
+
+	const handleClearAllData = async () => {
+		if (!confirm("WARNING: This will delete ALL your expenses and incomes. This action cannot be undone. Are you sure?")) {
+			return;
+		}
+
+		setIsClearingAll(true);
+		try {
+			const response = await fetch("/api/admin/clear-data", {
+				method: "POST",
+			});
+
+			if (!response.ok) {
+				const result = await response.json();
+				setError(result.error || "Failed to clear data");
+				return;
+			}
+
+			await fetchTransactions();
+			window.dispatchEvent(new CustomEvent("expense-deleted"));
+			window.dispatchEvent(new CustomEvent("income-deleted"));
+			alert("All expenses and incomes have been deleted!");
+		} catch {
+			setError("Network error. Please try again.");
+		} finally {
+			setIsClearingAll(false);
+		}
+	};
+
+	const formatDate = (dateStr: string) => {
+		return new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", {
+			year: "numeric",
+			month: "short",
+			day: "numeric",
+		});
+	};
+
+	const formatAmount = (amount: number) => {
+		return new Intl.NumberFormat("de-DE", {
+			style: "currency",
+			currency: "EUR",
+		}).format(Math.abs(amount));
+	};
+
+	const getCategoryLabel = (transaction: Transaction) => {
+		if (transaction.type === "expense") {
+			return expenseCategoryLabels[transaction.category] || transaction.category;
+		}
+		return incomeCategoryLabels[transaction.category] || transaction.category;
+	};
+
+	// Transform Transaction back to database format for editing
+	const transformToDbEntry = (transaction: Transaction | null): Expense | Income | null => {
+		if (!transaction) return null;
+
+		if (transaction.type === "expense") {
+			return {
+				id: transaction.id,
+				amount: Math.abs(transaction.amount),
+				category: transaction.category,
+				description: transaction.description,
+				expense_date: transaction.transaction_date,
+				recurring_expense_id: transaction.recurring_id,
+				created_at: transaction.created_at,
+				updated_at: transaction.updated_at,
+				user_id: "", // Will be set by the API
+				reconciled: false,
+			} as Expense;
+		} else {
+			return {
+				id: transaction.id,
+				amount: transaction.amount,
+				category: transaction.category,
+				description: transaction.description,
+				income_date: transaction.transaction_date,
+				recurring_income_id: transaction.recurring_id,
+				created_at: transaction.created_at,
+				updated_at: transaction.updated_at,
+				user_id: "", // Will be set by the API
+				reconciled: false,
+			} as Income;
+		}
+	};
+
+	// Group transactions by month/year for section headers
+	const groupTransactionsByMonth = (transactions: Transaction[]) => {
+		const groups: { [key: string]: Transaction[] } = {};
+
+		transactions.forEach((transaction) => {
+			const date = new Date(transaction.transaction_date);
+			const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+			if (!groups[key]) {
+				groups[key] = [];
+			}
+			groups[key].push(transaction);
+		});
+
+		return groups;
+	};
+
+	const formatMonthHeader = (key: string) => {
+		const [year, month] = key.split("-");
+		const date = new Date(parseInt(year), parseInt(month) - 1);
+		return date.toLocaleDateString("en-US", { year: "numeric", month: "long" });
+	};
+
+	const groupedTransactions = groupTransactionsByMonth(transactions);
+	const sortedKeys = Object.keys(groupedTransactions).sort((a, b) => b.localeCompare(a));
+
+	return (
+		<>
+			<Card>
+				<CardHeader className="flex flex-row items-center justify-between">
+					<div>
+						<CardTitle>Transaction History</CardTitle>
+						<CardDescription>All your expenses and income in one place</CardDescription>
+					</div>
+					<Button
+						variant="destructive"
+						size="sm"
+						onClick={handleClearAllData}
+						disabled={isClearingAll || transactions.length === 0}
+						className="gap-2 shrink-0"
+					>
+						{isClearingAll ? (
+							<Loader2 className="h-4 w-4 animate-spin" />
+						) : (
+							<AlertTriangle className="h-4 w-4" />
+						)}
+						<span className="hidden sm:inline">Clear All Data</span>
+					</Button>
+				</CardHeader>
+				<CardContent>
+					{isLoading ? (
+						<div className="flex items-center justify-center py-12">
+							<Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+							<span className="ml-2 text-muted-foreground">Loading transactions...</span>
+						</div>
+					) : error ? (
+						<div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
+							{error}
+						</div>
+					) : transactions.length === 0 ? (
+						<div className="text-center py-12 text-muted-foreground">
+							<p className="text-lg font-medium">No transactions yet</p>
+							<p className="text-sm mt-1">Add your first expense or income to get started.</p>
+						</div>
+					) : (
+						<div className="space-y-6">
+							{sortedKeys.map((monthKey) => (
+								<div key={monthKey}>
+									{/* Month header */}
+									<h3 className="text-sm font-semibold text-muted-foreground mb-3 px-1">
+										{formatMonthHeader(monthKey)}
+									</h3>
+
+									{/* Desktop table view */}
+									<div className="hidden sm:block overflow-x-auto">
+										<table className="w-full">
+											<thead>
+												<tr className="border-b">
+													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Date</th>
+													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Description</th>
+													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Category</th>
+													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Type</th>
+													<th className="text-right py-2 px-2 text-sm font-medium text-muted-foreground">Amount</th>
+													<th className="w-[100px]"></th>
+												</tr>
+											</thead>
+											<tbody>
+												{groupedTransactions[monthKey].map((transaction) => (
+													<tr key={`${transaction.type}-${transaction.id}`} className="border-b last:border-0">
+														<td className="py-3 px-2">
+															<span className="font-medium">
+																{formatDate(transaction.transaction_date)}
+															</span>
+														</td>
+														<td className="py-3 px-2">{transaction.description}</td>
+														<td className="py-3 px-2">
+															<Badge variant="secondary">{getCategoryLabel(transaction)}</Badge>
+														</td>
+														<td className="py-3 px-2">
+															{transaction.recurring_id ? (
+																<Badge variant="outline" className="gap-1">
+																	<Repeat className="h-3 w-3" />
+																	Recurring
+																</Badge>
+															) : (
+																<Badge variant="outline">One-time</Badge>
+															)}
+														</td>
+														<td className="py-3 px-2 text-right">
+															<span
+																className={`font-semibold ${
+																	transaction.type === "expense"
+																		? "text-red-600 dark:text-red-400"
+																		: "text-green-600 dark:text-green-400"
+																}`}
+															>
+																{transaction.type === "expense" ? "-" : "+"}
+																{formatAmount(transaction.amount)}
+															</span>
+														</td>
+														<td className="py-3 px-2">
+															<div className="flex items-center justify-end gap-1">
+																<Button
+																	variant="ghost"
+																	size="icon"
+																	className="h-8 w-8 text-muted-foreground hover:text-primary"
+																	onClick={() => handleEditClick(transaction)}
+																	aria-label={`Edit ${transaction.description}`}
+																>
+																	<Pencil className="h-4 w-4" />
+																</Button>
+																<Button
+																	variant="ghost"
+																	size="icon"
+																	className="h-8 w-8 text-muted-foreground hover:text-destructive"
+																	onClick={() => handleDeleteClick(transaction)}
+																	disabled={deletingId === transaction.id}
+																	aria-label={`Delete ${transaction.description}`}
+																>
+																	{deletingId === transaction.id ? (
+																		<Loader2 className="h-4 w-4 animate-spin" />
+																	) : (
+																		<Trash2 className="h-4 w-4" />
+																	)}
+																</Button>
+															</div>
+														</td>
+													</tr>
+												))}
+											</tbody>
+										</table>
+									</div>
+
+									{/* Mobile card view */}
+									<div className="sm:hidden space-y-3">
+										{groupedTransactions[monthKey].map((transaction) => (
+											<div
+												key={`${transaction.type}-${transaction.id}`}
+												className="rounded-lg border p-3 flex flex-col gap-2"
+											>
+												<div className="flex items-start justify-between gap-2">
+													<div className="flex-1 min-w-0">
+														<p className="font-medium text-sm truncate">{transaction.description}</p>
+														<p className="text-xs text-muted-foreground mt-0.5">
+															{formatDate(transaction.transaction_date)}
+														</p>
+													</div>
+													<div className="text-right shrink-0">
+														<p
+															className={`font-semibold text-sm ${
+																transaction.type === "expense"
+																	? "text-red-600 dark:text-red-400"
+																	: "text-green-600 dark:text-green-400"
+															}`}
+														>
+															{transaction.type === "expense" ? "-" : "+"}
+															{formatAmount(transaction.amount)}
+														</p>
+													</div>
+												</div>
+												<div className="flex items-center justify-between gap-2">
+													<div className="flex items-center gap-1.5 flex-wrap">
+														<Badge variant="secondary" className="text-xs">
+															{getCategoryLabel(transaction)}
+														</Badge>
+														{transaction.recurring_id ? (
+															<Badge variant="outline" className="gap-1 text-xs">
+																<Repeat className="h-3 w-3" />
+																Recurring
+															</Badge>
+														) : (
+															<Badge variant="outline" className="text-xs">One-time</Badge>
+														)}
+													</div>
+													<div className="flex items-center gap-1 shrink-0">
+														<Button
+															variant="ghost"
+															size="icon"
+															className="h-8 w-8 text-muted-foreground hover:text-primary"
+															onClick={() => handleEditClick(transaction)}
+															aria-label={`Edit ${transaction.description}`}
+														>
+															<Pencil className="h-4 w-4" />
+														</Button>
+														<Button
+															variant="ghost"
+															size="icon"
+															className="h-8 w-8 text-muted-foreground hover:text-destructive"
+															onClick={() => handleDeleteClick(transaction)}
+															disabled={deletingId === transaction.id}
+															aria-label={`Delete ${transaction.description}`}
+														>
+															{deletingId === transaction.id ? (
+																<Loader2 className="h-4 w-4 animate-spin" />
+															) : (
+																<Trash2 className="h-4 w-4" />
+															)}
+														</Button>
+													</div>
+												</div>
+											</div>
+										))}
+									</div>
+								</div>
+							))}
+						</div>
+					)}
+				</CardContent>
+			</Card>
+
+			<DeleteRecurringDialog
+				open={deleteDialogTransaction !== null}
+				onOpenChange={(open) => {
+					if (!open) setDeleteDialogTransaction(null);
+				}}
+				onConfirm={handleRecurringDeleteConfirm}
+				itemType={deleteDialogTransaction?.type || "expense"}
+			/>
+
+			<EditRecurringDialog
+				open={showEditRecurringDialog}
+				onOpenChange={(open) => {
+					if (!open) {
+						setShowEditRecurringDialog(false);
+						setEditingTransaction(null);
+					}
+				}}
+				onSelectMode={handleEditRecurringSelect}
+				itemType={editingTransaction?.type || "expense"}
+			/>
+
+			<EditEntryModal
+				open={showEditModal}
+				onOpenChange={(open) => {
+					if (!open) {
+						setShowEditModal(false);
+						setEditingTransaction(null);
+					}
+				}}
+				entry={transformToDbEntry(editingTransaction)}
+				type={editingTransaction?.type || "expense"}
+				editMode={selectedEditMode}
+				onSuccess={handleEditSuccess}
+			/>
+		</>
+	);
+}
