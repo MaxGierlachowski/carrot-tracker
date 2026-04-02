@@ -102,6 +102,7 @@ supabase/           # Supabase local dev config (config.toml)
 - Always check auth (`if (!user)`) at the start of API handlers, even though middleware guards routes.
 - Database types are auto-generated in `src/lib/database.types.ts`. Use `Tables<"table_name">`, `TablesInsert<"table_name">`, `TablesUpdate<"table_name">` for typed DB operations.
 - Row Level Security (RLS) is enabled -- queries are scoped to the authenticated user.
+- **Migrations**: After creating or modifying migration files in `supabase/migrations/`, you MUST apply them using `npx supabase migration up` (local) or `npx supabase db push` (remote). Always verify migrations are applied before marking database tasks complete.
 
 ### Accessibility
 
