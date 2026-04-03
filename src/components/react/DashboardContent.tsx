@@ -1,8 +1,11 @@
+"use client";
+
 import { useState } from "react";
 import type { DateRange } from "react-day-picker";
 import { DateRangePicker } from "./DateRangePicker";
 import SummaryCards from "./SummaryCards";
 import TransactionList from "./TransactionList";
+import AccountSwitcher from "./AccountSwitcher";
 
 function toDateString(date: Date): string {
   // Use local timezone to avoid off-by-one-day issues
@@ -15,6 +18,7 @@ function toDateString(date: Date): string {
 export default function DashboardContent() {
   // Default to undefined (all-time data)
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+  const [currentAccountId, setCurrentAccountId] = useState<number | null>(null);
 
   // Only pass dates if a range is selected, otherwise undefined = all data
   const startDate = dateRange?.from ? toDateString(dateRange.from) : undefined;
@@ -22,6 +26,13 @@ export default function DashboardContent() {
 
   return (
     <>
+      <div className="mb-4">
+        <AccountSwitcher 
+          currentAccountId={currentAccountId}
+          onAccountChange={setCurrentAccountId}
+        />
+      </div>
+
       <div className="mb-6">
         <DateRangePicker
           dateRange={dateRange}
@@ -29,10 +40,10 @@ export default function DashboardContent() {
         />
       </div>
 
-			<SummaryCards startDate={startDate} endDate={endDate} />
+			<SummaryCards startDate={startDate} endDate={endDate} accountId={currentAccountId} />
 
 			<section aria-label="Transaction history">
-				<TransactionList startDate={startDate} endDate={endDate} />
+				<TransactionList startDate={startDate} endDate={endDate} accountId={currentAccountId} />
 			</section>
     </>
   );

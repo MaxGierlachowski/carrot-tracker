@@ -12,6 +12,7 @@ interface SummaryData {
 interface SummaryCardsProps {
 	startDate?: string;
 	endDate?: string;
+	accountId?: number | null;
 }
 
 function formatCurrency(value: number): string {
@@ -21,7 +22,7 @@ function formatCurrency(value: number): string {
 	}).format(value);
 }
 
-export default function SummaryCards({ startDate, endDate }: SummaryCardsProps) {
+export default function SummaryCards({ startDate, endDate, accountId }: SummaryCardsProps) {
 	const [summary, setSummary] = useState<SummaryData | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -31,6 +32,7 @@ export default function SummaryCards({ startDate, endDate }: SummaryCardsProps) 
 			const params = new URLSearchParams();
 			if (startDate) params.set("startDate", startDate);
 			if (endDate) params.set("endDate", endDate);
+			if (accountId) params.set("accountId", String(accountId));
 			const qs = params.toString();
 			const response = await fetch(`/api/summary${qs ? `?${qs}` : ""}`);
 			if (!response.ok) {
@@ -45,7 +47,7 @@ export default function SummaryCards({ startDate, endDate }: SummaryCardsProps) 
 		} finally {
 			setLoading(false);
 		}
-	}, [startDate, endDate]);
+	}, [startDate, endDate, accountId]);
 
 	useEffect(() => {
 		fetchSummary();

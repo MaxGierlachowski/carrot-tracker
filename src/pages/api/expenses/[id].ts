@@ -118,6 +118,7 @@ export const PUT: APIRoute = async ({ params, locals, request, url }) => {
 				// Converting to recurring - create new template
 				const recurringData = {
 					user_id: user.id,
+					tracker_id: expense.tracker_id,
 					description: body.description,
 					amount: body.amount,
 					category: body.category,
@@ -267,6 +268,7 @@ export const PUT: APIRoute = async ({ params, locals, request, url }) => {
 					// Converting from one-time to recurring, or creating new series
 					const recurringData = {
 						user_id: user.id,
+						tracker_id: expense.tracker_id,
 						description: body.description,
 						amount: body.amount,
 						category: body.category,
@@ -354,6 +356,7 @@ export const PUT: APIRoute = async ({ params, locals, request, url }) => {
 							// Create new template from current date
 							const newRecurringData = {
 								user_id: user.id,
+								tracker_id: expense.tracker_id,
 								description: body.description,
 								amount: body.amount,
 								category: body.category,

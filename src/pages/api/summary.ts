@@ -13,11 +13,13 @@ export const GET: APIRoute = async ({ locals, url }) => {
 
   const startDateParam = url.searchParams.get("startDate");
   const endDateParam = url.searchParams.get("endDate");
+  const accountIdParam = url.searchParams.get("accountId");
   
   // If no dates provided, query ALL data (no date filtering)
   const hasDateFilter = startDateParam && endDateParam;
+  const hasAccountFilter = accountIdParam && accountIdParam !== "null";
   
-  console.log(`Summary API called with range: ${startDateParam || 'ALL'} to ${endDateParam || 'ALL'}`);
+  console.log(`Summary API called with range: ${startDateParam || 'ALL'} to ${endDateParam || 'ALL'}, account: ${accountIdParam || 'ALL'}`);
 
   try {
     // Only materialize recurring items if we have a date filter
@@ -35,6 +37,12 @@ export const GET: APIRoute = async ({ locals, url }) => {
     if (hasDateFilter) {
       expenseQuery = expenseQuery.gte("expense_date", startDateParam!).lte("expense_date", endDateParam!);
       incomeQuery = incomeQuery.gte("income_date", startDateParam!).lte("income_date", endDateParam!);
+    }
+
+    // Apply account filter if specified
+    if (hasAccountFilter) {
+      expenseQuery = expenseQuery.eq("account_id", parseInt(accountIdParam!, 10));
+      incomeQuery = incomeQuery.eq("account_id", parseInt(accountIdParam!, 10));
     }
 
     const [expenseResult, incomeResult] = await Promise.all([
