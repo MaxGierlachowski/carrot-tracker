@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Upload, FileText, CheckCircle2, PlusCircle, Loader2, X, AlertCircle, TrendingUp, TrendingDown } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Upload, FileText, CheckCircle2, PlusCircle, Loader2, X, AlertCircle, TrendingUp, TrendingDown, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ColumnMapping from "./ColumnMapping";
 import type { ColumnMapping as ColumnMappingType, MatchResult, ParsedTransaction } from "@/lib/parsers/types";
@@ -44,6 +46,34 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 	const [selectedNewIncomes, setSelectedNewIncomes] = useState<Set<string>>(new Set());
 	const [updateAmounts, setUpdateAmounts] = useState<Set<number>>(new Set());
 	const fileInputRef = useRef<HTMLInputElement>(null);
+
+	// Account selection
+	const [accounts, setAccounts] = useState<{ id: number; name: string }[]>([]);
+	const [selectedAccountId, setSelectedAccountId] = useState<string>("");
+	const [isLoadingAccounts, setIsLoadingAccounts] = useState(true);
+
+	// Fetch accounts for dropdown
+	useEffect(() => {
+		const fetchAccounts = async () => {
+			try {
+				setIsLoadingAccounts(true);
+				const response = await fetch("/api/accounts");
+				if (response.ok) {
+					const data = await response.json();
+					setAccounts(data.accounts || []);
+					// Set default account if available
+					if (data.accounts?.length > 0) {
+						setSelectedAccountId(String(data.accounts[0].id));
+					}
+				}
+			} catch (err) {
+				console.error("Failed to fetch accounts:", err);
+			} finally {
+				setIsLoadingAccounts(false);
+			}
+		};
+		fetchAccounts();
+	}, []);
 
 	const handleDragOver = (e: React.DragEvent) => {
 		e.preventDefault();
@@ -228,7 +258,11 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 				const response = await fetch("/api/statements/add-new", {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ expenses: newExpenses, incomes: newIncomes }),
+					body: JSON.stringify({
+						expenses: newExpenses,
+						incomes: newIncomes,
+						account_id: selectedAccountId ? parseInt(selectedAccountId, 10) : null,
+					}),
 				});
 
 				if (response.ok) {
@@ -364,26 +398,56 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 				)}
 
 				{uploadState.type === "idle" && (
-					<div
-						onDragOver={handleDragOver}
-						onDrop={handleDrop}
-						onClick={() => fileInputRef.current?.click()}
-						className={cn(
-							"border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors hover:border-primary/50 hover:bg-muted/50",
-						)}
-					>
-						<input
-							ref={fileInputRef}
-							type="file"
-							accept=".csv,text/csv"
-							onChange={handleFileSelect}
-							className="hidden"
-							aria-label="Upload CSV file"
-						/>
-						<Upload className="mx-auto h-8 w-8 text-muted-foreground mb-3" aria-hidden="true" />
-						<div className="space-y-1">
-							<p className="text-sm font-medium">Click or drag to upload</p>
-							<p className="text-xs text-muted-foreground">CSV (MAX. 5MB)</p>
+					<div className="space-y-4">
+						{/* Account Selection */}
+						<div className="space-y-2">
+							<Label htmlFor="statement-account" className="flex items-center gap-2">
+								<Wallet className="h-4 w-4 text-muted-foreground" />
+								Target Account
+							</Label>
+							<Select
+								value={selectedAccountId}
+								onValueChange={setSelectedAccountId}
+								disabled={isLoadingAccounts}
+							>
+								<SelectTrigger id="statement-account">
+									<SelectValue placeholder={isLoadingAccounts ? "Loading accounts..." : "Select account"} />
+								</SelectTrigger>
+								<SelectContent>
+									{accounts.map((account) => (
+										<SelectItem key={account.id} value={String(account.id)}>
+											{account.name}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+							<p className="text-xs text-muted-foreground">
+								All imported transactions will be assigned to this account
+							</p>
+						</div>
+
+						{/* File Upload */}
+						<div
+							onDragOver={handleDragOver}
+							onDrop={handleDrop}
+							onClick={() => fileInputRef.current?.click()}
+							className={cn(
+								"border-2 border-dashed rounded-lg p-4 text-center cursor-pointer transition-colors hover:border-primary/50 hover:bg-muted/50",
+							)}
+						>
+							<input
+								ref={fileInputRef}
+								type="file"
+								accept=".csv,text/csv"
+								onChange={handleFileSelect}
+								className="hidden"
+								aria-label="Upload CSV file"
+							/>
+							<Upload className="mx-auto h-8 w-8 text-muted-foreground mb-3" aria-hidden="true" />
+							<div className="space-y-1">
+								<p className="text-sm font-medium">Click or drag to upload</p>
+								<p className="text-xs text-muted-foreground">CSV (MAX. 5MB)</p>
+							</div>
 						</div>
 					</div>
 				)}
