@@ -93,7 +93,7 @@ export default function IncomeForm({
 			setHasEndDate(false);
 			setRecEndDate("");
 		}
-	}, [isEditMode, income, isOriginallyRecurring]);
+	}, [isEditMode, income]);
 
 	const resetOneTimeForm = () => {
 		setOtDescription("");
