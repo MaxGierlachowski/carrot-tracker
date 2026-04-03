@@ -87,8 +87,8 @@ export default function IncomeForm({
 				if (response.ok) {
 					const data = await response.json();
 					setAccounts(data.accounts || []);
-					// Set default account if available
-					if (data.accounts?.length > 0) {
+					// Set default account only when creating (not editing)
+					if (!isEditMode && data.accounts?.length > 0) {
 						setSelectedAccountId(String(data.accounts[0].id));
 					}
 				}
@@ -99,7 +99,7 @@ export default function IncomeForm({
 			}
 		};
 		fetchAccounts();
-	}, []);
+	}, [isEditMode]);
 
 	// Initialize form with income data when editing
 	useEffect(() => {
