@@ -51,12 +51,25 @@ export const GET: APIRoute = async ({ locals, url }) => {
   }
 };
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST: APIRoute = async ({ request, locals, cookies }) => {
   const { supabase, user } = locals;
 
   if (!user) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  // Get current tracker from cookie
+  const currentTrackerIdCookie = cookies.get("current_tracker_id");
+  const trackerId = currentTrackerIdCookie
+    ? parseInt(currentTrackerIdCookie.value, 10)
+    : null;
+
+  if (!trackerId) {
+    return new Response(JSON.stringify({ error: "No tracker selected" }), {
+      status: 400,
       headers: { "Content-Type": "application/json" },
     });
   }
@@ -71,7 +84,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     });
   }
 
-  const { description, amount, category, is_recurring } = body;
+  const { description, amount, category, is_recurring, account_id } = body;
 
   if (!description || typeof description !== "string" || description.trim() === "") {
     return new Response(
@@ -118,12 +131,14 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     const recurring: TablesInsert<"recurring_expenses"> = {
       user_id: user.id,
+      tracker_id: trackerId,
       description: (description as string).trim(),
       amount: parsedAmount,
       category: category as string,
       frequency: frequency as string,
       start_date: start_date as string,
       end_date: end_date ? (end_date as string) : null,
+      account_id: account_id ? (account_id as number) : null,
     };
 
     const { data, error } = await supabase
@@ -157,10 +172,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const expense: TablesInsert<"expenses"> = {
     user_id: user.id,
+    tracker_id: trackerId,
     description: (description as string).trim(),
     amount: parsedAmount,
     category: category as string,
     expense_date: expense_date as string,
+    account_id: account_id ? (account_id as number) : null,
   };
 
   const { data, error } = await supabase
