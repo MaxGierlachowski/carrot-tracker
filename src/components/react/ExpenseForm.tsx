@@ -93,7 +93,7 @@ export default function ExpenseForm({
 			setHasEndDate(false);
 			setRecEndDate("");
 		}
-	}, [isEditMode, expense, isOriginallyRecurring]);
+	}, [isEditMode, expense]);
 
 	const resetOneTimeForm = () => {
 		setOtDescription("");
