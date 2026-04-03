@@ -44,6 +44,11 @@ export default function ExpenseForm({
 	const [error, setError] = useState<string | null>(null);
 	const [success, setSuccess] = useState<string | null>(null);
 
+	// Account selection
+	const [accounts, setAccounts] = useState<{ id: number; name: string }[]>([]);
+	const [selectedAccountId, setSelectedAccountId] = useState<string>("");
+	const [isLoadingAccounts, setIsLoadingAccounts] = useState(true);
+
 	// Track current tab for type conversion detection
 	const [activeTab, setActiveTab] = useState<"one-time" | "recurring">(
 		isEditMode && isOriginallyRecurring ? "recurring" : "one-time"
@@ -73,6 +78,29 @@ export default function ExpenseForm({
 	const [recStartDate, setRecStartDate] = useState("");
 	const [recEndDate, setRecEndDate] = useState("");
 
+	// Fetch accounts for dropdown
+	useEffect(() => {
+		const fetchAccounts = async () => {
+			try {
+				setIsLoadingAccounts(true);
+				const response = await fetch("/api/accounts");
+				if (response.ok) {
+					const data = await response.json();
+					setAccounts(data.accounts || []);
+					// Set default account if available
+					if (data.accounts?.length > 0) {
+						setSelectedAccountId(String(data.accounts[0].id));
+					}
+				}
+			} catch (err) {
+				console.error("Failed to fetch accounts:", err);
+			} finally {
+				setIsLoadingAccounts(false);
+			}
+		};
+		fetchAccounts();
+	}, []);
+
 	// Initialize form with expense data when editing
 	useEffect(() => {
 		if (isEditMode && expense) {
@@ -92,6 +120,10 @@ export default function ExpenseForm({
 			setRecFrequency("monthly");
 			setHasEndDate(false);
 			setRecEndDate("");
+			// Set account if available
+			if (expense.account_id) {
+				setSelectedAccountId(String(expense.account_id));
+			}
 		}
 	}, [isEditMode, expense, isOriginallyRecurring]);
 
@@ -209,6 +241,7 @@ export default function ExpenseForm({
 			category: otCategory,
 			is_recurring: false,
 			expense_date: otDate,
+			account_id: selectedAccountId ? parseInt(selectedAccountId, 10) : null,
 		};
 
 		if (checkTypeConversion(false)) {
@@ -232,6 +265,7 @@ export default function ExpenseForm({
 			start_date: recStartDate,
 			end_date: hasEndDate ? recEndDate : null,
 			expense_date: isEditMode ? originalExpenseDate : recStartDate,
+			account_id: selectedAccountId ? parseInt(selectedAccountId, 10) : null,
 		};
 
 		if (checkTypeConversion(true)) {
@@ -350,7 +384,7 @@ export default function ExpenseForm({
 										/>
 									</div>
 								</div>
-								<div className="grid gap-4 md:grid-cols-2">
+								<div className="grid gap-4 md:grid-cols-3">
 									<div className="space-y-2">
 										<Label htmlFor="category">Category</Label>
 										<Select value={otCategory} onValueChange={setOtCategory} required>
@@ -377,6 +411,25 @@ export default function ExpenseForm({
 											onChange={(e) => setOtDate(e.target.value)}
 											required
 										/>
+									</div>
+									<div className="space-y-2">
+										<Label htmlFor="account">Account</Label>
+										<Select 
+											value={selectedAccountId} 
+											onValueChange={setSelectedAccountId}
+											disabled={isLoadingAccounts}
+										>
+											<SelectTrigger id="account">
+												<SelectValue placeholder={isLoadingAccounts ? "Loading..." : "Select account"} />
+											</SelectTrigger>
+											<SelectContent>
+												{accounts.map((account) => (
+													<SelectItem key={account.id} value={String(account.id)}>
+														{account.name}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
 									</div>
 								</div>
 								<div className="flex gap-2 pt-4">
@@ -428,7 +481,7 @@ export default function ExpenseForm({
 										/>
 									</div>
 								</div>
-								<div className="grid gap-4 md:grid-cols-2">
+								<div className="grid gap-4 md:grid-cols-3">
 									<div className="space-y-2">
 										<Label htmlFor="recurring-category">Category</Label>
 										<Select value={recCategory} onValueChange={setRecCategory} required>
@@ -457,6 +510,25 @@ export default function ExpenseForm({
 												<SelectItem value="weekly">Weekly</SelectItem>
 												<SelectItem value="monthly">Monthly</SelectItem>
 												<SelectItem value="yearly">Yearly</SelectItem>
+											</SelectContent>
+										</Select>
+									</div>
+									<div className="space-y-2">
+										<Label htmlFor="recurring-account">Account</Label>
+										<Select 
+											value={selectedAccountId} 
+											onValueChange={setSelectedAccountId}
+											disabled={isLoadingAccounts}
+										>
+											<SelectTrigger id="recurring-account">
+												<SelectValue placeholder={isLoadingAccounts ? "Loading..." : "Select account"} />
+											</SelectTrigger>
+											<SelectContent>
+												{accounts.map((account) => (
+													<SelectItem key={account.id} value={String(account.id)}>
+														{account.name}
+													</SelectItem>
+												))}
 											</SelectContent>
 										</Select>
 									</div>

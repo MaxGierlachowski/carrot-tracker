@@ -4,12 +4,15 @@ import { useEffect, useState, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Loader2, Trash2, Repeat, AlertTriangle, Pencil } from "lucide-react";
 import DeleteRecurringDialog, { type DeleteMode } from "./DeleteRecurringDialog";
 import EditRecurringDialog from "./EditRecurringDialog";
 import EditEntryModal from "./EditEntryModal";
 import type { EditMode } from "@/lib/edit-types";
 import type { Tables } from "@/lib/database.types";
+
+type FilterType = "all" | "expenses" | "incomes";
 
 type Expense = Tables<"expenses">;
 type Income = Tables<"incomes">;
@@ -50,9 +53,10 @@ const incomeCategoryLabels: Record<string, string> = {
 interface TransactionListProps {
 	startDate?: string;
 	endDate?: string;
+	accountId?: number | null;
 }
 
-export default function TransactionList({ startDate, endDate }: TransactionListProps) {
+export default function TransactionList({ startDate, endDate, accountId }: TransactionListProps) {
 	const [transactions, setTransactions] = useState<Transaction[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -60,6 +64,7 @@ export default function TransactionList({ startDate, endDate }: TransactionListP
 	const [deletingType, setDeletingType] = useState<"expense" | "income" | null>(null);
 	const [deleteDialogTransaction, setDeleteDialogTransaction] = useState<Transaction | null>(null);
 	const [isClearingAll, setIsClearingAll] = useState(false);
+	const [filter, setFilter] = useState<FilterType>("all");
 
 	// Edit state
 	const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
@@ -72,6 +77,7 @@ export default function TransactionList({ startDate, endDate }: TransactionListP
 			const params = new URLSearchParams();
 			if (startDate) params.set("startDate", startDate);
 			if (endDate) params.set("endDate", endDate);
+			if (accountId) params.set("accountId", String(accountId));
 			const qs = params.toString();
 			const response = await fetch(`/api/transactions${qs ? `?${qs}` : ""}`);
 			const result = await response.json();
@@ -88,7 +94,7 @@ export default function TransactionList({ startDate, endDate }: TransactionListP
 		} finally {
 			setIsLoading(false);
 		}
-	}, [startDate, endDate]);
+	}, [startDate, endDate, accountId]);
 
 	useEffect(() => {
 		fetchTransactions();
@@ -292,7 +298,15 @@ export default function TransactionList({ startDate, endDate }: TransactionListP
 		return date.toLocaleDateString("en-US", { year: "numeric", month: "long" });
 	};
 
-	const groupedTransactions = groupTransactionsByMonth(transactions);
+	// Filter transactions based on selected filter
+	const filteredTransactions = transactions.filter((transaction) => {
+		if (filter === "all") return true;
+		if (filter === "expenses") return transaction.type === "expense";
+		if (filter === "incomes") return transaction.type === "income";
+		return true;
+	});
+
+	const groupedTransactions = groupTransactionsByMonth(filteredTransactions);
 	const sortedKeys = Object.keys(groupedTransactions).sort((a, b) => b.localeCompare(a));
 
 	return (
@@ -303,7 +317,21 @@ export default function TransactionList({ startDate, endDate }: TransactionListP
 						<CardTitle>Transaction History</CardTitle>
 						<CardDescription>All your expenses and income in one place</CardDescription>
 					</div>
-					<Button
+					<div className="flex items-center gap-4">
+						<Tabs value={filter} onValueChange={(value) => setFilter(value as FilterType)}>
+							<TabsList className="h-8">
+								<TabsTrigger value="all" className="text-xs px-3">
+									All
+								</TabsTrigger>
+								<TabsTrigger value="expenses" className="text-xs px-3">
+									Expenses
+								</TabsTrigger>
+								<TabsTrigger value="incomes" className="text-xs px-3">
+									Incomes
+								</TabsTrigger>
+							</TabsList>
+						</Tabs>
+						<Button
 						variant="destructive"
 						size="sm"
 						onClick={handleClearAllData}
@@ -317,6 +345,7 @@ export default function TransactionList({ startDate, endDate }: TransactionListP
 						)}
 						<span className="hidden sm:inline">Clear All Data</span>
 					</Button>
+					</div>
 				</CardHeader>
 				<CardContent>
 					{isLoading ? (
@@ -328,10 +357,16 @@ export default function TransactionList({ startDate, endDate }: TransactionListP
 						<div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
 							{error}
 						</div>
-					) : transactions.length === 0 ? (
+					) : filteredTransactions.length === 0 ? (
 						<div className="text-center py-12 text-muted-foreground">
-							<p className="text-lg font-medium">No transactions yet</p>
-							<p className="text-sm mt-1">Add your first expense or income to get started.</p>
+							<p className="text-lg font-medium">
+								{filter === "all" ? "No transactions yet" : `No ${filter} found`}
+							</p>
+							<p className="text-sm mt-1">
+								{filter === "all"
+									? "Add your first expense or income to get started."
+									: `Try changing the filter to see all transactions.`}
+							</p>
 						</div>
 					) : (
 						<div className="space-y-6">

@@ -135,11 +135,13 @@ export async function materializeExpenses(
       if (!existingSet.has(`${tmpl.id}:${date}`)) {
         toInsert.push({
           user_id: userId,
+          tracker_id: tmpl.tracker_id,
           description: tmpl.description,
           amount: tmpl.amount,
           category: tmpl.category,
           expense_date: date,
           recurring_expense_id: tmpl.id,
+          account_id: tmpl.account_id,
         });
       }
     }
@@ -204,11 +206,13 @@ export async function materializeIncomes(
       if (!existingSet.has(`${tmpl.id}:${date}`)) {
         toInsert.push({
           user_id: userId,
+          tracker_id: tmpl.tracker_id,
           description: tmpl.description,
           amount: tmpl.amount,
           category: tmpl.category,
           income_date: date,
           recurring_income_id: tmpl.id,
+          account_id: tmpl.account_id,
         });
       }
     }
