@@ -26,6 +26,8 @@ export const GET: APIRoute = async ({ cookies, request, locals }) => {
 	const url = new URL(request.url);
 	const startDate = url.searchParams.get("startDate");
 	const endDate = url.searchParams.get("endDate");
+	const accountId = url.searchParams.get("accountId");
+	const hasAccountFilter = accountId && accountId !== "null";
 
 	try {
 		// Fetch expenses
@@ -40,6 +42,9 @@ export const GET: APIRoute = async ({ cookies, request, locals }) => {
 		}
 		if (endDate) {
 			expensesQuery = expensesQuery.lte("expense_date", endDate);
+		}
+		if (hasAccountFilter) {
+			expensesQuery = expensesQuery.eq("account_id", parseInt(accountId, 10));
 		}
 
 		const { data: expenses, error: expensesError } = await expensesQuery;
@@ -64,6 +69,9 @@ export const GET: APIRoute = async ({ cookies, request, locals }) => {
 		}
 		if (endDate) {
 			incomesQuery = incomesQuery.lte("income_date", endDate);
+		}
+		if (hasAccountFilter) {
+			incomesQuery = incomesQuery.eq("account_id", parseInt(accountId, 10));
 		}
 
 		const { data: incomes, error: incomesError } = await incomesQuery;
