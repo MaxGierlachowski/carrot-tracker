@@ -3,307 +3,579 @@
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { 
-  Plus, 
-  CreditCard, 
-  Loader2,
-  Building2
+import {
+	Plus,
+	CreditCard,
+	Loader2,
+	Building2,
+	MoreVertical,
+	Pencil,
+	Trash2,
+	AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+	DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface Account {
-  id: number;
-  name: string;
-  iban: string | null;
-  tracker_id: number;
+	id: number;
+	name: string;
+	iban: string | null;
+	tracker_id: number;
 }
 
 interface AccountSwitcherProps {
-  currentAccountId?: number | null;
-  onAccountChange?: (accountId: number | null) => void;
+	currentAccountId?: number | null;
+	onAccountChange?: (accountId: number | null) => void;
 }
 
-export default function AccountSwitcher({ 
-  currentAccountId, 
-  onAccountChange 
+export default function AccountSwitcher({
+	currentAccountId,
+	onAccountChange,
 }: AccountSwitcherProps) {
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [currentAccount, setCurrentAccount] = useState<Account | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [isCreating, setIsCreating] = useState(false);
-  const [newAccountName, setNewAccountName] = useState("");
-  const [newAccountIban, setNewAccountIban] = useState("");
+	const [accounts, setAccounts] = useState<Account[]>([]);
+	const [currentAccount, setCurrentAccount] = useState<Account | null>(null);
+	const [isLoading, setIsLoading] = useState(true);
+	const [error, setError] = useState<string | null>(null);
 
-  const fetchAccounts = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-      
-      const response = await fetch("/api/accounts");
-      
-      if (!response.ok) {
-        throw new Error("Failed to fetch accounts");
-      }
-      
-      const data = await response.json();
-      setAccounts(data.accounts || []);
-      
-      // Set current account from prop or fallback to first account
-      const activeAccount = data.accounts?.find(
-        (a: Account) => a.id === currentAccountId
-      ) || data.accounts?.[0] || null;
-      
-      setCurrentAccount(activeAccount);
-      
-      // Notify parent if account changed
-      if (activeAccount?.id !== currentAccountId) {
-        onAccountChange?.(activeAccount?.id ?? null);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load accounts");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [currentAccountId, onAccountChange]);
+	// Create dialog state
+	const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+	const [isCreating, setIsCreating] = useState(false);
+	const [newAccountName, setNewAccountName] = useState("");
+	const [newAccountIban, setNewAccountIban] = useState("");
 
-  useEffect(() => {
-    fetchAccounts();
-  }, [fetchAccounts]);
+	// Edit dialog state
+	const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+	const [isEditing, setIsEditing] = useState(false);
+	const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+	const [editName, setEditName] = useState("");
+	const [editIban, setEditIban] = useState("");
 
-  const handleAccountChange = (value: string) => {
-    const accountId = value === "all" ? null : parseInt(value, 10);
-    const account = accounts.find(a => a.id === accountId) || null;
-    setCurrentAccount(account);
-    onAccountChange?.(accountId);
-  };
+	// Delete dialog state
+	const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+	const [isDeleting, setIsDeleting] = useState(false);
+	const [deletingAccount, setDeletingAccount] = useState<Account | null>(null);
+	const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const handleCreateAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newAccountName.trim()) return;
+	const fetchAccounts = useCallback(async () => {
+		try {
+			setIsLoading(true);
+			setError(null);
 
-    try {
-      setIsCreating(true);
-      
-      const response = await fetch("/api/accounts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: newAccountName.trim(),
-          iban: newAccountIban.trim() || null,
-        }),
-      });
+			const response = await fetch("/api/accounts");
 
-      if (!response.ok) {
-        throw new Error("Failed to create account");
-      }
+			if (!response.ok) {
+				throw new Error("Failed to fetch accounts");
+			}
 
-      const newAccount = await response.json();
-      
-      // Refresh accounts list
-      await fetchAccounts();
-      
-      // Select the new account
-      setCurrentAccount(newAccount);
-      onAccountChange?.(newAccount.id);
-      
-      // Reset form and close dialog
-      setNewAccountName("");
-      setNewAccountIban("");
-      setIsCreateDialogOpen(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create account");
-    } finally {
-      setIsCreating(false);
-    }
-  };
+			const data = await response.json();
+			setAccounts(data.accounts || []);
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center gap-2 py-2">
-        <Loader2 className="h-4 w-4 animate-spin" />
-        <span className="text-sm text-muted-foreground">Loading accounts...</span>
-      </div>
-    );
-  }
+			// Set current account from prop or fallback to first account
+			const activeAccount =
+				data.accounts?.find((a: Account) => a.id === currentAccountId) ||
+				data.accounts?.[0] ||
+				null;
 
-  if (error) {
-    return (
-      <div className="flex items-center gap-2 py-2 text-destructive">
-        <Building2 className="h-4 w-4" />
-        <span className="text-sm">Error loading accounts</span>
-      </div>
-    );
-  }
+			setCurrentAccount(activeAccount);
 
-  if (accounts.length === 0) {
-    return (
-      <div className="flex items-center justify-between py-2">
-        <span className="text-sm text-muted-foreground">No accounts</span>
-        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-          <DialogTrigger asChild>
-            <Button variant="outline" size="sm" className="gap-1">
-              <Plus className="h-3.5 w-3.5" />
-              Add Account
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <form onSubmit={handleCreateAccount}>
-              <DialogHeader>
-                <DialogTitle>Create Account</DialogTitle>
-                <DialogDescription>
-                  Add a new bank account to track transactions separately.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4 py-4">
-                <div className="space-y-2">
-                  <Label htmlFor="name">Account Name</Label>
-                  <Input
-                    id="name"
-                    placeholder="e.g., Main Account, Shared Account"
-                    value={newAccountName}
-                    onChange={(e) => setNewAccountName(e.target.value)}
-                    disabled={isCreating}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="iban">IBAN (optional)</Label>
-                  <Input
-                    id="iban"
-                    placeholder="DE00 0000 0000 0000 0000 00"
-                    value={newAccountIban}
-                    onChange={(e) => setNewAccountIban(e.target.value)}
-                    disabled={isCreating}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    Used for automatic matching when uploading bank statements.
-                  </p>
-                </div>
-              </div>
-              <DialogFooter>
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  onClick={() => setIsCreateDialogOpen(false)}
-                  disabled={isCreating}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isCreating || !newAccountName.trim()}>
-                  {isCreating && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                  Create Account
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-      </div>
-    );
-  }
+			// Notify parent if account changed
+			if (activeAccount?.id !== currentAccountId) {
+				onAccountChange?.(activeAccount?.id ?? null);
+			}
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Failed to load accounts");
+		} finally {
+			setIsLoading(false);
+		}
+	}, [currentAccountId, onAccountChange]);
 
-  return (
-    <div className="flex items-center gap-2">
-      <Tabs 
-        value={currentAccount?.id?.toString() ?? "all"} 
-        onValueChange={handleAccountChange}
-        className="w-full"
-      >
-        <TabsList className="h-9 bg-muted/50">
-          <TabsTrigger value="all" className="gap-1.5 text-xs">
-            <Building2 className="h-3.5 w-3.5" />
-            All Accounts
-          </TabsTrigger>
-          {accounts.map((account) => (
-            <TabsTrigger 
-              key={account.id} 
-              value={account.id.toString()}
-              className="gap-1.5 text-xs"
-            >
-              <CreditCard className="h-3.5 w-3.5" />
-              <span className="max-w-[100px] truncate hidden sm:inline">
-                {account.name}
-              </span>
-              <span className="sm:hidden">
-                {account.name.slice(0, 8)}{account.name.length > 8 ? "..." : ""}
-              </span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+	useEffect(() => {
+		fetchAccounts();
+	}, [fetchAccounts]);
 
-      <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-        <DialogTrigger asChild>
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            className="h-9 w-9 shrink-0"
-            aria-label="Add new account"
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
-        </DialogTrigger>
-        <DialogContent>
-          <form onSubmit={handleCreateAccount}>
-            <DialogHeader>
-              <DialogTitle>Create Account</DialogTitle>
-              <DialogDescription>
-                Add a new bank account to track transactions separately.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Account Name</Label>
-                <Input
-                  id="name"
-                  placeholder="e.g., Main Account, Shared Account"
-                  value={newAccountName}
-                  onChange={(e) => setNewAccountName(e.target.value)}
-                  disabled={isCreating}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="iban">IBAN (optional)</Label>
-                <Input
-                  id="iban"
-                  placeholder="DE00 0000 0000 0000 0000 00"
-                  value={newAccountIban}
-                  onChange={(e) => setNewAccountIban(e.target.value)}
-                  disabled={isCreating}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Used for automatic matching when uploading bank statements.
-                </p>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button 
-                type="button" 
-                variant="outline" 
-                onClick={() => setIsCreateDialogOpen(false)}
-                disabled={isCreating}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isCreating || !newAccountName.trim()}>
-                {isCreating && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                Create Account
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
+	const handleAccountChange = (value: string) => {
+		const accountId = value === "all" ? null : parseInt(value, 10);
+		const account = accounts.find((a) => a.id === accountId) || null;
+		setCurrentAccount(account);
+		onAccountChange?.(accountId);
+	};
+
+	const handleCreateAccount = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!newAccountName.trim()) return;
+
+		try {
+			setIsCreating(true);
+
+			const response = await fetch("/api/accounts", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					name: newAccountName.trim(),
+					iban: newAccountIban.trim() || null,
+				}),
+			});
+
+			if (!response.ok) {
+				const data = await response.json();
+				throw new Error(data.error || "Failed to create account");
+			}
+
+			const newAccount = await response.json();
+
+			// Refresh accounts list
+			await fetchAccounts();
+
+			// Select the new account
+			setCurrentAccount(newAccount);
+			onAccountChange?.(newAccount.id);
+
+			// Reset form and close dialog
+			setNewAccountName("");
+			setNewAccountIban("");
+			setIsCreateDialogOpen(false);
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Failed to create account");
+		} finally {
+			setIsCreating(false);
+		}
+	};
+
+	const openEditDialog = (account: Account) => {
+		setEditingAccount(account);
+		setEditName(account.name);
+		setEditIban(account.iban || "");
+		setIsEditDialogOpen(true);
+	};
+
+	const handleEditAccount = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!editingAccount || !editName.trim()) return;
+
+		try {
+			setIsEditing(true);
+
+			const response = await fetch(`/api/accounts/${editingAccount.id}`, {
+				method: "PATCH",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					name: editName.trim(),
+					iban: editIban.trim() || null,
+				}),
+			});
+
+			if (!response.ok) {
+				const data = await response.json();
+				throw new Error(data.error || "Failed to update account");
+			}
+
+			const updatedAccount = await response.json();
+
+			// Refresh accounts list
+			await fetchAccounts();
+
+			// Update current account if it was the edited one
+			if (currentAccount?.id === updatedAccount.id) {
+				setCurrentAccount(updatedAccount);
+			}
+
+			// Reset and close dialog
+			setIsEditDialogOpen(false);
+			setEditingAccount(null);
+			setEditName("");
+			setEditIban("");
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Failed to update account");
+		} finally {
+			setIsEditing(false);
+		}
+	};
+
+	const openDeleteDialog = (account: Account) => {
+		setDeletingAccount(account);
+		setDeleteError(null);
+		setIsDeleteDialogOpen(true);
+	};
+
+	const handleDeleteAccount = async () => {
+		if (!deletingAccount) return;
+
+		try {
+			setIsDeleting(true);
+			setDeleteError(null);
+
+			const response = await fetch(`/api/accounts/${deletingAccount.id}`, {
+				method: "DELETE",
+			});
+
+			if (!response.ok) {
+				const data = await response.json();
+				throw new Error(data.error || "Failed to delete account");
+			}
+
+			// Refresh accounts list
+			await fetchAccounts();
+
+			// If the deleted account was selected, switch to all accounts
+			if (currentAccount?.id === deletingAccount.id) {
+				setCurrentAccount(null);
+				onAccountChange?.(null);
+			}
+
+			// Reset and close dialog
+			setIsDeleteDialogOpen(false);
+			setDeletingAccount(null);
+		} catch (err) {
+			setDeleteError(
+				err instanceof Error ? err.message : "Failed to delete account"
+			);
+		} finally {
+			setIsDeleting(false);
+		}
+	};
+
+	if (isLoading) {
+		return (
+			<div className="flex items-center gap-2 py-2">
+				<Loader2 className="h-4 w-4 animate-spin" />
+				<span className="text-sm text-muted-foreground">Loading accounts...</span>
+			</div>
+		);
+	}
+
+	if (error) {
+		return (
+			<div className="flex items-center gap-2 py-2 text-destructive">
+				<Building2 className="h-4 w-4" />
+				<span className="text-sm">Error loading accounts</span>
+			</div>
+		);
+	}
+
+	if (accounts.length === 0) {
+		return (
+			<div className="flex items-center justify-between py-2">
+				<span className="text-sm text-muted-foreground">No accounts</span>
+				<Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+					<DialogTrigger asChild>
+						<Button variant="outline" size="sm" className="gap-1">
+							<Plus className="h-3.5 w-3.5" />
+							Add Account
+						</Button>
+					</DialogTrigger>
+					<DialogContent>
+						<form onSubmit={handleCreateAccount}>
+							<DialogHeader>
+								<DialogTitle>Create Account</DialogTitle>
+								<DialogDescription>
+									Add a new bank account to track transactions separately.
+								</DialogDescription>
+							</DialogHeader>
+							<div className="space-y-4 py-4">
+								<div className="space-y-2">
+									<Label htmlFor="name">Account Name</Label>
+									<Input
+										id="name"
+										placeholder="e.g., Main Account, Shared Account"
+										value={newAccountName}
+										onChange={(e) => setNewAccountName(e.target.value)}
+										disabled={isCreating}
+									/>
+								</div>
+								<div className="space-y-2">
+									<Label htmlFor="iban">IBAN (optional)</Label>
+									<Input
+										id="iban"
+										placeholder="DE00 0000 0000 0000 0000 00"
+										value={newAccountIban}
+										onChange={(e) => setNewAccountIban(e.target.value)}
+										disabled={isCreating}
+									/>
+									<p className="text-xs text-muted-foreground">
+										Used for automatic matching when uploading bank statements.
+									</p>
+								</div>
+							</div>
+							<DialogFooter>
+								<Button
+									type="button"
+									variant="outline"
+									onClick={() => setIsCreateDialogOpen(false)}
+									disabled={isCreating}
+								>
+									Cancel
+								</Button>
+								<Button
+									type="submit"
+									disabled={isCreating || !newAccountName.trim()}
+								>
+									{isCreating && (
+										<Loader2 className="h-4 w-4 animate-spin mr-2" />
+									)}
+									Create Account
+								</Button>
+							</DialogFooter>
+						</form>
+					</DialogContent>
+				</Dialog>
+			</div>
+		);
+	}
+
+	return (
+		<div className="flex items-center gap-2">
+			<Tabs
+				value={currentAccount?.id?.toString() ?? "all"}
+				onValueChange={handleAccountChange}
+				className="w-full"
+			>
+				<TabsList className="h-9 bg-muted/50 flex-wrap h-auto py-1">
+					<TabsTrigger value="all" className="gap-1.5 text-xs">
+						<Building2 className="h-3.5 w-3.5" />
+						<span className="hidden sm:inline">All Accounts</span>
+						<span className="sm:hidden">All</span>
+					</TabsTrigger>
+					{accounts.map((account) => (
+						<div key={account.id} className="flex items-center">
+							<TabsTrigger
+								value={account.id.toString()}
+								className="gap-1.5 text-xs pr-1"
+							>
+								<CreditCard className="h-3.5 w-3.5" />
+								<span className="max-w-[80px] truncate hidden sm:inline">
+									{account.name}
+								</span>
+								<span className="sm:hidden">
+									{account.name.slice(0, 6)}
+									{account.name.length > 6 ? "..." : ""}
+								</span>
+							</TabsTrigger>
+							<DropdownMenu>
+								<DropdownMenuTrigger asChild>
+									<Button
+										variant="ghost"
+										size="icon"
+										className="h-7 w-7 shrink-0 -ml-1"
+										aria-label={`Account options for ${account.name}`}
+									>
+										<MoreVertical className="h-3 w-3" />
+									</Button>
+								</DropdownMenuTrigger>
+								<DropdownMenuContent align="end">
+									<DropdownMenuItem onClick={() => openEditDialog(account)}>
+										<Pencil className="h-4 w-4 mr-2" />
+										Edit
+									</DropdownMenuItem>
+									<DropdownMenuItem
+										onClick={() => openDeleteDialog(account)}
+										disabled={accounts.length <= 1}
+										className="text-destructive focus:text-destructive"
+									>
+										<Trash2 className="h-4 w-4 mr-2" />
+										Delete
+									</DropdownMenuItem>
+								</DropdownMenuContent>
+							</DropdownMenu>
+						</div>
+					))}
+				</TabsList>
+			</Tabs>
+
+			{/* Create Account Dialog */}
+			<Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+				<DialogTrigger asChild>
+					<Button
+						variant="ghost"
+						size="icon"
+						className="h-9 w-9 shrink-0"
+						aria-label="Add new account"
+					>
+						<Plus className="h-4 w-4" />
+					</Button>
+				</DialogTrigger>
+				<DialogContent>
+					<form onSubmit={handleCreateAccount}>
+						<DialogHeader>
+							<DialogTitle>Create Account</DialogTitle>
+							<DialogDescription>
+								Add a new bank account to track transactions separately.
+							</DialogDescription>
+						</DialogHeader>
+						<div className="space-y-4 py-4">
+							<div className="space-y-2">
+								<Label htmlFor="name">Account Name</Label>
+								<Input
+									id="name"
+									placeholder="e.g., Main Account, Shared Account"
+									value={newAccountName}
+									onChange={(e) => setNewAccountName(e.target.value)}
+									disabled={isCreating}
+								/>
+							</div>
+							<div className="space-y-2">
+								<Label htmlFor="iban">IBAN (optional)</Label>
+								<Input
+									id="iban"
+									placeholder="DE00 0000 0000 0000 0000 00"
+									value={newAccountIban}
+									onChange={(e) => setNewAccountIban(e.target.value)}
+									disabled={isCreating}
+								/>
+								<p className="text-xs text-muted-foreground">
+									Used for automatic matching when uploading bank statements.
+								</p>
+							</div>
+						</div>
+						<DialogFooter>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => setIsCreateDialogOpen(false)}
+								disabled={isCreating}
+							>
+								Cancel
+							</Button>
+							<Button
+								type="submit"
+								disabled={isCreating || !newAccountName.trim()}
+							>
+								{isCreating && (
+									<Loader2 className="h-4 w-4 animate-spin mr-2" />
+								)}
+								Create Account
+							</Button>
+						</DialogFooter>
+					</form>
+				</DialogContent>
+			</Dialog>
+
+			{/* Edit Account Dialog */}
+			<Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+				<DialogContent>
+					<form onSubmit={handleEditAccount}>
+						<DialogHeader>
+							<DialogTitle>Edit Account</DialogTitle>
+							<DialogDescription>
+								Update the account name and IBAN.
+							</DialogDescription>
+						</DialogHeader>
+						<div className="space-y-4 py-4">
+							<div className="space-y-2">
+								<Label htmlFor="edit-name">Account Name</Label>
+								<Input
+									id="edit-name"
+									placeholder="e.g., Main Account"
+									value={editName}
+									onChange={(e) => setEditName(e.target.value)}
+									disabled={isEditing}
+								/>
+							</div>
+							<div className="space-y-2">
+								<Label htmlFor="edit-iban">IBAN (optional)</Label>
+								<Input
+									id="edit-iban"
+									placeholder="DE00 0000 0000 0000 0000 00"
+									value={editIban}
+									onChange={(e) => setEditIban(e.target.value)}
+									disabled={isEditing}
+								/>
+								<p className="text-xs text-muted-foreground">
+									Used for automatic matching when uploading bank statements.
+								</p>
+							</div>
+						</div>
+						<DialogFooter>
+							<Button
+								type="button"
+								variant="outline"
+								onClick={() => setIsEditDialogOpen(false)}
+								disabled={isEditing}
+							>
+								Cancel
+							</Button>
+							<Button
+								type="submit"
+								disabled={isEditing || !editName.trim()}
+							>
+								{isEditing && (
+									<Loader2 className="h-4 w-4 animate-spin mr-2" />
+								)}
+								Save Changes
+							</Button>
+						</DialogFooter>
+					</form>
+				</DialogContent>
+			</Dialog>
+
+			{/* Delete Account Dialog */}
+			<Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle className="flex items-center gap-2 text-destructive">
+							<AlertTriangle className="h-5 w-5" />
+							Delete Account
+						</DialogTitle>
+						<DialogDescription>
+							Are you sure you want to delete "{deletingAccount?.name}"? This action
+							cannot be undone. All transactions associated with this account will lose
+							their account association.
+						</DialogDescription>
+					</DialogHeader>
+
+					{deleteError && (
+						<Alert variant="destructive" className="mt-4">
+							<AlertTriangle className="h-4 w-4" />
+							<AlertDescription>{deleteError}</AlertDescription>
+						</Alert>
+					)}
+
+					{accounts.length <= 1 && (
+						<Alert variant="destructive" className="mt-4">
+							<AlertTriangle className="h-4 w-4" />
+							<AlertDescription>
+								Cannot delete the last account. At least one account is required.
+							</AlertDescription>
+						</Alert>
+					)}
+
+					<DialogFooter className="mt-4">
+						<Button
+							variant="outline"
+							onClick={() => setIsDeleteDialogOpen(false)}
+							disabled={isDeleting}
+						>
+							Cancel
+						</Button>
+						<Button
+							variant="destructive"
+							onClick={handleDeleteAccount}
+							disabled={isDeleting || accounts.length <= 1}
+						>
+							{isDeleting && (
+								<Loader2 className="h-4 w-4 animate-spin mr-2" />
+							)}
+							Delete Account
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+		</div>
+	);
 }
