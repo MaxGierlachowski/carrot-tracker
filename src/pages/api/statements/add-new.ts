@@ -11,6 +11,7 @@ interface NewTransaction {
 interface AddNewRequest {
 	expenses: NewTransaction[];
 	incomes: NewTransaction[];
+	account_id?: number | null;
 }
 
 const validExpenseCategories = [
@@ -47,7 +48,7 @@ function validateTransaction(
 	return { valid: true };
 }
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST: APIRoute = async ({ request, locals, cookies }) => {
 	const { supabase, user } = locals;
 
 	if (!user) {
@@ -57,9 +58,22 @@ export const POST: APIRoute = async ({ request, locals }) => {
 		});
 	}
 
+	// Get current tracker from cookie
+	const currentTrackerIdCookie = cookies.get("current_tracker_id");
+	const trackerId = currentTrackerIdCookie
+		? parseInt(currentTrackerIdCookie.value, 10)
+		: null;
+
+	if (!trackerId) {
+		return new Response(JSON.stringify({ error: "No tracker selected" }), {
+			status: 400,
+			headers: { "Content-Type": "application/json" },
+		});
+	}
+
 	try {
 		const body = await request.json();
-		const { expenses = [], incomes = [] } = body as AddNewRequest;
+		const { expenses = [], incomes = [], account_id } = body as AddNewRequest;
 
 		if (expenses.length === 0 && incomes.length === 0) {
 			return new Response(
@@ -83,11 +97,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
 			expensesToInsert.push({
 				user_id: user.id,
+				tracker_id: trackerId,
 				description: t.description.trim(),
 				amount: Math.abs(t.amount),
 				category: t.category || "other",
 				expense_date: t.date,
 				reconciled: true,
+				account_id: account_id ?? null,
 			});
 		}
 
@@ -105,11 +121,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
 			incomesToInsert.push({
 				user_id: user.id,
+				tracker_id: trackerId,
 				description: t.description.trim(),
 				amount: Math.abs(t.amount),
 				category: t.category || "other",
 				income_date: t.date,
 				reconciled: true,
+				account_id: account_id ?? null,
 			});
 		}
 
