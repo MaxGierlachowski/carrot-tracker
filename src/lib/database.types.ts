@@ -357,6 +357,41 @@ export type Database = {
           }
         ]
       }
+      accounts: {
+        Row: {
+          id: number
+          tracker_id: number
+          name: string
+          iban: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: never
+          tracker_id: number
+          name: string
+          iban?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: never
+          tracker_id?: number
+          name?: string
+          iban?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "accounts_tracker_id_fkey"
+            columns: ["tracker_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
     }
     Views: {
       [_ in never]: never
