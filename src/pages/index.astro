@@ -2,8 +2,9 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import AuthForm from "../components/react/AuthForm";
 
-// Get error message from URL query params (e.g., from failed auth callbacks)
+// Get error message and return URL from query params
 const errorMessage = Astro.url.searchParams.get("error") || undefined;
+const returnTo = Astro.url.searchParams.get("returnTo") || undefined;
 ---
 
 <BaseLayout
@@ -11,5 +12,5 @@ const errorMessage = Astro.url.searchParams.get("error") || undefined;
 	description="Sign in or create an account to start tracking your personal expenses and manage your budget."
 	keywords={["login", "sign up", "expense tracker", "spending tracker", "personal finance"]}
 >
-	<AuthForm client:load errorMessage={errorMessage} />
+	<AuthForm client:load errorMessage={errorMessage} returnTo={returnTo} />
 </BaseLayout>
