@@ -2,7 +2,13 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import {
 	Plus,
 	CreditCard,
@@ -12,6 +18,7 @@ import {
 	Pencil,
 	Trash2,
 	AlertTriangle,
+	ChevronDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -341,62 +348,60 @@ export default function AccountSwitcher({
 
 	return (
 		<div className="flex items-center gap-2">
-			<Tabs
+			<Select
 				value={currentAccount?.id?.toString() ?? "all"}
 				onValueChange={handleAccountChange}
-				className="w-full"
 			>
-				<TabsList className="h-9 bg-muted/50 flex-wrap h-auto py-1">
-					<TabsTrigger value="all" className="gap-1.5 text-xs">
-						<Building2 className="h-3.5 w-3.5" />
-						<span className="hidden sm:inline">All Accounts</span>
-						<span className="sm:hidden">All</span>
-					</TabsTrigger>
-					{accounts.map((account) => (
-						<div key={account.id} className="flex items-center">
-							<TabsTrigger
-								value={account.id.toString()}
-								className="gap-1.5 text-xs pr-1"
-							>
-								<CreditCard className="h-3.5 w-3.5" />
-								<span className="max-w-[80px] truncate hidden sm:inline">
-									{account.name}
-								</span>
-								<span className="sm:hidden">
-									{account.name.slice(0, 6)}
-									{account.name.length > 6 ? "..." : ""}
-								</span>
-							</TabsTrigger>
-							<DropdownMenu>
-								<DropdownMenuTrigger asChild>
-									<Button
-										variant="ghost"
-										size="icon"
-										className="h-7 w-7 shrink-0 -ml-1"
-										aria-label={`Account options for ${account.name}`}
-									>
-										<MoreVertical className="h-3 w-3" />
-									</Button>
-								</DropdownMenuTrigger>
-								<DropdownMenuContent align="end">
-									<DropdownMenuItem onClick={() => openEditDialog(account)}>
-										<Pencil className="h-4 w-4 mr-2" />
-										Edit
-									</DropdownMenuItem>
-									<DropdownMenuItem
-										onClick={() => openDeleteDialog(account)}
-										disabled={accounts.length <= 1}
-										className="text-destructive focus:text-destructive"
-									>
-										<Trash2 className="h-4 w-4 mr-2" />
-										Delete
-									</DropdownMenuItem>
-								</DropdownMenuContent>
-							</DropdownMenu>
+				<SelectTrigger className="w-[200px] h-9 bg-muted/50">
+					<SelectValue placeholder="Select account" />
+				</SelectTrigger>
+				<SelectContent>
+					<SelectItem value="all">
+						<div className="flex items-center gap-2">
+							<Building2 className="h-4 w-4 shrink-0" />
+							<span>All Accounts</span>
 						</div>
+					</SelectItem>
+					{accounts.map((account) => (
+						<SelectItem key={account.id} value={account.id.toString()}>
+							<div className="flex items-center gap-2">
+								<CreditCard className="h-4 w-4 shrink-0" />
+								<span className="truncate">{account.name}</span>
+							</div>
+						</SelectItem>
 					))}
-				</TabsList>
-			</Tabs>
+				</SelectContent>
+			</Select>
+
+			{/* Manage Account Options */}
+			{currentAccount && (
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<Button
+							variant="ghost"
+							size="icon"
+							className="h-9 w-9 shrink-0"
+							aria-label={`Account options for ${currentAccount.name}`}
+						>
+							<MoreVertical className="h-4 w-4" />
+						</Button>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align="end">
+						<DropdownMenuItem onClick={() => openEditDialog(currentAccount)}>
+							<Pencil className="h-4 w-4 mr-2" />
+							Edit
+						</DropdownMenuItem>
+						<DropdownMenuItem
+							onClick={() => openDeleteDialog(currentAccount)}
+							disabled={accounts.length <= 1}
+							className="text-destructive focus:text-destructive"
+						>
+							<Trash2 className="h-4 w-4 mr-2" />
+							Delete
+						</DropdownMenuItem>
+					</DropdownMenuContent>
+				</DropdownMenu>
+			)}
 
 			{/* Create Account Dialog */}
 			<Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>

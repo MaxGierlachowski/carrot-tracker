@@ -27,8 +27,8 @@ interface CostDataPoint {
 }
 
 interface StatisticsData {
-	fixedCosts: CostDataPoint[];
-	variableCosts: CostDataPoint[];
+	expenses: CostDataPoint[];
+	income: CostDataPoint[];
 }
 
 interface StatisticsContentProps {
@@ -41,8 +41,8 @@ type Granularity = "days" | "months";
 
 interface ChartDataPoint {
 	date: string;
-	fixedCosts: number;
-	variableCosts: number;
+	expenses: number;
+	income: number;
 }
 
 function formatCurrency(value: number): string {
@@ -108,29 +108,29 @@ export default function StatisticsContent({
 		if (!data) return [];
 
 		const allDates = new Set([
-			...data.fixedCosts.map((d) => d.date),
-			...data.variableCosts.map((d) => d.date),
+			...data.expenses.map((d) => d.date),
+			...data.income.map((d) => d.date),
 		]);
 
 		return Array.from(allDates)
 			.sort()
 			.map((date) => ({
 				date,
-				fixedCosts:
-					data.fixedCosts.find((d) => d.date === date)?.amount ?? 0,
-				variableCosts:
-					data.variableCosts.find((d) => d.date === date)?.amount ?? 0,
+				expenses:
+					data.expenses.find((d) => d.date === date)?.amount ?? 0,
+				income:
+					data.income.find((d) => d.date === date)?.amount ?? 0,
 			}));
 	})();
 
 	const hasData =
 		data &&
-		(data.fixedCosts.length > 0 || data.variableCosts.length > 0);
+		(data.expenses.length > 0 || data.income.length > 0);
 
-	const totalFixedCosts =
-		data?.fixedCosts.reduce((sum, item) => sum + item.amount, 0) ?? 0;
-	const totalVariableCosts =
-		data?.variableCosts.reduce((sum, item) => sum + item.amount, 0) ?? 0;
+	const totalExpenses =
+		data?.expenses.reduce((sum, item) => sum + item.amount, 0) ?? 0;
+	const totalIncome =
+		data?.income.reduce((sum, item) => sum + item.amount, 0) ?? 0;
 
 	if (loading) {
 		return (
@@ -195,135 +195,92 @@ export default function StatisticsContent({
 			<div className="grid gap-4 md:grid-cols-2">
 				<Card>
 					<CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-						<CardTitle className="text-sm font-medium">Fixed Costs</CardTitle>
-						<TrendingUp className="h-4 w-4 text-teal-500" />
+						<CardTitle className="text-sm font-medium">Total Expenses</CardTitle>
+						<TrendingDown className="h-4 w-4 text-red-500" />
 					</CardHeader>
 					<CardContent>
-						<div className="text-2xl font-bold text-teal-600 dark:text-teal-400">
-							{formatCurrency(totalFixedCosts)}
+						<div className="text-2xl font-bold text-red-600 dark:text-red-400">
+							{formatCurrency(totalExpenses)}
 						</div>
 						<p className="text-xs text-muted-foreground mt-1">
-							Recurring expenses
+							All expenses combined
 						</p>
 					</CardContent>
 				</Card>
 
 				<Card>
 					<CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-						<CardTitle className="text-sm font-medium">Variable Costs</CardTitle>
-						<TrendingDown className="h-4 w-4 text-amber-500" />
+						<CardTitle className="text-sm font-medium">Total Income</CardTitle>
+						<TrendingUp className="h-4 w-4 text-green-500" />
 					</CardHeader>
 					<CardContent>
-						<div className="text-2xl font-bold text-amber-600 dark:text-amber-400">
-							{formatCurrency(totalVariableCosts)}
+						<div className="text-2xl font-bold text-green-600 dark:text-green-400">
+							{formatCurrency(totalIncome)}
 						</div>
 						<p className="text-xs text-muted-foreground mt-1">
-							One-time expenses
+							All income combined
 						</p>
 					</CardContent>
 				</Card>
 			</div>
 
-			{/* Charts */}
-			<div className="grid gap-6 lg:grid-cols-2">
-				{/* Fixed Costs Chart */}
-				<Card>
-					<CardHeader>
-						<CardTitle className="text-lg">Fixed Costs Over Time</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<div className="h-[300px]">
-							<ResponsiveContainer width="100%" height="100%">
-								<LineChart data={chartData}>
-									<CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-									<XAxis
-										dataKey="date"
-										tickFormatter={(value) => formatDateLabel(value, granularity)}
-										stroke="currentColor"
-										className="text-muted-foreground text-xs"
-									/>
-									<YAxis
-										tickFormatter={(value) => `€${value}`}
-										stroke="currentColor"
-										className="text-muted-foreground text-xs"
-									/>
-									<Tooltip
-										contentStyle={{
-											backgroundColor: "hsl(var(--card))",
-											border: "1px solid hsl(var(--border))",
-											borderRadius: "6px",
-										}}
-										labelStyle={{ color: "hsl(var(--foreground))" }}
-										formatter={(value: number) => [formatCurrency(value), "Amount"]}
-										labelFormatter={(label: string) =>
-											formatDateLabel(label, granularity)
-										}
-									/>
-									<Legend />
-									<Line
-										type="monotone"
-										dataKey="fixedCosts"
-										name="Fixed Costs"
-										stroke="hsl(var(--chart-1))"
-										strokeWidth={2}
-										dot={{ fill: "hsl(var(--chart-1))", strokeWidth: 0, r: 3 }}
-										activeDot={{ r: 5 }}
-									/>
-								</LineChart>
-							</ResponsiveContainer>
-						</div>
-					</CardContent>
-				</Card>
-
-				{/* Variable Costs Chart */}
-				<Card>
-					<CardHeader>
-						<CardTitle className="text-lg">Variable Costs Over Time</CardTitle>
-					</CardHeader>
-					<CardContent>
-						<div className="h-[300px]">
-							<ResponsiveContainer width="100%" height="100%">
-								<LineChart data={chartData}>
-									<CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-									<XAxis
-										dataKey="date"
-										tickFormatter={(value) => formatDateLabel(value, granularity)}
-										stroke="currentColor"
-										className="text-muted-foreground text-xs"
-									/>
-									<YAxis
-										tickFormatter={(value) => `€${value}`}
-										stroke="currentColor"
-										className="text-muted-foreground text-xs"
-									/>
-									<Tooltip
-										contentStyle={{
-											backgroundColor: "hsl(var(--card))",
-											border: "1px solid hsl(var(--border))",
-											borderRadius: "6px",
-										}}
-										labelStyle={{ color: "hsl(var(--foreground))" }}
-										formatter={(value: number) => [formatCurrency(value), "Amount"]}
-										labelFormatter={(label: string) =>
-											formatDateLabel(label, granularity)
-										}
-									/>
-									<Legend />
-									<Line
-										type="monotone"
-										dataKey="variableCosts"
-										name="Variable Costs"
-										stroke="hsl(var(--chart-2))"
-										strokeWidth={2}
-										dot={{ fill: "hsl(var(--chart-2))", strokeWidth: 0, r: 3 }}
-										activeDot={{ r: 5 }}
-									/>
-								</LineChart>
-							</ResponsiveContainer>
-						</div>
-					</CardContent>
-				</Card>
-			</div>
+			{/* Chart */}
+			<Card>
+				<CardHeader>
+					<CardTitle className="text-lg">Expenses vs Income Over Time</CardTitle>
+				</CardHeader>
+				<CardContent>
+					<div className="h-[400px]">
+						<ResponsiveContainer width="100%" height="100%">
+							<LineChart data={chartData}>
+								<CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+								<XAxis
+									dataKey="date"
+									tickFormatter={(value) => formatDateLabel(value, granularity)}
+									stroke="currentColor"
+									className="text-muted-foreground text-xs"
+								/>
+								<YAxis
+									tickFormatter={(value) => `€${value}`}
+									stroke="currentColor"
+									className="text-muted-foreground text-xs"
+								/>
+								<Tooltip
+									contentStyle={{
+										backgroundColor: "hsl(var(--card))",
+										border: "1px solid hsl(var(--border))",
+										borderRadius: "6px",
+									}}
+									labelStyle={{ color: "hsl(var(--foreground))" }}
+									formatter={(value: number, name: string) => [formatCurrency(value), name]}
+									labelFormatter={(label: string) =>
+										formatDateLabel(label, granularity)
+									}
+								/>
+								<Legend />
+								<Line
+									type="monotone"
+									dataKey="expenses"
+									name="Expenses"
+									stroke="#ef4444"
+									strokeWidth={2}
+									dot={false}
+									activeDot={{ r: 5, fill: "#ef4444" }}
+								/>
+								<Line
+									type="monotone"
+									dataKey="income"
+									name="Income"
+									stroke="#22c55e"
+									strokeWidth={2}
+									dot={false}
+									activeDot={{ r: 5, fill: "#22c55e" }}
+								/>
+							</LineChart>
+						</ResponsiveContainer>
+					</div>
+				</CardContent>
+			</Card>
 		</div>
 	);
 }
