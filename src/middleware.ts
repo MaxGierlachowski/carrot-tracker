@@ -4,6 +4,9 @@ import { createSupabaseServerClient } from "@/lib/supabase";
 // Routes that require authentication
 const protectedRoutes = ["/dashboard", "/api"];
 
+// API routes that should redirect to login instead of returning JSON when unauthenticated
+const redirectApiRoutes = ["/api/invitations/confirm", "/api/invitations/"];
+
 export const onRequest = defineMiddleware(async (context, next) => {
   const { cookies, url, redirect, locals, request } = context;
   const pathname = url.pathname;
@@ -39,7 +42,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // Redirect unauthenticated users away from protected routes
   if (isProtectedRoute && !user) {
     // For API routes, return 401 JSON response instead of redirect
-    if (pathname.startsWith("/api")) {
+    // (except for specific routes that should redirect to login)
+    if (pathname.startsWith("/api") && !redirectApiRoutes.some((route) => pathname.startsWith(route))) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
         headers: { "Content-Type": "application/json" },
