@@ -25,7 +25,7 @@ export interface EmailOptions {
 	subject: string;
 	/** HTML content of the email */
 	html: string;
-	/** Sender email address (defaults to noreply@carrot-tracker.app) */
+	/** Sender email address (defaults to RESEND_FROM_EMAIL env var or noreply@carrot-tracker.app) */
 	from?: string;
 }
 
@@ -49,7 +49,7 @@ export class EmailError extends Error {
  * @throws {EmailError} If the email fails to send
  */
 export async function sendEmail(options: EmailOptions): Promise<void> {
-	const { to, subject, html, from = "noreply@carrot-tracker.app" } = options;
+	const { to, subject, html, from = env.resend.fromEmail } = options;
 
 	try {
 		const { data, error } = await resend.emails.send({
