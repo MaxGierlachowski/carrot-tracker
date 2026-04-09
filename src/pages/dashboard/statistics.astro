@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import StatisticsContent from "../../components/react/StatisticsContent";
 import { FloatingBottomNav } from "../../components/react/FloatingBottomNav";
 
 // Get verified user from middleware
@@ -7,6 +8,8 @@ const user = Astro.locals.user;
 if (!user) {
 	return Astro.redirect("/");
 }
+
+const userEmail = user?.email || "User";
 ---
 
 <BaseLayout
@@ -16,35 +19,37 @@ if (!user) {
 >
 	<main class="min-h-screen bg-background pb-24">
 		<div class="container mx-auto px-4 py-6 sm:py-8 max-w-7xl">
+			<!-- Header with User Info -->
 			<header class="mb-6 sm:mb-8">
-				<h1 class="text-2xl sm:text-4xl font-bold tracking-tight mb-1">Statistics</h1>
-				<p class="text-sm text-muted-foreground">Your financial overview and insights</p>
+				<div class="flex items-start justify-between gap-3 mb-4">
+					<div>
+						<h1 class="text-2xl sm:text-4xl font-bold tracking-tight mb-1">Statistics</h1>
+						<p class="text-sm text-muted-foreground hidden sm:block">Your financial overview and insights</p>
+						<p class="text-xs text-muted-foreground sm:hidden">{userEmail}</p>
+					</div>
+					<div class="flex flex-col items-end gap-2 shrink-0">
+						<span class="text-sm text-muted-foreground hidden sm:inline">
+							{userEmail}
+						</span>
+						<form action="/auth/signout" method="POST">
+							<button 
+								type="submit"
+								class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-3 sm:px-4 py-2"
+								aria-label="Sign Out"
+							>
+								<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-log-out">
+									<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+									<polyline points="16 17 21 12 16 7"/>
+									<line x1="21" x2="9" y1="12" y2="12"/>
+								</svg>
+								<span class="hidden sm:inline">Sign Out</span>
+							</button>
+						</form>
+					</div>
+				</div>
 			</header>
 
-			<!-- Placeholder for statistics content -->
-			<div class="flex flex-col items-center justify-center py-20 text-center">
-				<div class="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						width="32"
-						height="32"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						class="text-muted-foreground"
-					>
-						<path d="M3 3v18h18" />
-						<path d="m19 9-5 5-4-4-3 3" />
-					</svg>
-				</div>
-				<h2 class="text-xl font-semibold mb-2">Coming Soon</h2>
-				<p class="text-muted-foreground max-w-sm">
-					Detailed statistics and insights about your spending habits will appear here.
-				</p>
-			</div>
+			<StatisticsContent client:load />
 		</div>
 	</main>
 
