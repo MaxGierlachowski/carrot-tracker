@@ -8,6 +8,11 @@ const resendApiKey = (import.meta.env.RESEND_API_KEY || process.env.RESEND_API_K
 	| string
 	| undefined;
 
+// Resend From Email - sender address for all transactional emails
+const resendFromEmail = (import.meta.env.RESEND_FROM_EMAIL || process.env.RESEND_FROM_EMAIL) as
+	| string
+	| undefined;
+
 /**
  * Validates that required environment variables are set.
  * Throws an error if any required variables are missing.
@@ -34,6 +39,7 @@ export function validateEnv(): void {
 export const env = {
 	resend: {
 		apiKey: resendApiKey,
+		fromEmail: resendFromEmail || "noreply@carrot-tracker.app",
 	},
 } as const;
 
