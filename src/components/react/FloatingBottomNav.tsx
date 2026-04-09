@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { TrendingUp, BarChart3 } from "lucide-react";
 
@@ -8,21 +8,36 @@ interface FloatingBottomNavProps {
 	activeTab?: 'tracker' | 'statistics';
 	onTabChange?: (tab: string) => void;
 	className?: string;
-	/** When true, renders as actual navigation links instead of buttons. Defaults to true. */
-	useLinks?: boolean;
+	/** When true, uses Astro client-side navigation. Defaults to true. */
+	useClientNav?: boolean;
 }
 
 export function FloatingBottomNav({
 	activeTab: controlledActiveTab,
 	onTabChange,
 	className,
-	useLinks = true,
+	useClientNav = true,
 }: FloatingBottomNavProps) {
 	const [internalActiveTab, setInternalActiveTab] = useState<'tracker' | 'statistics'>('tracker');
 	const [isVisible, setIsVisible] = useState(false);
+	const [navigate, setNavigate] = useState<((href: string) => void) | null>(null);
 
 	// Use controlled value if provided, otherwise internal state
 	const activeTab = controlledActiveTab ?? internalActiveTab;
+
+	// Dynamically import navigate from astro:transitions/client
+	useEffect(() => {
+		if (useClientNav) {
+			import('astro:transitions/client')
+				.then((mod) => {
+					setNavigate(() => mod.navigate);
+				})
+				.catch(() => {
+					// Fallback to standard navigation if astro transitions not available
+					setNavigate(null);
+				});
+		}
+	}, [useClientNav]);
 
 	useEffect(() => {
 		// Small delay for entrance animation
@@ -33,7 +48,7 @@ export function FloatingBottomNav({
 	// Sync with URL on mount if not controlled
 	useEffect(() => {
 		if (controlledActiveTab) return;
-		
+
 		const path = window.location.pathname;
 		if (path.includes('/statistics')) {
 			setInternalActiveTab('statistics');
@@ -42,7 +57,14 @@ export function FloatingBottomNav({
 		}
 	}, [controlledActiveTab]);
 
-	const handleTabChange = (tab: 'tracker' | 'statistics') => {
+	// Get current query parameters to preserve during navigation
+	const getQueryParams = useCallback(() => {
+		if (typeof window === 'undefined') return '';
+		const params = new URLSearchParams(window.location.search);
+		return params.toString() ? `?${params.toString()}` : '';
+	}, []);
+
+	const handleTabChange = useCallback((tab: 'tracker' | 'statistics') => {
 		if (!controlledActiveTab) {
 			setInternalActiveTab(tab);
 		}
@@ -54,7 +76,24 @@ export function FloatingBottomNav({
 				detail: { tab },
 			}),
 		);
-	};
+	}, [controlledActiveTab, onTabChange]);
+
+	const handleNavigate = useCallback((tab: 'tracker' | 'statistics', e: React.MouseEvent) => {
+		e.preventDefault();
+		
+		const baseUrl = tab === 'tracker' ? '/dashboard/tracker' : '/dashboard/statistics';
+		const fullUrl = `${baseUrl}${getQueryParams()}`;
+
+		if (navigate) {
+			// Use Astro client-side navigation
+			navigate(fullUrl);
+		} else {
+			// Fallback to standard navigation
+			window.location.href = fullUrl;
+		}
+
+		handleTabChange(tab);
+	}, [navigate, getQueryParams, handleTabChange]);
 
 	const baseButtonClass = cn(
 		"h-11 px-5 rounded-full gap-2 text-sm font-medium transition-all inline-flex items-center justify-center",
@@ -79,7 +118,26 @@ export function FloatingBottomNav({
 				)}
 			>
 				<nav className="h-14 bg-background/80 backdrop-blur-xl border border-border/50 shadow-xl rounded-full px-2 flex items-center gap-1">
-					{useLinks ? (
+					{useClientNav && navigate ? (
+						<>
+							<button
+								data-state={activeTab === 'tracker' ? 'active' : 'inactive'}
+								className={cn(baseButtonClass, activeTab !== 'tracker' && inactiveClass)}
+								onClick={(e) => handleNavigate('tracker', e)}
+							>
+								<TrendingUp className="h-4 w-4" />
+								<span>Tracker</span>
+							</button>
+							<button
+								data-state={activeTab === 'statistics' ? 'active' : 'inactive'}
+								className={cn(baseButtonClass, activeTab !== 'statistics' && inactiveClass)}
+								onClick={(e) => handleNavigate('statistics', e)}
+							>
+								<BarChart3 className="h-4 w-4" />
+								<span>Statistics</span>
+							</button>
+						</>
+					) : (
 						<>
 							<a
 								href="/dashboard/tracker"
@@ -99,25 +157,6 @@ export function FloatingBottomNav({
 								<BarChart3 className="h-4 w-4" />
 								<span>Statistics</span>
 							</a>
-						</>
-					) : (
-						<>
-							<button
-								data-state={activeTab === 'tracker' ? 'active' : 'inactive'}
-								className={cn(baseButtonClass, activeTab !== 'tracker' && inactiveClass)}
-								onClick={() => handleTabChange('tracker')}
-							>
-								<TrendingUp className="h-4 w-4" />
-								<span>Tracker</span>
-							</button>
-							<button
-								data-state={activeTab === 'statistics' ? 'active' : 'inactive'}
-								className={cn(baseButtonClass, activeTab !== 'statistics' && inactiveClass)}
-								onClick={() => handleTabChange('statistics')}
-							>
-								<BarChart3 className="h-4 w-4" />
-								<span>Statistics</span>
-							</button>
 						</>
 					)}
 				</nav>
