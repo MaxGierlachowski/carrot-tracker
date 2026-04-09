@@ -15,9 +15,11 @@ import { createSupabaseBrowserClient } from "@/lib/supabase";
 interface AuthFormProps {
   /** Error message from URL (e.g., from auth callback failures) */
   errorMessage?: string;
+  /** URL to redirect to after successful login (e.g., invitation confirmation) */
+  returnTo?: string;
 }
 
-export default function AuthForm({ errorMessage }: AuthFormProps) {
+export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
   const [loginEmail, setLoginEmail] = React.useState("");
   const [loginPassword, setLoginPassword] = React.useState("");
   const [signupEmail, setSignupEmail] = React.useState("");
@@ -38,12 +40,12 @@ export default function AuthForm({ errorMessage }: AuthFormProps) {
     const checkUser = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        // User is already logged in, redirect to dashboard
-        window.location.href = "/dashboard";
+        // User is already logged in, redirect to returnTo or dashboard
+        window.location.href = returnTo || "/dashboard";
       }
     };
     checkUser();
-  }, [supabase]);
+  }, [supabase, returnTo]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,8 +71,8 @@ export default function AuthForm({ errorMessage }: AuthFormProps) {
       }
 
       if (data.session) {
-        // Successfully logged in, redirect to dashboard
-        window.location.href = "/dashboard";
+        // Successfully logged in, redirect to returnTo or dashboard
+        window.location.href = returnTo || "/dashboard";
       }
     } catch (error) {
       setLoginError("An unexpected error occurred. Please try again.");
