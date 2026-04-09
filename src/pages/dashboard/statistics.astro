@@ -1,0 +1,62 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { FloatingBottomNav } from "../../components/react/FloatingBottomNav";
+
+// Get verified user from middleware
+const user = Astro.locals.user;
+if (!user) {
+	return Astro.redirect("/");
+}
+---
+
+<BaseLayout
+	title="Statistics - Spending Tracker"
+	description="View your spending statistics and financial insights."
+	keywords={["statistics", "spending analysis", "financial insights", "expense trends"]}
+>
+	<main class="min-h-screen bg-background pb-24">
+		<div class="container mx-auto px-4 py-6 sm:py-8 max-w-7xl">
+			<header class="mb-6 sm:mb-8">
+				<h1 class="text-2xl sm:text-4xl font-bold tracking-tight mb-1">Statistics</h1>
+				<p class="text-sm text-muted-foreground">Your financial overview and insights</p>
+			</header>
+
+			<!-- Placeholder for statistics content -->
+			<div class="flex flex-col items-center justify-center py-20 text-center">
+				<div class="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						width="32"
+						height="32"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						class="text-muted-foreground"
+					>
+						<path d="M3 3v18h18" />
+						<path d="m19 9-5 5-4-4-3 3" />
+					</svg>
+				</div>
+				<h2 class="text-xl font-semibold mb-2">Coming Soon</h2>
+				<p class="text-muted-foreground max-w-sm">
+					Detailed statistics and insights about your spending habits will appear here.
+				</p>
+			</div>
+		</div>
+	</main>
+
+	<FloatingBottomNav client:load defaultTab="statistics" />
+
+	<script>
+		// Handle bottom navigation tab changes
+		window.addEventListener("bottom-nav-change", ((event: CustomEvent<{ tab: string }>) => {
+			const { tab } = event.detail;
+			if (tab === "tracker") {
+				window.location.href = "/dashboard";
+			}
+		}) as EventListener);
+	</script>
+</BaseLayout>
