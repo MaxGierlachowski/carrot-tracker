@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { DateRange } from "react-day-picker";
 import { DateRangePicker } from "./DateRangePicker";
 import SummaryCards from "./SummaryCards";
@@ -21,10 +21,26 @@ export default function DashboardContent() {
   // Default to undefined (all-time data)
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
   const [currentAccountId, setCurrentAccountId] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState("tracker");
 
   // Only pass dates if a range is selected, otherwise undefined = all data
   const startDate = dateRange?.from ? toDateString(dateRange.from) : undefined;
   const endDate = dateRange?.to ? toDateString(dateRange.to) : undefined;
+
+  // Listen for bottom navigation tab changes
+  useEffect(() => {
+    const handleBottomNavChange = (event: CustomEvent<{ tab: string }>) => {
+      const { tab } = event.detail;
+      if (tab === "tracker" || tab === "statistics") {
+        setActiveTab(tab);
+      }
+    };
+
+    window.addEventListener("bottom-nav-change", handleBottomNavChange as EventListener);
+    return () => {
+      window.removeEventListener("bottom-nav-change", handleBottomNavChange as EventListener);
+    };
+  }, []);
 
   return (
     <>
@@ -44,7 +60,7 @@ export default function DashboardContent() {
       </div>
 
       {/* Tab Navigation */}
-      <Tabs defaultValue="tracker" className="w-full">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="mb-6">
           <TabsTrigger value="tracker">Tracker</TabsTrigger>
           <TabsTrigger value="statistics">Statistics</TabsTrigger>
