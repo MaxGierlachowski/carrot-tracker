@@ -20,6 +20,9 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Loader2, TrendingUp, TrendingDown } from "lucide-react";
+import AccountSwitcher from "./AccountSwitcher";
+import { DateRangePicker } from "./DateRangePicker";
+import type { DateRange } from "react-day-picker";
 
 interface CostDataPoint {
 	date: string;
@@ -35,6 +38,13 @@ interface StatisticsContentProps {
 	startDate?: string;
 	endDate?: string;
 	accountId?: number | null;
+}
+
+function toDateString(date: Date): string {
+	const year = date.getFullYear();
+	const month = String(date.getMonth() + 1).padStart(2, "0");
+	const day = String(date.getDate()).padStart(2, "0");
+	return `${year}-${month}-${day}`;
 }
 
 type Granularity = "days" | "months";
@@ -64,14 +74,65 @@ function formatDateLabel(date: string, granularity: Granularity): string {
 }
 
 export default function StatisticsContent({
-	startDate,
-	endDate,
-	accountId,
+	startDate: initialStartDate,
+	endDate: initialEndDate,
+	accountId: initialAccountId,
 }: StatisticsContentProps) {
 	const [data, setData] = useState<StatisticsData | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const [granularity, setGranularity] = useState<Granularity>("days");
+
+	// Local state for filters (synced with URL)
+	const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
+		if (initialStartDate && initialEndDate) {
+			return {
+				from: new Date(initialStartDate),
+				to: new Date(initialEndDate),
+			};
+		}
+		return undefined;
+	});
+	const [currentAccountId, setCurrentAccountId] = useState<number | null>(initialAccountId ?? null);
+
+	// Derived values for API calls
+	const startDate = dateRange?.from ? toDateString(dateRange.from) : initialStartDate;
+	const endDate = dateRange?.to ? toDateString(dateRange.to) : initialEndDate;
+	const effectiveAccountId = currentAccountId ?? initialAccountId;
+
+	// Update URL when filters change (without full navigation)
+	const updateUrlParams = useCallback((
+		newDateRange: DateRange | undefined,
+		newAccountId: number | null
+	) => {
+		const url = new URL(window.location.href);
+		
+		if (newDateRange?.from && newDateRange?.to) {
+			url.searchParams.set("start_date", toDateString(newDateRange.from));
+			url.searchParams.set("end_date", toDateString(newDateRange.to));
+		} else {
+			url.searchParams.delete("start_date");
+			url.searchParams.delete("end_date");
+		}
+		
+		if (newAccountId !== null) {
+			url.searchParams.set("account_id", String(newAccountId));
+		} else {
+			url.searchParams.delete("account_id");
+		}
+		
+		window.history.replaceState({}, "", url);
+	}, []);
+
+	const handleDateRangeChange = (range: DateRange | undefined) => {
+		setDateRange(range);
+		updateUrlParams(range, currentAccountId);
+	};
+
+	const handleAccountChange = (accountId: number | null) => {
+		setCurrentAccountId(accountId);
+		updateUrlParams(dateRange, accountId);
+	};
 
 	const fetchStatistics = useCallback(async () => {
 		try {
@@ -80,8 +141,8 @@ export default function StatisticsContent({
 			params.set("granularity", granularity);
 			if (startDate) params.set("startDate", startDate);
 			if (endDate) params.set("endDate", endDate);
-			if (accountId !== null && accountId !== undefined) {
-				params.set("accountId", String(accountId));
+			if (effectiveAccountId !== null && effectiveAccountId !== undefined) {
+				params.set("accountId", String(effectiveAccountId));
 			}
 
 			const response = await fetch(`/api/statistics?${params.toString()}`);
@@ -97,7 +158,7 @@ export default function StatisticsContent({
 		} finally {
 			setLoading(false);
 		}
-	}, [startDate, endDate, accountId, granularity]);
+	}, [startDate, endDate, effectiveAccountId, granularity]);
 
 	useEffect(() => {
 		fetchStatistics();
@@ -166,6 +227,21 @@ export default function StatisticsContent({
 
 	return (
 		<div className="space-y-6">
+			{/* Persistent filters - same as tracker page */}
+			<div className="mb-4">
+				<AccountSwitcher
+					currentAccountId={currentAccountId}
+					onAccountChange={handleAccountChange}
+				/>
+			</div>
+
+			<div className="mb-6">
+				<DateRangePicker
+					dateRange={dateRange}
+					onDateRangeChange={handleDateRangeChange}
+				/>
+			</div>
+
 			{/* Header with Granularity Selector */}
 			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 				<div>
