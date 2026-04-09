@@ -8,8 +8,8 @@ interface CostDataPoint {
 
 interface StatisticsResponse {
 	data: {
-		fixedCosts: CostDataPoint[];
-		variableCosts: CostDataPoint[];
+		expenses: CostDataPoint[];
+		income: CostDataPoint[];
 	};
 }
 
@@ -50,51 +50,49 @@ export const GET: APIRoute = async ({ locals, url }) => {
 			await materializeExpenses(supabase, user.id, startDateParam, endDateParam);
 		}
 
-		// Build base query for fixed costs (recurring expenses)
-		let fixedCostsQuery = supabase
+		// Build base query for all expenses
+		let expensesQuery = supabase
 			.from("expenses")
-			.select("amount, expense_date")
-			.not("recurring_expense_id", "is", null);
+			.select("amount, expense_date");
 
-		// Build base query for variable costs (one-time expenses)
-		let variableCostsQuery = supabase
-			.from("expenses")
-			.select("amount, expense_date")
-			.is("recurring_expense_id", null);
+		// Build base query for all income
+		let incomeQuery = supabase
+			.from("incomes")
+			.select("amount, income_date");
 
 		// Apply date filters if provided
 		if (hasDateFilter) {
-			fixedCostsQuery = fixedCostsQuery
+			expensesQuery = expensesQuery
 				.gte("expense_date", startDateParam)
 				.lte("expense_date", endDateParam);
-			variableCostsQuery = variableCostsQuery
-				.gte("expense_date", startDateParam)
-				.lte("expense_date", endDateParam);
+			incomeQuery = incomeQuery
+				.gte("income_date", startDateParam)
+				.lte("income_date", endDateParam);
 		}
 
 		// Apply account filter if specified
 		if (hasAccountFilter) {
-			fixedCostsQuery = fixedCostsQuery.eq(
+			expensesQuery = expensesQuery.eq(
 				"account_id",
 				parseInt(accountIdParam, 10),
 			);
-			variableCostsQuery = variableCostsQuery.eq(
+			incomeQuery = incomeQuery.eq(
 				"account_id",
 				parseInt(accountIdParam, 10),
 			);
 		}
 
 		// Execute both queries
-		const [fixedResult, variableResult] = await Promise.all([
-			fixedCostsQuery,
-			variableCostsQuery,
+		const [expensesResult, incomeResult] = await Promise.all([
+			expensesQuery,
+			incomeQuery,
 		]);
 
-		if (fixedResult.error) throw fixedResult.error;
-		if (variableResult.error) throw variableResult.error;
+		if (expensesResult.error) throw expensesResult.error;
+		if (incomeResult.error) throw incomeResult.error;
 
 		// Group and sum data by date period
-		const groupByPeriod = (
+		const groupExpensesByPeriod = (
 			data: { amount: number; expense_date: string }[],
 		): CostDataPoint[] => {
 			const grouped = new Map<string, number>();
@@ -115,10 +113,31 @@ export const GET: APIRoute = async ({ locals, url }) => {
 				.sort((a, b) => a.date.localeCompare(b.date));
 		};
 
+		const groupIncomeByPeriod = (
+			data: { amount: number; income_date: string }[],
+		): CostDataPoint[] => {
+			const grouped = new Map<string, number>();
+
+			for (const item of data) {
+				const dateKey =
+					granularity === "months"
+						? item.income_date.slice(0, 7) // YYYY-MM
+						: item.income_date; // YYYY-MM-DD
+
+				const current = grouped.get(dateKey) ?? 0;
+				grouped.set(dateKey, current + Number(item.amount));
+			}
+
+			// Convert to array and sort by date
+			return Array.from(grouped.entries())
+				.map(([date, amount]) => ({ date, amount }))
+				.sort((a, b) => a.date.localeCompare(b.date));
+		};
+
 		const response: StatisticsResponse = {
 			data: {
-				fixedCosts: groupByPeriod(fixedResult.data ?? []),
-				variableCosts: groupByPeriod(variableResult.data ?? []),
+				expenses: groupExpensesByPeriod(expensesResult.data ?? []),
+				income: groupIncomeByPeriod(incomeResult.data ?? []),
 			},
 		};
 
