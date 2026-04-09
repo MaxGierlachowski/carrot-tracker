@@ -1,5 +1,24 @@
 # AGENTS.md
 
+## ⚠️ MANDATORY: Central Rule Store
+
+**ALL agents MUST load and follow the central rule store located at `.opencode/rules/` before starting any work.**
+
+The rule store contains critical requirements that affect how you perform work on this codebase. Failure to follow these rules may result in incomplete or lost work.
+
+### Required Rules to Review:
+
+1. **git-workflow.mdc** - MANDATORY Git workflow rules including the "always push" requirement
+2. **project.mdc** - Project-wide guidelines and MCP server usage
+3. **components.mdc** - Component development guidelines
+4. **seo.mdc** - SEO requirements for pages and layouts
+
+### Before Starting Work:
+
+1. Read all `.mdc` files in `.opencode/rules/`
+2. Apply the rules to all subsequent work
+3. Follow the "always push" rule when completing tasks
+
 ## Project Overview
 
 Carrot Tracker is a personal finance web app built with Astro 5 (SSR), React 19, Supabase (auth + Postgres), shadcn/ui (new-york style), and Tailwind CSS v4. TypeScript strict mode throughout.
