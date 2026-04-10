@@ -20,8 +20,6 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Loader2, TrendingUp, TrendingDown } from "lucide-react";
-import AccountSwitcher from "./AccountSwitcher";
-import { DateRangePicker } from "./DateRangePicker";
 import type { DateRange } from "react-day-picker";
 
 interface CostDataPoint {
@@ -94,6 +92,23 @@ export default function StatisticsContent({
 		return undefined;
 	});
 	const [currentAccountId, setCurrentAccountId] = useState<number | null>(initialAccountId ?? null);
+
+	// Listen for filter changes from header components
+	useEffect(() => {
+		const handleFiltersChanged = (e: CustomEvent) => {
+			if (e.detail?.accountId !== undefined) {
+				setCurrentAccountId(e.detail.accountId);
+			}
+			if (e.detail?.dateRange !== undefined) {
+				setDateRange(e.detail.dateRange);
+			}
+		};
+
+		window.addEventListener("filters-changed", handleFiltersChanged as EventListener);
+		return () => {
+			window.removeEventListener("filters-changed", handleFiltersChanged as EventListener);
+		};
+	}, []);
 
 	// Derived values for API calls
 	const startDate = dateRange?.from ? toDateString(dateRange.from) : initialStartDate;
@@ -227,21 +242,6 @@ export default function StatisticsContent({
 
 	return (
 		<div className="space-y-6">
-			{/* Persistent filters - same as tracker page */}
-			<div className="mb-4">
-				<AccountSwitcher
-					currentAccountId={currentAccountId}
-					onAccountChange={handleAccountChange}
-				/>
-			</div>
-
-			<div className="mb-6">
-				<DateRangePicker
-					dateRange={dateRange}
-					onDateRangeChange={handleDateRangeChange}
-				/>
-			</div>
-
 			{/* Header with Granularity Selector */}
 			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 				<div>
