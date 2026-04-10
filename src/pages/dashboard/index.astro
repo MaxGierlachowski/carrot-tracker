@@ -100,15 +100,5 @@ let currentTrackerId: number | null = currentTrackerIdCookie
 		</div>
 	</main>
 
-	<FloatingBottomNav client:load defaultTab="tracker" />
-
-	<script>
-		// Handle bottom navigation tab changes
-		window.addEventListener("bottom-nav-change", ((event: CustomEvent<{ tab: string }>) => {
-			const { tab } = event.detail;
-			if (tab === "statistics") {
-				window.location.href = "/dashboard/statistics";
-			}
-		}) as EventListener);
-	</script>
+  <FloatingBottomNav client:load defaultTab="tracker" />
 </BaseLayout>

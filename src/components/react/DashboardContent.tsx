@@ -2,10 +2,12 @@
 
 import { useState, useEffect } from "react";
 import type { DateRange } from "react-day-picker";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { DateRangePicker } from "./DateRangePicker";
 import SummaryCards from "./SummaryCards";
 import TransactionList from "./TransactionList";
 import AccountSwitcher from "./AccountSwitcher";
+import StatisticsContent from "./StatisticsContent";
 
 function toDateString(date: Date): string {
   // Use local timezone to avoid off-by-one-day issues
@@ -41,7 +43,7 @@ export default function DashboardContent() {
   }, []);
 
   return (
-    <>
+    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
       {/* Persistent filters */}
       <div className="mb-4">
         <AccountSwitcher
@@ -57,14 +59,24 @@ export default function DashboardContent() {
         />
       </div>
 
-      {/* Tracker Content */}
-      <div className="space-y-6">
-        <SummaryCards startDate={startDate} endDate={endDate} accountId={currentAccountId} />
+      <TabsContent value="tracker" className="mt-0">
+        {/* Tracker Content */}
+        <div className="space-y-6">
+          <SummaryCards startDate={startDate} endDate={endDate} accountId={currentAccountId} />
 
-        <section aria-label="Transaction history">
-          <TransactionList startDate={startDate} endDate={endDate} accountId={currentAccountId} />
-        </section>
-      </div>
-    </>
+          <section aria-label="Transaction history">
+            <TransactionList startDate={startDate} endDate={endDate} accountId={currentAccountId} />
+          </section>
+        </div>
+      </TabsContent>
+
+      <TabsContent value="statistics" className="mt-0">
+        <StatisticsContent
+          startDate={startDate}
+          endDate={endDate}
+          accountId={currentAccountId}
+        />
+      </TabsContent>
+    </Tabs>
   );
 }
