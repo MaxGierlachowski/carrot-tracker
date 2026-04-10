@@ -121,7 +121,23 @@ export default function AccountSwitcher({
 		const accountId = value === "all" ? null : parseInt(value, 10);
 		const account = accounts.find((a) => a.id === accountId) || null;
 		setCurrentAccount(account);
-		onAccountChange?.(accountId);
+
+		if (onAccountChange) {
+			onAccountChange(accountId);
+		} else {
+			// Update URL params directly when used in header context
+			const url = new URL(window.location.href);
+			if (accountId !== null) {
+				url.searchParams.set("account_id", String(accountId));
+			} else {
+				url.searchParams.delete("account_id");
+			}
+			window.history.replaceState({}, "", url);
+			// Dispatch event to notify content components
+			window.dispatchEvent(new CustomEvent("filters-changed", {
+				detail: { accountId },
+			}));
+		}
 	};
 
 	const handleCreateAccount = async (e: React.FormEvent) => {
