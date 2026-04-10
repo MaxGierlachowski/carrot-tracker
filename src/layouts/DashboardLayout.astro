@@ -3,6 +3,8 @@ import BaseLayout from "./BaseLayout.astro";
 import TrackerSwitcher from "../components/react/TrackerSwitcher";
 import InvitationNotifications from "../components/react/InvitationNotifications";
 import { FloatingBottomNav } from "../components/react/FloatingBottomNav";
+import AccountSwitcher from "../components/react/AccountSwitcher";
+import { DateRangePicker } from "../components/react/DateRangePicker";
 
 interface Props {
   title: string;
@@ -35,9 +37,14 @@ let currentTrackerId: number | null = currentTrackerIdCookie
 // Get date range from query params for URL-based state
 const startDate = Astro.url.searchParams.get("start_date") || undefined;
 const endDate = Astro.url.searchParams.get("end_date") || undefined;
-const accountId = Astro.url.searchParams.get("account_id") 
-  ? parseInt(Astro.url.searchParams.get("account_id")!, 10) 
+const accountId = Astro.url.searchParams.get("account_id")
+  ? parseInt(Astro.url.searchParams.get("account_id")!, 10)
   : null;
+
+// Parse dates for DateRangePicker
+const parsedDateRange = startDate && endDate
+  ? { from: new Date(startDate), to: new Date(endDate) }
+  : undefined;
 ---
 
 <BaseLayout
@@ -86,6 +93,18 @@ const accountId = Astro.url.searchParams.get("account_id")
           </div>
         </div>
         
+        <!-- Filter row: AccountSwitcher and DateRangePicker -->
+        <div class="flex flex-col sm:flex-row gap-3 mb-4" transition:persist="dashboard-filters">
+          <AccountSwitcher
+            client:load
+            currentAccountId={accountId}
+          />
+          <DateRangePicker
+            client:load
+            dateRange={parsedDateRange}
+          />
+        </div>
+
         <!-- Action buttons row (only show on tracker page) -->
         {activeTab === 'tracker' && (
           <div class="flex flex-wrap gap-2" transition:persist="tracker-actions">

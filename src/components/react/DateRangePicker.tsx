@@ -68,9 +68,32 @@ export function DateRangePicker({
     return () => mq.removeEventListener("change", handler)
   }, [])
 
+  const updateUrlParams = (range: DateRange | undefined) => {
+    const url = new URL(window.location.href)
+    if (range?.from && range?.to) {
+      const formatDate = (date: Date) => {
+        const year = date.getFullYear()
+        const month = String(date.getMonth() + 1).padStart(2, "0")
+        const day = String(date.getDate()).padStart(2, "0")
+        return `${year}-${month}-${day}`
+      }
+      url.searchParams.set("start_date", formatDate(range.from))
+      url.searchParams.set("end_date", formatDate(range.to))
+    } else {
+      url.searchParams.delete("start_date")
+      url.searchParams.delete("end_date")
+    }
+    window.history.replaceState({}, "", url)
+    // Dispatch event to notify content components
+    window.dispatchEvent(new CustomEvent("filters-changed", {
+      detail: { dateRange: range },
+    }))
+  }
+
   const handlePresetClick = (preset: (typeof presets)[0]) => {
     const value = preset.getValue()
     onDateRangeChange(value)
+    updateUrlParams(value)
     if (value?.from && value?.to) {
       setTimeout(() => setIsOpen(false), 200)
     }
@@ -79,6 +102,7 @@ export function DateRangePicker({
   const handleClear = (e: React.MouseEvent) => {
     e.stopPropagation()
     onDateRangeChange(undefined)
+    updateUrlParams(undefined)
   }
 
   const displayText = React.useMemo(() => {
@@ -146,6 +170,7 @@ export function DateRangePicker({
                 selected={dateRange}
                 onSelect={(range) => {
                   onDateRangeChange(range)
+                  updateUrlParams(range)
                   if (range?.from && range?.to) {
                     setTimeout(() => setIsOpen(false), 200)
                   }

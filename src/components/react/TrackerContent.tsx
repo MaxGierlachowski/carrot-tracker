@@ -2,8 +2,6 @@
 
 import SummaryCards from "./SummaryCards";
 import TransactionList from "./TransactionList";
-import AccountSwitcher from "./AccountSwitcher";
-import { DateRangePicker } from "./DateRangePicker";
 import type { DateRange } from "react-day-picker";
 import { useState, useEffect, useCallback } from "react";
 
@@ -38,6 +36,23 @@ export default function TrackerContent({
   });
   
   const [currentAccountId, setCurrentAccountId] = useState<number | null>(initialAccountId ?? null);
+
+  // Listen for filter changes from header components
+  useEffect(() => {
+    const handleFiltersChanged = (e: CustomEvent) => {
+      if (e.detail?.accountId !== undefined) {
+        setCurrentAccountId(e.detail.accountId);
+      }
+      if (e.detail?.dateRange !== undefined) {
+        setDateRange(e.detail.dateRange);
+      }
+    };
+
+    window.addEventListener("filters-changed", handleFiltersChanged as EventListener);
+    return () => {
+      window.removeEventListener("filters-changed", handleFiltersChanged as EventListener);
+    };
+  }, []);
 
   // Only pass dates if a range is selected, otherwise undefined = all data
   const startDate = dateRange?.from ? toDateString(dateRange.from) : undefined;
@@ -80,21 +95,6 @@ export default function TrackerContent({
 
   return (
     <>
-      {/* Persistent filters */}
-      <div className="mb-4">
-        <AccountSwitcher
-          currentAccountId={currentAccountId}
-          onAccountChange={handleAccountChange}
-        />
-      </div>
-
-      <div className="mb-6">
-        <DateRangePicker
-          dateRange={dateRange}
-          onDateRangeChange={handleDateRangeChange}
-        />
-      </div>
-
       {/* Tracker Content */}
       <div className="space-y-6">
         <SummaryCards startDate={startDate} endDate={endDate} accountId={currentAccountId} />
