@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import SEO from '../components/SEO.astro';
+import { ViewTransitions } from 'astro:transitions';
 
 interface Props {
   title: string;
@@ -92,6 +93,7 @@ const {
       type={type}
       keywords={keywords}
     />
+    <ViewTransitions />
   </head>
   <body class={className}>
     <!--
