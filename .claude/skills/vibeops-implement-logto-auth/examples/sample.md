@@ -1,73 +1,26 @@
-# Examples: client integration snippets
+# Example: End-to-end flow (protect a dashboard route)
 
-This file contains concrete example snippets you can adapt in your repo.
+Scenario: User attempts to open `/dashboard`. They are not authenticated, so the app redirects them to Logto. After signing in, they are returned to `/dashboard`. The dashboard then calls `/api/reports` with a valid access token. User logs out; the refresh cookie is cleared and the provider session terminated.
 
-## Example: ProtectedRoute (React Router v6)
+1) User opens `/dashboard`
+- ProtectedRoute detects no active session and calls `signIn()` with state `{ returnTo: '/dashboard' }`.
 
-```tsx
-// src/components/ProtectedRoute.tsx
-import React from "react";
-import { Navigate, useLocation } from "react-router-dom";
-import { useLogto } from "@logto/react"; // adapt import
+2) User signs in at Logto
+- Logto redirects to `/auth/callback` with an authorization code and SDK state.
+- Frontend `AuthCallback` calls SDK handler (or posts code to backend) to finish exchange.
 
-export default function ProtectedRoute({ children }: { children: JSX.Element }) {
-  const { isAuthenticated, loading } = useLogto();
-  const location = useLocation();
+3) Post-login redirect
+- The SDK/handler reads the `state.returnTo` and navigates the user to `/dashboard`.
 
-  if (loading) return <div>Loading...</div>;
-  if (!isAuthenticated) return <Navigate to="/login" state={{ from: location }} replace />;
+4) Dashboard requests data
+- Dashboard uses `fetchWithAuth('/api/reports')` which attaches the access token as `Authorization: Bearer <token>`.
+- If the access token is expired, `fetchWithAuth` will call `/api/auth/refresh` to obtain a new access token and retry the request.
 
-  return children;
-}
-```
+5) Logout
+- User clicks "Log out" → frontend clears memory state and calls `/api/auth/logout` to clear the httpOnly refresh cookie.
+- Optionally, frontend redirects to Logto's end_session endpoint so the provider session is terminated.
 
-## Example: Axios interceptor for token attachment
-
-```ts
-// src/lib/api.ts
-import axios from "axios";
-import { logtoClient } from "../auth/logtoClient";
-
-const api = axios.create({ baseURL: process.env.API_BASE_URL });
-
-api.interceptors.request.use(async (config) => {
-  try {
-    const token = await logtoClient.getAccessToken({ scope: "openid profile email" });
-    if (token) config.headers = { ...config.headers, Authorization: `Bearer ${token}` };
-  } catch (e) {
-    // token retrieval failed; let caller handle failures or trigger sign-in
-  }
-  return config;
-});
-
-export default api;
-```
-
-## Example: Login page that returns user to original route
-
-```tsx
-// src/pages/LoginPage.tsx
-import React from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { useLogto } from "@logto/react";
-
-export default function LoginPage() {
-  const { signIn } = useLogto();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const from = (location.state as any)?.from?.pathname || "/dashboard";
-
-  async function handleLogin() {
-    await signIn({ redirectUri: process.env.LOGTO_REDIRECT_URI });
-    navigate(from, { replace: true });
-  }
-
-  return (
-    <div>
-      <h1>Sign in</h1>
-      <button onClick={handleLogin}>Sign in</button>
-    </div>
-  );
-}
-```
+Acceptance criteria mapping:
+- AC1 (Protected route requires login): Achieved by `ProtectedRoute` using SDK `isAuthenticated` and redirecting to Logto when missing.
+- AC2 (Return to requested page after login): Achieved by preserving `returnTo` in state during the initial redirect and restoring on the callback.
 

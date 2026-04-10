@@ -1,82 +1,80 @@
-# Reference: Logto integration patterns and backend token validation
+# Implement Logto Auth — Reference
 
-This reference collects concrete recommendations and verification steps to implement a secure Logto integration. Adapt SDK method names to your project's Logto SDK.
+This reference documents environment variables, cookie settings, recommended timeouts, and concrete patterns you should adopt when implementing the workflow in SKILL.md.
 
-## Client-side patterns
+## Environment variables (example names)
+- REACT_APP_LOGTO_CLIENT_ID: client id for the frontend Logto app (never a secret)
+- REACT_APP_LOGTO_ENDPOINT: Logto issuer/endpoint (e.g., https://{tenant}.logto.io)
+- SERVER_LOGTO_CLIENT_ID: client id used for backend token refresh/exchange
+- SERVER_LOGTO_CLIENT_SECRET: backend client secret (ONLY on server-side env)
+- SERVER_LOGTO_TOKEN_ENDPOINT: Logto token endpoint (for server-to-provider calls)
+- SERVER_LOGTO_JWKS_URI: JWKS URI for signature verification
+- SESSION_COOKIE_NAME: name of the httpOnly refresh token cookie (e.g., refresh_token)
 
-1. Single client instance
-   - Create one client instance (logtoClient) and reuse it across provider and helper functions.
+NOTE: Do NOT store client secrets in repo. Use secure secret storage (Vault, cloud secret manager).
 
-2. Provider + hooks
-   - Wrap the app with the Logto provider and use SDK hooks for current auth state and sign-in/out helpers.
+## Cookie settings (recommended)
+- Name: refresh_token
+- HttpOnly: true
+- Secure: true (only over HTTPS)
+- SameSite: Strict (or Lax if cross-site flows require it)
+- Path: /
+- Expires: set based on refresh token lifetime from provider; prefer rotation instead of long expiry
 
-3. Token retrieval
-   - Always request tokens at call time (eg getAccessToken) rather than reading a stored token from persistent storage.
+Example Set-Cookie header (backend):
 
-4. Token storage
-   - Prefer in-memory storage managed by the SDK.
-   - If a server-based flow is used (SSR), store and refresh tokens in secure, HttpOnly cookies set by your backend.
+Set-Cookie: refresh_token=<token>; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=604800
 
-5. Redirect handling
-   - Preserve `from` state when redirecting unauthenticated users. After a successful login, navigate back to that `from` path.
+## Token lifetimes and rotation
+- Access token TTL: short (5–15 minutes) in production to limit exposure.
+- Refresh token TTL: longer (days to weeks) but rotate on each refresh and store server-side where possible.
+- Rotation: when issuing a new refresh token, invalidate the previous refresh token server-side if provider supports it.
 
-## Attaching tokens to outgoing requests
+## Backend exchange & refresh flow (sequence)
+1. Frontend receives authorization code on redirect callback and posts the code to backend (or backend performs the exchange during callback). Backend exchanges code for tokens using client secret.
+2. Backend sets an httpOnly refresh cookie and returns a minimal access token to frontend (or relies on SDK-managed access token flows).
+3. On access token expiry, frontend calls POST /api/auth/refresh (credentials: include). Backend reads refresh_token cookie and exchanges it for a new access token at Logto's token endpoint.
+4. Backend sets a new refresh cookie (rotated) and returns a new access token to frontend.
 
-- For axios: use request interceptor to call SDK.getAccessToken() and set Authorization: Bearer <token>.
-- For fetch: implement a wrapper function that injects the Authorization header.
+## Example Express endpoints (high-level)
 
-## Token refresh strategies
+- POST /api/auth/exchange
+  - Purpose: exchange authorization code for tokens (server-side)
+  - Inputs: authorization code, redirect_uri
+  - Actions: call Logto token endpoint with client secret, store refresh token in httpOnly cookie, return access token in body
 
-- Use the SDK's native refresh or silent renewal.
-- If implementing manual refresh, schedule refresh before token expiry and implement retry/backoff with limits.
+- POST /api/auth/refresh
+  - Purpose: get a fresh access token using httpOnly refresh cookie
+  - Inputs: none (cookie sent automatically)
+  - Actions: call token endpoint with grant_type=refresh_token, set rotated refresh cookie, return new access token
 
-## Backend validation (Node/Express example pattern)
+- POST /api/auth/logout
+  - Purpose: clear refresh cookie and optionally notify provider
+  - Actions: clear cookie (set expired) and return 200
 
-This example describes the verification steps. Do not copy secrets or private key material into the repo.
+## JWT verification checklist
+- Verify signature using JWKS (kid -> key)
+- Verify issuer === configured issuer
+- Verify audience includes your API's audience/client ID
+- Verify exp and nbf
+- Verify required scopes are present in `scope` claim or an equivalent claim
 
-1. Obtain the Logto issuer and JWKS URI from Logto tenant metadata.
-2. Use a JWT library to validate tokens:
-   - Verify signature using keys from JWKS.
-   - Validate claims: `iss` (issuer), `aud` (audience/client id), `exp` (expiry), and optionally `nbf` and `iat`.
+## Example scope mapping policy
+- UI routes requiring read-only dashboard: scope `dashboard:read`
+- Admin routes requiring elevated rights: scope `dashboard:admin`
+- Map scopes to internal roles when necessary, but check them on each request
 
-Example (conceptual) middleware flow:
+## Suggested libraries
+- Frontend: official Logto React SDK (use the provider and hooks it provides)
+- Backend Node: `jose` for JWT verification, or `jsonwebtoken` + `jwks-rsa` for JWKS management
 
-```js
-// Pseudocode / pattern only
-const jwksClient = createJwksClient({ jwksUri: LOGTO_JWKS_URI });
+## Logging & monitoring
+- Log authentication failures with contextual non-sensitive data (timestamp, endpoint, error type)
+- Monitor token exchange rates and refresh rates to detect suspicious behavior
+- Alert on repeated invalid tokens or signature verification failures
 
-async function validateAccessToken(token) {
-  const decoded = decodeJwt(token); // do not trust decode alone
-  const kid = decoded.header.kid;
-  const pubKey = await jwksClient.getSigningKey(kid);
-  const verified = verifyJwtSignature(token, pubKey);
-  // validate claims
-  if (verified.iss !== LOGTO_ISSUER) throw new Error('Invalid issuer');
-  if (!verified.aud.includes(LOGTO_CLIENT_ID)) throw new Error('Invalid audience');
-  if (Date.now() >= verified.exp * 1000) throw new Error('Token expired');
-  return verified;
-}
-```
-
-Security note: Use well-maintained libraries (e.g., jose, jwks-rsa with jsonwebtoken, or platform-native libraries) and keep them updated.
-
-## Error handling patterns
-
-- On token validation failure: return HTTP 401 and an explanatory error code for clients.
-- On signature/parse errors: log the occurrence without storing the token or secret values.
-- Implement rate-limiting on auth-related endpoints to prevent abuse.
-
-## Whitelist redirects and state
-
-- Maintain a server-side or static list of whitelisted return URLs / paths to prevent open-redirects.
-- Use state parameters in OAuth flows to correlate requests/responses and protect against CSRF.
-
-## Testing and CI
-
-- Mock the Logto client in unit tests so tests do not depend on live Logto services.
-- For integration tests, use a dedicated test tenant or local mock server.
-- Include tests for:
-  - Protected route redirect behavior (return-to preserved)
-  - Token attachment to API requests
-  - Refresh success and refresh failure handling
+## Testing checklist
+- Unit tests for ProtectedRoute guard to ensure redirect and return logic work
+- Integration tests for auth callback flow (simulate code exchange and state restore)
+- End-to-end test that verifies refresh endpoint rotates tokens and that logout clears cookies
 
