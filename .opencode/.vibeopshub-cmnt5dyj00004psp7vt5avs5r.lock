@@ -1,0 +1,26 @@
+{
+  "version": "1.3",
+  "generatedAt": "2026-04-10T17:07:38.793Z",
+  "managedBy": "Veritos",
+  "dashboardUrl": "undefined/dashboard/organizations/test-2/projects/cmnt5dill0002psp7p1x0roo3/repositories/cmnt5dyj00004psp7vt5avs5r",
+  "checksum": "sha256:615739e4694169d561c1fbce0646d79aa0d709aa7fbda58ed0e1af574e43a8b7",
+  "syncPath": {
+    "workingDirectory": "/",
+    "agentPath": ".opencode"
+  },
+  "items": [
+    {
+      "id": "cmnt5kbq2000xpsp7369aicyd",
+      "versionId": "cmnt5kbzq000zpsp7x2vnf0mp",
+      "version": 1,
+      "name": "react-best-practices.mdc",
+      "type": "RULE",
+      "description": "React best practices for components, hooks, state, performance, accessibility, and testing (applies to .tsx files)",
+      "file": ".opencode/rules/vibeops-react-best-practices-mdc.md",
+      "organizationId": "cmnt4h0u00001psp7jws7m51u",
+      "organizationName": "Test",
+      "addedAt": "2026-04-10T17:07:38.793Z",
+      "contentHash": "sha256:1a587938c6aee23e963964db4c66255f8c5612789d0898350e1470717584a75d"
+    }
+  ]
+}
