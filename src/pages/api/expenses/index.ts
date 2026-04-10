@@ -111,44 +111,84 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
     );
   }
 
-  if (is_recurring) {
-    const { frequency, start_date, end_date } = body;
-    const validFrequencies = ["daily", "weekly", "monthly", "yearly"];
+  try {
+    if (is_recurring) {
+      const { frequency, start_date, end_date } = body;
+      const validFrequencies = ["daily", "weekly", "monthly", "yearly"];
 
-    if (!frequency || !validFrequencies.includes(frequency as string)) {
+      if (!frequency || !validFrequencies.includes(frequency as string)) {
+        return new Response(
+          JSON.stringify({ error: `Frequency must be one of: ${validFrequencies.join(", ")}` }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (!start_date || typeof start_date !== "string") {
+        return new Response(
+          JSON.stringify({ error: "Start date is required for recurring expenses" }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      const recurring: TablesInsert<"recurring_expenses"> = {
+        user_id: user.id,
+        tracker_id: trackerId,
+        description: (description as string).trim(),
+        amount: parsedAmount,
+        category: category as string,
+        frequency: frequency as string,
+        start_date: start_date as string,
+        end_date: end_date ? (end_date as string) : null,
+        account_id: account_id ? (account_id as number) : null,
+      };
+
+      const { data, error } = await supabase
+        .from("recurring_expenses")
+        .insert(recurring)
+        .select()
+        .single();
+
+      if (error) {
+        console.error("Error creating recurring expense:", error);
+        return new Response(JSON.stringify({ error: error.message }), {
+          status: 500,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      return new Response(JSON.stringify({ data }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    const { expense_date } = body;
+
+    if (!expense_date || typeof expense_date !== "string") {
       return new Response(
-        JSON.stringify({ error: `Frequency must be one of: ${validFrequencies.join(", ")}` }),
+        JSON.stringify({ error: "Date is required for one-time expenses" }),
         { status: 400, headers: { "Content-Type": "application/json" } },
       );
     }
 
-    if (!start_date || typeof start_date !== "string") {
-      return new Response(
-        JSON.stringify({ error: "Start date is required for recurring expenses" }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
-    }
-
-    const recurring: TablesInsert<"recurring_expenses"> = {
+    const expense: TablesInsert<"expenses"> = {
       user_id: user.id,
       tracker_id: trackerId,
       description: (description as string).trim(),
       amount: parsedAmount,
       category: category as string,
-      frequency: frequency as string,
-      start_date: start_date as string,
-      end_date: end_date ? (end_date as string) : null,
+      expense_date: expense_date as string,
       account_id: account_id ? (account_id as number) : null,
     };
 
     const { data, error } = await supabase
-      .from("recurring_expenses")
-      .insert(recurring)
+      .from("expenses")
+      .insert(expense)
       .select()
       .single();
 
     if (error) {
-      console.error("Error creating recurring expense:", error);
+      console.error("Error creating expense:", error);
       return new Response(JSON.stringify({ error: error.message }), {
         status: 500,
         headers: { "Content-Type": "application/json" },
@@ -159,43 +199,12 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
       status: 201,
       headers: { "Content-Type": "application/json" },
     });
-  }
-
-  const { expense_date } = body;
-
-  if (!expense_date || typeof expense_date !== "string") {
-    return new Response(
-      JSON.stringify({ error: "Date is required for one-time expenses" }),
-      { status: 400, headers: { "Content-Type": "application/json" } },
-    );
-  }
-
-  const expense: TablesInsert<"expenses"> = {
-    user_id: user.id,
-    tracker_id: trackerId,
-    description: (description as string).trim(),
-    amount: parsedAmount,
-    category: category as string,
-    expense_date: expense_date as string,
-    account_id: account_id ? (account_id as number) : null,
-  };
-
-  const { data, error } = await supabase
-    .from("expenses")
-    .insert(expense)
-    .select()
-    .single();
-
-  if (error) {
-    console.error("Error creating expense:", error);
-    return new Response(JSON.stringify({ error: error.message }), {
+  } catch (error) {
+    console.error("Error in expenses POST:", error);
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return new Response(JSON.stringify({ error: message }), {
       status: 500,
       headers: { "Content-Type": "application/json" },
     });
   }
-
-  return new Response(JSON.stringify({ data }), {
-    status: 201,
-    headers: { "Content-Type": "application/json" },
-  });
 };
