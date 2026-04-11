@@ -166,29 +166,21 @@ export default function StatisticsContent({
 
 	return (
 		<div className="space-y-6">
-			{/* Header with Granularity Selector */}
-			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-				<div>
-					<h2 className="text-2xl font-bold tracking-tight">Statistics</h2>
-					<p className="text-muted-foreground">
-						View your spending patterns over time
-					</p>
-				</div>
-				<div className="flex items-center gap-2">
-					<span className="text-sm text-muted-foreground">Group by:</span>
-					<Select
-						value={granularity}
-						onValueChange={(value) => setGranularity(value as Granularity)}
-					>
-						<SelectTrigger className="w-[120px]">
-							<SelectValue />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="days">Days</SelectItem>
-							<SelectItem value="months">Months</SelectItem>
-						</SelectContent>
-					</Select>
-				</div>
+			{/* Granularity Selector */}
+			<div className="flex items-center justify-end gap-2">
+				<span className="text-sm text-muted-foreground">Group by:</span>
+				<Select
+					value={granularity}
+					onValueChange={(value) => setGranularity(value as Granularity)}
+				>
+					<SelectTrigger className="w-[120px]">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="days">Days</SelectItem>
+						<SelectItem value="months">Months</SelectItem>
+					</SelectContent>
+				</Select>
 			</div>
 
 			{/* Summary Cards */}
