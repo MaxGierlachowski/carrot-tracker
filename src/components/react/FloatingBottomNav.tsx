@@ -105,7 +105,7 @@ export function FloatingBottomNav({
 	return (
 		<div
 			className={cn(
-				"fixed bottom-0 left-0 right-0 z-[100] flex justify-center pb-[env(safe-area-inset-bottom,0px)] px-4 pointer-events-none",
+				"fixed bottom-0 left-0 right-0 z-[9999] flex justify-center pb-[env(safe-area-inset-bottom,0px)] px-4 pointer-events-none",
 				className,
 			)}
 		>
