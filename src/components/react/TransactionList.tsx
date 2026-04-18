@@ -5,10 +5,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Trash2, Repeat, AlertTriangle, Pencil } from "lucide-react";
+import { Loader2, Trash2, Repeat, AlertTriangle, Pencil, RefreshCw } from "lucide-react";
 import DeleteRecurringDialog, { type DeleteMode } from "./DeleteRecurringDialog";
 import EditRecurringDialog from "./EditRecurringDialog";
 import EditEntryModal from "./EditEntryModal";
+import RecurringConversionModal from "./RecurringConversionModal";
 import type { EditMode } from "@/lib/edit-types";
 import type { Tables } from "@/lib/database.types";
 
@@ -54,9 +55,10 @@ interface TransactionListProps {
 	startDate?: string;
 	endDate?: string;
 	accountId?: number | null;
+	trackerId?: number;
 }
 
-export default function TransactionList({ startDate, endDate, accountId }: TransactionListProps) {
+export default function TransactionList({ startDate, endDate, accountId, trackerId }: TransactionListProps) {
 	const [transactions, setTransactions] = useState<Transaction[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -71,6 +73,10 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 	const [showEditRecurringDialog, setShowEditRecurringDialog] = useState(false);
 	const [selectedEditMode, setSelectedEditMode] = useState<EditMode>("single");
 	const [showEditModal, setShowEditModal] = useState(false);
+
+	// Convert to recurring state
+	const [convertingTransaction, setConvertingTransaction] = useState<Transaction | null>(null);
+	const [showConversionModal, setShowConversionModal] = useState(false);
 
 	const fetchTransactions = useCallback(async () => {
 		try {
@@ -191,6 +197,17 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 		fetchTransactions();
 		setShowEditModal(false);
 		setEditingTransaction(null);
+	};
+
+	// Convert to recurring handlers
+	const handleConvertClick = (transaction: Transaction) => {
+		setConvertingTransaction(transaction);
+		setShowConversionModal(true);
+	};
+
+	const handleConversionSuccess = () => {
+		fetchTransactions();
+		window.dispatchEvent(new CustomEvent("recurring-series-created"));
 	};
 
 	const handleClearAllData = async () => {
@@ -425,31 +442,43 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 															</span>
 														</td>
 														<td className="py-3 px-2">
-															<div className="flex items-center justify-end gap-1">
-																<Button
-																	variant="ghost"
-																	size="icon"
-																	className="h-8 w-8 text-muted-foreground hover:text-primary"
-																	onClick={() => handleEditClick(transaction)}
-																	aria-label={`Edit ${transaction.description}`}
-																>
-																	<Pencil className="h-4 w-4" />
-																</Button>
-																<Button
-																	variant="ghost"
-																	size="icon"
-																	className="h-8 w-8 text-muted-foreground hover:text-destructive"
-																	onClick={() => handleDeleteClick(transaction)}
-																	disabled={deletingId === transaction.id}
-																	aria-label={`Delete ${transaction.description}`}
-																>
-																	{deletingId === transaction.id ? (
-																		<Loader2 className="h-4 w-4 animate-spin" />
-																	) : (
-																		<Trash2 className="h-4 w-4" />
-																	)}
-																</Button>
-															</div>
+																								<div className="flex items-center justify-end gap-1">
+																									{!transaction.recurring_id && (
+																										<Button
+																											variant="ghost"
+																											size="icon"
+																											className="h-8 w-8 text-muted-foreground hover:text-primary"
+																											onClick={() => handleConvertClick(transaction)}
+																											aria-label={`Convert ${transaction.description} to recurring`}
+																											title="Convert to recurring"
+																										>
+																											<RefreshCw className="h-4 w-4" />
+																										</Button>
+																									)}
+																									<Button
+																										variant="ghost"
+																										size="icon"
+																										className="h-8 w-8 text-muted-foreground hover:text-primary"
+																										onClick={() => handleEditClick(transaction)}
+																										aria-label={`Edit ${transaction.description}`}
+																									>
+																										<Pencil className="h-4 w-4" />
+																									</Button>
+																									<Button
+																										variant="ghost"
+																										size="icon"
+																										className="h-8 w-8 text-muted-foreground hover:text-destructive"
+																										onClick={() => handleDeleteClick(transaction)}
+																										disabled={deletingId === transaction.id}
+																										aria-label={`Delete ${transaction.description}`}
+																									>
+																										{deletingId === transaction.id ? (
+																											<Loader2 className="h-4 w-4 animate-spin" />
+																										) : (
+																											<Trash2 className="h-4 w-4" />
+																										)}
+																									</Button>
+																								</div>
 														</td>
 													</tr>
 												))}
@@ -498,31 +527,43 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 															<Badge variant="outline" className="text-xs">One-time</Badge>
 														)}
 													</div>
-													<div className="flex items-center gap-1 shrink-0">
-														<Button
-															variant="ghost"
-															size="icon"
-															className="h-8 w-8 text-muted-foreground hover:text-primary"
-															onClick={() => handleEditClick(transaction)}
-															aria-label={`Edit ${transaction.description}`}
-														>
-															<Pencil className="h-4 w-4" />
-														</Button>
-														<Button
-															variant="ghost"
-															size="icon"
-															className="h-8 w-8 text-muted-foreground hover:text-destructive"
-															onClick={() => handleDeleteClick(transaction)}
-															disabled={deletingId === transaction.id}
-															aria-label={`Delete ${transaction.description}`}
-														>
-															{deletingId === transaction.id ? (
-																<Loader2 className="h-4 w-4 animate-spin" />
-															) : (
-																<Trash2 className="h-4 w-4" />
-															)}
-														</Button>
-													</div>
+																								<div className="flex items-center gap-1 shrink-0">
+																									{!transaction.recurring_id && (
+																										<Button
+																											variant="ghost"
+																											size="icon"
+																											className="h-8 w-8 text-muted-foreground hover:text-primary"
+																											onClick={() => handleConvertClick(transaction)}
+																											aria-label={`Convert ${transaction.description} to recurring`}
+																											title="Convert to recurring"
+																										>
+																											<RefreshCw className="h-4 w-4" />
+																										</Button>
+																									)}
+																									<Button
+																										variant="ghost"
+																										size="icon"
+																										className="h-8 w-8 text-muted-foreground hover:text-primary"
+																										onClick={() => handleEditClick(transaction)}
+																										aria-label={`Edit ${transaction.description}`}
+																									>
+																										<Pencil className="h-4 w-4" />
+																									</Button>
+																									<Button
+																										variant="ghost"
+																										size="icon"
+																										className="h-8 w-8 text-muted-foreground hover:text-destructive"
+																										onClick={() => handleDeleteClick(transaction)}
+																										disabled={deletingId === transaction.id}
+																										aria-label={`Delete ${transaction.description}`}
+																									>
+																										{deletingId === transaction.id ? (
+																											<Loader2 className="h-4 w-4 animate-spin" />
+																										) : (
+																											<Trash2 className="h-4 w-4" />
+																										)}
+																									</Button>
+																								</div>
 												</div>
 											</div>
 										))}
@@ -567,6 +608,19 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 				type={editingTransaction?.type || "expense"}
 				editMode={selectedEditMode}
 				onSuccess={handleEditSuccess}
+			/>
+
+			<RecurringConversionModal
+				open={showConversionModal}
+				onOpenChange={(open) => {
+					if (!open) {
+						setShowConversionModal(false);
+						setConvertingTransaction(null);
+					}
+				}}
+				onSuccess={handleConversionSuccess}
+				sourceTransaction={convertingTransaction}
+				trackerId={trackerId || 0}
 			/>
 		</>
 	);
