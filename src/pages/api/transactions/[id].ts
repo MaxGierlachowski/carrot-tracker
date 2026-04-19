@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import type { Tables, TablesUpdate } from "@/lib/database.types";
+import type { TablesUpdate } from "@/lib/database.types";
 
 interface Transaction {
 	id: number;
