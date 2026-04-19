@@ -59,8 +59,8 @@ export default function DashboardContent() {
         />
       </div>
 
-      <TabsContent value="tracker" className="mt-0">
-        {/* Tracker Content */}
+      {/* Tab Content */}
+      {activeTab === "tracker" && (
         <div className="space-y-6">
           <SummaryCards startDate={startDate} endDate={endDate} accountId={currentAccountId} />
 
@@ -68,15 +68,11 @@ export default function DashboardContent() {
             <TransactionList startDate={startDate} endDate={endDate} accountId={currentAccountId} />
           </section>
         </div>
-      </TabsContent>
+      )}
 
-      <TabsContent value="statistics" className="mt-0">
-        <StatisticsContent
-          startDate={startDate}
-          endDate={endDate}
-          accountId={currentAccountId}
-        />
-      </TabsContent>
+      {activeTab === "statistics" && (
+        <StatisticsContent startDate={startDate} endDate={endDate} accountId={currentAccountId} />
+      )}
     </Tabs>
   );
 }

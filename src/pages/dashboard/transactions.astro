@@ -1,0 +1,32 @@
+---
+import DashboardLayout from "../../layouts/DashboardLayout.astro";
+import TransactionList from "../../components/react/TransactionList";
+
+// Get filter params from URL
+const startDate = Astro.url.searchParams.get("start_date") || undefined;
+const endDate = Astro.url.searchParams.get("end_date") || undefined;
+const accountId = Astro.url.searchParams.get("account_id")
+	? parseInt(Astro.url.searchParams.get("account_id")!, 10)
+	: null;
+
+// Get tracker ID from cookie
+const currentTrackerIdCookie = Astro.cookies.get("current_tracker_id");
+const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : 0;
+---
+
+<DashboardLayout
+	title="Transactions"
+	description="View and manage all your transactions. Convert similar transactions to recurring series for better expense tracking."
+	keywords={["transactions", "expenses", "income", "recurring", "financial history"]}
+	activeTab="tracker"
+>
+	<div transition:animate="slide">
+		<TransactionList
+			client:load
+			startDate={startDate}
+			endDate={endDate}
+			accountId={accountId}
+			trackerId={trackerId}
+		/>
+	</div>
+</DashboardLayout>

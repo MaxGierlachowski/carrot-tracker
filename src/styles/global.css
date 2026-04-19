@@ -186,4 +186,41 @@
     z-index: 50;
     pointer-events: none;
   }
+
+  /*
+   * View Transition fixes for bottom navigation.
+   *
+   * Astro's View Transitions API creates pseudo-elements (::view-transition-old/new)
+   * that animate page changes. These elements are placed in the root stacking context
+   * and can appear above fixed-position elements like the bottom nav.
+   *
+   * We ensure the bottom nav stays on top by:
+   * 1. Setting the view-transition layer z-index below the nav
+   * 2. Ensuring the nav's stacking context is isolated
+   */
+
+  /* All view transition pseudo-elements get low z-index by default */
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    z-index: 1;
+  }
+
+  /* View transition groups also get low z-index (except bottom-nav) */
+  ::view-transition-group(*):not([data-transition-name="bottom-nav"]) {
+    z-index: 1;
+  }
+
+  /* Keep bottom nav above ALL view transition layers during page transitions */
+  ::view-transition-group(bottom-nav),
+  ::view-transition-image-pair(bottom-nav),
+  ::view-transition-old(bottom-nav),
+  ::view-transition-new(bottom-nav) {
+    z-index: 9999 !important;
+  }
+
+  /* Ensure the slide animation groups don't overlay the nav */
+  ::view-transition-group(root),
+  ::view-transition-image-pair(root) {
+    z-index: 1;
+  }
 }

@@ -1,0 +1,153 @@
+---
+import BaseLayout from "./BaseLayout.astro";
+import TrackerSwitcher from "../components/react/TrackerSwitcher";
+import InvitationNotifications from "../components/react/InvitationNotifications";
+import { FloatingBottomNav } from "../components/react/FloatingBottomNav";
+import AccountSwitcher from "../components/react/AccountSwitcher";
+import { DateRangePicker } from "../components/react/DateRangePicker";
+
+interface Props {
+  title: string;
+  description: string;
+  image?: string;
+  type?: 'website' | 'article' | 'product';
+  keywords?: string[];
+  activeTab: 'tracker' | 'statistics' | 'trips';
+}
+
+const { 
+  title, 
+  description, 
+  image,
+  type,
+  keywords,
+  activeTab
+} = Astro.props;
+
+// Get verified user from middleware (authenticated via supabase.auth.getUser())
+const user = Astro.locals.user;
+const userEmail = user?.email || "User";
+
+// Get current tracker from cookie
+const currentTrackerIdCookie = Astro.cookies.get("current_tracker_id");
+let currentTrackerId: number | null = currentTrackerIdCookie 
+  ? parseInt(currentTrackerIdCookie.value, 10) 
+  : null;
+
+// Get date range from query params for URL-based state
+const startDate = Astro.url.searchParams.get("start_date") || undefined;
+const endDate = Astro.url.searchParams.get("end_date") || undefined;
+const accountId = Astro.url.searchParams.get("account_id")
+  ? parseInt(Astro.url.searchParams.get("account_id")!, 10)
+  : null;
+
+// Parse dates for DateRangePicker
+const parsedDateRange = startDate && endDate
+  ? { from: new Date(startDate), to: new Date(endDate) }
+  : undefined;
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  image={image}
+  type={type}
+  keywords={keywords}
+>
+  <main class="min-h-screen bg-background pb-24">
+    <div class="container mx-auto px-4 py-6 sm:py-8 max-w-7xl">
+      <!-- Persistent Header - survives view transitions -->
+      <header class="mb-6 sm:mb-8" transition:persist="dashboard-header">
+        <!-- Top row: title + user actions -->
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h1 class="text-2xl sm:text-4xl font-bold tracking-tight mb-1">Spending Tracker</h1>
+            <p class="text-sm text-muted-foreground hidden sm:block">Track and manage your expenses and income</p>
+            <p class="text-xs text-muted-foreground sm:hidden">{userEmail}</p>
+          </div>
+          <div class="flex flex-col items-end gap-2 shrink-0">
+            <div class="flex items-center gap-2">
+              <InvitationNotifications client:load />
+              <span class="text-sm text-muted-foreground hidden sm:inline">
+                {userEmail}
+              </span>
+              <form action="/auth/signout" method="POST">
+                <button 
+                  type="submit"
+                  class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-3 sm:px-4 py-2"
+                  aria-label="Sign Out"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-log-out">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                    <polyline points="16 17 21 12 16 7"/>
+                    <line x1="21" x2="9" y1="12" y2="12"/>
+                  </svg>
+                  <span class="hidden sm:inline">Sign Out</span>
+                </button>
+              </form>
+            </div>
+            <TrackerSwitcher 
+              client:load 
+              currentTrackerId={currentTrackerId || undefined} 
+            />
+          </div>
+        </div>
+        
+        <!-- Filter row: AccountSwitcher and DateRangePicker -->
+        <div class="flex flex-col sm:flex-row gap-3 mb-4" transition:persist="dashboard-filters">
+          <AccountSwitcher
+            client:load
+            currentAccountId={accountId}
+          />
+          <DateRangePicker
+            client:load
+            dateRange={parsedDateRange}
+          />
+        </div>
+
+        <!-- Action buttons row (only show on tracker page) -->
+        {(activeTab === 'tracker' || activeTab === 'trips') && (
+          <div class="flex flex-wrap gap-2" transition:persist="tracker-actions">
+            <a
+              href="/dashboard/upload-statement"
+              class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-3 sm:px-4 py-2"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-upload">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" x2="12" y1="3" y2="15"/>
+              </svg>
+              <span class="hidden xs:inline sm:inline">Upload</span>
+              <span class="xs:hidden sm:hidden sr-only">Upload Statement</span>
+            </a>
+            <a
+              href="/dashboard/add-income"
+              class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-3 sm:px-4 py-2"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trending-up">
+                <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
+                <polyline points="16 7 22 7 22 13"/>
+              </svg>
+              Add Income
+            </a>
+            <a
+              href="/dashboard/add-expense"
+              class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow hover:bg-primary/90 h-9 px-3 sm:px-4 py-2"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-plus">
+                <path d="M5 12h14"/>
+                <path d="M12 5v14"/>
+              </svg>
+              Add Expense
+            </a>
+          </div>
+        )}
+      </header>
+
+      <!-- Page content - swaps during view transitions -->
+      <slot />
+    </div>
+  </main>
+
+  <FloatingBottomNav client:load activeTab={activeTab} transition:persist="bottom-nav" />
+</BaseLayout>
