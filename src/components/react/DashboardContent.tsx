@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import type { DateRange } from "react-day-picker";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { DateRangePicker } from "./DateRangePicker";
 import SummaryCards from "./SummaryCards";
 import TransactionList from "./TransactionList";
@@ -42,7 +43,7 @@ export default function DashboardContent() {
   }, []);
 
   return (
-    <>
+    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
       {/* Persistent filters */}
       <div className="mb-4">
         <AccountSwitcher
@@ -72,6 +73,6 @@ export default function DashboardContent() {
       {activeTab === "statistics" && (
         <StatisticsContent startDate={startDate} endDate={endDate} accountId={currentAccountId} />
       )}
-    </>
+    </Tabs>
   );
 }
