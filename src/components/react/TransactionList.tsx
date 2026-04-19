@@ -5,12 +5,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Trash2, Repeat, AlertTriangle, Pencil } from "lucide-react";
+import { Loader2, Trash2, Repeat, AlertTriangle, Pencil, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
 import DeleteRecurringDialog, { type DeleteMode } from "./DeleteRecurringDialog";
 import EditRecurringDialog from "./EditRecurringDialog";
 import EditEntryModal from "./EditEntryModal";
+import EditTransactionModal from "./EditTransactionModal";
+import DeleteConfirmationDialog from "./DeleteConfirmationDialog";
+import RecurringConversionModal from "./RecurringConversionModal";
+import TransactionFilters, { type FilterState } from "./TransactionFilters";
 import type { EditMode } from "@/lib/edit-types";
 import type { Tables } from "@/lib/database.types";
+import { format } from "date-fns";
 
 type FilterType = "all" | "expenses" | "incomes";
 
@@ -25,8 +30,16 @@ interface Transaction {
 	category: string;
 	transaction_date: string;
 	recurring_id: number | null;
+	account_id: number | null;
 	created_at: string;
 	updated_at: string;
+}
+
+interface TransactionsResponse {
+	data: Transaction[];
+	total: number;
+	page: number;
+	limit: number;
 }
 
 const expenseCategoryLabels: Record<string, string> = {
@@ -54,9 +67,10 @@ interface TransactionListProps {
 	startDate?: string;
 	endDate?: string;
 	accountId?: number | null;
+	trackerId?: number;
 }
 
-export default function TransactionList({ startDate, endDate, accountId }: TransactionListProps) {
+export default function TransactionList({ startDate, endDate, accountId, trackerId }: TransactionListProps) {
 	const [transactions, setTransactions] = useState<Transaction[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -66,35 +80,88 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 	const [isClearingAll, setIsClearingAll] = useState(false);
 	const [filter, setFilter] = useState<FilterType>("all");
 
+	// Pagination state
+	const [currentPage, setCurrentPage] = useState(1);
+	const [totalCount, setTotalCount] = useState(0);
+	const pageSize = 20;
+
+	// Filters state
+	const [filters, setFilters] = useState<FilterState>({
+		search: "",
+		categories: [],
+		sortBy: "transaction_date",
+		sortOrder: "desc",
+		dateRange: startDate && endDate
+			? { from: new Date(startDate), to: new Date(endDate) }
+			: undefined,
+	});
+
 	// Edit state
 	const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
 	const [showEditRecurringDialog, setShowEditRecurringDialog] = useState(false);
 	const [selectedEditMode, setSelectedEditMode] = useState<EditMode>("single");
 	const [showEditModal, setShowEditModal] = useState(false);
 
+	// New edit/delete modal state (for simple transactions)
+	const [showEditTransactionModal, setShowEditTransactionModal] = useState(false);
+	const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+	const [transactionToDelete, setTransactionToDelete] = useState<Transaction | null>(null);
+
+	// Convert to recurring state
+	const [convertingTransaction, setConvertingTransaction] = useState<Transaction | null>(null);
+	const [showConversionModal, setShowConversionModal] = useState(false);
+
 	const fetchTransactions = useCallback(async () => {
+		setIsLoading(true);
 		try {
 			const params = new URLSearchParams();
-			if (startDate) params.set("startDate", startDate);
-			if (endDate) params.set("endDate", endDate);
-			if (accountId) params.set("accountId", String(accountId));
-			const qs = params.toString();
-			const response = await fetch(`/api/transactions${qs ? `?${qs}` : ""}`);
-			const result = await response.json();
+			params.set("page", String(currentPage));
+			params.set("limit", String(pageSize));
+
+			// Date range from filters
+			if (filters.dateRange?.from) {
+				params.set("startDate", format(filters.dateRange.from, "yyyy-MM-dd"));
+			}
+			if (filters.dateRange?.to) {
+				params.set("endDate", format(filters.dateRange.to, "yyyy-MM-dd"));
+			}
+
+			// Search
+			if (filters.search) {
+				params.set("search", filters.search);
+			}
+
+			// Categories (only if not showing all)
+			if (filters.categories.length > 0) {
+				params.set("category", filters.categories[0]); // API supports single category
+			}
+
+			// Sorting
+			params.set("sortBy", filters.sortBy);
+			params.set("sortOrder", filters.sortOrder);
+
+			// Account filter
+			if (accountId) {
+				params.set("accountId", String(accountId));
+			}
+
+			const response = await fetch(`/api/transactions?${params.toString()}`);
+			const result: TransactionsResponse = await response.json();
 
 			if (!response.ok) {
-				setError(result.error || "Failed to fetch transactions");
+				setError("error" in result ? (result as { error: string }).error : "Failed to fetch transactions");
 				return;
 			}
 
 			setTransactions(result.data ?? []);
+			setTotalCount(result.total);
 			setError(null);
 		} catch {
 			setError("Network error. Please try again.");
 		} finally {
 			setIsLoading(false);
 		}
-	}, [startDate, endDate, accountId]);
+	}, [currentPage, filters, accountId]);
 
 	useEffect(() => {
 		fetchTransactions();
@@ -122,6 +189,11 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 			window.removeEventListener("income-deleted", handleIncomeDeleted);
 		};
 	}, [fetchTransactions]);
+
+	// Reset to page 1 when filters change
+	useEffect(() => {
+		setCurrentPage(1);
+	}, [filters]);
 
 	const executeDelete = async (id: number, type: "expense" | "income", mode: DeleteMode = "single") => {
 		setDeletingId(id);
@@ -153,7 +225,9 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 		if (transaction.recurring_id) {
 			setDeleteDialogTransaction(transaction);
 		} else {
-			executeDelete(transaction.id, transaction.type);
+			// Use new delete confirmation dialog for non-recurring transactions
+			setTransactionToDelete(transaction);
+			setShowDeleteDialog(true);
 		}
 	};
 
@@ -170,8 +244,8 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 		if (transaction.recurring_id) {
 			setShowEditRecurringDialog(true);
 		} else {
-			setSelectedEditMode("single");
-			setShowEditModal(true);
+			// Use new simplified edit modal for non-recurring transactions
+			setShowEditTransactionModal(true);
 		}
 	};
 
@@ -191,6 +265,29 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 		fetchTransactions();
 		setShowEditModal(false);
 		setEditingTransaction(null);
+	};
+
+	const handleEditTransactionSuccess = () => {
+		fetchTransactions();
+		setShowEditTransactionModal(false);
+		setEditingTransaction(null);
+	};
+
+	const handleDeleteSuccess = () => {
+		fetchTransactions();
+		setShowDeleteDialog(false);
+		setTransactionToDelete(null);
+	};
+
+	// Convert to recurring handlers
+	const handleConvertClick = (transaction: Transaction) => {
+		setConvertingTransaction(transaction);
+		setShowConversionModal(true);
+	};
+
+	const handleConversionSuccess = () => {
+		fetchTransactions();
+		window.dispatchEvent(new CustomEvent("recurring-series-created"));
 	};
 
 	const handleClearAllData = async () => {
@@ -259,6 +356,8 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 				updated_at: transaction.updated_at,
 				user_id: "", // Will be set by the API
 				reconciled: false,
+				tracker_id: trackerId || 0,
+				account_id: transaction.account_id,
 			} as Expense;
 		} else {
 			return {
@@ -272,6 +371,8 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 				updated_at: transaction.updated_at,
 				user_id: "", // Will be set by the API
 				reconciled: false,
+				tracker_id: trackerId || 0,
+				account_id: transaction.account_id,
 			} as Income;
 		}
 	};
@@ -298,7 +399,7 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 		return date.toLocaleDateString("en-US", { year: "numeric", month: "long" });
 	};
 
-	// Filter transactions based on selected filter
+	// Filter transactions based on selected filter (type filter)
 	const filteredTransactions = transactions.filter((transaction) => {
 		if (filter === "all") return true;
 		if (filter === "expenses") return transaction.type === "expense";
@@ -306,46 +407,65 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 		return true;
 	});
 
-	const groupedTransactions = groupTransactionsByMonth(filteredTransactions);
+	// Additional client-side filtering for categories (since API only supports single category)
+	const categoryFilteredTransactions = filteredTransactions.filter((transaction) => {
+		if (filters.categories.length === 0) return true;
+		return filters.categories.includes(transaction.category);
+	});
+
+	const groupedTransactions = groupTransactionsByMonth(categoryFilteredTransactions);
 	const sortedKeys = Object.keys(groupedTransactions).sort((a, b) => b.localeCompare(a));
+
+	const totalPages = Math.ceil(totalCount / pageSize);
 
 	return (
 		<>
 			<Card>
-				<CardHeader className="flex flex-row items-center justify-between">
-					<div>
-						<CardTitle>Transaction History</CardTitle>
-						<CardDescription>All your expenses and income in one place</CardDescription>
+				<CardHeader className="flex flex-col gap-4">
+					<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+						<div>
+							<CardTitle>Transaction History</CardTitle>
+							<CardDescription>
+								{totalCount > 0 ? (
+									<>Showing {categoryFilteredTransactions.length} of {totalCount} transactions</>
+								) : (
+									"All your expenses and income in one place"
+								)}
+							</CardDescription>
+						</div>
+						<div className="flex items-center gap-2 flex-wrap">
+							<Tabs value={filter} onValueChange={(value) => setFilter(value as FilterType)}>
+								<TabsList className="h-8">
+									<TabsTrigger value="all" className="text-xs px-3">
+										All
+									</TabsTrigger>
+									<TabsTrigger value="expenses" className="text-xs px-3">
+										Expenses
+									</TabsTrigger>
+									<TabsTrigger value="incomes" className="text-xs px-3">
+										Incomes
+									</TabsTrigger>
+								</TabsList>
+							</Tabs>
+							<Button
+								variant="destructive"
+								size="sm"
+								onClick={handleClearAllData}
+								disabled={isClearingAll || transactions.length === 0}
+								className="gap-2 shrink-0"
+							>
+								{isClearingAll ? (
+									<Loader2 className="h-4 w-4 animate-spin" />
+								) : (
+									<AlertTriangle className="h-4 w-4" />
+								)}
+								<span className="hidden sm:inline">Clear All Data</span>
+							</Button>
+						</div>
 					</div>
-					<div className="flex items-center gap-4">
-						<Tabs value={filter} onValueChange={(value) => setFilter(value as FilterType)}>
-							<TabsList className="h-8">
-								<TabsTrigger value="all" className="text-xs px-3">
-									All
-								</TabsTrigger>
-								<TabsTrigger value="expenses" className="text-xs px-3">
-									Expenses
-								</TabsTrigger>
-								<TabsTrigger value="incomes" className="text-xs px-3">
-									Incomes
-								</TabsTrigger>
-							</TabsList>
-						</Tabs>
-						<Button
-						variant="destructive"
-						size="sm"
-						onClick={handleClearAllData}
-						disabled={isClearingAll || transactions.length === 0}
-						className="gap-2 shrink-0"
-					>
-						{isClearingAll ? (
-							<Loader2 className="h-4 w-4 animate-spin" />
-						) : (
-							<AlertTriangle className="h-4 w-4" />
-						)}
-						<span className="hidden sm:inline">Clear All Data</span>
-					</Button>
-					</div>
+
+					{/* Filters */}
+					<TransactionFilters onFiltersChange={setFilters} />
 				</CardHeader>
 				<CardContent>
 					{isLoading ? (
@@ -357,14 +477,14 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 						<div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
 							{error}
 						</div>
-					) : filteredTransactions.length === 0 ? (
+					) : categoryFilteredTransactions.length === 0 ? (
 						<div className="text-center py-12 text-muted-foreground">
 							<p className="text-lg font-medium">
-								{filter === "all" ? "No transactions yet" : `No ${filter} found`}
+								{filter === "all" ? "No transactions found" : `No ${filter} found`}
 							</p>
 							<p className="text-sm mt-1">
 								{filter === "all"
-									? "Add your first expense or income to get started."
+									? "Try adjusting your filters or add a new transaction."
 									: `Try changing the filter to see all transactions.`}
 							</p>
 						</div>
@@ -426,6 +546,18 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 														</td>
 														<td className="py-3 px-2">
 															<div className="flex items-center justify-end gap-1">
+																{!transaction.recurring_id && (
+																	<Button
+																		variant="ghost"
+																		size="icon"
+																		className="h-8 w-8 text-muted-foreground hover:text-primary"
+																		onClick={() => handleConvertClick(transaction)}
+																		aria-label={`Convert ${transaction.description} to recurring`}
+																		title="Convert to recurring"
+																	>
+																		<RefreshCw className="h-4 w-4" />
+																	</Button>
+																)}
 																<Button
 																	variant="ghost"
 																	size="icon"
@@ -499,6 +631,18 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 														)}
 													</div>
 													<div className="flex items-center gap-1 shrink-0">
+														{!transaction.recurring_id && (
+															<Button
+																variant="ghost"
+																size="icon"
+																className="h-8 w-8 text-muted-foreground hover:text-primary"
+																onClick={() => handleConvertClick(transaction)}
+																aria-label={`Convert ${transaction.description} to recurring`}
+																title="Convert to recurring"
+															>
+																<RefreshCw className="h-4 w-4" />
+															</Button>
+														)}
 														<Button
 															variant="ghost"
 															size="icon"
@@ -529,6 +673,35 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 									</div>
 								</div>
 							))}
+
+							{/* Pagination */}
+							{totalPages > 1 && (
+								<div className="flex items-center justify-between pt-4 border-t">
+									<Button
+										variant="outline"
+										size="sm"
+										onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+										disabled={currentPage === 1 || isLoading}
+										className="gap-1"
+									>
+										<ChevronLeft className="h-4 w-4" />
+										Previous
+									</Button>
+									<span className="text-sm text-muted-foreground">
+										Page {currentPage} of {totalPages}
+									</span>
+									<Button
+										variant="outline"
+										size="sm"
+										onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+										disabled={currentPage === totalPages || isLoading}
+										className="gap-1"
+									>
+										Next
+										<ChevronRight className="h-4 w-4" />
+									</Button>
+								</div>
+							)}
 						</div>
 					)}
 				</CardContent>
@@ -567,6 +740,44 @@ export default function TransactionList({ startDate, endDate, accountId }: Trans
 				type={editingTransaction?.type || "expense"}
 				editMode={selectedEditMode}
 				onSuccess={handleEditSuccess}
+			/>
+
+			<RecurringConversionModal
+				open={showConversionModal}
+				onOpenChange={(open) => {
+					if (!open) {
+						setShowConversionModal(false);
+						setConvertingTransaction(null);
+					}
+				}}
+				onSuccess={handleConversionSuccess}
+				sourceTransaction={convertingTransaction}
+				trackerId={trackerId || 0}
+			/>
+
+			{/* New simplified edit/delete modals for non-recurring transactions */}
+			<EditTransactionModal
+				open={showEditTransactionModal}
+				onOpenChange={(open) => {
+					if (!open) {
+						setShowEditTransactionModal(false);
+						setEditingTransaction(null);
+					}
+				}}
+				transaction={editingTransaction}
+				onSuccess={handleEditTransactionSuccess}
+			/>
+
+			<DeleteConfirmationDialog
+				open={showDeleteDialog}
+				onOpenChange={(open) => {
+					if (!open) {
+						setShowDeleteDialog(false);
+						setTransactionToDelete(null);
+					}
+				}}
+				transaction={transactionToDelete}
+				onSuccess={handleDeleteSuccess}
 			/>
 		</>
 	);

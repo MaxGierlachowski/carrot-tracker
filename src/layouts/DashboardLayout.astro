@@ -12,7 +12,7 @@ interface Props {
   image?: string;
   type?: 'website' | 'article' | 'product';
   keywords?: string[];
-  activeTab: 'tracker' | 'statistics';
+  activeTab: 'tracker' | 'statistics' | 'trips';
 }
 
 const { 
@@ -106,7 +106,7 @@ const parsedDateRange = startDate && endDate
         </div>
 
         <!-- Action buttons row (only show on tracker page) -->
-        {activeTab === 'tracker' && (
+        {(activeTab === 'tracker' || activeTab === 'trips') && (
           <div class="flex flex-wrap gap-2" transition:persist="tracker-actions">
             <a
               href="/dashboard/upload-statement"
@@ -149,5 +149,5 @@ const parsedDateRange = startDate && endDate
     </div>
   </main>
 
-  <FloatingBottomNav client:load activeTab={activeTab} />
+  <FloatingBottomNav client:load activeTab={activeTab} transition:persist="bottom-nav" />
 </BaseLayout>
