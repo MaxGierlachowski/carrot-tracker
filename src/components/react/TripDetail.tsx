@@ -11,15 +11,8 @@ import {
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-	DialogTrigger,
 } from "@/components/ui/dialog";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import {
@@ -28,6 +21,8 @@ import {
 	Calendar,
 	Plus,
 	Unlink,
+	Search,
+	X,
 } from "lucide-react";
 import type { Tables } from "@/lib/database.types";
 import {
@@ -59,6 +54,8 @@ interface TripData {
 	incomes: Income[];
 }
 
+type LinkDialogMode = "expenses" | "income" | null;
+
 const COLORS = [
 	"hsl(var(--primary))",
 	"hsl(var(--chart-2))",
@@ -67,19 +64,155 @@ const COLORS = [
 	"hsl(var(--chart-5))",
 ];
 
+// Separate LinkDialog component for better organization
+interface LinkDialogProps {
+	isOpen: boolean;
+	onClose: () => void;
+	mode: LinkDialogMode;
+	availableItems: Expense[] | Income[];
+	selectedIds: number[];
+	onToggleSelection: (id: number) => void;
+	onLink: () => void;
+	isLinking: boolean;
+	formatCurrency: (amount: number) => string;
+}
+
+function LinkDialog({
+	isOpen,
+	onClose,
+	mode,
+	availableItems,
+	selectedIds,
+	onToggleSelection,
+	onLink,
+	isLinking,
+	formatCurrency,
+}: LinkDialogProps) {
+	const [searchQuery, setSearchQuery] = useState("");
+
+	const filteredItems = useMemo(() => {
+		if (!searchQuery.trim()) return availableItems;
+		const query = searchQuery.toLowerCase();
+		return availableItems.filter((item) =>
+			item.description.toLowerCase().includes(query),
+		);
+	}, [availableItems, searchQuery]);
+
+	const isExpense = mode === "expenses";
+	const title = isExpense ? "Link Expenses" : "Link Income";
+	const description = isExpense
+		? "Select expenses to link to this trip."
+		: "Select income to link to this trip.";
+	const emptyMessage = isExpense
+		? "No available expenses to link."
+		: "No available income to link.";
+	const buttonText = isExpense ? "Link Selected Expenses" : "Link Selected Income";
+
+	return (
+		<Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+			<DialogContent className="max-w-2xl p-0 gap-0 overflow-hidden">
+				{/* Fixed Header */}
+				<div className="px-6 pt-6 pb-4 border-b bg-background">
+					<DialogHeader className="space-y-2">
+						<div className="flex items-center justify-between">
+							<DialogTitle>{title}</DialogTitle>
+							<button
+								onClick={onClose}
+								className="rounded-full p-1 hover:bg-muted transition-colors"
+							>
+								<X className="w-4 h-4" />
+							</button>
+						</div>
+						<DialogDescription>{description}</DialogDescription>
+					</DialogHeader>
+
+					{/* Fixed Search Bar */}
+					<div className="relative mt-4">
+						<Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+						<Input
+							placeholder="Search by description..."
+							value={searchQuery}
+							onChange={(e) => setSearchQuery(e.target.value)}
+							className="pl-9"
+						/>
+					</div>
+				</div>
+
+				{/* Scrollable Content */}
+				<div className="px-6 py-4 max-h-[400px] overflow-y-auto">
+					{filteredItems.length === 0 ? (
+						<p className="text-center text-muted-foreground py-8">
+							{searchQuery ? "No matching items found." : emptyMessage}
+						</p>
+					) : (
+						<div className="space-y-2">
+							{filteredItems.map((item) => {
+								const date = isExpense
+									? (item as Expense).expense_date
+									: (item as Income).income_date;
+								return (
+									<div
+										key={item.id}
+										className="flex items-center space-x-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors"
+									>
+										<Checkbox
+											checked={selectedIds.includes(item.id)}
+											onCheckedChange={() => onToggleSelection(item.id)}
+										/>
+										<div className="flex-1 min-w-0">
+											<p className="font-medium truncate">
+												{item.description}
+											</p>
+											<div className="flex items-center gap-2 text-sm text-muted-foreground">
+												<Badge variant="secondary">{item.category}</Badge>
+												<span>{new Date(date).toLocaleDateString()}</span>
+											</div>
+										</div>
+										<span
+											className={cn(
+												"font-medium shrink-0",
+												isExpense ? "text-red-500" : "text-green-500",
+											)}
+										>
+											{formatCurrency(item.amount)}
+										</span>
+									</div>
+								);
+								})}
+							</div>
+						)}
+					</div>
+
+					{/* Fixed Footer */}
+					<div className="px-6 py-4 border-t bg-background flex justify-end gap-2">
+						<Button variant="outline" onClick={onClose}>
+							Cancel
+						</Button>
+						<Button
+							onClick={onLink}
+							disabled={isLinking || selectedIds.length === 0}
+						>
+							{isLinking
+								? "Linking..."
+								: `${buttonText} (${selectedIds.length})`}
+						</Button>
+					</div>
+				</DialogContent>
+			</Dialog>
+		);
+}
+
 export function TripDetail({ tripId }: TripDetailProps) {
 	const [data, setData] = useState<TripData | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
-	const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
+	const [linkDialogMode, setLinkDialogMode] = useState<LinkDialogMode>(null);
 	const [availableTransactions, setAvailableTransactions] = useState<{
 		expenses: Expense[];
 		incomes: Income[];
 	}>({ expenses: [], incomes: [] });
-	const [selectedTransactions, setSelectedTransactions] = useState<{
-		expenses: number[];
-		incomes: number[];
-	}>({ expenses: [], incomes: [] });
+	const [selectedExpenses, setSelectedExpenses] = useState<number[]>([]);
+	const [selectedIncomes, setSelectedIncomes] = useState<number[]>([]);
 	const [isLinking, setIsLinking] = useState(false);
 
 	const fetchTripData = useCallback(async () => {
@@ -113,7 +246,9 @@ export function TripDetail({ tripId }: TripDetailProps) {
 				fetch("/api/incomes"),
 			]);
 
-			const expensesData = expensesRes.ok ? await expensesRes.json() : { data: [] };
+			const expensesData = expensesRes.ok
+				? await expensesRes.json()
+				: { data: [] };
 			const incomesData = incomesRes.ok ? await incomesRes.json() : { data: [] };
 
 			// Filter out already linked transactions
@@ -142,46 +277,64 @@ export function TripDetail({ tripId }: TripDetailProps) {
 	}, [data?.transactions]);
 
 	useEffect(() => {
-		if (isLinkDialogOpen) {
+		if (linkDialogMode) {
 			fetchAvailableTransactions();
+			// Reset selections when opening dialog
+			setSelectedExpenses([]);
+			setSelectedIncomes([]);
 		}
-	}, [isLinkDialogOpen, fetchAvailableTransactions]);
+	}, [linkDialogMode, fetchAvailableTransactions]);
 
 	const handleLinkTransactions = async () => {
 		setIsLinking(true);
 		try {
-			// Link selected expenses
-			for (const expenseId of selectedTransactions.expenses) {
-				await fetch(`/api/trips/${tripId}/transactions`, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						transaction_type: "expense",
-						transaction_id: expenseId,
-					}),
-				});
+			if (linkDialogMode === "expenses") {
+				// Link selected expenses
+				for (const expenseId of selectedExpenses) {
+					await fetch(`/api/trips/${tripId}/transactions`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({
+							transaction_type: "expense",
+							transaction_id: expenseId,
+						}),
+					});
+				}
+			} else if (linkDialogMode === "income") {
+				// Link selected incomes
+				for (const incomeId of selectedIncomes) {
+					await fetch(`/api/trips/${tripId}/transactions`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({
+							transaction_type: "income",
+							transaction_id: incomeId,
+						}),
+					});
+				}
 			}
 
-			// Link selected incomes
-			for (const incomeId of selectedTransactions.incomes) {
-				await fetch(`/api/trips/${tripId}/transactions`, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						transaction_type: "income",
-						transaction_id: incomeId,
-					}),
-				});
-			}
-
-			setSelectedTransactions({ expenses: [], incomes: [] });
-			setIsLinkDialogOpen(false);
+			setSelectedExpenses([]);
+			setSelectedIncomes([]);
+			setLinkDialogMode(null);
 			fetchTripData();
 		} catch (err) {
 			setError(err instanceof Error ? err.message : "Unknown error");
 		} finally {
 			setIsLinking(false);
 		}
+	};
+
+	const handleToggleExpense = (id: number) => {
+		setSelectedExpenses((prev) =>
+			prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id],
+		);
+	};
+
+	const handleToggleIncome = (id: number) => {
+		setSelectedIncomes((prev) =>
+			prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id],
+		);
 	};
 
 	const handleUnlinkTransaction = async (
@@ -279,7 +432,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
 
 	if (loading) {
 		return (
-			<div className="flex items-center justify-center py-12">
+			<div className="flex items-center justify-center min-h-screen">
 				<div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
 			</div>
 		);
@@ -287,10 +440,10 @@ export function TripDetail({ tripId }: TripDetailProps) {
 
 	if (error || !data) {
 		return (
-			<div className="space-y-4">
+			<div className="min-h-screen flex flex-col items-center justify-center p-4">
 				<a
 					href="/dashboard/trips"
-					className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
+					className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground mb-4"
 				>
 					<ArrowLeft className="w-4 h-4 mr-1" />
 					Back to Trips
@@ -307,475 +460,378 @@ export function TripDetail({ tripId }: TripDetailProps) {
 	const { trip, expenses, incomes } = data;
 
 	return (
-		<div className="space-y-6">
-			{/* Header */}
-			<div className="flex items-start justify-between gap-4">
-				<div>
-					<a
-						href="/dashboard/trips"
-						className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground mb-2"
-					>
-						<ArrowLeft className="w-4 h-4 mr-1" />
-						Back to Trips
-					</a>
-					<h1 className="text-3xl font-bold">{trip.title}</h1>
-					{trip.description && (
-						<p className="text-muted-foreground mt-1">{trip.description}</p>
-					)}
+		<div className="min-h-screen bg-background">
+			{/* Full-screen Header with Cover Image */}
+			<div className="relative h-[50vh] min-h-[400px] w-full overflow-hidden">
+				{/* Background Image */}
+				{trip.cover_photo_url ? (
+					<img
+						src={trip.cover_photo_url}
+						alt={trip.title}
+						className="absolute inset-0 w-full h-full object-cover"
+					/>
+				) : (
+					<div className="absolute inset-0 bg-gradient-to-br from-primary/30 to-primary/10 flex items-center justify-center">
+						<Plane className="w-24 h-24 text-primary/30" />
+					</div>
+				)}
+
+				{/* Gradient Overlay */}
+				<div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-black/10" />
+
+				{/* Header Content */}
+				<div className="absolute inset-0 flex flex-col justify-between p-6 sm:p-8">
+					{/* Back Button */}
+					<div>
+						<a
+							href="/dashboard/trips"
+							className="inline-flex items-center text-sm text-white/90 hover:text-white bg-black/20 hover:bg-black/30 backdrop-blur-sm px-4 py-2 rounded-full transition-colors"
+						>
+							<ArrowLeft className="w-4 h-4 mr-2" />
+							Back to Trips
+						</a>
+					</div>
+
+					{/* Title and Description */}
+					<div className="text-white">
+						<h1 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-2 drop-shadow-lg">
+							{trip.title}
+						</h1>
+						{trip.description && (
+							<p className="text-white/90 text-lg max-w-2xl drop-shadow-md">
+								{trip.description}
+							</p>
+						)}
+					</div>
 				</div>
 			</div>
 
-			{/* Trip Info Card */}
-			<Card>
-				<CardContent className="p-6">
-					<div className="flex flex-col md:flex-row gap-6">
-						{/* Cover Photo */}
-						<div className="w-full md:w-48 h-32 rounded-lg overflow-hidden bg-gradient-to-br from-primary/20 to-primary/5 flex-shrink-0">
-							{trip.cover_photo_url ? (
-								<img
-									src={trip.cover_photo_url}
-									alt={trip.title}
-									className="w-full h-full object-cover"
-								/>
-							) : (
-								<div className="w-full h-full flex items-center justify-center">
-									<Plane className="w-12 h-12 text-primary/30" />
-								</div>
-							)}
-						</div>
-
-						{/* Trip Details */}
-						<div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-4">
+			{/* Content */}
+			<div className="container mx-auto px-4 py-8 max-w-7xl -mt-16 relative z-10">
+				{/* Stats Card */}
+				<Card className="mb-8 shadow-xl">
+					<CardContent className="p-6">
+						<div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
 							<div>
-								<p className="text-sm text-muted-foreground">Start Date</p>
+								<p className="text-sm text-muted-foreground mb-1">Start Date</p>
 								<p className="font-medium flex items-center gap-1">
-									<Calendar className="w-4 h-4" />
+									<Calendar className="w-4 h-4 text-muted-foreground" />
 									{formatDate(trip.start_date)}
 								</p>
 							</div>
 							<div>
-								<p className="text-sm text-muted-foreground">End Date</p>
+								<p className="text-sm text-muted-foreground mb-1">End Date</p>
 								<p className="font-medium flex items-center gap-1">
-									<Calendar className="w-4 h-4" />
+									<Calendar className="w-4 h-4 text-muted-foreground" />
 									{formatDate(trip.end_date)}
 								</p>
 							</div>
 							<div>
-								<p className="text-sm text-muted-foreground">Expenses</p>
+								<p className="text-sm text-muted-foreground mb-1">Expenses</p>
 								<p className="font-medium text-red-500">
 									{stats ? formatCurrency(stats.totalExpenses) : "$0.00"}
 								</p>
 							</div>
 							<div>
-								<p className="text-sm text-muted-foreground">Income</p>
+								<p className="text-sm text-muted-foreground mb-1">Income</p>
 								<p className="font-medium text-green-500">
 									{stats ? formatCurrency(stats.totalIncome) : "$0.00"}
 								</p>
 							</div>
 						</div>
-					</div>
 
-					{/* Net Amount */}
-					<div className="mt-4 pt-4 border-t">
-						<div className="flex items-center justify-between">
-							<span className="text-sm text-muted-foreground">Net Amount</span>
-							<span
-								className={cn(
-									"text-xl font-bold",
-									stats && stats.netAmount >= 0
-										? "text-green-500"
-										: "text-red-500",
-								)}
-							>
-								{stats ? formatCurrency(stats.netAmount) : "$0.00"}
-							</span>
+						{/* Net Amount */}
+						<div className="mt-4 pt-4 border-t">
+							<div className="flex items-center justify-between">
+								<span className="text-sm text-muted-foreground">Net Amount</span>
+								<span
+									className={cn(
+										"text-xl font-bold",
+										stats && stats.netAmount >= 0
+											? "text-green-500"
+											: "text-red-500",
+									)}
+								>
+									{stats ? formatCurrency(stats.netAmount) : "$0.00"}
+								</span>
+							</div>
 						</div>
-					</div>
-				</CardContent>
-			</Card>
+					</CardContent>
+				</Card>
 
-			{/* Tabs */}
-			<Tabs defaultValue="overview" className="space-y-4">
-				<TabsList className="grid w-full grid-cols-3 lg:w-auto lg:inline-grid">
-					<TabsTrigger value="overview">Overview</TabsTrigger>
-					<TabsTrigger value="expenses">
-						Expenses ({expenses.length})
-					</TabsTrigger>
-					<TabsTrigger value="income">Income ({incomes.length})</TabsTrigger>
-				</TabsList>
+				{/* Tabs */}
+				<Tabs defaultValue="overview" className="space-y-4">
+					<TabsList className="grid w-full grid-cols-3 lg:w-auto lg:inline-grid">
+						<TabsTrigger value="overview">Overview</TabsTrigger>
+						<TabsTrigger value="expenses">
+							Expenses ({expenses.length})
+						</TabsTrigger>
+						<TabsTrigger value="income">Income ({incomes.length})</TabsTrigger>
+					</TabsList>
 
-				{/* Overview Tab */}
-				<TabsContent value="overview" className="space-y-4">
-					{stats && stats.categoryData.length > 0 ? (
-						<>
-							{/* Category Breakdown */}
-							<Card>
-								<CardHeader>
-									<CardTitle>Spending by Category</CardTitle>
-								</CardHeader>
-								<CardContent>
-									<div className="h-64">
-										<ResponsiveContainer width="100%" height="100%">
-											<PieChart>
-												<Pie
-													data={stats.categoryData}
-													cx="50%"
-													cy="50%"
-													innerRadius={60}
-													outerRadius={80}
-													paddingAngle={5}
-													dataKey="value"
-												>
-													{stats.categoryData.map((_, index) => (
-														<Cell
-															key={`cell-${index}`}
-															fill={COLORS[index % COLORS.length]}
-														/>
-													))}
-												</Pie>
-												<Tooltip
-													formatter={(value: number) => formatCurrency(value)}
-												/>
-											</PieChart>
-										</ResponsiveContainer>
-									</div>
-									<div className="flex flex-wrap gap-2 mt-4">
-										{stats.categoryData.map((category, index) => (
-											<div
-												key={category.name}
-												className="flex items-center gap-1 text-sm"
-											>
-												<div
-													className="w-3 h-3 rounded-full"
-													style={{
-														backgroundColor: COLORS[index % COLORS.length],
-													}}
-												/>
-												<span>{category.name}</span>
-												<span className="text-muted-foreground">
-													({formatCurrency(category.value)})
-												</span>
-											</div>
-										))}
-									</div>
-								</CardContent>
-							</Card>
-
-							{/* Timeline */}
-							{stats.timelineData.length > 0 && (
+					{/* Overview Tab */}
+					<TabsContent value="overview" className="space-y-4">
+						{stats && stats.categoryData.length > 0 ? (
+							<>
+								{/* Category Breakdown */}
 								<Card>
 									<CardHeader>
-										<CardTitle>Spending Timeline</CardTitle>
+										<CardTitle>Spending by Category</CardTitle>
 									</CardHeader>
 									<CardContent>
 										<div className="h-64">
 											<ResponsiveContainer width="100%" height="100%">
-												<BarChart data={stats.timelineData}>
-													<CartesianGrid strokeDasharray="3 3" />
-													<XAxis dataKey="date" />
-													<YAxis
-														tickFormatter={(value) => `$${value}`}
-													/>
+												<PieChart>
+													<Pie
+														data={stats.categoryData}
+														cx="50%"
+														cy="50%"
+														innerRadius={60}
+														outerRadius={80}
+														paddingAngle={5}
+														dataKey="value"
+													>
+														{stats.categoryData.map((_, index) => (
+															<Cell
+																key={`cell-${index}`}
+																fill={COLORS[index % COLORS.length]}
+															/>
+														))}
+													</Pie>
 													<Tooltip
 														formatter={(value: number) =>
 															formatCurrency(value)
 														}
 													/>
-													<Bar
-														dataKey="amount"
-														fill="hsl(var(--primary))"
-													/>
-												</BarChart>
+												</PieChart>
 											</ResponsiveContainer>
+										</div>
+										<div className="flex flex-wrap gap-2 mt-4">
+											{stats.categoryData.map((category, index) => (
+												<div
+													key={category.name}
+													className="flex items-center gap-1 text-sm"
+												>
+													<div
+														className="w-3 h-3 rounded-full"
+														style={{
+															backgroundColor:
+																COLORS[index % COLORS.length],
+														}}
+													/>
+													<span>{category.name}</span>
+													<span className="text-muted-foreground">
+														({formatCurrency(category.value)})
+													</span>
+												</div>
+											))}
 										</div>
 									</CardContent>
 								</Card>
-								)}
-							</>
-						) : (
+
+								{/* Timeline */}
+								{stats.timelineData.length > 0 && (
+									<Card>
+										<CardHeader>
+											<CardTitle>Spending Timeline</CardTitle>
+										</CardHeader>
+										<CardContent>
+											<div className="h-64">
+												<ResponsiveContainer width="100%" height="100%">
+													<BarChart data={stats.timelineData}>
+														<CartesianGrid strokeDasharray="3 3" />
+														<XAxis dataKey="date" />
+														<YAxis tickFormatter={(value) => `$${value}`} />
+														<Tooltip
+															formatter={(value: number) =>
+																formatCurrency(value)
+															}
+														/>
+														<Bar
+															dataKey="amount"
+															fill="hsl(var(--primary))"
+														/>
+													</BarChart>
+												</ResponsiveContainer>
+											</div>
+										</CardContent>
+									</Card>
+									)}
+								</>
+							) : (
+								<Card>
+									<CardContent className="py-12 text-center">
+										<p className="text-muted-foreground">
+											No expenses linked to this trip yet.
+										</p>
+										<Button
+											className="mt-4"
+											onClick={() => setLinkDialogMode("expenses")}
+										>
+											<Plus className="w-4 h-4 mr-2" />
+											Add Expenses
+										</Button>
+									</CardContent>
+								</Card>
+							)}
+						</TabsContent>
+
+					{/* Expenses Tab */}
+					<TabsContent value="expenses" className="space-y-4">
+						<div className="flex justify-between items-center">
+							<h3 className="text-lg font-semibold">Linked Expenses</h3>
+							<Button onClick={() => setLinkDialogMode("expenses")}>
+								<Plus className="w-4 h-4 mr-2" />
+								Add Expenses
+							</Button>
+						</div>
+
+						{expenses.length === 0 ? (
 							<Card>
-								<CardContent className="py-12 text-center">
+								<CardContent className="py-8 text-center">
 									<p className="text-muted-foreground">
-										No expenses linked to this trip yet.
+										No expenses linked to this trip.
 									</p>
-									<Button
-										className="mt-4"
-										onClick={() => setIsLinkDialogOpen(true)}
-									>
-										<Plus className="w-4 h-4 mr-2" />
-										Add Transactions
-									</Button>
 								</CardContent>
 							</Card>
+						) : (
+							<div className="space-y-2">
+								{expenses.map((expense) => (
+									<Card key={expense.id}>
+										<CardContent className="p-4 flex items-center justify-between">
+											<div>
+												<p className="font-medium">{expense.description}</p>
+												<div className="flex items-center gap-2 text-sm text-muted-foreground">
+													<Badge variant="secondary">
+														{expense.category}
+													</Badge>
+													<span>
+														{new Date(
+															expense.expense_date,
+														).toLocaleDateString()}
+													</span>
+												</div>
+											</div>
+											<div className="flex items-center gap-4">
+												<span className="font-semibold text-red-500">
+													{formatCurrency(expense.amount)}
+												</span>
+												<Button
+													variant="ghost"
+													size="sm"
+													onClick={() =>
+														handleUnlinkTransaction("expense", expense.id)
+													}
+												>
+													<Unlink className="w-4 h-4" />
+												</Button>
+											</div>
+										</CardContent>
+									</Card>
+								))}
+								<Card className="bg-muted/50">
+									<CardContent className="p-4 flex items-center justify-between">
+										<span className="font-medium">Total Expenses</span>
+										<span className="font-bold text-red-500">
+											{stats ? formatCurrency(stats.totalExpenses) : "$0.00"}
+										</span>
+									</CardContent>
+								</Card>
+							</div>
 						)}
 					</TabsContent>
 
-				{/* Expenses Tab */}
-				<TabsContent value="expenses" className="space-y-4">
-					<div className="flex justify-between items-center">
-						<h3 className="text-lg font-semibold">Linked Expenses</h3>
-						<Button onClick={() => setIsLinkDialogOpen(true)}>
-							<Plus className="w-4 h-4 mr-2" />
-							Add Expenses
-						</Button>
-					</div>
-
-					{expenses.length === 0 ? (
-						<Card>
-							<CardContent className="py-8 text-center">
-								<p className="text-muted-foreground">
-									No expenses linked to this trip.
-								</p>
-							</CardContent>
-						</Card>
-					) : (
-						<div className="space-y-2">
-							{expenses.map((expense) => (
-								<Card key={expense.id}>
-									<CardContent className="p-4 flex items-center justify-between">
-										<div>
-											<p className="font-medium">{expense.description}</p>
-											<div className="flex items-center gap-2 text-sm text-muted-foreground">
-												<Badge variant="secondary">
-													{expense.category}
-												</Badge>
-												<span>
-													{new Date(
-														expense.expense_date,
-													).toLocaleDateString()}
-												</span>
-											</div>
-										</div>
-										<div className="flex items-center gap-4">
-											<span className="font-semibold text-red-500">
-												{formatCurrency(expense.amount)}
-											</span>
-											<Button
-												variant="ghost"
-												size="sm"
-												onClick={() =>
-													handleUnlinkTransaction("expense", expense.id)
-												}
-											>
-												<Unlink className="w-4 h-4" />
-											</Button>
-										</div>
-									</CardContent>
-								</Card>
-							))}
-							<Card className="bg-muted/50">
-								<CardContent className="p-4 flex items-center justify-between">
-									<span className="font-medium">Total Expenses</span>
-									<span className="font-bold text-red-500">
-										{stats ? formatCurrency(stats.totalExpenses) : "$0.00"}
-									</span>
-								</CardContent>
-							</Card>
-						</div>
-					)}
-				</TabsContent>
-
-				{/* Income Tab */}
-				<TabsContent value="income" className="space-y-4">
-					<div className="flex justify-between items-center">
-						<h3 className="text-lg font-semibold">Linked Income</h3>
-						<Button onClick={() => setIsLinkDialogOpen(true)}>
-							<Plus className="w-4 h-4 mr-2" />
-							Add Income
-						</Button>
-					</div>
-
-					{incomes.length === 0 ? (
-						<Card>
-							<CardContent className="py-8 text-center">
-								<p className="text-muted-foreground">
-									No income linked to this trip.
-								</p>
-							</CardContent>
-						</Card>
-					) : (
-						<div className="space-y-2">
-							{incomes.map((income) => (
-								<Card key={income.id}>
-									<CardContent className="p-4 flex items-center justify-between">
-										<div>
-											<p className="font-medium">{income.description}</p>
-											<div className="flex items-center gap-2 text-sm text-muted-foreground">
-												<Badge variant="secondary">
-													{income.category}
-												</Badge>
-												<span>
-													{new Date(
-														income.income_date,
-													).toLocaleDateString()}
-												</span>
-											</div>
-										</div>
-										<div className="flex items-center gap-4">
-											<span className="font-semibold text-green-500">
-												{formatCurrency(income.amount)}
-											</span>
-											<Button
-												variant="ghost"
-												size="sm"
-												onClick={() =>
-													handleUnlinkTransaction("income", income.id)
-												}
-											>
-												<Unlink className="w-4 h-4" />
-											</Button>
-										</div>
-									</CardContent>
-								</Card>
-							))}
-							<Card className="bg-muted/50">
-								<CardContent className="p-4 flex items-center justify-between">
-									<span className="font-medium">Total Income</span>
-									<span className="font-bold text-green-500">
-										{stats ? formatCurrency(stats.totalIncome) : "$0.00"}
-									</span>
-								</CardContent>
-							</Card>
-						</div>
-					)}
-				</TabsContent>
-			</Tabs>
-
-			{/* Link Transactions Dialog */}
-			<Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
-				<DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-					<DialogHeader>
-						<DialogTitle>Link Transactions</DialogTitle>
-						<DialogDescription>
-							Select expenses and income to link to this trip.
-						</DialogDescription>
-					</DialogHeader>
-
-					<Tabs defaultValue="expenses" className="mt-4">
-						<TabsList className="grid w-full grid-cols-2">
-							<TabsTrigger value="expenses">
-								Expenses ({availableTransactions.expenses.length})
-							</TabsTrigger>
-							<TabsTrigger value="income">
-								Income ({availableTransactions.incomes.length})
-							</TabsTrigger>
-						</TabsList>
-
-						<TabsContent value="expenses" className="space-y-2">
-							{availableTransactions.expenses.length === 0 ? (
-								<p className="text-center text-muted-foreground py-4">
-									No available expenses to link.
-								</p>
-							) : (
-								availableTransactions.expenses.map((expense) => (
-									<div
-										key={expense.id}
-										className="flex items-center space-x-3 p-3 border rounded-lg"
-									>
-										<Checkbox
-											checked={selectedTransactions.expenses.includes(
-												expense.id,
-											)}
-											onCheckedChange={(checked) => {
-												setSelectedTransactions((prev) => ({
-													...prev,
-													expenses: checked
-														? [...prev.expenses, expense.id]
-														: prev.expenses.filter(
-																(id) => id !== expense.id,
-															),
-												}));
-											}}
-										/>
-										<div className="flex-1">
-											<p className="font-medium">{expense.description}</p>
-											<div className="flex items-center gap-2 text-sm text-muted-foreground">
-												<Badge variant="secondary">
-													{expense.category}
-												</Badge>
-												<span>
-													{new Date(
-														expense.expense_date,
-													).toLocaleDateString()}
-												</span>
-											</div>
-										</div>
-										<span className="font-medium text-red-500">
-											{formatCurrency(expense.amount)}
-										</span>
-									</div>
-								))
-								)}
-							</TabsContent>
-
-						<TabsContent value="income" className="space-y-2">
-							{availableTransactions.incomes.length === 0 ? (
-								<p className="text-center text-muted-foreground py-4">
-									No available income to link.
-								</p>
-							) : (
-								availableTransactions.incomes.map((income) => (
-									<div
-										key={income.id}
-										className="flex items-center space-x-3 p-3 border rounded-lg"
-									>
-										<Checkbox
-											checked={selectedTransactions.incomes.includes(
-												income.id,
-											)}
-											onCheckedChange={(checked) => {
-												setSelectedTransactions((prev) => ({
-													...prev,
-													incomes: checked
-														? [...prev.incomes, income.id]
-														: prev.incomes.filter(
-																(id) => id !== income.id,
-															),
-												}));
-											}}
-										/>
-										<div className="flex-1">
-											<p className="font-medium">{income.description}</p>
-											<div className="flex items-center gap-2 text-sm text-muted-foreground">
-												<Badge variant="secondary">
-													{income.category}
-												</Badge>
-												<span>
-													{new Date(
-														income.income_date,
-													).toLocaleDateString()}
-												</span>
-											</div>
-										</div>
-										<span className="font-medium text-green-500">
-											{formatCurrency(income.amount)}
-										</span>
-									</div>
-								))
-								)}
-							</TabsContent>
-						</Tabs>
-
-						<div className="flex justify-end gap-2 mt-4">
-							<Button
-								variant="outline"
-								onClick={() => setIsLinkDialogOpen(false)}
-							>
-								Cancel
-							</Button>
-							<Button
-								onClick={handleLinkTransactions}
-								disabled={
-									isLinking ||
-									(selectedTransactions.expenses.length === 0 &&
-										selectedTransactions.incomes.length === 0)
-								}
-							>
-								{isLinking ? "Linking..." : "Link Selected"}
+					{/* Income Tab */}
+					<TabsContent value="income" className="space-y-4">
+						<div className="flex justify-between items-center">
+							<h3 className="text-lg font-semibold">Linked Income</h3>
+							<Button onClick={() => setLinkDialogMode("income")}>
+								<Plus className="w-4 h-4 mr-2" />
+								Add Income
 							</Button>
 						</div>
-					</DialogContent>
-				</Dialog>
+
+						{incomes.length === 0 ? (
+							<Card>
+								<CardContent className="py-8 text-center">
+									<p className="text-muted-foreground">
+										No income linked to this trip.
+									</p>
+								</CardContent>
+							</Card>
+						) : (
+							<div className="space-y-2">
+								{incomes.map((income) => (
+									<Card key={income.id}>
+										<CardContent className="p-4 flex items-center justify-between">
+											<div>
+												<p className="font-medium">{income.description}</p>
+												<div className="flex items-center gap-2 text-sm text-muted-foreground">
+													<Badge variant="secondary">
+														{income.category}
+													</Badge>
+													<span>
+														{new Date(
+															income.income_date,
+														).toLocaleDateString()}
+													</span>
+												</div>
+											</div>
+											<div className="flex items-center gap-4">
+												<span className="font-semibold text-green-500">
+													{formatCurrency(income.amount)}
+												</span>
+												<Button
+													variant="ghost"
+													size="sm"
+													onClick={() =>
+														handleUnlinkTransaction("income", income.id)
+													}
+												>
+													<Unlink className="w-4 h-4" />
+												</Button>
+											</div>
+										</CardContent>
+									</Card>
+								))}
+								<Card className="bg-muted/50">
+									<CardContent className="p-4 flex items-center justify-between">
+										<span className="font-medium">Total Income</span>
+										<span className="font-bold text-green-500">
+											{stats ? formatCurrency(stats.totalIncome) : "$0.00"}
+										</span>
+									</CardContent>
+								</Card>
+							</div>
+						)}
+					</TabsContent>
+				</Tabs>
 			</div>
+
+			{/* Link Dialogs - Separate flows for expenses and income */}
+			<LinkDialog
+				isOpen={linkDialogMode === "expenses"}
+				onClose={() => setLinkDialogMode(null)}
+				mode="expenses"
+				availableItems={availableTransactions.expenses}
+				selectedIds={selectedExpenses}
+				onToggleSelection={handleToggleExpense}
+				onLink={handleLinkTransactions}
+				isLinking={isLinking}
+				formatCurrency={formatCurrency}
+			/>
+
+			<LinkDialog
+				isOpen={linkDialogMode === "income"}
+				onClose={() => setLinkDialogMode(null)}
+				mode="income"
+				availableItems={availableTransactions.incomes}
+				selectedIds={selectedIncomes}
+				onToggleSelection={handleToggleIncome}
+				onLink={handleLinkTransactions}
+				isLinking={isLinking}
+				formatCurrency={formatCurrency}
+			/>
+		</div>
 	);
 }
