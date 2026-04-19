@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Upload, FileText, CheckCircle2, PlusCircle, Loader2, X, AlertCircle, TrendingUp, TrendingDown, Wallet } from "lucide-react";
+import { Upload, FileText, CheckCircle2, Loader2, X, AlertCircle, TrendingUp, TrendingDown, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ColumnMapping from "./ColumnMapping";
 import type { ColumnMapping as ColumnMappingType, MatchResult, ParsedTransaction } from "@/lib/parsers/types";
