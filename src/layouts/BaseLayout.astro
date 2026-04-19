@@ -65,12 +65,25 @@ const {
     -->
     <script is:inline>
       (function () {
-        var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        if (prefersDark) {
-          document.documentElement.classList.add('dark');
-          var meta = document.getElementById('theme-color-meta');
-          if (meta) meta.setAttribute('content', '#27251e');
+        function applyTheme() {
+          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (prefersDark) {
+            document.documentElement.classList.add('dark');
+            var meta = document.getElementById('theme-color-meta');
+            if (meta) meta.setAttribute('content', '#27251e');
+          } else {
+            document.documentElement.classList.remove('dark');
+            var meta = document.getElementById('theme-color-meta');
+            if (meta) meta.setAttribute('content', '#fafafa');
+          }
         }
+
+        // Apply theme immediately on initial load
+        applyTheme();
+
+        // Re-apply theme after Astro view transitions (client-side navigation)
+        document.addEventListener('astro:page-load', applyTheme);
+
         // Keep theme-color in sync if user changes OS theme while app is open
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
           if (e.matches) {
