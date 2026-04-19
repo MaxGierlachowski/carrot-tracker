@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import type { TablesInsert, TablesUpdate } from "@/lib/database.types";
+import type { TablesInsert } from "@/lib/database.types";
 
 // GET /api/recurring - List all series
 export const GET: APIRoute = async ({ locals, url }) => {
