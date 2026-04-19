@@ -5,10 +5,46 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Trash2, Repeat, Calendar, ArrowRight } from "lucide-react";
-import DeleteRecurringDialog, { type DeleteMode } from "./DeleteRecurringDialog";
-import EditRecurringDialog from "./EditRecurringDialog";
-import type { EditMode } from "@/lib/edit-types";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
+import {
+	Loader2,
+	Repeat,
+	Trash2,
+	Pencil,
+	Calendar,
+	Search,
+	X,
+	Link,
+	ChevronDown,
+	ChevronUp,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface Transaction {
+	id: number;
+	description: string;
+	amount: number;
+	expense_date?: string;
+	income_date?: string;
+	category: string;
+	created_at: string;
+}
 
 interface RecurringSeries {
 	id: number;
@@ -18,8 +54,10 @@ interface RecurringSeries {
 	frequency: string;
 	start_date: string;
 	end_date: string | null;
+	created_at: string;
+	updated_at: string;
 	type: "expense" | "income";
-	transaction_count: number;
+	transactions?: Transaction[];
 }
 
 type FilterType = "all" | "expenses" | "incomes";
@@ -57,15 +95,19 @@ export default function RecurringSeriesList() {
 	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const [filter, setFilter] = useState<FilterType>("all");
-	const [deletingId, setDeletingId] = useState<number | null>(null);
-	const [deletingType, setDeletingType] = useState<"expense" | "income" | null>(null);
-	const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+	const [searchQuery, setSearchQuery] = useState("");
+	const [expandedId, setExpandedId] = useState<number | null>(null);
+
+	// Edit state
 	const [editingSeries, setEditingSeries] = useState<RecurringSeries | null>(null);
-	const [showEditDialog, setShowEditDialog] = useState(false);
-	const [selectedEditMode, setSelectedEditMode] = useState<EditMode>("single");
+	const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+	const [isSaving, setIsSaving] = useState(false);
+	const [editError, setEditError] = useState<string | null>(null);
+
+	// Delete state
+	const [deletingId, setDeletingId] = useState<number | null>(null);
 
 	const fetchSeries = useCallback(async () => {
-		setIsLoading(true);
 		try {
 			const response = await fetch("/api/recurring");
 			const result = await response.json();
@@ -75,7 +117,16 @@ export default function RecurringSeriesList() {
 				return;
 			}
 
-			setSeries(result.data ?? []);
+			// Combine expenses and incomes with type labels
+			const allSeries: RecurringSeries[] = [
+				...(result.data.expenses || []).map((s: RecurringSeries) => ({ ...s, type: "expense" as const })),
+				...(result.data.incomes || []).map((s: RecurringSeries) => ({ ...s, type: "income" as const })),
+			];
+
+			// Sort by created_at desc
+			allSeries.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+			setSeries(allSeries);
 			setError(null);
 		} catch {
 			setError("Network error. Please try again.");
@@ -86,92 +137,116 @@ export default function RecurringSeriesList() {
 
 	useEffect(() => {
 		fetchSeries();
-
-		// Listen for updates
-		const handleExpenseUpdated = () => fetchSeries();
-		const handleIncomeUpdated = () => fetchSeries();
-		const handleExpenseDeleted = () => fetchSeries();
-		const handleIncomeDeleted = () => fetchSeries();
-
-		window.addEventListener("expense-updated", handleExpenseUpdated);
-		window.addEventListener("income-updated", handleIncomeUpdated);
-		window.addEventListener("expense-deleted", handleExpenseDeleted);
-		window.addEventListener("income-deleted", handleIncomeDeleted);
-
-		return () => {
-			window.removeEventListener("expense-updated", handleExpenseUpdated);
-			window.removeEventListener("income-updated", handleIncomeUpdated);
-			window.removeEventListener("expense-deleted", handleExpenseDeleted);
-			window.removeEventListener("income-deleted", handleIncomeDeleted);
-		};
 	}, [fetchSeries]);
 
-	const handleDeleteClick = (s: RecurringSeries) => {
-		setDeletingId(s.id);
-		setDeletingType(s.type);
-		setShowDeleteDialog(true);
-	};
-
-	const handleDeleteConfirm = async (mode: DeleteMode) => {
-		if (!deletingId || !deletingType) return;
-
+	const fetchSeriesDetails = async (id: number, type: "expense" | "income") => {
 		try {
-			const endpoint =
-				deletingType === "expense"
-					? `/api/expenses/${deletingId}?mode=${mode}`
-					: `/api/incomes/${deletingId}?mode=${mode}`;
-
-			const response = await fetch(endpoint, {
-				method: "DELETE",
-			});
+			const response = await fetch(`/api/recurring/${id}`);
+			const result = await response.json();
 
 			if (!response.ok) {
-				const result = await response.json();
-				setError(result.error || `Failed to delete ${deletingType}`);
+				setError(result.error || "Failed to fetch series details");
 				return;
 			}
 
-			await fetchSeries();
-			window.dispatchEvent(new CustomEvent(`${deletingType}-deleted`));
+			setSeries((prev) =>
+				prev.map((s) =>
+					s.id === id ? { ...s, transactions: result.data.transactions || [] } : s
+				)
+			);
 		} catch {
 			setError("Network error. Please try again.");
-		} finally {
-			setDeletingId(null);
-			setDeletingType(null);
-			setShowDeleteDialog(false);
+		}
+	};
+
+	const handleToggleExpand = (id: number, type: "expense" | "income") => {
+		if (expandedId === id) {
+			setExpandedId(null);
+		} else {
+			setExpandedId(id);
+			// Fetch details if not already loaded
+			const s = series.find((item) => item.id === id);
+			if (s && !s.transactions) {
+				fetchSeriesDetails(id, type);
+			}
 		}
 	};
 
 	const handleEditClick = (s: RecurringSeries) => {
 		setEditingSeries(s);
-		setShowEditDialog(true);
+		setEditError(null);
+		setIsEditDialogOpen(true);
 	};
 
-	const handleEditSelect = (mode: "single" | "series") => {
-		setShowEditDialog(false);
-		setSelectedEditMode(mode === "series" ? "future" : "single");
-		// Note: Actual edit would need a different approach for recurring series
-		// This is a simplified version
-		alert(`Edit ${mode} clicked. Full edit implementation would open an edit form.`);
-		setEditingSeries(null);
-	};
+	const handleSaveEdit = async () => {
+		if (!editingSeries) return;
 
-	const formatAmount = (amount: number, type: string) => {
-		const formatted = new Intl.NumberFormat("de-DE", {
-			style: "currency",
-			currency: "EUR",
-		}).format(amount);
-		return type === "expense" ? `-${formatted}` : `+${formatted}`;
-	};
+		setIsSaving(true);
+		setEditError(null);
 
-	const getCategoryLabel = (s: RecurringSeries) => {
-		if (s.type === "expense") {
-			return expenseCategoryLabels[s.category] || s.category;
+		try {
+			const response = await fetch(`/api/recurring/${editingSeries.id}`, {
+				method: "PUT",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					name: editingSeries.description,
+					frequency: editingSeries.frequency,
+					end_date: editingSeries.end_date,
+					type: editingSeries.type,
+				}),
+			});
+
+			const result = await response.json();
+
+			if (!response.ok) {
+				setEditError(result.error || "Failed to update series");
+				return;
+			}
+
+			setSeries((prev) =>
+				prev.map((s) =>
+					s.id === editingSeries.id ? { ...s, ...result.data, type: editingSeries.type } : s
+				)
+			);
+			setIsEditDialogOpen(false);
+			setEditingSeries(null);
+		} catch {
+			setEditError("Network error. Please try again.");
+		} finally {
+			setIsSaving(false);
 		}
-		return incomeCategoryLabels[s.category] || s.category;
 	};
 
-	const formatDate = (dateStr: string) => {
+	const handleDelete = async (id: number, type: "expense" | "income") => {
+		if (!confirm("Are you sure you want to delete this recurring series? Linked transactions will be unlinked but not deleted.")) {
+			return;
+		}
+
+		setDeletingId(id);
+		try {
+			const response = await fetch(`/api/recurring/${id}`, {
+				method: "DELETE",
+			});
+
+			if (!response.ok) {
+				const result = await response.json();
+				setError(result.error || "Failed to delete series");
+				return;
+			}
+
+			setSeries((prev) => prev.filter((s) => s.id !== id));
+			if (expandedId === id) {
+				setExpandedId(null);
+			}
+		} catch {
+			setError("Network error. Please try again.");
+		} finally {
+			setDeletingId(null);
+		}
+	};
+
+	const formatDate = (dateStr: string | null) => {
+		if (!dateStr) return "No end date";
 		return new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", {
 			year: "numeric",
 			month: "short",
@@ -179,15 +254,29 @@ export default function RecurringSeriesList() {
 		});
 	};
 
-	const filteredSeries = series.filter((s) => {
-		if (filter === "all") return true;
-		if (filter === "expenses") return s.type === "expense";
-		if (filter === "incomes") return s.type === "income";
-		return true;
-	});
+	const formatAmount = (amount: number) => {
+		return new Intl.NumberFormat("de-DE", {
+			style: "currency",
+			currency: "EUR",
+		}).format(Math.abs(amount));
+	};
 
-	const activeSeries = filteredSeries.filter((s) => !s.end_date || new Date(s.end_date) >= new Date());
-	const endedSeries = filteredSeries.filter((s) => s.end_date && new Date(s.end_date) < new Date());
+	const getCategoryLabel = (category: string, type: "expense" | "income") => {
+		if (type === "expense") {
+			return expenseCategoryLabels[category] || category;
+		}
+		return incomeCategoryLabels[category] || category;
+	};
+
+	// Filter series based on type and search query
+	const filteredSeries = series.filter((s) => {
+		const matchesType = filter === "all" || s.type === filter.slice(0, -1);
+		const matchesSearch =
+			searchQuery === "" ||
+			s.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+			s.category.toLowerCase().includes(searchQuery.toLowerCase());
+		return matchesType && matchesSearch;
+	});
 
 	return (
 		<>
@@ -206,12 +295,33 @@ export default function RecurringSeriesList() {
 								Expenses
 							</TabsTrigger>
 							<TabsTrigger value="incomes" className="text-xs px-3">
-								Income
+								Incomes
 							</TabsTrigger>
 						</TabsList>
 					</Tabs>
 				</CardHeader>
 				<CardContent>
+					{/* Search */}
+					<div className="relative mb-4">
+						<Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+						<Input
+							placeholder="Search recurring series..."
+							value={searchQuery}
+							onChange={(e) => setSearchQuery(e.target.value)}
+							className="pl-10 pr-10"
+						/>
+						{searchQuery && (
+							<Button
+								variant="ghost"
+								size="icon"
+								className="absolute right-1 top-1 h-7 w-7"
+								onClick={() => setSearchQuery("")}
+							>
+								<X className="h-4 w-4" />
+							</Button>
+						)}
+					</div>
+
 					{isLoading ? (
 						<div className="flex items-center justify-center py-12">
 							<Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -223,153 +333,237 @@ export default function RecurringSeriesList() {
 						</div>
 					) : filteredSeries.length === 0 ? (
 						<div className="text-center py-12 text-muted-foreground">
+							<Repeat className="h-12 w-12 mx-auto mb-4 opacity-20" />
 							<p className="text-lg font-medium">
-								{filter === "all" ? "No recurring series yet" : `No ${filter} series found`}
+								{searchQuery ? "No matches found" : "No recurring series yet"}
 							</p>
 							<p className="text-sm mt-1">
-								Convert transactions to recurring from the tracker page.
+								{searchQuery
+									? "Try adjusting your search terms."
+									: "Convert transactions to recurring from the transactions page."}
 							</p>
 						</div>
 					) : (
-						<div className="space-y-8">
-							{/* Active Series */}
-							{activeSeries.length > 0 && (
-								<div>
-									<h3 className="text-sm font-semibold text-muted-foreground mb-3 flex items-center gap-2">
-										<Repeat className="h-4 w-4" />
-										Active Series ({activeSeries.length})
-									</h3>
-									<div className="space-y-3">
-										{activeSeries.map((s) => (
-											<div
-												key={`${s.type}-${s.id}`}
-												className="rounded-lg border p-4 hover:border-primary/50 transition-colors"
-											>
-												<div className="flex items-start justify-between gap-4">
-													<div className="flex-1 min-w-0">
-														<div className="flex items-center gap-2 flex-wrap">
-															<p className="font-medium truncate">{s.description}</p>
-															<Badge
-																variant={s.type === "expense" ? "destructive" : "default"}
-																className="shrink-0"
-															>
-																{s.type === "expense" ? "Expense" : "Income"}
-															</Badge>
-															<Badge variant="secondary" className="shrink-0">
-																{frequencyLabels[s.frequency]}
-															</Badge>
-														</div>
-														<div className="flex items-center gap-3 mt-2 text-sm text-muted-foreground flex-wrap">
-															<Badge variant="outline">{getCategoryLabel(s)}</Badge>
-															<span className="flex items-center gap-1">
-																<Calendar className="h-3 w-3" />
-																Started {formatDate(s.start_date)}
-															</span>
-															{s.transaction_count > 0 && (
-																<span className="flex items-center gap-1">
-																	<ArrowRight className="h-3 w-3" />
-																	{s.transaction_count} linked transaction
-																	{s.transaction_count !== 1 ? "s" : ""}
-																</span>
-															)}
-														</div>
-													</div>
-													<div className="text-right shrink-0">
-														<p
-															className={`font-semibold ${
-																s.type === "expense"
-																	? "text-red-600 dark:text-red-400"
-																	: "text-green-600 dark:text-green-400"
-															}`}
-														>
-															{formatAmount(s.amount, s.type)}
-														</p>
-														<div className="flex items-center justify-end gap-1 mt-2">
-															<Button
-																variant="ghost"
-																size="icon"
-																className="h-8 w-8 text-muted-foreground hover:text-destructive"
-																onClick={() => handleDeleteClick(s)}
-																	disabled={deletingId === s.id}
-																	aria-label={`Delete ${s.description}`}
-																>
-																{deletingId === s.id ? (
-																	<Loader2 className="h-4 w-4 animate-spin" />
-																) : (
-																	<Trash2 className="h-4 w-4" />
-																)}
-																</Button>
-														</div>
-													</div>
-												</div>
-											</div>
-										))}
-									</div>
-								</div>
-							)}
+						<div className="space-y-3">
+							{filteredSeries.map((s) => (
+								<div
+									key={`${s.type}-${s.id}`}
+									className={cn(
+										"rounded-lg border transition-all",
+										expandedId === s.id && "border-primary/50"
+									)}
+								>
+									{/* Main row */}
+									<div
+										className="flex items-center gap-4 p-4 cursor-pointer hover:bg-muted/50"
+										onClick={() => handleToggleExpand(s.id, s.type)}
+									>
+										<button
+											type="button"
+											className="shrink-0 text-muted-foreground hover:text-foreground transition-colors"
+											onClick={(e) => {
+												e.stopPropagation();
+												handleToggleExpand(s.id, s.type);
+											}}
+										>
+											{expandedId === s.id ? (
+												<ChevronUp className="h-4 w-4" />
+											) : (
+												<ChevronDown className="h-4 w-4" />
+											)}
+										</button>
 
-							{/* Ended Series */}
-							{endedSeries.length > 0 && (
-								<div>
-									<h3 className="text-sm font-semibold text-muted-foreground mb-3 flex items-center gap-2">
-										<Calendar className="h-4 w-4" />
-										Ended Series ({endedSeries.length})
-									</h3>
-									<div className="space-y-3 opacity-60">
-										{endedSeries.map((s) => (
-											<div key={`${s.type}-${s.id}`} className="rounded-lg border p-4">
-												<div className="flex items-start justify-between gap-4">
-													<div className="flex-1 min-w-0">
-														<div className="flex items-center gap-2 flex-wrap">
-															<p className="font-medium truncate">{s.description}</p>
-															<Badge variant="outline" className="shrink-0">
-																Ended
-															</Badge>
-														</div>
-														<p className="text-sm text-muted-foreground mt-1">
-															Ended {formatDate(s.end_date!)}
-														</p>
-													</div>
-													<div className="text-right shrink-0">
-														<p className="font-semibold text-muted-foreground">
-															{formatAmount(s.amount, s.type)}
-														</p>
-													</div>
-												</div>
+										<div className="flex-1 min-w-0">
+											<div className="flex items-center gap-2 flex-wrap">
+												<p className="font-medium truncate">{s.description}</p>
+												<Badge variant={s.type === "expense" ? "destructive" : "default"} className="text-xs">
+													{s.type === "expense" ? "Expense" : "Income"}
+												</Badge>
 											</div>
-										))}
+											<div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+												<Badge variant="secondary" className="text-xs">
+													{getCategoryLabel(s.category, s.type)}
+												</Badge>
+												<span className="flex items-center gap-1">
+													<Repeat className="h-3 w-3" />
+													{frequencyLabels[s.frequency] || s.frequency}
+												</span>
+												<span className="flex items-center gap-1">
+													<Calendar className="h-3 w-3" />
+													{formatDate(s.start_date)} - {formatDate(s.end_date)}
+												</span>
+											</div>
+										</div>
+
+										<div className="flex items-center gap-2 shrink-0">
+											<span
+												className={cn(
+													"font-semibold",
+													s.type === "expense"
+														? "text-red-600 dark:text-red-400"
+														: "text-green-600 dark:text-green-400"
+												)}
+											>
+												{s.type === "expense" ? "-" : "+"}
+												{formatAmount(s.amount)}
+											</span>
+											<Button
+												variant="ghost"
+												size="icon"
+												className="h-8 w-8 text-muted-foreground hover:text-primary"
+												onClick={(e) => {
+													e.stopPropagation();
+													handleEditClick(s);
+												}}
+												aria-label={`Edit ${s.description}`}
+											>
+												<Pencil className="h-4 w-4" />
+											</Button>
+											<Button
+												variant="ghost"
+												size="icon"
+												className="h-8 w-8 text-muted-foreground hover:text-destructive"
+												onClick={(e) => {
+													e.stopPropagation();
+													handleDelete(s.id, s.type);
+												}}
+												disabled={deletingId === s.id}
+												aria-label={`Delete ${s.description}`}
+											>
+												{deletingId === s.id ? (
+													<Loader2 className="h-4 w-4 animate-spin" />
+												) : (
+													<Trash2 className="h-4 w-4" />
+												)}
+											</Button>
+										</div>
 									</div>
+
+									{/* Expanded details */}
+									{expandedId === s.id && (
+										<div className="border-t px-4 py-4 bg-muted/30">
+											<h4 className="text-sm font-medium mb-3 flex items-center gap-2">
+												<Link className="h-4 w-4" />
+												Linked Transactions ({s.transactions?.length || 0})
+											</h4>
+											{s.transactions === undefined ? (
+												<div className="flex items-center gap-2 text-sm text-muted-foreground">
+													<Loader2 className="h-4 w-4 animate-spin" />
+													Loading transactions...
+												</div>
+											) : s.transactions.length === 0 ? (
+												<p className="text-sm text-muted-foreground">No linked transactions.</p>
+											) : (
+												<div className="space-y-2">
+													{s.transactions.map((t) => (
+														<div
+															key={t.id}
+															className="flex items-center justify-between text-sm py-2 px-3 rounded bg-background"
+														>
+															<div>
+																<p className="font-medium">{t.description}</p>
+																<p className="text-muted-foreground text-xs">
+																	{formatDate(t.expense_date || t.income_date || "")}
+																</p>
+															</div>
+															<span className="font-medium">
+																{formatAmount(t.amount)}
+															</span>
+														</div>
+													))}
+												</div>
+											)}
+										</div>
+									)}
 								</div>
-							)}
+							))}
 						</div>
 					)}
 				</CardContent>
 			</Card>
 
-			<DeleteRecurringDialog
-				open={showDeleteDialog}
-				onOpenChange={(open) => {
-					if (!open) {
-						setShowDeleteDialog(false);
-						setDeletingId(null);
-						setDeletingType(null);
-					}
-				}}
-				onConfirm={handleDeleteConfirm}
-				itemType={deletingType || "expense"}
-			/>
+			{/* Edit Dialog */}
+			<Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+				<DialogContent className="max-w-md">
+					<DialogHeader>
+						<DialogTitle>Edit Recurring Series</DialogTitle>
+						<DialogDescription>Update the details of this recurring series.</DialogDescription>
+					</DialogHeader>
 
-			<EditRecurringDialog
-				open={showEditDialog}
-				onOpenChange={(open) => {
-					if (!open) {
-						setShowEditDialog(false);
-						setEditingSeries(null);
-					}
-				}}
-				onSelectMode={handleEditSelect}
-				itemType={editingSeries?.type || "expense"}
-			/>
+					{editError && (
+						<div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive mb-4">
+							{editError}
+						</div>
+					)}
+
+					{editingSeries && (
+						<div className="space-y-4 py-4">
+							<div>
+								<Label htmlFor="edit-name">Name</Label>
+								<Input
+									id="edit-name"
+									value={editingSeries.description}
+									onChange={(e) =>
+										setEditingSeries({ ...editingSeries, description: e.target.value })
+									}
+								/>
+							</div>
+
+							<div>
+								<Label htmlFor="edit-frequency">Frequency</Label>
+								<Select
+									value={editingSeries.frequency}
+									onValueChange={(value) =>
+										setEditingSeries({ ...editingSeries, frequency: value })
+									}
+								>
+									<SelectTrigger id="edit-frequency">
+										<SelectValue placeholder="Select frequency" />
+									</SelectTrigger>
+									<SelectContent>
+										{Object.entries(frequencyLabels).map(([value, label]) => (
+											<SelectItem key={value} value={value}>
+												{label}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</div>
+
+							<div>
+								<Label htmlFor="edit-end-date">End Date (Optional)</Label>
+								<Input
+									id="edit-end-date"
+									type="date"
+									value={editingSeries.end_date || ""}
+									onChange={(e) =>
+										setEditingSeries({
+											...editingSeries,
+											end_date: e.target.value || null,
+										})
+									}
+								/>
+							</div>
+						</div>
+					)}
+
+					<DialogFooter>
+						<Button variant="outline" onClick={() => setIsEditDialogOpen(false)} disabled={isSaving}>
+							Cancel
+						</Button>
+						<Button onClick={handleSaveEdit} disabled={isSaving}>
+							{isSaving ? (
+								<>
+									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+									Saving...
+								</>
+							) : (
+								"Save Changes"
+							)}
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
 		</>
 	);
 }
