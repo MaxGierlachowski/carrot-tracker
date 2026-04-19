@@ -2,8 +2,6 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import TrackerSettings from "../../components/react/TrackerSettings";
 import TrackerSwitcher from "../../components/react/TrackerSwitcher";
-import { createSupabaseServerClient } from "@/lib/supabase";
-
 // Get verified user from middleware
 const user = Astro.locals.user;
 const userEmail = user?.email || "User";
@@ -44,8 +42,6 @@ if (currentTrackerId && user) {
   return Astro.redirect("/dashboard");
 }
 
-// Get initial tab from URL
-const tab = Astro.url.searchParams.get("tab") || "general";
 ---
 
 <BaseLayout

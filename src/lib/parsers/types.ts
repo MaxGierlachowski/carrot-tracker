@@ -4,6 +4,7 @@ export interface ParsedTransaction {
 	amount: number; // negative = expense, positive = income/transfer
 	currency?: string;
 	rawText?: string; // original text for debugging
+	suggestedCategory?: string; // AI/category suggestion from matcher
 }
 
 export interface ColumnMapping {
