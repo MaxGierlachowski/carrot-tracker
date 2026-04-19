@@ -1,0 +1,322 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogHeader,
+	DialogTitle,
+	DialogTrigger,
+} from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import { Plus, Calendar, Trash2, Plane } from "lucide-react";
+import type { Tables } from "@/lib/database.types";
+
+type Trip = Tables<"trips">;
+
+interface TripCardProps {
+	trip: Trip;
+	onDelete: (id: number) => void;
+}
+
+function TripCard({ trip, onDelete }: TripCardProps) {
+	const [isHovered, setIsHovered] = useState(false);
+
+	const formatDate = (dateString: string | null) => {
+		if (!dateString) return null;
+		return new Date(dateString).toLocaleDateString("en-US", {
+			month: "short",
+			day: "numeric",
+			year: "numeric",
+		});
+	};
+
+	const startDate = formatDate(trip.start_date);
+	const endDate = formatDate(trip.end_date);
+
+	return (
+		<a
+			href={`/dashboard/trips/${trip.id}`}
+			className="group relative block"
+			onMouseEnter={() => setIsHovered(true)}
+			onMouseLeave={() => setIsHovered(false)}
+		>
+			<Card className="overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-1 h-full">
+				<div className="relative h-40 bg-gradient-to-br from-primary/20 to-primary/5 overflow-hidden">
+					{trip.cover_photo_url ? (
+						<img
+							src={trip.cover_photo_url}
+							alt={trip.title}
+							className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+						/>
+					) : (
+						<div className="w-full h-full flex items-center justify-center">
+							<Plane className="w-16 h-16 text-primary/30" />
+						</div>
+					)}
+					<div
+						className={cn(
+							"absolute inset-0 bg-black/40 flex items-center justify-center transition-opacity duration-200",
+							isHovered ? "opacity-100" : "opacity-0"
+						)}
+					>
+						<button
+							onClick={(e) => {
+								e.preventDefault();
+								onDelete(trip.id);
+							}}
+							className="p-2 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors"
+						>
+							<Trash2 className="w-4 h-4" />
+						</button>
+					</div>
+				</div>
+				<CardContent className="p-4">
+					<h3 className="font-semibold text-lg mb-1 truncate">{trip.title}</h3>
+					{trip.description && (
+						<p className="text-sm text-muted-foreground line-clamp-2 mb-2">
+							{trip.description}
+						</p>
+					)}
+					{(startDate || endDate) && (
+						<div className="flex items-center gap-1 text-xs text-muted-foreground">
+							<Calendar className="w-3 h-3" />
+							<span>
+								{startDate && endDate
+									? `${startDate} - ${endDate}`
+									: startDate || endDate}
+							</span>
+						</div>
+					)}
+				</CardContent>
+			</Card>
+		</a>
+	);
+}
+
+export function TripsGrid() {
+	const [trips, setTrips] = useState<Trip[]>([]);
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState<string | null>(null);
+	const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+	const [isSubmitting, setIsSubmitting] = useState(false);
+
+	// Form state
+	const [title, setTitle] = useState("");
+	const [description, setDescription] = useState("");
+	const [coverPhotoUrl, setCoverPhotoUrl] = useState("");
+	const [startDate, setStartDate] = useState("");
+	const [endDate, setEndDate] = useState("");
+
+	const fetchTrips = useCallback(async () => {
+		try {
+			setLoading(true);
+			setError(null);
+			const response = await fetch("/api/trips");
+			if (!response.ok) {
+				throw new Error("Failed to fetch trips");
+			}
+			const data = await response.json();
+			setTrips(data.trips || []);
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Unknown error");
+		} finally {
+			setLoading(false);
+		}
+	}, []);
+
+	useEffect(() => {
+		fetchTrips();
+	}, [fetchTrips]);
+
+	const handleCreateTrip = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!title.trim()) return;
+
+		setIsSubmitting(true);
+		try {
+			const response = await fetch("/api/trips", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					title: title.trim(),
+					description: description.trim() || null,
+					cover_photo_url: coverPhotoUrl.trim() || null,
+					start_date: startDate || null,
+					end_date: endDate || null,
+				}),
+			});
+
+			if (!response.ok) {
+				throw new Error("Failed to create trip");
+			}
+
+			// Reset form
+			setTitle("");
+			setDescription("");
+			setCoverPhotoUrl("");
+			setStartDate("");
+			setEndDate("");
+			setIsCreateDialogOpen(false);
+
+			// Refresh trips
+			fetchTrips();
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Unknown error");
+		} finally {
+			setIsSubmitting(false);
+		}
+	};
+
+	const handleDeleteTrip = async (id: number) => {
+		if (!confirm("Are you sure you want to delete this trip?")) return;
+
+		try {
+			const response = await fetch(`/api/trips/${id}`, {
+				method: "DELETE",
+			});
+
+			if (!response.ok) {
+				throw new Error("Failed to delete trip");
+			}
+
+			// Refresh trips
+			fetchTrips();
+		} catch (err) {
+			setError(err instanceof Error ? err.message : "Unknown error");
+		}
+	};
+
+	if (loading) {
+		return (
+			<div className="flex items-center justify-center py-12">
+				<div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+			</div>
+		);
+	}
+
+	return (
+		<div className="space-y-6">
+			{error && (
+				<div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+					{error}
+				</div>
+			)}
+
+			<div className="flex items-center justify-between">
+				<h2 className="text-2xl font-bold">Your Trips</h2>
+				<Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+					<DialogTrigger asChild>
+						<Button>
+							<Plus className="w-4 h-4 mr-2" />
+							Create Trip
+						</Button>
+					</DialogTrigger>
+					<DialogContent className="sm:max-w-[500px]">
+						<DialogHeader>
+							<DialogTitle>Create New Trip</DialogTitle>
+							<DialogDescription>
+								Add a new trip to track your travel expenses and income.
+							</DialogDescription>
+						</DialogHeader>
+						<form onSubmit={handleCreateTrip} className="space-y-4">
+							<div className="space-y-2">
+								<Label htmlFor="title">Trip Title *</Label>
+								<Input
+									id="title"
+									value={title}
+									onChange={(e) => setTitle(e.target.value)}
+									placeholder="e.g., Summer Vacation in Japan"
+									required
+								/>
+							</div>
+
+							<div className="space-y-2">
+								<Label htmlFor="description">Description</Label>
+								<Textarea
+									id="description"
+									value={description}
+									onChange={(e) => setDescription(e.target.value)}
+									placeholder="Brief description of your trip..."
+									rows={3}
+								/>
+							</div>
+
+							<div className="space-y-2">
+								<Label htmlFor="coverPhotoUrl">Cover Photo URL</Label>
+								<Input
+									id="coverPhotoUrl"
+									value={coverPhotoUrl}
+									onChange={(e) => setCoverPhotoUrl(e.target.value)}
+									placeholder="https://example.com/photo.jpg"
+								/>
+							</div>
+
+							<div className="grid grid-cols-2 gap-4">
+								<div className="space-y-2">
+									<Label htmlFor="startDate">Start Date</Label>
+									<Input
+										id="startDate"
+										type="date"
+										value={startDate}
+										onChange={(e) => setStartDate(e.target.value)}
+									/>
+								</div>
+								<div className="space-y-2">
+									<Label htmlFor="endDate">End Date</Label>
+									<Input
+										id="endDate"
+										type="date"
+										value={endDate}
+										onChange={(e) => setEndDate(e.target.value)}
+									/>
+								</div>
+							</div>
+
+							<div className="flex justify-end gap-2 pt-4">
+								<Button
+									type="button"
+									variant="outline"
+									onClick={() => setIsCreateDialogOpen(false)}
+								>
+									Cancel
+								</Button>
+								<Button type="submit" disabled={isSubmitting}>
+									{isSubmitting ? "Creating..." : "Create Trip"}
+								</Button>
+							</div>
+						</form>
+					</DialogContent>
+				</Dialog>
+			</div>
+
+			{trips.length === 0 ? (
+				<Card className="py-12">
+					<CardContent className="text-center">
+						<Plane className="w-16 h-16 text-muted-foreground/50 mx-auto mb-4" />
+						<h3 className="text-lg font-medium mb-2">No trips yet</h3>
+						<p className="text-muted-foreground mb-4">
+							Create your first trip to start tracking travel expenses.
+						</p>
+						<Button onClick={() => setIsCreateDialogOpen(true)}>
+							<Plus className="w-4 h-4 mr-2" />
+							Create Your First Trip
+						</Button>
+					</CardContent>
+				</Card>
+			) : (
+				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+					{trips.map((trip) => (
+						<TripCard key={trip.id} trip={trip} onDelete={handleDeleteTrip} />
+					))}
+				</div>
+			)}
+		</div>
+	);
+}

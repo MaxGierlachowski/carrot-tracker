@@ -1,0 +1,26 @@
+---
+import DashboardLayout from "../../../layouts/DashboardLayout.astro";
+import { TripDetail } from "../../../components/react/TripDetail";
+
+const { id } = Astro.params;
+
+if (!id) {
+  return Astro.redirect("/dashboard/trips");
+}
+
+const tripId = parseInt(id, 10);
+if (isNaN(tripId)) {
+  return Astro.redirect("/dashboard/trips");
+}
+---
+
+<DashboardLayout
+	title="Trip Details"
+	description="View and manage trip details, track expenses and income, and visualize spending patterns."
+	keywords={["trip details", "travel expenses", "trip budget", "spending analysis"]}
+	activeTab="trips"
+>
+	<div transition:animate="slide">
+		<TripDetail client:load tripId={tripId} />
+	</div>
+</DashboardLayout>
