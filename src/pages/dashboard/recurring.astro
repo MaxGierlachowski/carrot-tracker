@@ -1,0 +1,15 @@
+---
+import DashboardLayout from "../../layouts/DashboardLayout.astro";
+import RecurringSeriesList from "../../components/react/RecurringSeriesList";
+---
+
+<DashboardLayout
+	title="Recurring"
+	description="Manage your recurring expenses and income series. View linked transactions and update series details."
+	keywords={["recurring", "subscriptions", "monthly expenses", "automatic payments", "series management"]}
+	activeTab="tracker"
+>
+	<div transition:animate="slide">
+		<RecurringSeriesList client:load />
+	</div>
+</DashboardLayout>

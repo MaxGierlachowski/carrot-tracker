@@ -1,0 +1,22 @@
+---
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import { TripDetail } from "../../../components/react/TripDetail";
+
+const { id } = Astro.params;
+
+if (!id) {
+  return Astro.redirect("/dashboard/trips");
+}
+
+const tripId = parseInt(id, 10);
+if (isNaN(tripId)) {
+  return Astro.redirect("/dashboard/trips");
+}
+---
+
+<BaseLayout
+	title="Trip Details"
+	description="View and manage trip details, track expenses and income, and visualize spending patterns."
+>
+	<TripDetail client:load tripId={tripId} />
+</BaseLayout>

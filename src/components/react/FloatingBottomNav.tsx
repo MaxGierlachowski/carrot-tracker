@@ -2,10 +2,10 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { cn } from "@/lib/utils";
-import { TrendingUp, BarChart3 } from "lucide-react";
+import { TrendingUp, BarChart3, Plane } from "lucide-react";
 
 interface FloatingBottomNavProps {
-	activeTab?: 'tracker' | 'statistics';
+	activeTab?: 'tracker' | 'statistics' | 'trips';
 	onTabChange?: (tab: string) => void;
 	className?: string;
 	/** When true, uses Astro client-side navigation. Defaults to true. */
@@ -18,7 +18,7 @@ export function FloatingBottomNav({
 	className,
 	useClientNav = true,
 }: FloatingBottomNavProps) {
-	const [internalActiveTab, setInternalActiveTab] = useState<'tracker' | 'statistics'>('tracker');
+	const [internalActiveTab, setInternalActiveTab] = useState<'tracker' | 'statistics' | 'trips'>('tracker');
 	const [isVisible, setIsVisible] = useState(false);
 	const [navigate, setNavigate] = useState<((href: string) => void) | null>(null);
 
@@ -52,6 +52,8 @@ export function FloatingBottomNav({
 		const path = window.location.pathname;
 		if (path.includes('/statistics')) {
 			setInternalActiveTab('statistics');
+		} else if (path.includes('/trips')) {
+			setInternalActiveTab('trips');
 		} else {
 			setInternalActiveTab('tracker');
 		}
@@ -64,7 +66,7 @@ export function FloatingBottomNav({
 		return params.toString() ? `?${params.toString()}` : '';
 	}, []);
 
-	const handleTabChange = useCallback((tab: 'tracker' | 'statistics') => {
+	const handleTabChange = useCallback((tab: 'tracker' | 'statistics' | 'trips') => {
 		if (!controlledActiveTab) {
 			setInternalActiveTab(tab);
 		}
@@ -78,10 +80,14 @@ export function FloatingBottomNav({
 		);
 	}, [controlledActiveTab, onTabChange]);
 
-	const handleNavigate = useCallback((tab: 'tracker' | 'statistics', e: React.MouseEvent) => {
+	const handleNavigate = useCallback((tab: 'tracker' | 'statistics' | 'trips', e: React.MouseEvent) => {
 		e.preventDefault();
 		
-		const baseUrl = tab === 'tracker' ? '/dashboard/tracker' : '/dashboard/statistics';
+		const baseUrl = tab === 'tracker' 
+			? '/dashboard/tracker' 
+			: tab === 'statistics' 
+				? '/dashboard/statistics' 
+				: '/dashboard/trips';
 		const fullUrl = `${baseUrl}${getQueryParams()}`;
 
 		if (navigate) {
@@ -105,7 +111,8 @@ export function FloatingBottomNav({
 	return (
 		<div
 			className={cn(
-				"fixed bottom-0 left-0 right-0 z-50 flex justify-center pb-[env(safe-area-inset-bottom,0px)] px-4 pointer-events-none",
+				"fixed bottom-0 left-0 right-0 z-[9999] flex justify-center pb-[env(safe-area-inset-bottom,0px)] px-4 pointer-events-none",
+				"isolate",
 				className,
 			)}
 		>
@@ -129,6 +136,14 @@ export function FloatingBottomNav({
 								<span>Tracker</span>
 							</button>
 							<button
+								data-state={activeTab === 'trips' ? 'active' : 'inactive'}
+								className={cn(baseButtonClass, activeTab !== 'trips' && inactiveClass)}
+								onClick={(e) => handleNavigate('trips', e)}
+							>
+								<Plane className="h-4 w-4" />
+								<span>Trips</span>
+							</button>
+							<button
 								data-state={activeTab === 'statistics' ? 'active' : 'inactive'}
 								className={cn(baseButtonClass, activeTab !== 'statistics' && inactiveClass)}
 								onClick={(e) => handleNavigate('statistics', e)}
@@ -147,6 +162,15 @@ export function FloatingBottomNav({
 							>
 								<TrendingUp className="h-4 w-4" />
 								<span>Tracker</span>
+							</a>
+							<a
+								href="/dashboard/trips"
+								data-state={activeTab === 'trips' ? 'active' : 'inactive'}
+								className={cn(baseButtonClass, activeTab !== 'trips' && inactiveClass)}
+								onClick={() => handleTabChange('trips')}
+							>
+								<Plane className="h-4 w-4" />
+								<span>Trips</span>
 							</a>
 							<a
 								href="/dashboard/statistics"
