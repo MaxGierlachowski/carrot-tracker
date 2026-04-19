@@ -48,15 +48,15 @@ function TripCard({ trip, onDelete }: TripCardProps) {
 			onMouseLeave={() => setIsHovered(false)}
 		>
 			<Card className="overflow-hidden transition-all duration-300 hover:shadow-lg hover:-translate-y-1 h-full">
-				<div className="relative h-40 bg-gradient-to-br from-primary/20 to-primary/5 overflow-hidden">
+				<div className="relative h-40 overflow-hidden">
 					{trip.cover_photo_url ? (
 						<img
 							src={trip.cover_photo_url}
 							alt={trip.title}
-							className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+							className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
 						/>
 					) : (
-						<div className="w-full h-full flex items-center justify-center">
+						<div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/20 to-primary/5">
 							<Plane className="w-16 h-16 text-primary/30" />
 						</div>
 					)}
