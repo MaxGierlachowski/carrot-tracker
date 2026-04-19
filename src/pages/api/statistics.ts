@@ -6,10 +6,15 @@ interface CostDataPoint {
 	amount: number;
 }
 
+interface CostCategoryData {
+	expenses: CostDataPoint[];
+	income: CostDataPoint[];
+}
+
 interface StatisticsResponse {
 	data: {
-		expenses: CostDataPoint[];
-		income: CostDataPoint[];
+		static: CostCategoryData;
+		dynamic: CostCategoryData;
 	};
 }
 
@@ -50,46 +55,67 @@ export const GET: APIRoute = async ({ locals, url }) => {
 			await materializeExpenses(supabase, user.id, startDateParam, endDateParam);
 		}
 
-		// Build base query for all expenses
-		let expensesQuery = supabase
+		// Build base queries for static (recurring) expenses
+		let staticExpensesQuery = supabase
 			.from("expenses")
-			.select("amount, expense_date");
+			.select("amount, expense_date")
+			.not("recurring_expense_id", "is", null);
 
-		// Build base query for all income
-		let incomeQuery = supabase
+		// Build base queries for dynamic (one-time) expenses
+		let dynamicExpensesQuery = supabase
+			.from("expenses")
+			.select("amount, expense_date")
+			.is("recurring_expense_id", null);
+
+		// Build base queries for static (recurring) income
+		let staticIncomeQuery = supabase
 			.from("incomes")
-			.select("amount, income_date");
+			.select("amount, income_date")
+			.not("recurring_income_id", "is", null);
+
+		// Build base queries for dynamic (one-time) income
+		let dynamicIncomeQuery = supabase
+			.from("incomes")
+			.select("amount, income_date")
+			.is("recurring_income_id", null);
 
 		// Apply date filters if provided
 		if (hasDateFilter) {
-			expensesQuery = expensesQuery
+			staticExpensesQuery = staticExpensesQuery
 				.gte("expense_date", startDateParam)
 				.lte("expense_date", endDateParam);
-			incomeQuery = incomeQuery
+			dynamicExpensesQuery = dynamicExpensesQuery
+				.gte("expense_date", startDateParam)
+				.lte("expense_date", endDateParam);
+			staticIncomeQuery = staticIncomeQuery
+				.gte("income_date", startDateParam)
+				.lte("income_date", endDateParam);
+			dynamicIncomeQuery = dynamicIncomeQuery
 				.gte("income_date", startDateParam)
 				.lte("income_date", endDateParam);
 		}
 
 		// Apply account filter if specified
 		if (hasAccountFilter) {
-			expensesQuery = expensesQuery.eq(
-				"account_id",
-				parseInt(accountIdParam, 10),
-			);
-			incomeQuery = incomeQuery.eq(
-				"account_id",
-				parseInt(accountIdParam, 10),
-			);
+			const accountId = parseInt(accountIdParam, 10);
+			staticExpensesQuery = staticExpensesQuery.eq("account_id", accountId);
+			dynamicExpensesQuery = dynamicExpensesQuery.eq("account_id", accountId);
+			staticIncomeQuery = staticIncomeQuery.eq("account_id", accountId);
+			dynamicIncomeQuery = dynamicIncomeQuery.eq("account_id", accountId);
 		}
 
-		// Execute both queries
-		const [expensesResult, incomeResult] = await Promise.all([
-			expensesQuery,
-			incomeQuery,
+		// Execute all queries
+		const [staticExpensesResult, dynamicExpensesResult, staticIncomeResult, dynamicIncomeResult] = await Promise.all([
+			staticExpensesQuery,
+			dynamicExpensesQuery,
+			staticIncomeQuery,
+			dynamicIncomeQuery,
 		]);
 
-		if (expensesResult.error) throw expensesResult.error;
-		if (incomeResult.error) throw incomeResult.error;
+		if (staticExpensesResult.error) throw staticExpensesResult.error;
+		if (dynamicExpensesResult.error) throw dynamicExpensesResult.error;
+		if (staticIncomeResult.error) throw staticIncomeResult.error;
+		if (dynamicIncomeResult.error) throw dynamicIncomeResult.error;
 
 		// Group and sum data by date period
 		const groupExpensesByPeriod = (
@@ -136,8 +162,14 @@ export const GET: APIRoute = async ({ locals, url }) => {
 
 		const response: StatisticsResponse = {
 			data: {
-				expenses: groupExpensesByPeriod(expensesResult.data ?? []),
-				income: groupIncomeByPeriod(incomeResult.data ?? []),
+				static: {
+					expenses: groupExpensesByPeriod(staticExpensesResult.data ?? []),
+					income: groupIncomeByPeriod(staticIncomeResult.data ?? []),
+				},
+				dynamic: {
+					expenses: groupExpensesByPeriod(dynamicExpensesResult.data ?? []),
+					income: groupIncomeByPeriod(dynamicIncomeResult.data ?? []),
+				},
 			},
 		};
 
