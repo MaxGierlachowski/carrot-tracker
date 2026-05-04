@@ -13,6 +13,7 @@ import EditTransactionModal from "./EditTransactionModal";
 import DeleteConfirmationDialog from "./DeleteConfirmationDialog";
 import RecurringConversionModal from "./RecurringConversionModal";
 import TransactionFilters, { type FilterState } from "./TransactionFilters";
+import MerchantIcon from "./MerchantIcon";
 import type { EditMode } from "@/lib/edit-types";
 import type { Tables } from "@/lib/database.types";
 import { format } from "date-fns";
@@ -33,6 +34,12 @@ interface Transaction {
 	account_id: number | null;
 	created_at: string;
 	updated_at: string;
+	merchant?: {
+		id: string;
+		name: string;
+		domain: string | null;
+		logo_url: string | null;
+	} | null;
 }
 
 interface TransactionsResponse {
@@ -504,6 +511,7 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 												<tr className="border-b">
 													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Date</th>
 													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Description</th>
+													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Merchant</th>
 													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Category</th>
 													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Type</th>
 													<th className="text-right py-2 px-2 text-sm font-medium text-muted-foreground">Amount</th>
@@ -518,10 +526,24 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 																{formatDate(transaction.transaction_date)}
 															</span>
 														</td>
-														<td className="py-3 px-2">{transaction.description}</td>
-														<td className="py-3 px-2">
-															<Badge variant="secondary">{getCategoryLabel(transaction)}</Badge>
-														</td>
+<td className="py-3 px-2">{transaction.description}</td>
+													<td className="py-3 px-2">
+														{transaction.merchant ? (
+															<div className="flex items-center gap-2">
+																<MerchantIcon
+																	name={transaction.merchant.name}
+																	logoUrl={transaction.merchant.logo_url}
+																	size="sm"
+																/>
+																<span className="text-sm">{transaction.merchant.name}</span>
+															</div>
+														) : (
+															<span className="text-sm text-muted-foreground">-</span>
+														)}
+													</td>
+													<td className="py-3 px-2">
+														<Badge variant="secondary">{getCategoryLabel(transaction)}</Badge>
+													</td>
 														<td className="py-3 px-2">
 															{transaction.recurring_id ? (
 																<Badge variant="outline" className="gap-1">
@@ -596,13 +618,23 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 												key={`${transaction.type}-${transaction.id}`}
 												className="rounded-lg border p-3 flex flex-col gap-2"
 											>
-												<div className="flex items-start justify-between gap-2">
-													<div className="flex-1 min-w-0">
-														<p className="font-medium text-sm truncate">{transaction.description}</p>
-														<p className="text-xs text-muted-foreground mt-0.5">
-															{formatDate(transaction.transaction_date)}
-														</p>
-													</div>
+<div className="flex items-start justify-between gap-2">
+												<div className="flex-1 min-w-0">
+													<p className="font-medium text-sm truncate">{transaction.description}</p>
+													{transaction.merchant ? (
+														<div className="flex items-center gap-1.5 mt-0.5">
+															<MerchantIcon
+																name={transaction.merchant.name}
+																logoUrl={transaction.merchant.logo_url}
+																size="sm"
+															/>
+															<span className="text-xs text-muted-foreground">{transaction.merchant.name}</span>
+														</div>
+													) : null}
+													<p className="text-xs text-muted-foreground mt-0.5">
+														{formatDate(transaction.transaction_date)}
+													</p>
+												</div>
 													<div className="text-right shrink-0">
 														<p
 															className={`font-semibold text-sm ${
