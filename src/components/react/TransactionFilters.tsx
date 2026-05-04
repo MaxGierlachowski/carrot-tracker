@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { format, startOfMonth, endOfMonth } from "date-fns";
 import type { DateRange } from "react-day-picker";
@@ -113,19 +113,25 @@ export default function TransactionFilters({ onFiltersChange, className }: Trans
 	const hasActiveFilters =
 		search || selectedCategories.length > 0 || sortValue !== "transaction_date:desc" || !dateRange;
 
-	useEffect(() => {
-		const [sortBy, sortOrder] = sortValue.split(":") as [
-			FilterState["sortBy"],
-			FilterState["sortOrder"]
-		];
-		onFiltersChange({
+	const [sortBy, sortOrder] = sortValue.split(":") as [
+		FilterState["sortBy"],
+		FilterState["sortOrder"]
+	];
+
+	const filters = useMemo(
+		() => ({
 			search,
 			categories: selectedCategories,
 			sortBy,
 			sortOrder,
 			dateRange,
-		});
-	}, [search, selectedCategories, sortValue, dateRange, onFiltersChange]);
+		}),
+		[search, selectedCategories, sortBy, sortOrder, dateRange]
+	);
+
+	useEffect(() => {
+		onFiltersChange(filters);
+	}, [filters, onFiltersChange]);
 
 	const activeFilterCount =
 		(search ? 1 : 0) +
