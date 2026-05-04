@@ -1,5 +1,4 @@
 import type { APIRoute } from "astro";
-import type { Tables } from "@/lib/database.types";
 
 interface Transaction {
 	id: number;
@@ -12,6 +11,12 @@ interface Transaction {
 	account_id: number | null;
 	created_at: string;
 	updated_at: string;
+	merchant?: {
+		id: string;
+		name: string;
+		domain: string | null;
+		logo_url: string | null;
+	} | null;
 }
 
 interface TransactionsResponse {
@@ -59,7 +64,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
 		// Build expenses query with filters
 		let expensesQuery = supabase
 			.from("expenses")
-			.select("*", { count: "exact" })
+			.select(`*, merchant:merchants(id, name, domain, logo_url)`, { count: "exact" })
 			.eq("user_id", user.id);
 
 		if (startDate) {
@@ -95,7 +100,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
 		// Build incomes query with filters
 		let incomesQuery = supabase
 			.from("incomes")
-			.select("*", { count: "exact" })
+			.select(`*, merchant:merchants(id, name, domain, logo_url)`, { count: "exact" })
 			.eq("user_id", user.id);
 
 		if (startDate) {
@@ -129,7 +134,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
 		}
 
 		// Transform expenses to transaction format
-		const expenseTransactions: Transaction[] = (expenses || []).map((expense: Tables<"expenses">) => ({
+		const expenseTransactions: Transaction[] = (expenses || []).map((expense) => ({
 			id: expense.id,
 			type: "expense" as const,
 			amount: -expense.amount, // Negative for expenses
@@ -140,10 +145,11 @@ export const GET: APIRoute = async ({ request, locals }) => {
 			account_id: expense.account_id,
 			created_at: expense.created_at,
 			updated_at: expense.updated_at,
+			merchant: expense.merchant,
 		}));
 
 		// Transform incomes to transaction format
-		const incomeTransactions: Transaction[] = (incomes || []).map((income: Tables<"incomes">) => ({
+		const incomeTransactions: Transaction[] = (incomes || []).map((income) => ({
 			id: income.id,
 			type: "income" as const,
 			amount: income.amount, // Positive for income
@@ -154,6 +160,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
 			account_id: income.account_id,
 			created_at: income.created_at,
 			updated_at: income.updated_at,
+			merchant: income.merchant,
 		}));
 
 		// Merge all transactions
