@@ -1,5 +1,8 @@
 import type { APIRoute } from "astro";
 import type { TablesInsert } from "@/lib/database.types";
+import { lookupOrCreateMerchant, batchLookupOrCreateMerchants } from "@/lib/merchants/resolution";
+import { fetchAndUpdateMerchantLogo } from "@/lib/merchants/logos";
+import type { MerchantResult } from "@/lib/merchants/resolution";
 
 interface NewTransaction {
 	date: string;
@@ -82,9 +85,17 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 			);
 		}
 
+		// Resolve merchants for all transactions first
+		const allDescriptions = [
+			...expenses.map((e) => e.description),
+			...incomes.map((i) => i.description),
+		];
+		const merchantMap = await batchLookupOrCreateMerchants(supabase, allDescriptions);
+
 		// Validate and prepare expense data
 		const expensesToInsert: TablesInsert<"expenses">[] = [];
 		const validationErrors: string[] = [];
+		const newMerchants: MerchantResult[] = [];
 
 		for (let i = 0; i < expenses.length; i++) {
 			const t = expenses[i];
@@ -93,6 +104,11 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 			if (!validation.valid) {
 				validationErrors.push(validation.error!);
 				continue;
+			}
+
+			const merchant = merchantMap.get(t.description);
+			if (merchant?.isNew) {
+				newMerchants.push(merchant);
 			}
 
 			expensesToInsert.push({
@@ -104,6 +120,7 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 				expense_date: t.date,
 				reconciled: true,
 				account_id: account_id ?? null,
+				merchant_id: merchant?.id ?? null,
 			});
 		}
 
@@ -119,6 +136,11 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 				continue;
 			}
 
+			const merchant = merchantMap.get(t.description);
+			if (merchant?.isNew) {
+				newMerchants.push(merchant);
+			}
+
 			incomesToInsert.push({
 				user_id: user.id,
 				tracker_id: trackerId,
@@ -128,6 +150,7 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 				income_date: t.date,
 				reconciled: true,
 				account_id: account_id ?? null,
+				merchant_id: merchant?.id ?? null,
 			});
 		}
 
@@ -167,6 +190,21 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 			);
 		}
 
+		// Fetch logos for new merchants in the background (don't block response)
+		if (newMerchants.length > 0) {
+			const uniqueNewMerchants = [...new Map(newMerchants.map((m) => [m.id, m])).values()];
+			// Fire and forget - don't await, let it complete in background
+			Promise.all(
+				uniqueNewMerchants.map((merchant) =>
+					fetchAndUpdateMerchantLogo(supabase, merchant.id, merchant.name, merchant.domain).catch((err) => {
+						console.error(`Failed to fetch logo for merchant ${merchant.name}:`, err);
+					}),
+				),
+			).catch((err) => {
+				console.error("Background logo fetching error:", err);
+			});
+		}
+
 		return new Response(
 			JSON.stringify({
 				data: {
@@ -174,6 +212,8 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 					incomesCreated: incomeResult.data?.length || 0,
 					failed: validationErrors.length,
 					errors: validationErrors,
+					merchantsResolved: merchantMap.size,
+					newMerchantsCreated: newMerchants.length,
 				},
 			}),
 			{ status: 201, headers: { "Content-Type": "application/json" } },

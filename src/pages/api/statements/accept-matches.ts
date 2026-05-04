@@ -1,5 +1,8 @@
 import type { APIRoute } from "astro";
 import type { TablesUpdate } from "@/lib/database.types";
+import { lookupOrCreateMerchant, batchLookupOrCreateMerchants } from "@/lib/merchants/resolution";
+import { fetchAndUpdateMerchantLogo } from "@/lib/merchants/logos";
+import type { MerchantResult } from "@/lib/merchants/resolution";
 
 interface MatchAcceptance {
 	expenseMatches: {
@@ -50,12 +53,26 @@ export const POST: APIRoute = async ({ request, locals }) => {
 			errors: [] as string[],
 		};
 
+		// Resolve merchants for all matched transactions
+		const allDescriptions = [
+			...expenseMatches.map((m) => m.csvTransaction.description),
+			...incomeMatches.map((m) => m.csvTransaction.description),
+		];
+		const merchantMap = await batchLookupOrCreateMerchants(supabase, allDescriptions);
+		const newMerchants: MerchantResult[] = [];
+
 		// Process expense matches
 		for (const match of expenseMatches) {
 			try {
+				const merchant = merchantMap.get(match.csvTransaction.description);
+				if (merchant?.isNew) {
+					newMerchants.push(merchant);
+				}
+
 				const updateData: TablesUpdate<"expenses"> = {
 					reconciled: true,
 					updated_at: new Date().toISOString(),
+					merchant_id: merchant?.id ?? null,
 				};
 
 				if (match.updateAmount) {
@@ -87,9 +104,15 @@ export const POST: APIRoute = async ({ request, locals }) => {
 		// Process income matches
 		for (const match of incomeMatches) {
 			try {
+				const merchant = merchantMap.get(match.csvTransaction.description);
+				if (merchant?.isNew) {
+					newMerchants.push(merchant);
+				}
+
 				const updateData: TablesUpdate<"incomes"> = {
 					reconciled: true,
 					updated_at: new Date().toISOString(),
+					merchant_id: merchant?.id ?? null,
 				};
 
 				if (match.updateAmount) {
@@ -118,9 +141,28 @@ export const POST: APIRoute = async ({ request, locals }) => {
 			}
 		}
 
+		// Fetch logos for new merchants in the background (don't block response)
+		if (newMerchants.length > 0) {
+			const uniqueNewMerchants = [...new Map(newMerchants.map((m) => [m.id, m])).values()];
+			// Fire and forget - don't await, let it complete in background
+			Promise.all(
+				uniqueNewMerchants.map((merchant) =>
+					fetchAndUpdateMerchantLogo(supabase, merchant.id, merchant.name, merchant.domain).catch((err) => {
+						console.error(`Failed to fetch logo for merchant ${merchant.name}:`, err);
+					}),
+				),
+			).catch((err) => {
+				console.error("Background logo fetching error:", err);
+			});
+		}
+
 		return new Response(
 			JSON.stringify({
-				data: results,
+				data: {
+					...results,
+					merchantsResolved: merchantMap.size,
+					newMerchantsCreated: newMerchants.length,
+				},
 			}),
 			{ status: 200, headers: { "Content-Type": "application/json" } },
 		);
