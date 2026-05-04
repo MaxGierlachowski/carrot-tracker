@@ -11,8 +11,10 @@ import EditRecurringDialog from "./EditRecurringDialog";
 import EditEntryModal from "./EditEntryModal";
 import type { Tables } from "@/lib/database.types";
 import type { EditMode } from "@/lib/edit-types";
+import type { IncomeWithMerchant } from "@/lib/merchant-types";
+import MerchantIcon from "./MerchantIcon";
 
-type Income = Tables<"incomes">;
+type Income = IncomeWithMerchant;
 
 const categoryLabels: Record<string, string> = {
 	salary: "Salary",
@@ -198,27 +200,38 @@ export default function IncomeTable({ startDate, endDate }: IncomeTableProps) {
 							<div className="hidden sm:block overflow-x-auto">
 								<Table>
 									<TableHeader>
-										<TableRow>
-											<TableHead>Date</TableHead>
-											<TableHead>Description</TableHead>
-											<TableHead>Category</TableHead>
-											<TableHead>Type</TableHead>
-											<TableHead className="text-right">Amount</TableHead>
-											<TableHead className="w-[100px]"></TableHead>
-										</TableRow>
+									<TableRow>
+										<TableHead>Date</TableHead>
+										<TableHead>Merchant</TableHead>
+										<TableHead>Category</TableHead>
+										<TableHead>Type</TableHead>
+										<TableHead className="text-right">Amount</TableHead>
+										<TableHead className="w-[100px]"></TableHead>
+									</TableRow>
 									</TableHeader>
 									<TableBody>
 										{incomes.map((income) => (
-											<TableRow key={income.id}>
-												<TableCell className="font-medium">
-													{formatDate(income.income_date)}
-												</TableCell>
-												<TableCell>{income.description}</TableCell>
-												<TableCell>
-													<Badge variant="secondary">
-														{categoryLabels[income.category] || income.category}
-													</Badge>
-												</TableCell>
+									<TableRow key={income.id}>
+										<TableCell className="font-medium">
+											{formatDate(income.income_date)}
+										</TableCell>
+										<TableCell>
+											<div className="flex items-center gap-2">
+												<MerchantIcon
+													name={income.merchant?.name || income.description}
+													logoUrl={income.merchant?.logo_url}
+													size="sm"
+												/>
+												<span className="truncate max-w-[150px]" title={income.description}>
+													{income.description}
+												</span>
+											</div>
+										</TableCell>
+										<TableCell>
+											<Badge variant="secondary">
+												{categoryLabels[income.category] || income.category}
+											</Badge>
+										</TableCell>
 												<TableCell>
 													{income.recurring_income_id ? (
 														<Badge variant="outline" className="gap-1">
@@ -266,19 +279,26 @@ export default function IncomeTable({ startDate, endDate }: IncomeTableProps) {
 							</div>
 
 							{/* Mobile card view */}
-							<div className="sm:hidden space-y-3">
-								{incomes.map((income) => (
-									<div
-										key={income.id}
-										className="rounded-lg border p-3 flex flex-col gap-2"
-									>
-										<div className="flex items-start justify-between gap-2">
-											<div className="flex-1 min-w-0">
+						<div className="sm:hidden space-y-3">
+							{incomes.map((income) => (
+								<div
+									key={income.id}
+									className="rounded-lg border p-3 flex flex-col gap-2"
+								>
+									<div className="flex items-start justify-between gap-2">
+										<div className="flex-1 min-w-0">
+											<div className="flex items-center gap-2">
+												<MerchantIcon
+													name={income.merchant?.name || income.description}
+													logoUrl={income.merchant?.logo_url}
+													size="sm"
+												/>
 												<p className="font-medium text-sm truncate">{income.description}</p>
-												<p className="text-xs text-muted-foreground mt-0.5">
-													{formatDate(income.income_date)}
-												</p>
 											</div>
+											<p className="text-xs text-muted-foreground mt-0.5">
+												{formatDate(income.income_date)}
+											</p>
+										</div>
 											<div className="text-right shrink-0">
 												<p className="font-semibold text-sm text-green-600 dark:text-green-400">
 													{formatAmount(income.amount)}

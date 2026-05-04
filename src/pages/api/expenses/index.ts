@@ -20,7 +20,10 @@ export const GET: APIRoute = async ({ locals, url }) => {
       await materializeExpenses(supabase, user.id, startDate, endDate);
     }
 
-    let query = supabase.from("expenses").select("*");
+    let query = supabase.from("expenses").select(`
+      *,
+      merchant:merchants(id, name, domain, logo_url)
+    `);
 
     if (startDate) query = query.gte("expense_date", startDate);
     if (endDate) query = query.lte("expense_date", endDate);

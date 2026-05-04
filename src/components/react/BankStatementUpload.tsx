@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Upload, FileText, CheckCircle2, Loader2, X, AlertCircle, TrendingUp, TrendingDown, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ColumnMapping from "./ColumnMapping";
+import MerchantIcon from "./MerchantIcon";
 import type { ColumnMapping as ColumnMappingType, MatchResult, ParsedTransaction } from "@/lib/parsers/types";
 
 interface ProcessingResults {
@@ -531,21 +532,35 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 													const matchedItem = match.type === "expense" ? match.matchedExpense : match.matchedIncome;
 													const matchedId = matchedItem?.id;
 													return (
-														<TableRow key={idx}>
-															<TableCell>
-																<Checkbox
-																	checked={selectedMatches.has(idx)}
-																	onCheckedChange={() => toggleMatchSelection(idx)}
-																/>
-															</TableCell>
-															<TableCell className="font-medium text-xs py-2">
-																<div className="truncate max-w-[120px]" title={match.csvTransaction.description}>
-																	{match.csvTransaction.description}
-																</div>
-																<div className="text-xs text-muted-foreground mt-0.5">
-																	{formatDate(match.csvTransaction.date)}
-																</div>
-															</TableCell>
+										<TableRow key={idx}>
+											<TableCell>
+												<Checkbox
+													checked={selectedMatches.has(idx)}
+													onCheckedChange={() => toggleMatchSelection(idx)}
+												/>
+											</TableCell>
+											<TableCell className="font-medium text-xs py-2">
+												<div className="flex items-center gap-2">
+													<MerchantIcon
+														name={match.merchant?.name || match.csvTransaction.description}
+														logoUrl={null}
+														size="sm"
+													/>
+													<div className="min-w-0">
+														<div className="truncate max-w-[120px]" title={match.csvTransaction.description}>
+															{match.csvTransaction.description}
+														</div>
+														{match.merchant && match.merchant.name !== match.csvTransaction.description && (
+															<div className="text-[10px] text-muted-foreground truncate max-w-[120px]">
+																→ {match.merchant.name}
+															</div>
+														)}
+													</div>
+												</div>
+												<div className="text-xs text-muted-foreground mt-0.5">
+													{formatDate(match.csvTransaction.date)}
+												</div>
+											</TableCell>
 															<TableCell className="text-xs py-2">
 																{matchedItem && (
 																	<div className="space-y-1">
@@ -616,21 +631,35 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 												{uploadState.results.newExpenses.map((transaction) => {
 													const key = `${transaction.date}-${transaction.description}`;
 													return (
-														<TableRow key={key}>
-															<TableCell>
-																<Checkbox
-																	checked={selectedNewExpenses.has(key)}
-																	onCheckedChange={() => toggleNewExpenseSelection(key)}
-																/>
-															</TableCell>
-															<TableCell className="font-medium text-xs py-2">
-																<div className="truncate max-w-[120px]" title={transaction.description}>
-																	{transaction.description}
-																</div>
-																<div className="text-xs text-muted-foreground mt-0.5">
-																	{formatDate(transaction.date)}
-																</div>
-															</TableCell>
+										<TableRow key={key}>
+											<TableCell>
+												<Checkbox
+													checked={selectedNewExpenses.has(key)}
+													onCheckedChange={() => toggleNewExpenseSelection(key)}
+												/>
+											</TableCell>
+											<TableCell className="font-medium text-xs py-2">
+												<div className="flex items-center gap-2">
+													<MerchantIcon
+														name={transaction.merchant?.name || transaction.description}
+														logoUrl={null}
+														size="sm"
+													/>
+													<div className="min-w-0">
+														<div className="truncate max-w-[120px]" title={transaction.description}>
+															{transaction.description}
+														</div>
+														{transaction.merchant && transaction.merchant.name !== transaction.description && (
+															<div className="text-[10px] text-muted-foreground truncate max-w-[120px]">
+																→ {transaction.merchant.name}
+															</div>
+														)}
+													</div>
+												</div>
+												<div className="text-xs text-muted-foreground mt-0.5">
+													{formatDate(transaction.date)}
+												</div>
+											</TableCell>
 															<TableCell className="text-xs py-2 text-orange-600">
 																{formatCurrency(transaction.amount)}
 															</TableCell>
@@ -673,21 +702,35 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 												{uploadState.results.newIncomes.map((transaction) => {
 													const key = `${transaction.date}-${transaction.description}`;
 													return (
-														<TableRow key={key}>
-															<TableCell>
-																<Checkbox
-																	checked={selectedNewIncomes.has(key)}
-																	onCheckedChange={() => toggleNewIncomeSelection(key)}
-																/>
-															</TableCell>
-															<TableCell className="font-medium text-xs py-2">
-																<div className="truncate max-w-[120px]" title={transaction.description}>
-																	{transaction.description}
-																</div>
-																<div className="text-xs text-muted-foreground mt-0.5">
-																	{formatDate(transaction.date)}
-																</div>
-															</TableCell>
+									<TableRow key={key}>
+											<TableCell>
+												<Checkbox
+													checked={selectedNewIncomes.has(key)}
+													onCheckedChange={() => toggleNewIncomeSelection(key)}
+												/>
+											</TableCell>
+											<TableCell className="font-medium text-xs py-2">
+												<div className="flex items-center gap-2">
+													<MerchantIcon
+														name={transaction.merchant?.name || transaction.description}
+														logoUrl={null}
+														size="sm"
+													/>
+													<div className="min-w-0">
+														<div className="truncate max-w-[120px]" title={transaction.description}>
+															{transaction.description}
+														</div>
+														{transaction.merchant && transaction.merchant.name !== transaction.description && (
+															<div className="text-[10px] text-muted-foreground truncate max-w-[120px]">
+																→ {transaction.merchant.name}
+															</div>
+														)}
+													</div>
+												</div>
+												<div className="text-xs text-muted-foreground mt-0.5">
+													{formatDate(transaction.date)}
+												</div>
+											</TableCell>
 															<TableCell className="text-xs py-2 text-green-600">
 																{formatCurrency(transaction.amount)}
 															</TableCell>

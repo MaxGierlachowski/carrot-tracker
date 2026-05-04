@@ -1,3 +1,8 @@
+export interface MerchantPreview {
+	name: string;
+	confidence: "high" | "medium" | "low";
+}
+
 export interface ParsedTransaction {
 	date: string; // ISO format (YYYY-MM-DD)
 	description: string;
@@ -5,6 +10,7 @@ export interface ParsedTransaction {
 	currency?: string;
 	rawText?: string; // original text for debugging
 	suggestedCategory?: string; // AI/category suggestion from matcher
+	merchant?: MerchantPreview; // Resolved merchant preview for import review
 }
 
 export interface ColumnMapping {
@@ -43,6 +49,7 @@ export interface MatchResult {
 	confidence: number;
 	suggestedCategory?: string;
 	type: "expense" | "income";
+	merchant?: MerchantPreview; // Resolved merchant preview for import review
 }
 
 export interface MatchedExpense {

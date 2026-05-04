@@ -28,6 +28,7 @@ export type Database = {
           user_id: string
           tracker_id: number
           account_id: number | null
+          merchant_id: string | null
         }
         Insert: {
           amount: number
@@ -42,6 +43,7 @@ export type Database = {
           user_id: string
           tracker_id: number
           account_id?: number | null
+          merchant_id?: string | null
         }
         Update: {
           amount?: number
@@ -56,6 +58,7 @@ export type Database = {
           user_id?: string
           tracker_id?: number
           account_id?: number | null
+          merchant_id?: string | null
         }
         Relationships: [
           {
@@ -63,6 +66,13 @@ export type Database = {
             columns: ["recurring_expense_id"]
             isOneToOne: false
             referencedRelation: "recurring_expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: false
+            referencedRelation: "merchants"
             referencedColumns: ["id"]
           },
         ]
@@ -81,6 +91,7 @@ export type Database = {
           user_id: string
           tracker_id: number
           account_id: number | null
+          merchant_id: string | null
         }
         Insert: {
           amount: number
@@ -95,6 +106,7 @@ export type Database = {
           user_id: string
           tracker_id: number
           account_id?: number | null
+          merchant_id?: string | null
         }
         Update: {
           amount?: number
@@ -109,6 +121,7 @@ export type Database = {
           user_id?: string
           tracker_id?: number
           account_id?: number | null
+          merchant_id?: string | null
         }
         Relationships: [
           {
@@ -116,6 +129,13 @@ export type Database = {
             columns: ["recurring_income_id"]
             isOneToOne: false
             referencedRelation: "recurring_incomes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "incomes_merchant_id_fkey"
+            columns: ["merchant_id"]
+            isOneToOne: false
+            referencedRelation: "merchants"
             referencedColumns: ["id"]
           },
         ]
@@ -357,40 +377,41 @@ export type Database = {
           }
         ]
       }
-      accounts: {
+      merchants: {
         Row: {
-          id: number
-          tracker_id: number
+          id: string
           name: string
-          iban: string | null
+          domain: string | null
+          logo_url: string | null
+          description: string | null
+          website_url: string | null
+          category: string | null
           created_at: string
           updated_at: string
         }
         Insert: {
-          id?: never
-          tracker_id: number
+          id?: string
           name: string
-          iban?: string | null
+          domain?: string | null
+          logo_url?: string | null
+          description?: string | null
+          website_url?: string | null
+          category?: string | null
           created_at?: string
           updated_at?: string
         }
         Update: {
-          id?: never
-          tracker_id?: number
+          id?: string
           name?: string
-          iban?: string | null
+          domain?: string | null
+          logo_url?: string | null
+          description?: string | null
+          website_url?: string | null
+          category?: string | null
           created_at?: string
           updated_at?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "accounts_tracker_id_fkey"
-            columns: ["tracker_id"]
-            isOneToOne: false
-            referencedRelation: "trackers"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       trips: {
         Row: {
@@ -470,6 +491,7 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
       }
     }
     Views: {
