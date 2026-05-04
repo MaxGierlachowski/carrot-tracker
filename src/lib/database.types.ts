@@ -411,7 +411,98 @@ export type Database = {
           created_at?: string
           updated_at?: string
         }
+<<<<<<< HEAD
         Relationships: []
+=======
+        Relationships: [
+          {
+            foreignKeyName: "accounts_tracker_id_fkey"
+            columns: ["tracker_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trips: {
+        Row: {
+          id: number
+          user_id: string
+          tracker_id: number
+          title: string
+          description: string | null
+          cover_photo_url: string | null
+          start_date: string | null
+          end_date: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: never
+          user_id: string
+          tracker_id: number
+          title: string
+          description?: string | null
+          cover_photo_url?: string | null
+          start_date?: string | null
+          end_date?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: never
+          user_id?: string
+          tracker_id?: number
+          title?: string
+          description?: string | null
+          cover_photo_url?: string | null
+          start_date?: string | null
+          end_date?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trips_tracker_id_fkey"
+            columns: ["tracker_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trip_transactions: {
+        Row: {
+          id: number
+          trip_id: number
+          transaction_type: string
+          transaction_id: number
+          created_at: string
+        }
+        Insert: {
+          id?: never
+          trip_id: number
+          transaction_type: string
+          transaction_id: number
+          created_at?: string
+        }
+        Update: {
+          id?: never
+          trip_id?: number
+          transaction_type?: string
+          transaction_id?: number
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_transactions_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+>>>>>>> main
       }
     }
     Views: {
