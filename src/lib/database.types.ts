@@ -411,18 +411,7 @@ export type Database = {
           created_at?: string
           updated_at?: string
         }
-<<<<<<< HEAD
         Relationships: []
-=======
-        Relationships: [
-          {
-            foreignKeyName: "accounts_tracker_id_fkey"
-            columns: ["tracker_id"]
-            isOneToOne: false
-            referencedRelation: "trackers"
-            referencedColumns: ["id"]
-          },
-        ]
       }
       trips: {
         Row: {
@@ -502,7 +491,7 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
->>>>>>> main
+      }
       }
     }
     Views: {
