@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { parseCSV, canParseCSV } from "@/lib/parsers/csvParser";
 import { matchTransactions, suggestCategory } from "@/lib/transaction-matcher";
 import type { ColumnMapping } from "@/lib/parsers/types";
+import { resolveMerchant } from "@/lib/merchants/resolution";
 
 export const POST: APIRoute = async ({ request, locals }) => {
 	const { supabase, user } = locals;
@@ -84,18 +85,32 @@ export const POST: APIRoute = async ({ request, locals }) => {
 			parsedDocument.transactions,
 		);
 
+		// Resolve merchants for preview (without creating in DB)
+		const resolveMerchantPreview = (description: string) => {
+			const resolved = resolveMerchant(description);
+			return {
+				name: resolved.name,
+				confidence: resolved.confidence,
+			};
+		};
+
 		return new Response(
 			JSON.stringify({
 				data: {
 					totalTransactions: matchResult.totalTransactions,
-					matched: matchResult.matched,
+					matched: matchResult.matched.map((m) => ({
+						...m,
+						merchant: resolveMerchantPreview(m.csvTransaction.description),
+					})),
 					newExpenses: matchResult.newExpenses.map((t) => ({
 						...t,
 						suggestedCategory: suggestCategory(t.description, false),
+						merchant: resolveMerchantPreview(t.description),
 					})),
 					newIncomes: matchResult.newIncomes.map((t) => ({
 						...t,
 						suggestedCategory: suggestCategory(t.description, true),
+						merchant: resolveMerchantPreview(t.description),
 					})),
 					ignored: matchResult.ignored,
 					errors: [...parsedDocument.errors, ...matchResult.errors],
