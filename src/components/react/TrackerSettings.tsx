@@ -16,9 +16,11 @@ import {
   Crown,
   User,
   AlertCircle,
-  Clock
+  Clock,
+  Settings
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import MerchantBackfillPanel from "./MerchantBackfillPanel";
 
 interface Member {
   user_id: string;
@@ -162,7 +164,10 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
 
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-      <TabsList className="grid w-full grid-cols-2 lg:w-[400px]">
+      <TabsList className={cn(
+        "grid w-full",
+        isOwner ? "grid-cols-3 lg:w-[500px]" : "grid-cols-2 lg:w-[400px]"
+      )}>
         <TabsTrigger value="general">General</TabsTrigger>
         <TabsTrigger value="members">
           Members
@@ -172,6 +177,12 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
             </Badge>
           )}
         </TabsTrigger>
+        {isOwner && (
+          <TabsTrigger value="admin">
+            <Settings className="h-4 w-4 mr-1" />
+            Admin
+          </TabsTrigger>
+        )}
       </TabsList>
 
       <TabsContent value="general" className="space-y-6">
@@ -379,6 +390,12 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
           </Card>
         )}
       </TabsContent>
+
+      {isOwner && (
+        <TabsContent value="admin" className="space-y-6">
+          <MerchantBackfillPanel />
+        </TabsContent>
+      )}
     </Tabs>
   );
 }
