@@ -11,8 +11,10 @@ import EditRecurringDialog from "./EditRecurringDialog";
 import EditEntryModal from "./EditEntryModal";
 import type { Tables } from "@/lib/database.types";
 import type { EditMode } from "@/lib/edit-types";
+import type { ExpenseWithMerchant } from "@/lib/merchant-types";
+import MerchantIcon from "./MerchantIcon";
 
-type Expense = Tables<"expenses">;
+type Expense = ExpenseWithMerchant;
 
 const categoryLabels: Record<string, string> = {
 	food: "Food & Dining",
@@ -244,7 +246,7 @@ export default function ExpenseTable({ startDate, endDate }: ExpenseTableProps) 
 									<TableHeader>
 										<TableRow>
 											<TableHead>Date</TableHead>
-											<TableHead>Description</TableHead>
+											<TableHead>Merchant</TableHead>
 											<TableHead>Category</TableHead>
 											<TableHead>Type</TableHead>
 											<TableHead className="text-right">Amount</TableHead>
@@ -253,16 +255,27 @@ export default function ExpenseTable({ startDate, endDate }: ExpenseTableProps) 
 									</TableHeader>
 									<TableBody>
 										{expenses.map((expense) => (
-											<TableRow key={expense.id}>
-												<TableCell className="font-medium">
-													{formatDate(expense.expense_date)}
-												</TableCell>
-												<TableCell>{expense.description}</TableCell>
-												<TableCell>
-													<Badge variant="secondary">
-														{categoryLabels[expense.category] || expense.category}
-													</Badge>
-												</TableCell>
+										<TableRow key={expense.id}>
+											<TableCell className="font-medium">
+												{formatDate(expense.expense_date)}
+											</TableCell>
+											<TableCell>
+												<div className="flex items-center gap-2">
+													<MerchantIcon
+														name={expense.merchant?.name || expense.description}
+														logoUrl={expense.merchant?.logo_url}
+														size="sm"
+													/>
+													<span className="truncate max-w-[150px]" title={expense.description}>
+														{expense.description}
+													</span>
+												</div>
+											</TableCell>
+											<TableCell>
+												<Badge variant="secondary">
+													{categoryLabels[expense.category] || expense.category}
+												</Badge>
+											</TableCell>
 												<TableCell>
 													{expense.recurring_expense_id ? (
 														<Badge variant="outline" className="gap-1">
@@ -318,7 +331,14 @@ export default function ExpenseTable({ startDate, endDate }: ExpenseTableProps) 
 									>
 										<div className="flex items-start justify-between gap-2">
 											<div className="flex-1 min-w-0">
-												<p className="font-medium text-sm truncate">{expense.description}</p>
+												<div className="flex items-center gap-2">
+													<MerchantIcon
+														name={expense.merchant?.name || expense.description}
+														logoUrl={expense.merchant?.logo_url}
+														size="sm"
+													/>
+													<p className="font-medium text-sm truncate">{expense.description}</p>
+												</div>
 												<p className="text-xs text-muted-foreground mt-0.5">
 													{formatDate(expense.expense_date)}
 												</p>
