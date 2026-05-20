@@ -103,6 +103,16 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 			: undefined,
 	});
 
+	// Sync external date range changes into local filters
+	useEffect(() => {
+		setFilters((prev) => ({
+			...prev,
+			dateRange: startDate && endDate
+				? { from: new Date(startDate), to: new Date(endDate) }
+				: undefined,
+		}));
+	}, [startDate, endDate]);
+
 	// Edit state
 	const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
 	const [showEditRecurringDialog, setShowEditRecurringDialog] = useState(false);
@@ -472,7 +482,10 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 					</div>
 
 					{/* Filters */}
-					<TransactionFilters onFiltersChange={setFilters} />
+					<TransactionFilters
+						onFiltersChange={setFilters}
+						dateRange={filters.dateRange}
+					/>
 				</CardHeader>
 				<CardContent>
 					{isLoading ? (

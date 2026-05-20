@@ -2,7 +2,6 @@
 
 import { useState, useCallback, useEffect, useMemo } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
-import { format, startOfMonth, endOfMonth } from "date-fns";
 import type { DateRange } from "react-day-picker";
 
 import { cn } from "@/lib/utils";
@@ -18,7 +17,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Calendar } from "@/components/ui/calendar";
 
 export interface FilterState {
 	search: string;
@@ -31,6 +29,7 @@ export interface FilterState {
 interface TransactionFiltersProps {
 	onFiltersChange: (filters: FilterState) => void;
 	className?: string;
+	dateRange?: DateRange | undefined;
 }
 
 const expenseCategories = [
@@ -65,15 +64,10 @@ const sortOptions = [
 	{ value: "description:desc", label: "Description (Z-A)" },
 ];
 
-export default function TransactionFilters({ onFiltersChange, className }: TransactionFiltersProps) {
+export default function TransactionFilters({ onFiltersChange, className, dateRange }: TransactionFiltersProps) {
 	const [search, setSearch] = useState("");
 	const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
 	const [sortValue, setSortValue] = useState("transaction_date:desc");
-	const [dateRange, setDateRange] = useState<DateRange | undefined>({
-		from: startOfMonth(new Date()),
-		to: endOfMonth(new Date()),
-	});
-	const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 	const [isMobile, setIsMobile] = useState(false);
 
 	useEffect(() => {
@@ -107,11 +101,10 @@ export default function TransactionFilters({ onFiltersChange, className }: Trans
 		setSearch("");
 		setSelectedCategories([]);
 		setSortValue("transaction_date:desc");
-		setDateRange(undefined);
 	};
 
 	const hasActiveFilters =
-		search || selectedCategories.length > 0 || sortValue !== "transaction_date:desc" || !dateRange;
+		search || selectedCategories.length > 0 || sortValue !== "transaction_date:desc";
 
 	const [sortBy, sortOrder] = sortValue.split(":") as [
 		FilterState["sortBy"],
@@ -136,16 +129,7 @@ export default function TransactionFilters({ onFiltersChange, className }: Trans
 	const activeFilterCount =
 		(search ? 1 : 0) +
 		selectedCategories.length +
-		(sortValue !== "transaction_date:desc" ? 1 : 0) +
-		(!dateRange ? 1 : 0);
-
-	const formatDateRange = () => {
-		if (!dateRange?.from) return "All time";
-		if (dateRange.to) {
-			return `${format(dateRange.from, "MMM d")} - ${format(dateRange.to, "MMM d, yyyy")}`;
-		}
-		return format(dateRange.from, "MMM d, yyyy");
-	};
+		(sortValue !== "transaction_date:desc" ? 1 : 0);
 
 	return (
 		<div className={cn("space-y-4", className)}>
@@ -171,51 +155,6 @@ export default function TransactionFilters({ onFiltersChange, className }: Trans
 						</Button>
 					)}
 				</div>
-
-				{/* Date Range Picker */}
-				<Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
-					<PopoverTrigger asChild>
-						<Button variant="outline" className="justify-start min-w-[160px]">
-							<span className="truncate">{formatDateRange()}</span>
-						</Button>
-					</PopoverTrigger>
-					<PopoverContent className="w-auto p-0" align="start">
-						<div className="p-3">
-							<Calendar
-								mode="range"
-								selected={dateRange}
-								onSelect={(range) => {
-									setDateRange(range);
-									if (range?.from && range?.to) {
-										setTimeout(() => setIsCalendarOpen(false), 200);
-									}
-								}}
-								numberOfMonths={isMobile ? 1 : 2}
-							/>
-							<div className="flex justify-between mt-3 pt-3 border-t">
-								<Button
-									variant="ghost"
-									size="sm"
-									onClick={() => {
-										setDateRange({
-											from: startOfMonth(new Date()),
-											to: endOfMonth(new Date()),
-										});
-									}}
-								>
-									This month
-								</Button>
-								<Button
-									variant="ghost"
-									size="sm"
-									onClick={() => setDateRange(undefined)}
-								>
-									All time
-								</Button>
-							</div>
-						</div>
-					</PopoverContent>
-				</Popover>
 
 				{/* Sort */}
 				<Select value={sortValue} onValueChange={setSortValue}>
