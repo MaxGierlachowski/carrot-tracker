@@ -93,15 +93,11 @@ const parsedDateRange = startDate && endDate
           </div>
         </div>
         
-        <!-- Filter row: AccountSwitcher and DateRangePicker -->
+        <!-- Filter row: AccountSwitcher -->
         <div class="flex flex-col sm:flex-row gap-3 mb-4" transition:persist="dashboard-filters">
           <AccountSwitcher
             client:load
             currentAccountId={accountId}
-          />
-          <DateRangePicker
-            client:load
-            dateRange={parsedDateRange}
           />
         </div>
 
@@ -142,6 +138,14 @@ const parsedDateRange = startDate && endDate
             </a>
           </div>
         )}
+
+        <!-- Date Range Picker -->
+        <div class="mt-4 mb-4" transition:persist="dashboard-date-range">
+          <DateRangePicker
+            client:load
+            dateRange={parsedDateRange}
+          />
+        </div>
       </header>
 
       <!-- Page content - swaps during view transitions -->

@@ -17,7 +17,7 @@ import {
 
 interface DateRangePickerProps {
   dateRange: DateRange | undefined
-  onDateRangeChange: (range: DateRange | undefined) => void
+  onDateRangeChange?: (range: DateRange | undefined) => void
   className?: string
 }
 
@@ -92,7 +92,7 @@ export function DateRangePicker({
 
   const handlePresetClick = (preset: (typeof presets)[0]) => {
     const value = preset.getValue()
-    onDateRangeChange(value)
+    onDateRangeChange?.(value)
     updateUrlParams(value)
     if (value?.from && value?.to) {
       setTimeout(() => setIsOpen(false), 200)
@@ -101,7 +101,7 @@ export function DateRangePicker({
 
   const handleClear = (e: React.MouseEvent) => {
     e.stopPropagation()
-    onDateRangeChange(undefined)
+    onDateRangeChange?.(undefined)
     updateUrlParams(undefined)
   }
 
@@ -169,7 +169,7 @@ export function DateRangePicker({
                 mode="range"
                 selected={dateRange}
                 onSelect={(range) => {
-                  onDateRangeChange(range)
+                  onDateRangeChange?.(range)
                   updateUrlParams(range)
                   if (range?.from && range?.to) {
                     setTimeout(() => setIsOpen(false), 200)
