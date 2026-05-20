@@ -76,6 +76,46 @@ PUBLIC_SUPABASE_ANON_KEY=your-anon-key-here
 
 > **Note**: Variables with `PUBLIC_` prefix are exposed to client-side code.
 
+### Supabase CLI Setup
+
+The project uses the Supabase CLI for database migrations and remote management.
+
+> **Note (Linux/Docker-less environments):** The current `supabase` npm package bundles a binary that requires AVX CPU instructions. If you get a `SIGILL` error, use the workaround below.
+
+#### Standard Setup
+
+```bash
+# Install Supabase CLI globally
+npm install -g supabase
+
+# Add CLI credentials to your .env
+echo "SUPABASE_ACCESS_TOKEN=<your-access-token>" >> .env
+echo "SUPABASE_PROJECT_ID=<your-project-ref>" >> .env
+
+# Link to the remote project
+SUPABASE_ACCESS_TOKEN=<your-access-token> supabase link --project-ref <your-project-ref>
+
+# Verify the link and migrations
+SUPABASE_ACCESS_TOKEN=<your-access-token> supabase projects list
+SUPABASE_ACCESS_TOKEN=<your-access-token> supabase migration list
+```
+
+#### SIGILL Workaround (no AVX CPU / no Docker)
+
+If `supabase --version` crashes with `SIGILL` or `Illegal instruction`, use the bundled Go binary directly:
+
+```bash
+# Point the CLI wrapper at the compatible Go binary
+export SUPABASE_CLI_BINARY_OVERRIDE="$(npm root -g)/supabase/node_modules/@supabase/cli-linux-x64/bin/supabase-go"
+export PATH="$(npm prefix -g)/bin:$PATH"
+
+# Now all supabase commands work normally
+SUPABASE_ACCESS_TOKEN=<your-access-token> supabase link --project-ref <your-project-ref>
+SUPABASE_ACCESS_TOKEN=<your-access-token> supabase migration list
+```
+
+> **Get credentials:** Access token from [supabase.com/dashboard/account/tokens](https://supabase.com/dashboard/account/tokens). Project ref from your project's Settings → General.
+
 ### Development
 
 ```bash
