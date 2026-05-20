@@ -40,7 +40,7 @@ interface RecurringConversionModalProps {
 	onOpenChange: (open: boolean) => void;
 	onSuccess: () => void;
 	sourceTransaction: Transaction | null;
-	trackerId: number;
+	trackerId?: number;
 }
 
 const frequencyOptions = [
@@ -144,6 +144,11 @@ export default function RecurringConversionModal({
 
 		if (!startDate) {
 			setError("Start date is required");
+			return;
+		}
+
+		if (!trackerId) {
+			setError("Tracker ID is required");
 			return;
 		}
 
