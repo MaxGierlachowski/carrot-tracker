@@ -784,7 +784,7 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 				}}
 				onSuccess={handleConversionSuccess}
 				sourceTransaction={convertingTransaction}
-				trackerId={trackerId || 0}
+				trackerId={trackerId}
 			/>
 
 			{/* New simplified edit/delete modals for non-recurring transactions */}

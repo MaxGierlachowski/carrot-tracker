@@ -69,8 +69,12 @@ export const GET: APIRoute = async ({ locals, url }) => {
 };
 
 // POST /api/recurring - Create series
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST: APIRoute = async ({ request, locals, cookies }) => {
 	const { supabase, user } = locals;
+
+	// Get current tracker from cookie as fallback
+	const currentTrackerIdCookie = cookies.get("current_tracker_id");
+	const trackerIdFromCookie = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : null;
 
 	if (!user) {
 		return new Response(JSON.stringify({ error: "Unauthorized" }), {
@@ -101,6 +105,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
 		tracker_id,
 		account_id,
 	} = body;
+
+	// Use tracker_id from body if valid, otherwise fall back to cookie
+	const effectiveTrackerId =
+		typeof tracker_id === "number" && tracker_id > 0
+			? tracker_id
+			: trackerIdFromCookie;
 
 	// Validation
 	if (!name || typeof name !== "string" || name.trim() === "") {
@@ -143,7 +153,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 		});
 	}
 
-	if (!tracker_id || typeof tracker_id !== "number") {
+	if (!effectiveTrackerId || typeof effectiveTrackerId !== "number") {
 		return new Response(JSON.stringify({ error: "Tracker ID is required" }), {
 			status: 400,
 			headers: { "Content-Type": "application/json" },
@@ -155,7 +165,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 			// Create recurring expense series
 			const recurringData: TablesInsert<"recurring_expenses"> = {
 				user_id: user.id,
-				tracker_id: tracker_id as number,
+				tracker_id: effectiveTrackerId,
 				description: (name as string).trim(),
 				amount: parsedAmount,
 				category: (category as string) || "other",
@@ -191,7 +201,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 			// Create recurring income series
 			const recurringData: TablesInsert<"recurring_incomes"> = {
 				user_id: user.id,
-				tracker_id: tracker_id as number,
+				tracker_id: effectiveTrackerId,
 				description: (name as string).trim(),
 				amount: parsedAmount,
 				category: (category as string) || "other",
