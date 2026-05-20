@@ -205,7 +205,7 @@ export default function RecurringConversionModal({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+			<DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
 						<Repeat className="h-5 w-5" />
@@ -278,7 +278,7 @@ export default function RecurringConversionModal({
 							</Select>
 						</div>
 
-						<div className="grid grid-cols-2 gap-4">
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 							<div>
 								<Label htmlFor="startDate">Start Date</Label>
 								<div className="relative">
