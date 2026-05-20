@@ -163,10 +163,12 @@ The `PUBLIC_` prefix exposes variables to client-side code in Astro.
    git push -u origin feature/descriptive-branch-name
    ```
 
-4. **Create a Pull Request** using GitHub CLI:
+4. **Create a Pull Request via GitHub CLI** (mandatory — not optional):
    ```bash
-   gh pr create --title "Title" --body "Description"
+   gh pr create --title "type: description" --body "Description" --base main --head <branch-name>
    ```
+   - Every completed task on a branch **must** end with a PR.
+   - Do not mark a task as complete until the PR is created and the URL is confirmed.
 
 5. **Wait for review** before merging to main.
 

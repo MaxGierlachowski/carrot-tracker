@@ -35,12 +35,21 @@ When you finish implementing changes, you **MUST** push your work to the appropr
 
 3. **Push to the appropriate branch**:
    ```bash
-   git push origin <branch-name>
+   git push -u origin <branch-name>
    ```
 
-4. **Verify the push succeeded**:
+4. **Create a Pull Request via GitHub CLI** (mandatory for all feature/fix branches):
+   ```bash
+   gh pr create --title "type: description" --body "Detailed description of changes" --base main --head <branch-name>
+   ```
+   - PR creation is **NOT optional**. Every completed task on a branch must end with a PR.
+   - If `gh` is not authenticated, run `gh auth login` first.
+   - Never mark a task as complete until the PR is created and the URL is recorded.
+
+5. **Verify the push and PR succeeded**:
    ```bash
    git status  # Should show "Your branch is up to date"
+   gh pr view   # Should show the open PR
    ```
 
 ### Branch Naming:
@@ -50,20 +59,28 @@ When you finish implementing changes, you **MUST** push your work to the appropr
 - **Hotfixes**: `hotfix/descriptive-name`
 - **Main branch**: Only merge via Pull Request, never push directly
 
-### When to Push:
+### When to Push and Create a PR:
 
-- ✅ After completing a feature or fix
-- ✅ After updating documentation
-- ✅ After refactoring code
-- ✅ Before marking any task as complete
-- ✅ After any significant milestone
+- ✅ After completing a feature or fix — **must create PR before marking task complete**
+- ✅ After updating documentation — **must create PR before marking task complete**
+- ✅ After refactoring code — **must create PR before marking task complete**
+- ✅ Before marking any task as complete — **PR must be open on GitHub**
+- ✅ After any significant milestone — **PR must be open on GitHub**
 
-### Consequences of Not Pushing:
+### Branch Lifecycle:
+
+1. **Start**: Create branch from `main`
+2. **Develop**: Commit changes to the branch
+3. **Finish**: Push branch and **create PR via `gh pr create`**
+4. **Complete**: Mark task done **only after PR URL is confirmed**
+
+### Consequences of Not Pushing or Not Creating a PR:
 
 - Work may be lost if the session ends
 - Other team members cannot review or build upon your work
 - Tasks appear incomplete even when code is written
 - CI/CD pipelines cannot run
+- **Pull Request creation is mandatory — a task without a PR is not considered complete**
 
 ## 🔒 Rule Enforcement
 
