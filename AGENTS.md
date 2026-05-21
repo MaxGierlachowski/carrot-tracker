@@ -147,7 +147,31 @@ The `PUBLIC_` prefix exposes variables to client-side code in Astro.
 
 **IMPORTANT**: All changes to the repository must follow proper git workflow:
 
-1. **Create a feature branch** from main:
+### -1. ABSOLUTE REPOSITORY BOUNDARY — NEVER OPEN PRs ON PAPERCLIP (CRITICAL)
+
+**ALL pull requests MUST be opened on the carrot-tracker repository ONLY.**
+
+- **Allowed remote**: `origin` (`https://github.com/MaxGierlachowski/carrot-tracker.git`)
+- **FORBIDDEN remotes**: `paperclipai/paperclip` or any repository other than carrot-tracker
+- **NEVER** run `gh pr create --repo paperclipai/paperclip` or any command targeting the Paperclip repository
+- **NEVER** push branches to the Paperclip repository
+- **ALWAYS** verify `git remote -v` shows `origin` pointing to `github.com/MaxGierlachowski/carrot-tracker` before creating any PR
+- If you are unsure which repository you are in, run `git remote -v` and confirm before proceeding
+
+Violating this rule will result in changes being applied to the wrong codebase, which wastes time and corrupts unrelated projects.
+
+### 0. ALWAYS Pull Latest Main First (CRITICAL)
+
+**Before creating any feature branch, you MUST pull the latest state of main.**
+
+```bash
+git checkout main
+git pull origin main
+```
+
+**Failure to do this will result in branches based on stale code, broken merges, and wasted work.** This is the #1 cause of invalid PRs. Never skip this step. If you are not on main or your local main is behind origin, STOP and pull before branching.
+
+1. **Create a feature branch** from the freshly pulled main:
    ```bash
    git checkout -b feature/descriptive-branch-name
    ```
