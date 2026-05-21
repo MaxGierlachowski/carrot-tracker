@@ -165,6 +165,7 @@ export function DateRangePicker({
             <div className="p-3">
               <Calendar
                 mode="range"
+                min={1}
                 selected={dateRange}
                 onSelect={(range) => {
                   onDateRangeChange?.(range)
