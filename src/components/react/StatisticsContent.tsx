@@ -104,7 +104,7 @@ export default function StatisticsContent({
 			if (e.detail?.accountId !== undefined) {
 				setCurrentAccountId(e.detail.accountId);
 			}
-			if (e.detail?.dateRange !== undefined) {
+			if ("dateRange" in e.detail) {
 				setDateRange(e.detail.dateRange);
 			}
 		};
