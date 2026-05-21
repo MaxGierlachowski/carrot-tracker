@@ -103,6 +103,9 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 		try {
 			const formData = new FormData();
 			formData.append("file", file);
+			if (selectedAccountId) {
+				formData.append("accountId", selectedAccountId);
+			}
 
 			const response = await fetch("/api/statements/upload", {
 				method: "POST",
@@ -150,6 +153,9 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 			const formData = new FormData();
 			formData.append("file", uploadedFile);
 			formData.append("columnMapping", JSON.stringify(mapping));
+			if (selectedAccountId) {
+				formData.append("accountId", selectedAccountId);
+			}
 
 			const response = await fetch("/api/statements/upload", {
 				method: "POST",
@@ -489,7 +495,7 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 
 						{uploadState.type === "review" && (
 							<Tabs defaultValue="matched" className="w-full flex-1 flex flex-col min-h-0">
-								<TabsList className="grid w-full grid-cols-3 h-8">
+								<TabsList className="grid w-full grid-cols-4 h-8">
 									<TabsTrigger value="matched" className="text-xs px-2">
 										<CheckCircle2 className="mr-1 h-3 w-3" aria-hidden="true" />
 										Matched ({uploadState.results.matched.length})
@@ -501,6 +507,10 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 									<TabsTrigger value="incomes" className="text-xs px-2">
 										<TrendingUp className="mr-1 h-3 w-3" aria-hidden="true" />
 										New Incomes ({uploadState.results.newIncomes.length})
+									</TabsTrigger>
+									<TabsTrigger value="errors" className="text-xs px-2">
+										<AlertCircle className="mr-1 h-3 w-3" aria-hidden="true" />
+										Errors ({uploadState.results.errors.length})
 									</TabsTrigger>
 								</TabsList>
 
@@ -746,6 +756,47 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 										</Table>
 									</div>
 								</TabsContent>
+
+								<TabsContent value="errors" className="space-y-3 flex-1 flex flex-col min-h-0">
+									{uploadState.results.errors.length === 0 ? (
+										<div className="rounded-lg border p-4 text-center text-sm text-muted-foreground">
+											No errors — all rows parsed successfully.
+										</div>
+									) : (
+										<div className="rounded-lg border flex-1 overflow-y-auto min-h-0">
+											<Table>
+												<TableHeader>
+													<TableRow>
+														<TableHead className="text-xs">Row</TableHead>
+														<TableHead className="text-xs">Error</TableHead>
+														<TableHead className="text-xs">Raw Data</TableHead>
+													</TableRow>
+												</TableHeader>
+												<TableBody>
+													{uploadState.results.errors.map((error, idx) => (
+														<TableRow key={idx}>
+															<TableCell className="text-xs py-2">{error.row}</TableCell>
+															<TableCell className="text-xs py-2 text-destructive">
+																<div className="flex items-center gap-1">
+																	<AlertCircle className="h-3 w-3 shrink-0" />
+																	{error.message}
+																</div>
+																{error.column && (
+																	<div className="text-[10px] text-muted-foreground mt-0.5">
+																		Column: {error.column}
+																	</div>
+																)}
+															</TableCell>
+															<TableCell className="text-xs py-2 text-muted-foreground max-w-[200px] truncate" title={error.rawData}>
+																{error.rawData || "—"}
+															</TableCell>
+														</TableRow>
+													))}
+												</TableBody>
+											</Table>
+										</div>
+										)}
+									</TabsContent>
 								</Tabs>
 							)}
 
