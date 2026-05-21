@@ -50,6 +50,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
 		const columnMapping: ColumnMapping | undefined = columnMappingJson
 			? JSON.parse(columnMappingJson)
 			: undefined;
+		const accountIdParam = formData.get("accountId") as string | undefined;
+		const accountId = accountIdParam ? parseInt(accountIdParam, 10) : undefined;
 
 		// Parse the CSV
 		const parsedDocument = await parseCSV(file, {
@@ -83,6 +85,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 			supabase,
 			user.id,
 			parsedDocument.transactions,
+			accountId,
 		);
 
 		// Resolve merchants for preview (without creating in DB)
