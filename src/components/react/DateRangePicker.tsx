@@ -94,9 +94,7 @@ export function DateRangePicker({
     const value = preset.getValue()
     onDateRangeChange?.(value)
     updateUrlParams(value)
-    if (value?.from && value?.to) {
-      setTimeout(() => setIsOpen(false), 200)
-    }
+    setTimeout(() => setIsOpen(false), 200)
   }
 
   const handleClear = (e: React.MouseEvent) => {
