@@ -80,12 +80,12 @@ export default function AccountSwitcher({
 	const [deletingAccount, setDeletingAccount] = useState<Account | null>(null);
 	const [deleteError, setDeleteError] = useState<string | null>(null);
 
-	const fetchAccounts = useCallback(async () => {
+	const fetchAccounts = useCallback(async (signal?: AbortSignal) => {
 		try {
 			setIsLoading(true);
 			setError(null);
 
-			const response = await fetch("/api/accounts");
+			const response = await fetch("/api/accounts", { signal });
 
 			if (!response.ok) {
 				throw new Error("Failed to fetch accounts");
@@ -107,14 +107,21 @@ export default function AccountSwitcher({
 				onAccountChange?.(activeAccount?.id ?? null);
 			}
 		} catch (err) {
+			if (err instanceof DOMException && err.name === "AbortError") {
+				return;
+			}
 			setError(err instanceof Error ? err.message : "Failed to load accounts");
 		} finally {
-			setIsLoading(false);
+			if (!signal?.aborted) {
+				setIsLoading(false);
+			}
 		}
 	}, [currentAccountId, onAccountChange]);
 
 	useEffect(() => {
-		fetchAccounts();
+		const controller = new AbortController();
+		fetchAccounts(controller.signal);
+		return () => controller.abort();
 	}, [fetchAccounts]);
 
 	const handleAccountChange = (value: string) => {

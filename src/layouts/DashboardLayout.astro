@@ -94,10 +94,11 @@ const parsedDateRange = startDate && endDate
         </div>
         
         <!-- Filter row: AccountSwitcher -->
-        <div class="flex flex-col sm:flex-row gap-3 mb-4" transition:persist="dashboard-filters">
+        <div class="flex flex-col sm:flex-row gap-3 mb-4">
           <AccountSwitcher
             client:load
             currentAccountId={accountId}
+            transition:persist="dashboard-filters"
           />
         </div>
 
