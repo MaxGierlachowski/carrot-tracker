@@ -182,6 +182,7 @@ export async function matchTransactions(
 	supabase: SupabaseClient<Database>,
 	userId: string,
 	transactions: ParsedTransaction[],
+	accountId?: number,
 ): Promise<StatementProcessingResult> {
 	// Get date range from transactions
 	const dates = transactions.map((t) => t.date).sort();
@@ -206,19 +207,31 @@ export async function matchTransactions(
 	extendedEnd.setDate(extendedEnd.getDate() + 7);
 
 	// Fetch existing expenses and incomes in date range
+	let expensesQuery = supabase
+		.from("expenses")
+		.select("id, description, amount, expense_date, category")
+		.eq("user_id", userId)
+		.gte("expense_date", extendedStart.toISOString().split("T")[0])
+		.lte("expense_date", extendedEnd.toISOString().split("T")[0]);
+
+	if (accountId !== undefined) {
+		expensesQuery = expensesQuery.eq("account_id", accountId);
+	}
+
+	let incomesQuery = supabase
+		.from("incomes")
+		.select("id, description, amount, income_date, category")
+		.eq("user_id", userId)
+		.gte("income_date", extendedStart.toISOString().split("T")[0])
+		.lte("income_date", extendedEnd.toISOString().split("T")[0]);
+
+	if (accountId !== undefined) {
+		incomesQuery = incomesQuery.eq("account_id", accountId);
+	}
+
 	const [expensesResult, incomesResult] = await Promise.all([
-		supabase
-			.from("expenses")
-			.select("id, description, amount, expense_date, category")
-			.eq("user_id", userId)
-			.gte("expense_date", extendedStart.toISOString().split("T")[0])
-			.lte("expense_date", extendedEnd.toISOString().split("T")[0]),
-		supabase
-			.from("incomes")
-			.select("id, description, amount, income_date, category")
-			.eq("user_id", userId)
-			.gte("income_date", extendedStart.toISOString().split("T")[0])
-			.lte("income_date", extendedEnd.toISOString().split("T")[0]),
+		expensesQuery,
+		incomesQuery,
 	]);
 
 	if (expensesResult.error) {

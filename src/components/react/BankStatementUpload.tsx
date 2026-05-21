@@ -103,6 +103,9 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 		try {
 			const formData = new FormData();
 			formData.append("file", file);
+			if (selectedAccountId) {
+				formData.append("accountId", selectedAccountId);
+			}
 
 			const response = await fetch("/api/statements/upload", {
 				method: "POST",
@@ -150,6 +153,9 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 			const formData = new FormData();
 			formData.append("file", uploadedFile);
 			formData.append("columnMapping", JSON.stringify(mapping));
+			if (selectedAccountId) {
+				formData.append("accountId", selectedAccountId);
+			}
 
 			const response = await fetch("/api/statements/upload", {
 				method: "POST",
