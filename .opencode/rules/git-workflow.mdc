@@ -7,6 +7,26 @@ globs: ["**/*"]
 
 These rules are **REQUIRED** for all agents. Failure to follow these rules will result in incomplete work and lost changes.
 
+## ⚠️ CRITICAL: Always Pull Main Before Branching
+
+**Before creating any feature or fix branch, you MUST ensure you are branching from the latest main.**
+
+### Required Steps Before Starting Work:
+
+1. **Checkout main and pull latest**:
+   ```bash
+   git checkout main
+   git pull origin main
+   ```
+   - This is **MANDATORY** and **NOT optional**.
+   - If you skip this, you risk creating a branch from stale code, which produces invalid PRs.
+   - If `git checkout main` fails because of uncommitted changes, stash or commit them first.
+
+2. **Create your feature/fix branch from the freshly pulled main**:
+   ```bash
+   git checkout -b fix/descriptive-branch-name
+   ```
+
 ## ⚠️ CRITICAL: Always Push Your Work
 
 When you finish implementing changes, you **MUST** push your work to the appropriate branch.

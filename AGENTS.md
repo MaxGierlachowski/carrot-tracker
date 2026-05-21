@@ -147,7 +147,18 @@ The `PUBLIC_` prefix exposes variables to client-side code in Astro.
 
 **IMPORTANT**: All changes to the repository must follow proper git workflow:
 
-1. **Create a feature branch** from main:
+### 0. ALWAYS Pull Latest Main First (CRITICAL)
+
+**Before creating any feature branch, you MUST pull the latest state of main.**
+
+```bash
+git checkout main
+git pull origin main
+```
+
+**Failure to do this will result in branches based on stale code, broken merges, and wasted work.** This is the #1 cause of invalid PRs. Never skip this step. If you are not on main or your local main is behind origin, STOP and pull before branching.
+
+1. **Create a feature branch** from the freshly pulled main:
    ```bash
    git checkout -b feature/descriptive-branch-name
    ```
