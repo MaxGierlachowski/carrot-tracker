@@ -13,6 +13,7 @@ const DATE_PATTERNS = [
 	{ regex: /^\d{2}\/\d{2}\/\d{2}$/, parser: parseShortYearDate }, // MM/DD/YY
 	{ regex: /^\d{2}-\d{2}-\d{2}$/, parser: parseShortYearDateDash }, // MM-DD-YY
 	{ regex: /^\d{2}\.\d{2}\.\d{4}$/, parser: parseEUDotDate }, // DD.MM.YYYY
+	{ regex: /^\d{2}\.\d{2}\.\d{2}$/, parser: parseEUDotShortYearDate }, // DD.MM.YY
 ];
 
 const DATE_KEYWORDS = ["date", "transaction date", "posting date", "date posted"];
@@ -55,6 +56,13 @@ function parseShortYearDateDash(value: string): Date | null {
 
 function parseEUDotDate(value: string): Date | null {
 	const [day, month, year] = value.split(".").map(Number);
+	const date = new Date(year, month - 1, day);
+	return isNaN(date.getTime()) ? null : date;
+}
+
+function parseEUDotShortYearDate(value: string): Date | null {
+	const [day, month, yearShort] = value.split(".").map(Number);
+	const year = yearShort < 50 ? 2000 + yearShort : 1900 + yearShort;
 	const date = new Date(year, month - 1, day);
 	return isNaN(date.getTime()) ? null : date;
 }
