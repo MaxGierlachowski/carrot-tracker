@@ -130,7 +130,7 @@ export default function RecurringConversionModal({
 	};
 
 	const handleSearch = async () => {
-		if (!searchQuery.trim()) return;
+		if (!searchQuery.trim() || !trackerId) return;
 
 		setIsSearching(true);
 		try {
@@ -146,17 +146,14 @@ export default function RecurringConversionModal({
 				body: JSON.stringify({
 					query: searchQuery.trim(),
 					type: sourceTransaction?.type,
+					trackerId,
 					excludeIds,
 				}),
 			});
 
 			const result = await response.json();
 			if (response.ok) {
-				const allResults = [
-					...(result.data?.expenses || []),
-					...(result.data?.incomes || []),
-				];
-				setSearchResults(allResults);
+				setSearchResults(result.data || []);
 			}
 		} catch {
 			// silently fail
