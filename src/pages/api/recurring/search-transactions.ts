@@ -1,5 +1,20 @@
 import type { APIRoute } from "astro";
 
+interface Transaction {
+	id: number;
+	type: "expense" | "income";
+	amount: number;
+	description: string;
+	category: string;
+	transaction_date: string;
+	recurring_id: number | null;
+	account_id: number | null;
+}
+
+function tokenizeForSearch(desc: string): string[] {
+	return desc.toLowerCase().trim().replace(/\s+/g, " ").split(/\s+/).filter(Boolean);
+}
+
 export const POST: APIRoute = async ({ request, locals }) => {
 	const { supabase, user } = locals;
 
@@ -20,96 +35,115 @@ export const POST: APIRoute = async ({ request, locals }) => {
 		});
 	}
 
-	const { query, type, excludeIds } = body as {
+	const { query, type, trackerId, excludeIds } = body as {
 		query?: string;
 		type?: "expense" | "income";
+		trackerId?: number;
 		excludeIds?: number[];
 	};
 
-	if (!query || typeof query !== "string" || query.trim() === "") {
+	if (!query || typeof query !== "string" || query.trim().length === 0) {
 		return new Response(JSON.stringify({ error: "Search query is required" }), {
 			status: 400,
 			headers: { "Content-Type": "application/json" },
 		});
 	}
 
-	const searchTerm = query.trim();
-	const isNumericSearch = !isNaN(Number(searchTerm.replace(",", ".").replace(/[€$£]/g, "")));
+	if (!trackerId || typeof trackerId !== "number") {
+		return new Response(JSON.stringify({ error: "trackerId is required" }), {
+			status: 400,
+			headers: { "Content-Type": "application/json" },
+		});
+	}
+
+	const searchType = type || "expense";
 
 	try {
-		const results: { expenses: TransactionResult[]; incomes: TransactionResult[] } = {
-			expenses: [],
-			incomes: [],
-		};
+		const allResults: Transaction[] = [];
 
-		if (!type || type === "expense") {
-			let queryBuilder = supabase
-				.from("expenses")
+		// Try exact amount match first
+		const amountMatch = query.trim().match(/^[+-]?\d+(?:[.,]\d{1,2})?$/);
+		if (amountMatch) {
+			const amount = parseFloat(query.trim().replace(",", "."));
+			const exactAmountQuery = supabase
+				.from(searchType === "expense" ? "expenses" : "incomes")
 				.select("*")
-				.eq("user_id", user.id)
-				.is("recurring_expense_id", null)
-				.or(`description.ilike.%${searchTerm}%`);
+				.eq("tracker_id", trackerId)
+				.eq("amount", amount);
 
-			if (excludeIds && excludeIds.length > 0) {
-				queryBuilder = queryBuilder.not("id", "in", `(${excludeIds.join(",")})`);
-			}
-
-			if (isNumericSearch) {
-				const numValue = Number(searchTerm.replace(",", ".").replace(/[€$£]/g, ""));
-				queryBuilder = queryBuilder.or(`amount.eq.${numValue}`);
-			}
-
-			const { data: expenses } = await queryBuilder.order("expense_date", { ascending: false }).limit(20);
-
-			if (expenses) {
-				results.expenses = expenses.map((e) => ({
-					id: e.id,
-					type: "expense" as const,
-					amount: Number(e.amount),
-					description: e.description,
-					category: e.category,
-					transaction_date: e.expense_date,
-					recurring_id: e.recurring_expense_id,
-					account_id: e.account_id,
-				}));
+			const { data: amountResults } = await exactAmountQuery;
+			if (amountResults) {
+				for (const row of amountResults) {
+					const id = row.id as number;
+					if (excludeIds?.includes(id)) continue;
+					allResults.push({
+						id,
+						type: searchType,
+						amount: Number(row.amount),
+						description: row.description as string,
+						category: row.category as string,
+						transaction_date: searchType === "expense"
+							? (row.expense_date as string)
+							: (row.income_date as string),
+						recurring_id: searchType === "expense"
+							? (row.recurring_expense_id as number | null)
+							: (row.recurring_income_id as number | null),
+						account_id: row.account_id as number | null,
+					});
+				}
 			}
 		}
 
-		if (!type || type === "income") {
-			let queryBuilder = supabase
-				.from("incomes")
+		// Try description match
+		const tokens = tokenizeForSearch(query);
+		if (tokens.length > 0) {
+			let descQuery = supabase
+				.from(searchType === "expense" ? "expenses" : "incomes")
 				.select("*")
-				.eq("user_id", user.id)
-				.is("recurring_income_id", null)
-				.or(`description.ilike.%${searchTerm}%`);
+				.eq("tracker_id", trackerId);
 
 			if (excludeIds && excludeIds.length > 0) {
-				queryBuilder = queryBuilder.not("id", "in", `(${excludeIds.join(",")})`);
+				descQuery = descQuery.not("id", "in", `(${excludeIds.join(",")})`);
 			}
 
-			if (isNumericSearch) {
-				const numValue = Number(searchTerm.replace(",", ".").replace(/[€$£]/g, ""));
-				queryBuilder = queryBuilder.or(`amount.eq.${numValue}`);
+			for (const token of tokens) {
+				descQuery = descQuery.ilike("description", `%${token}%`);
 			}
 
-			const { data: incomes } = await queryBuilder.order("income_date", { ascending: false }).limit(20);
-
-			if (incomes) {
-				results.incomes = incomes.map((i) => ({
-					id: i.id,
-					type: "income" as const,
-					amount: Number(i.amount),
-					description: i.description,
-					category: i.category,
-					transaction_date: i.income_date,
-					recurring_id: i.recurring_income_id,
-					account_id: i.account_id,
-				}));
+			const { data: descResults } = await descQuery;
+			if (descResults) {
+				const seenIds = new Set(allResults.map((t) => t.id));
+				for (const row of descResults) {
+					const id = row.id as number;
+					if (seenIds.has(id)) continue;
+					allResults.push({
+						id,
+						type: searchType,
+						amount: Number(row.amount),
+						description: row.description as string,
+						category: row.category as string,
+						transaction_date: searchType === "expense"
+							? (row.expense_date as string)
+							: (row.income_date as string),
+						recurring_id: searchType === "expense"
+							? (row.recurring_expense_id as number | null)
+							: (row.recurring_income_id as number | null),
+						account_id: row.account_id as number | null,
+					});
+				}
 			}
 		}
+
+		allResults.sort(
+			(a, b) =>
+				new Date(b.transaction_date).getTime() - new Date(a.transaction_date).getTime()
+		);
 
 		return new Response(
-			JSON.stringify({ data: results }),
+			JSON.stringify({
+				data: allResults.slice(0, 50),
+				totalFound: allResults.length,
+			}),
 			{
 				status: 200,
 				headers: { "Content-Type": "application/json" },
@@ -128,14 +162,3 @@ export const POST: APIRoute = async ({ request, locals }) => {
 		);
 	}
 };
-
-interface TransactionResult {
-	id: number;
-	type: "expense" | "income";
-	amount: number;
-	description: string;
-	category: string;
-	transaction_date: string;
-	recurring_id: number | null;
-	account_id: number | null;
-}

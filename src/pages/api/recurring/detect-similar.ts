@@ -12,7 +12,11 @@ interface Transaction {
 }
 
 function normalizeForDb(desc: string): string {
-	return desc.toLowerCase().trim().replace(/\s+/g, " ").replace(/[^\w\s]/g, "");
+	return desc.toLowerCase().trim().replace(/\s+/g, " ");
+}
+
+function tokenizeForSearch(desc: string): string[] {
+	return normalizeForDb(desc).split(/\s+/).filter(Boolean);
 }
 
 export const POST: APIRoute = async ({ request, locals }) => {
@@ -45,45 +49,31 @@ export const POST: APIRoute = async ({ request, locals }) => {
 	}
 
 	try {
+		// Find source transaction and its tracker_id
+		const sourceRows = await Promise.all([
+			supabase.from("expenses").select("*").eq("id", transactionId).single(),
+			supabase.from("incomes").select("*").eq("id", transactionId).single(),
+		]);
+
 		let sourceTransaction: Transaction | null = null;
+		let trackerId: number | null = null;
 
-		const { data: expense } = await supabase
-			.from("expenses")
-			.select("*")
-			.eq("id", transactionId)
-			.eq("user_id", user.id)
-			.single();
-
-		if (expense) {
-			sourceTransaction = {
-				id: expense.id,
-				type: "expense",
-				amount: Number(expense.amount),
-				description: expense.description,
-				category: expense.category,
-				transaction_date: expense.expense_date,
-				recurring_id: expense.recurring_expense_id,
-				account_id: expense.account_id,
-			};
-		} else {
-			const { data: income } = await supabase
-				.from("incomes")
-				.select("*")
-				.eq("id", transactionId)
-				.eq("user_id", user.id)
-				.single();
-
-			if (income) {
-				sourceTransaction = {
-					id: income.id,
-					type: "income",
-					amount: Number(income.amount),
-					description: income.description,
-					category: income.category,
-					transaction_date: income.income_date,
-					recurring_id: income.recurring_income_id,
-					account_id: income.account_id,
-				};
+		for (const { data } of sourceRows) {
+			if (data) {
+				const expenseData = data as Record<string, unknown>;
+				if ("expense_date" in expenseData) {
+					sourceTransaction = {
+						id: expenseData.id as number,
+						type: "expense",
+						amount: Number(expenseData.amount),
+						description: expenseData.description as string,
+						category: expenseData.category as string,
+						transaction_date: expenseData.expense_date as string,
+						recurring_id: (expenseData.recurring_expense_id as number | null) ?? null,
+						account_id: (expenseData.account_id as number | null) ?? null,
+					};
+					trackerId = expenseData.tracker_id as number;
+				}
 			}
 		}
 
@@ -94,18 +84,26 @@ export const POST: APIRoute = async ({ request, locals }) => {
 			});
 		}
 
-		const normalizedDesc = normalizeForDb(sourceTransaction.description);
+		const tokens = tokenizeForSearch(sourceTransaction.description);
 
 		const similarTransactions: Transaction[] = [];
 
 		if (sourceTransaction.type === "expense") {
-			const { data: expenses } = await supabase
+			let query = supabase
 				.from("expenses")
 				.select("*")
-				.eq("user_id", user.id)
 				.neq("id", transactionId)
-				.eq("amount", Math.abs(sourceTransaction.amount))
-				.ilike("description", `%${normalizedDesc}%`);
+				.eq("amount", Math.abs(sourceTransaction.amount));
+
+			if (trackerId) {
+				query = query.eq("tracker_id", trackerId);
+			}
+
+			for (const token of tokens) {
+				query = query.ilike("description", `%${token}%`);
+			}
+
+			const { data: expenses } = await query;
 
 			if (expenses) {
 				for (const exp of expenses) {
@@ -123,13 +121,21 @@ export const POST: APIRoute = async ({ request, locals }) => {
 				}
 			}
 		} else {
-			const { data: incomes } = await supabase
+			let query = supabase
 				.from("incomes")
 				.select("*")
-				.eq("user_id", user.id)
 				.neq("id", transactionId)
-				.eq("amount", Math.abs(sourceTransaction.amount))
-				.ilike("description", `%${normalizedDesc}%`);
+				.eq("amount", Math.abs(sourceTransaction.amount));
+
+			if (trackerId) {
+				query = query.eq("tracker_id", trackerId);
+			}
+
+			for (const token of tokens) {
+				query = query.ilike("description", `%${token}%`);
+			}
+
+			const { data: incomes } = await query;
 
 			if (incomes) {
 				for (const inc of incomes) {
