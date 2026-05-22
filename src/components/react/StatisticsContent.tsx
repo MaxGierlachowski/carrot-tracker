@@ -84,7 +84,7 @@ export default function StatisticsContent({
 	const [data, setData] = useState<StatisticsData | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
-	const [granularity, setGranularity] = useState<Granularity>("days");
+	const [granularity, setGranularity] = useState<Granularity>("months");
 
 	// Local state for filters (synced with URL)
 	const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
