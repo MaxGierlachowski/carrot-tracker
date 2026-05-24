@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Loader2, TrendingUp, TrendingDown } from "lucide-react";
 import type { DateRange } from "react-day-picker";
+import CategoryBarChart from "./CategoryBarChart";
 
 interface CostDataPoint {
 	date: string;
@@ -462,6 +463,15 @@ export default function StatisticsContent({
 					</CardContent>
 				</Card>
 			)}
+
+			{/* Spending by Category */}
+			<div className="pt-4">
+				<CategoryBarChart
+					startDate={startDate}
+					endDate={endDate}
+					accountId={effectiveAccountId}
+				/>
+			</div>
 		</div>
 	);
 }
