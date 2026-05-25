@@ -11,7 +11,14 @@ interface Transaction {
 	account_id: number | null;
 }
 
-// POST /api/recurring/detect-similar - Detect similar transactions by ID
+function normalizeForDb(desc: string): string {
+	return desc.toLowerCase().trim().replace(/\s+/g, " ");
+}
+
+function tokenizeForSearch(desc: string): string[] {
+	return normalizeForDb(desc).split(/\s+/).filter(Boolean);
+}
+
 export const POST: APIRoute = async ({ request, locals }) => {
 	const { supabase, user } = locals;
 
@@ -42,48 +49,31 @@ export const POST: APIRoute = async ({ request, locals }) => {
 	}
 
 	try {
-		// First, find the source transaction
+		// Find source transaction and its tracker_id
+		const sourceRows = await Promise.all([
+			supabase.from("expenses").select("*").eq("id", transactionId).single(),
+			supabase.from("incomes").select("*").eq("id", transactionId).single(),
+		]);
+
 		let sourceTransaction: Transaction | null = null;
+		let trackerId: number | null = null;
 
-		// Try to find as expense
-		const { data: expense } = await supabase
-			.from("expenses")
-			.select("*")
-			.eq("id", transactionId)
-			.eq("user_id", user.id)
-			.single();
-
-		if (expense) {
-			sourceTransaction = {
-				id: expense.id,
-				type: "expense",
-				amount: expense.amount,
-				description: expense.description,
-				category: expense.category,
-				transaction_date: expense.expense_date,
-				recurring_id: expense.recurring_expense_id,
-				account_id: expense.account_id,
-			};
-		} else {
-			// Try to find as income
-			const { data: income } = await supabase
-				.from("incomes")
-				.select("*")
-				.eq("id", transactionId)
-				.eq("user_id", user.id)
-				.single();
-
-			if (income) {
-				sourceTransaction = {
-					id: income.id,
-					type: "income",
-					amount: income.amount,
-					description: income.description,
-					category: income.category,
-					transaction_date: income.income_date,
-					recurring_id: income.recurring_income_id,
-					account_id: income.account_id,
-				};
+		for (const { data } of sourceRows) {
+			if (data) {
+				const expenseData = data as Record<string, unknown>;
+				if ("expense_date" in expenseData) {
+					sourceTransaction = {
+						id: expenseData.id as number,
+						type: "expense",
+						amount: Number(expenseData.amount),
+						description: expenseData.description as string,
+						category: expenseData.category as string,
+						transaction_date: expenseData.expense_date as string,
+						recurring_id: (expenseData.recurring_expense_id as number | null) ?? null,
+						account_id: (expenseData.account_id as number | null) ?? null,
+					};
+					trackerId = expenseData.tracker_id as number;
+				}
 			}
 		}
 
@@ -94,72 +84,76 @@ export const POST: APIRoute = async ({ request, locals }) => {
 			});
 		}
 
-		// Normalize the description for comparison (lowercase, remove extra spaces)
-		const normalizeDescription = (desc: string): string => {
-			return desc.toLowerCase().trim().replace(/\s+/g, " ");
-		};
+		const tokens = tokenizeForSearch(sourceTransaction.description);
 
-		const sourceDesc = normalizeDescription(sourceTransaction.description);
-		const sourceAmount = sourceTransaction.amount;
-
-		// Find similar transactions
 		const similarTransactions: Transaction[] = [];
 
 		if (sourceTransaction.type === "expense") {
-			// Search for similar expenses
-			const { data: expenses } = await supabase
+			let query = supabase
 				.from("expenses")
 				.select("*")
-				.eq("user_id", user.id)
-				.neq("id", transactionId); // Exclude the source transaction
+				.neq("id", transactionId)
+				.eq("amount", Math.abs(sourceTransaction.amount));
+
+			if (trackerId) {
+				query = query.eq("tracker_id", trackerId);
+			}
+
+			for (const token of tokens) {
+				query = query.ilike("description", `%${token}%`);
+			}
+
+			const { data: expenses } = await query;
 
 			if (expenses) {
 				for (const exp of expenses) {
-					const expDesc = normalizeDescription(exp.description);
-					// Match if description is similar AND amount is the same
-					if (expDesc === sourceDesc && exp.amount === sourceAmount) {
-						similarTransactions.push({
-							id: exp.id,
-							type: "expense",
-							amount: exp.amount,
-							description: exp.description,
-							category: exp.category,
-							transaction_date: exp.expense_date,
-							recurring_id: exp.recurring_expense_id,
-							account_id: exp.account_id,
-						});
-					}
+					if (exp.recurring_expense_id) continue;
+					similarTransactions.push({
+						id: exp.id,
+						type: "expense",
+						amount: Number(exp.amount),
+						description: exp.description,
+						category: exp.category,
+						transaction_date: exp.expense_date,
+						recurring_id: exp.recurring_expense_id,
+						account_id: exp.account_id,
+					});
 				}
 			}
 		} else {
-			// Search for similar incomes
-			const { data: incomes } = await supabase
+			let query = supabase
 				.from("incomes")
 				.select("*")
-				.eq("user_id", user.id)
-				.neq("id", transactionId); // Exclude the source transaction
+				.neq("id", transactionId)
+				.eq("amount", Math.abs(sourceTransaction.amount));
+
+			if (trackerId) {
+				query = query.eq("tracker_id", trackerId);
+			}
+
+			for (const token of tokens) {
+				query = query.ilike("description", `%${token}%`);
+			}
+
+			const { data: incomes } = await query;
 
 			if (incomes) {
 				for (const inc of incomes) {
-					const incDesc = normalizeDescription(inc.description);
-					// Match if description is similar AND amount is the same
-					if (incDesc === sourceDesc && inc.amount === sourceAmount) {
-						similarTransactions.push({
-							id: inc.id,
-							type: "income",
-							amount: inc.amount,
-							description: inc.description,
-							category: inc.category,
-							transaction_date: inc.income_date,
-							recurring_id: inc.recurring_income_id,
-							account_id: inc.account_id,
-						});
-					}
+					if (inc.recurring_income_id) continue;
+					similarTransactions.push({
+						id: inc.id,
+						type: "income",
+						amount: Number(inc.amount),
+						description: inc.description,
+						category: inc.category,
+						transaction_date: inc.income_date,
+						recurring_id: inc.recurring_income_id,
+						account_id: inc.account_id,
+					});
 				}
 			}
 		}
 
-		// Sort by date (newest first)
 		similarTransactions.sort(
 			(a, b) =>
 				new Date(b.transaction_date).getTime() - new Date(a.transaction_date).getTime()
