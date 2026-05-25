@@ -21,7 +21,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { Loader2, Repeat, Calendar } from "lucide-react";
+import { Loader2, Repeat, Calendar, Plus, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Transaction {
@@ -68,6 +68,10 @@ export default function RecurringConversionModal({
 	const [frequency, setFrequency] = useState("monthly");
 	const [startDate, setStartDate] = useState("");
 	const [endDate, setEndDate] = useState("");
+	const [isSearchOpen, setIsSearchOpen] = useState(false);
+	const [searchQuery, setSearchQuery] = useState("");
+	const [searchResults, setSearchResults] = useState<Transaction[]>([]);
+	const [isSearching, setIsSearching] = useState(false);
 
 	// Reset state when modal opens/closes
 	useEffect(() => {
@@ -123,6 +127,45 @@ export default function RecurringConversionModal({
 			}
 			return next;
 		});
+	};
+
+	const handleSearch = async () => {
+		if (!searchQuery.trim() || !trackerId) return;
+
+		setIsSearching(true);
+		try {
+			const excludeIds = [
+				sourceTransaction.id,
+				...similarTransactions.map((t) => t.id),
+				...Array.from(selectedIds),
+			];
+
+			const response = await fetch("/api/recurring/search-transactions", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					query: searchQuery.trim(),
+					type: sourceTransaction?.type,
+					trackerId,
+					excludeIds,
+				}),
+			});
+
+			const result = await response.json();
+			if (response.ok) {
+				setSearchResults(result.data || []);
+			}
+		} catch {
+			// silently fail
+		} finally {
+			setIsSearching(false);
+		}
+	};
+
+	const handleAddSearchResult = (transaction: Transaction) => {
+		setSimilarTransactions((prev) => [transaction, ...prev]);
+		setSelectedIds((prev) => new Set(prev).add(transaction.id));
+		setSearchResults((prev) => prev.filter((t) => t.id !== transaction.id));
 	};
 
 	const handleSelectAll = () => {
@@ -332,7 +375,7 @@ export default function RecurringConversionModal({
 								<Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />
 								<p>Detecting similar transactions...</p>
 							</div>
-						) : similarTransactions.length === 0 ? (
+						) : similarTransactions.length === 0 && !isSearchOpen ? (
 							<div className="text-center py-6 text-muted-foreground border rounded-lg">
 								<p>No similar transactions found.</p>
 								<p className="text-sm mt-1">Only the source transaction will be linked.</p>
@@ -370,6 +413,77 @@ export default function RecurringConversionModal({
 										</span>
 									</div>
 								))}
+								<Button
+									variant="outline"
+									size="sm"
+									className="w-full gap-1 mt-2"
+									onClick={() => {
+										setIsSearchOpen(true);
+										setSearchQuery("");
+										setSearchResults([]);
+									}}
+								>
+									<Plus className="h-4 w-4" />
+									Add Transaction
+								</Button>
+							</div>
+						)}
+
+						{isSearchOpen && (
+							<div className="mt-3 space-y-2 border rounded-lg p-3">
+								<div className="flex items-center gap-2">
+									<div className="relative flex-1">
+										<Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+										<Input
+											value={searchQuery}
+											onChange={(e) => setSearchQuery(e.target.value)}
+											onKeyDown={(e) => {
+												if (e.key === "Enter") handleSearch();
+											}}
+											placeholder="Search by description or amount..."
+											className="pl-9"
+											autoFocus
+										/>
+									</div>
+									<Button size="sm" onClick={handleSearch} disabled={isSearching || !searchQuery.trim()}>
+										{isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+									</Button>
+									<Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => setIsSearchOpen(false)}>
+										<X className="h-4 w-4" />
+									</Button>
+								</div>
+
+								{searchResults.length > 0 && (
+									<div className="space-y-1 max-h-40 overflow-y-auto">
+										{searchResults.map((t) => (
+											<div
+												key={t.id}
+												className="flex items-center justify-between gap-2 p-2 rounded-md hover:bg-accent/50 cursor-pointer"
+												onClick={() => handleAddSearchResult(t)}
+											>
+												<div className="flex-1 min-w-0">
+													<p className="text-sm truncate">{t.description}</p>
+													<p className="text-xs text-muted-foreground">{formatDate(t.transaction_date)}</p>
+												</div>
+												<span
+													className={cn(
+														"text-sm font-medium shrink-0",
+														t.type === "expense" ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"
+													)}
+												>
+													{t.type === "expense" ? "-" : "+"}{formatAmount(t.amount)}
+												</span>
+												<Button variant="ghost" size="icon" className="h-7 w-7 shrink-0">
+													<Plus className="h-3.5 w-3.5" />
+												</Button>
+											</div>
+										))}
+									</div>
+								)}
+
+								{!isSearching && searchQuery && searchResults.length === 0 && (
+									<p className="text-xs text-muted-foreground text-center py-2">No matching transactions found.</p>
+								)}
 							</div>
 						)}
 					</div>
