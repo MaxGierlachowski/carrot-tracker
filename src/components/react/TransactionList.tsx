@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Trash2, Repeat, AlertTriangle, Pencil, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
+import { Loader2, Trash2, Repeat, AlertTriangle, Pencil, RefreshCw, ChevronLeft, ChevronRight, ArrowLeftRight, ExternalLink } from "lucide-react";
 import DeleteRecurringDialog, { type DeleteMode } from "./DeleteRecurringDialog";
 import EditRecurringDialog from "./EditRecurringDialog";
 import EditEntryModal from "./EditEntryModal";
@@ -13,6 +13,7 @@ import EditTransactionModal from "./EditTransactionModal";
 import DeleteConfirmationDialog from "./DeleteConfirmationDialog";
 import RecurringConversionModal from "./RecurringConversionModal";
 import TransactionFilters, { type FilterState } from "./TransactionFilters";
+import TransferDetailDialog from "./TransferDetailDialog";
 import MerchantIcon from "./MerchantIcon";
 import type { EditMode } from "@/lib/edit-types";
 import type { Tables } from "@/lib/database.types";
@@ -23,15 +24,33 @@ type FilterType = "all" | "expenses" | "incomes";
 type Expense = Tables<"expenses">;
 type Income = Tables<"incomes">;
 
+interface TransferPair {
+	expenseId: number;
+	incomeId: number;
+	amount: number;
+	fromAccountId: number;
+	toAccountId: number;
+	fromAccountName: string;
+	toAccountName: string;
+	expenseDate: string;
+	incomeDate: string;
+	expenseDescription: string;
+	incomeDescription: string;
+	confidence: number;
+	category: string;
+	linkId: number | null;
+}
+
 interface Transaction {
 	id: number;
-	type: "expense" | "income";
+	type: "expense" | "income" | "transfer";
 	amount: number;
 	description: string;
 	category: string;
 	transaction_date: string;
 	recurring_id: number | null;
 	account_id: number | null;
+	account_name?: string;
 	created_at: string;
 	updated_at: string;
 	merchant?: {
@@ -40,6 +59,7 @@ interface Transaction {
 		domain: string | null;
 		logo_url: string | null;
 	} | null;
+	transferPair?: TransferPair;
 }
 
 interface TransactionsResponse {
@@ -47,6 +67,8 @@ interface TransactionsResponse {
 	total: number;
 	page: number;
 	limit: number;
+	transferPairs?: TransferPair[];
+	transferRemovedIds?: string[];
 }
 
 const expenseCategoryLabels: Record<string, string> = {
@@ -127,6 +149,22 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 	// Convert to recurring state
 	const [convertingTransaction, setConvertingTransaction] = useState<Transaction | null>(null);
 	const [showConversionModal, setShowConversionModal] = useState(false);
+
+	const [selectedTransferPair, setSelectedTransferPair] = useState<TransferPair | null>(null);
+	const [showTransferDialog, setShowTransferDialog] = useState(false);
+
+	const handleTransferClick = (transaction: Transaction) => {
+		if (transaction.transferPair) {
+			setSelectedTransferPair(transaction.transferPair);
+			setShowTransferDialog(true);
+		}
+	};
+
+	const handleTransferUnlink = async (linkId: number) => {
+		await fetchTransactions();
+		window.dispatchEvent(new CustomEvent("expense-deleted"));
+		window.dispatchEvent(new CustomEvent("income-deleted"));
+	};
 
 	const fetchTransactions = useCallback(async () => {
 		setIsLoading(true);
@@ -343,7 +381,13 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 		});
 	};
 
-	const formatAmount = (amount: number) => {
+	const formatAmount = (amount: number, type: string = "expense") => {
+		if (type === "transfer") {
+			return new Intl.NumberFormat("de-DE", {
+				style: "currency",
+				currency: "EUR",
+			}).format(Math.abs(amount));
+		}
 		return new Intl.NumberFormat("de-DE", {
 			style: "currency",
 			currency: "EUR",
@@ -351,6 +395,7 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 	};
 
 	const getCategoryLabel = (transaction: Transaction) => {
+		if (transaction.type === "transfer") return "Transfer";
 		if (transaction.type === "expense") {
 			return expenseCategoryLabels[transaction.category] || transaction.category;
 		}
@@ -517,12 +562,17 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 										{formatMonthHeader(monthKey)}
 									</h3>
 
+	const showAccountColumn = accountId === null || accountId === undefined;
+
 									{/* Desktop table view */}
 									<div className="hidden sm:block overflow-x-auto">
 										<table className="w-full">
 											<thead>
 												<tr className="border-b">
 													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Date</th>
+													{showAccountColumn && (
+														<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Account</th>
+													)}
 													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Description</th>
 													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Merchant</th>
 													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Category</th>
@@ -533,32 +583,78 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 											</thead>
 											<tbody>
 												{groupedTransactions[monthKey].map((transaction) => (
-													<tr key={`${transaction.type}-${transaction.id}`} className="border-b last:border-0">
+													<tr
+														key={`${transaction.type}-${transaction.recurring_id || "0"}-${transaction.id}`}
+														className={`border-b last:border-0 ${transaction.type === "transfer" ? "cursor-pointer hover:bg-accent/50" : ""}`}
+														onClick={transaction.type === "transfer" ? () => handleTransferClick(transaction) : undefined}
+													>
 														<td className="py-3 px-2">
 															<span className="font-medium">
 																{formatDate(transaction.transaction_date)}
 															</span>
 														</td>
-<td className="py-3 px-2">{transaction.description}</td>
-													<td className="py-3 px-2">
-														{transaction.merchant ? (
-															<div className="flex items-center gap-2">
-																<MerchantIcon
-																	name={transaction.merchant.name}
-																	logoUrl={transaction.merchant.logo_url}
-																	size="sm"
-																/>
-																<span className="text-sm">{transaction.merchant.name}</span>
-															</div>
-														) : (
-															<span className="text-sm text-muted-foreground">-</span>
+														{showAccountColumn && (
+															<td className="py-3 px-2">
+																{transaction.type === "transfer" ? (
+																	<div className="flex items-center gap-1">
+																		<Badge variant="outline" className="text-xs">
+																			{transaction.transferPair?.fromAccountName || transaction.account_name || "-"}
+																		</Badge>
+																		<ArrowLeftRight className="h-3 w-3 text-muted-foreground" />
+																		<Badge variant="outline" className="text-xs">
+																			{transaction.transferPair?.toAccountName || "-"}
+																		</Badge>
+																	</div>
+																) : (
+																	<Badge variant="outline" className="text-xs">
+																		{transaction.account_name || (
+																			<span className="text-muted-foreground">-</span>
+																		)}
+																	</Badge>
+																)}
+															</td>
 														)}
-													</td>
-													<td className="py-3 px-2">
-														<Badge variant="secondary">{getCategoryLabel(transaction)}</Badge>
-													</td>
 														<td className="py-3 px-2">
-															{transaction.recurring_id ? (
+															{transaction.type === "transfer" ? (
+																<div className="flex items-center gap-1.5">
+																	<ArrowLeftRight className="h-4 w-4 text-muted-foreground shrink-0" />
+																	<span className="font-medium">
+																		{transaction.description}
+																	</span>
+																	<ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />
+																</div>
+															) : (
+																transaction.description
+															)}
+														</td>
+														<td className="py-3 px-2">
+															{transaction.type === "transfer" ? (
+																<span className="text-sm text-muted-foreground">-</span>
+															) : transaction.merchant ? (
+																<div className="flex items-center gap-2">
+																	<MerchantIcon
+																		name={transaction.merchant.name}
+																		logoUrl={transaction.merchant.logo_url}
+																		size="sm"
+																	/>
+																	<span className="text-sm">{transaction.merchant.name}</span>
+																</div>
+															) : (
+																<span className="text-sm text-muted-foreground">-</span>
+															)}
+														</td>
+														<td className="py-3 px-2">
+															<Badge variant={transaction.type === "transfer" ? "outline" : "secondary"}>
+																{getCategoryLabel(transaction)}
+															</Badge>
+														</td>
+														<td className="py-3 px-2">
+															{transaction.type === "transfer" ? (
+																<Badge variant="outline" className="gap-1">
+																	<ArrowLeftRight className="h-3 w-3" />
+																	Transfer
+																</Badge>
+															) : transaction.recurring_id ? (
 																<Badge variant="outline" className="gap-1">
 																	<Repeat className="h-3 w-3" />
 																	Recurring
@@ -570,53 +666,70 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 														<td className="py-3 px-2 text-right">
 															<span
 																className={`font-semibold ${
-																	transaction.type === "expense"
-																		? "text-red-600 dark:text-red-400"
-																		: "text-green-600 dark:text-green-400"
+																	transaction.type === "transfer"
+																		? "text-blue-600 dark:text-blue-400"
+																		: transaction.type === "expense"
+																			? "text-red-600 dark:text-red-400"
+																			: "text-green-600 dark:text-green-400"
 																}`}
 															>
-																{transaction.type === "expense" ? "-" : "+"}
-																{formatAmount(transaction.amount)}
+																{transaction.type === "transfer" ? "" : transaction.type === "expense" ? "-" : "+"}
+																{formatAmount(transaction.amount, transaction.type)}
 															</span>
 														</td>
 														<td className="py-3 px-2">
-															<div className="flex items-center justify-end gap-1">
-																{!transaction.recurring_id && (
+															{transaction.type === "transfer" ? (
+																<div className="flex items-center justify-end">
 																	<Button
 																		variant="ghost"
 																		size="icon"
 																		className="h-8 w-8 text-muted-foreground hover:text-primary"
-																		onClick={() => handleConvertClick(transaction)}
-																		aria-label={`Convert ${transaction.description} to recurring`}
-																		title="Convert to recurring"
+																		onClick={(e) => { e.stopPropagation(); handleTransferClick(transaction); }}
+																		aria-label="View transfer details"
+																		title="View details"
 																	>
-																		<RefreshCw className="h-4 w-4" />
+																		<ExternalLink className="h-4 w-4" />
 																	</Button>
-																)}
-																<Button
-																	variant="ghost"
-																	size="icon"
-																	className="h-8 w-8 text-muted-foreground hover:text-primary"
-																	onClick={() => handleEditClick(transaction)}
-																	aria-label={`Edit ${transaction.description}`}
-																>
-																	<Pencil className="h-4 w-4" />
-																</Button>
-																<Button
-																	variant="ghost"
-																	size="icon"
-																	className="h-8 w-8 text-muted-foreground hover:text-destructive"
-																	onClick={() => handleDeleteClick(transaction)}
-																	disabled={deletingId === transaction.id}
-																	aria-label={`Delete ${transaction.description}`}
-																>
-																	{deletingId === transaction.id ? (
-																		<Loader2 className="h-4 w-4 animate-spin" />
-																	) : (
-																		<Trash2 className="h-4 w-4" />
+																</div>
+															) : (
+																<div className="flex items-center justify-end gap-1">
+																	{!transaction.recurring_id && (
+																		<Button
+																			variant="ghost"
+																			size="icon"
+																			className="h-8 w-8 text-muted-foreground hover:text-primary"
+																			onClick={() => handleConvertClick(transaction)}
+																			aria-label={`Convert ${transaction.description} to recurring`}
+																			title="Convert to recurring"
+																		>
+																			<RefreshCw className="h-4 w-4" />
+																		</Button>
 																	)}
-																</Button>
-															</div>
+																	<Button
+																		variant="ghost"
+																		size="icon"
+																		className="h-8 w-8 text-muted-foreground hover:text-primary"
+																		onClick={() => handleEditClick(transaction)}
+																		aria-label={`Edit ${transaction.description}`}
+																	>
+																		<Pencil className="h-4 w-4" />
+																	</Button>
+																	<Button
+																		variant="ghost"
+																		size="icon"
+																		className="h-8 w-8 text-muted-foreground hover:text-destructive"
+																		onClick={() => handleDeleteClick(transaction)}
+																		disabled={deletingId === transaction.id}
+																		aria-label={`Delete ${transaction.description}`}
+																	>
+																		{deletingId === transaction.id ? (
+																			<Loader2 className="h-4 w-4 animate-spin" />
+																		) : (
+																			<Trash2 className="h-4 w-4" />
+																		)}
+																	</Button>
+																</div>
+															)}
 														</td>
 													</tr>
 												))}
@@ -628,45 +741,65 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 									<div className="sm:hidden space-y-3">
 										{groupedTransactions[monthKey].map((transaction) => (
 											<div
-												key={`${transaction.type}-${transaction.id}`}
-												className="rounded-lg border p-3 flex flex-col gap-2"
+												key={`${transaction.type}-${transaction.recurring_id || "0"}-${transaction.id}`}
+												className={`rounded-lg border p-3 flex flex-col gap-2 ${transaction.type === "transfer" ? "cursor-pointer hover:bg-accent/50 border-blue-300 dark:border-blue-700" : ""}`}
+												onClick={transaction.type === "transfer" ? () => handleTransferClick(transaction) : undefined}
 											>
-<div className="flex items-start justify-between gap-2">
-												<div className="flex-1 min-w-0">
-													<p className="font-medium text-sm truncate">{transaction.description}</p>
-													{transaction.merchant ? (
-														<div className="flex items-center gap-1.5 mt-0.5">
-															<MerchantIcon
-																name={transaction.merchant.name}
-																logoUrl={transaction.merchant.logo_url}
-																size="sm"
-															/>
-															<span className="text-xs text-muted-foreground">{transaction.merchant.name}</span>
-														</div>
-													) : null}
-													<p className="text-xs text-muted-foreground mt-0.5">
-														{formatDate(transaction.transaction_date)}
-													</p>
-												</div>
+												<div className="flex items-start justify-between gap-2">
+													<div className="flex-1 min-w-0">
+														<p className="font-medium text-sm truncate">
+															{transaction.type === "transfer" && (
+																<ArrowLeftRight className="h-3.5 w-3.5 inline-block mr-1 text-muted-foreground" />
+															)}
+															{transaction.description}
+														</p>
+														{transaction.type === "transfer" ? (
+															<p className="text-xs text-muted-foreground mt-0.5">
+																{transaction.transferPair?.fromAccountName} → {transaction.transferPair?.toAccountName}
+															</p>
+														) : transaction.merchant ? (
+															<div className="flex items-center gap-1.5 mt-0.5">
+																<MerchantIcon
+																	name={transaction.merchant.name}
+																	logoUrl={transaction.merchant.logo_url}
+																	size="sm"
+																/>
+																<span className="text-xs text-muted-foreground">{transaction.merchant.name}</span>
+															</div>
+														) : null}
+														<p className="text-xs text-muted-foreground mt-0.5">
+															{formatDate(transaction.transaction_date)}
+														</p>
+														{showAccountColumn && transaction.type !== "transfer" && transaction.account_name && (
+															<Badge variant="outline" className="text-xs mt-1">{transaction.account_name}</Badge>
+														)}
+													</div>
 													<div className="text-right shrink-0">
 														<p
 															className={`font-semibold text-sm ${
-																transaction.type === "expense"
-																	? "text-red-600 dark:text-red-400"
-																	: "text-green-600 dark:text-green-400"
+																transaction.type === "transfer"
+																	? "text-blue-600 dark:text-blue-400"
+																	: transaction.type === "expense"
+																		? "text-red-600 dark:text-red-400"
+																		: "text-green-600 dark:text-green-400"
 															}`}
 														>
-															{transaction.type === "expense" ? "-" : "+"}
-															{formatAmount(transaction.amount)}
+															{transaction.type === "transfer" ? "" : transaction.type === "expense" ? "-" : "+"}
+															{formatAmount(transaction.amount, transaction.type)}
 														</p>
 													</div>
 												</div>
 												<div className="flex items-center justify-between gap-2">
 													<div className="flex items-center gap-1.5 flex-wrap">
-														<Badge variant="secondary" className="text-xs">
+														<Badge variant={transaction.type === "transfer" ? "outline" : "secondary"} className="text-xs">
 															{getCategoryLabel(transaction)}
 														</Badge>
-														{transaction.recurring_id ? (
+														{transaction.type === "transfer" ? (
+															<Badge variant="outline" className="gap-1 text-xs">
+																<ArrowLeftRight className="h-3 w-3" />
+																Transfer
+															</Badge>
+														) : transaction.recurring_id ? (
 															<Badge variant="outline" className="gap-1 text-xs">
 																<Repeat className="h-3 w-3" />
 																Recurring
@@ -675,43 +808,45 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 															<Badge variant="outline" className="text-xs">One-time</Badge>
 														)}
 													</div>
-													<div className="flex items-center gap-1 shrink-0">
-														{!transaction.recurring_id && (
+													{transaction.type !== "transfer" && (
+														<div className="flex items-center gap-1 shrink-0">
+															{!transaction.recurring_id && (
+																<Button
+																	variant="ghost"
+																	size="icon"
+																	className="h-8 w-8 text-muted-foreground hover:text-primary"
+																	onClick={() => handleConvertClick(transaction)}
+																	aria-label={`Convert ${transaction.description} to recurring`}
+																	title="Convert to recurring"
+																>
+																	<RefreshCw className="h-4 w-4" />
+																</Button>
+															)}
 															<Button
 																variant="ghost"
 																size="icon"
 																className="h-8 w-8 text-muted-foreground hover:text-primary"
-																onClick={() => handleConvertClick(transaction)}
-																aria-label={`Convert ${transaction.description} to recurring`}
-																title="Convert to recurring"
+																onClick={() => handleEditClick(transaction)}
+																aria-label={`Edit ${transaction.description}`}
 															>
-																<RefreshCw className="h-4 w-4" />
+																<Pencil className="h-4 w-4" />
 															</Button>
-														)}
-														<Button
-															variant="ghost"
-															size="icon"
-															className="h-8 w-8 text-muted-foreground hover:text-primary"
-															onClick={() => handleEditClick(transaction)}
-															aria-label={`Edit ${transaction.description}`}
-														>
-															<Pencil className="h-4 w-4" />
-														</Button>
-														<Button
-															variant="ghost"
-															size="icon"
-															className="h-8 w-8 text-muted-foreground hover:text-destructive"
-															onClick={() => handleDeleteClick(transaction)}
-															disabled={deletingId === transaction.id}
-															aria-label={`Delete ${transaction.description}`}
-														>
-															{deletingId === transaction.id ? (
-																<Loader2 className="h-4 w-4 animate-spin" />
-															) : (
-																<Trash2 className="h-4 w-4" />
-															)}
-														</Button>
-													</div>
+															<Button
+																variant="ghost"
+																size="icon"
+																className="h-8 w-8 text-muted-foreground hover:text-destructive"
+																onClick={() => handleDeleteClick(transaction)}
+																disabled={deletingId === transaction.id}
+																aria-label={`Delete ${transaction.description}`}
+															>
+																{deletingId === transaction.id ? (
+																	<Loader2 className="h-4 w-4 animate-spin" />
+																) : (
+																	<Trash2 className="h-4 w-4" />
+																)}
+															</Button>
+														</div>
+													)}
 												</div>
 											</div>
 										))}
@@ -823,6 +958,13 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 				}}
 				transaction={transactionToDelete}
 				onSuccess={handleDeleteSuccess}
+			/>
+
+			<TransferDetailDialog
+				open={showTransferDialog}
+				onOpenChange={setShowTransferDialog}
+				pair={selectedTransferPair}
+				onUnlink={handleTransferUnlink}
 			/>
 		</>
 	);

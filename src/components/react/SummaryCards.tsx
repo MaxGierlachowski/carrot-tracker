@@ -1,12 +1,13 @@
 import { useEffect, useState, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { TrendingUp, TrendingDown, DollarSign, Loader2 } from "lucide-react";
+import { TrendingUp, TrendingDown, DollarSign, ArrowLeftRight, Loader2 } from "lucide-react";
 
 interface SummaryData {
 	totalSpent: number;
 	totalIncome: number;
 	remaining: number;
 	label: string;
+	transferAmount?: number;
 }
 
 interface SummaryCardsProps {
@@ -71,7 +72,7 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
 	const isPositiveRemaining = (summary?.remaining ?? 0) >= 0;
 
 	return (
-		<div className="grid gap-4 md:grid-cols-3 mb-8">
+		<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
 			<Card>
 				<CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
 					<CardTitle className="text-sm font-medium">Total Spent</CardTitle>
@@ -113,6 +114,30 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
 						<>
 							<div className="text-2xl font-bold text-green-600 dark:text-green-400">
 								{formatCurrency(summary?.totalIncome ?? 0)}
+							</div>
+							<p className="text-xs text-muted-foreground mt-1">{periodLabel}</p>
+						</>
+					)}
+				</CardContent>
+			</Card>
+
+			<Card>
+				<CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+					<CardTitle className="text-sm font-medium">Transferred</CardTitle>
+					<ArrowLeftRight className="h-4 w-4 text-muted-foreground" />
+				</CardHeader>
+				<CardContent>
+					{loading ? (
+						<div className="flex items-center gap-2">
+							<Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+							<span className="text-sm text-muted-foreground">Loading...</span>
+						</div>
+					) : error ? (
+						<div className="text-sm text-destructive">{error}</div>
+					) : (
+						<>
+							<div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
+								{formatCurrency(summary?.transferAmount ?? 0)}
 							</div>
 							<p className="text-xs text-muted-foreground mt-1">{periodLabel}</p>
 						</>
