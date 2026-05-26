@@ -163,11 +163,19 @@ export const GET: APIRoute = async ({ request, locals, cookies }) => {
     const removedExpenseIds = new Set<number>();
     const removedIncomeIds = new Set<number>();
 
+    let accountNameMap = new Map<number, string>();
+
     if (!hasAccountFilter) {
       const { data: accounts } = await supabase
         .from("accounts")
         .select("id, name")
         .eq("tracker_id", trackerId);
+
+      if (accounts) {
+        for (const a of accounts) {
+          accountNameMap.set(a.id, a.name);
+        }
+      }
 
       if (accounts && accounts.length > 1) {
         const leanExpenses = (expenses ?? []).map((e) => ({
@@ -218,6 +226,7 @@ export const GET: APIRoute = async ({ request, locals, cookies }) => {
         transaction_date: expense.expense_date,
         recurring_id: expense.recurring_expense_id,
         account_id: expense.account_id,
+        account_name: expense.account_id != null ? accountNameMap.get(expense.account_id) : undefined,
         created_at: expense.created_at,
         updated_at: expense.updated_at,
         merchant: expense.merchant,
@@ -234,6 +243,7 @@ export const GET: APIRoute = async ({ request, locals, cookies }) => {
         transaction_date: income.income_date,
         recurring_id: income.recurring_income_id,
         account_id: income.account_id,
+        account_name: income.account_id != null ? accountNameMap.get(income.account_id) : undefined,
         created_at: income.created_at,
         updated_at: income.updated_at,
         merchant: income.merchant,
