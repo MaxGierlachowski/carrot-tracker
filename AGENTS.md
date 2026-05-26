@@ -133,12 +133,34 @@ supabase/           # Supabase local dev config (config.toml)
 - Ensure keyboard navigation and visible focus states.
 - Use `.sr-only` class for screen-reader-only text.
 
+## Supabase Remote-Only Policy (CRITICAL)
+
+**This project connects to a remote Supabase instance. Local Supabase does NOT need to be running.**
+
+- **Supabase URL**: `https://rodsbfarllbrfyfsgarf.supabase.co`
+- **Project ref**: `rodsbfarllbrfyfsgarf`
+- **Migrations**: Use `npx supabase db push` to apply migrations to the remote database (after linking with `npx supabase link --project-ref rodsbfarllbrfyfsgarf`).
+- **Do NOT** run `npx supabase start` or attempt local Supabase Docker containers.
+- **Do NOT** modify `supabase/config.toml` project ID -- it is already set to the remote project.
+
 ## Environment Variables
 
-Defined in `.env` (not committed). See `.env.example`:
+Defined in `.env` (not committed). See `.env.example` for the template. The actual `.env` is pre-configured for this workspace.
+
+Required variables:
 ```
-PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
-PUBLIC_SUPABASE_ANON_KEY=your-anon-key-here
+PUBLIC_SUPABASE_URL=https://rodsbfarllbrfyfsgarf.supabase.co
+PUBLIC_SUPABASE_ANON_KEY=<configured>
+RESEND_API_KEY=<configured for email>
+RESEND_FROM_EMAIL=noreply@carrot-tracker.app
+PUBLIC_SITE_URL=https://carrot-tracker.app
+```
+
+Additionally, these are needed for Supabase CLI operations (set in environment, not `.env`):
+```
+SUPABASE_ACCESS_TOKEN=<your-supabase-personal-access-token>
+SUPABASE_PROJECT_ID=<your-supabase-project-id>
+SUPABASE_SERVICE_ROLE_KEY=<for-admin-scripts-only>
 ```
 
 The `PUBLIC_` prefix exposes variables to client-side code in Astro.
@@ -181,20 +203,28 @@ git pull origin main
    git add <files>
    git commit -m "type: description of changes"
    ```
+   Co-authored-by requirement: `Co-Authored-By: Paperclip <noreply@paperclip.ing>`
 
-3. **Push branch to origin**:
+3. **Rebase onto main before creating PR** (mandatory):
+   ```bash
+   git fetch origin main
+   git rebase origin/main
+   ```
+   Resolve any conflicts, then force-push if needed: `git push --force-with-lease`.
+
+4. **Push branch to origin**:
    ```bash
    git push -u origin feature/descriptive-branch-name
    ```
 
-4. **Create a Pull Request via GitHub CLI** (mandatory — not optional):
+5. **Create a Pull Request via GitHub CLI** (mandatory — not optional):
    ```bash
    gh pr create --title "type: description" --body "Description" --base main --head <branch-name>
    ```
    - Every completed task on a branch **must** end with a PR.
    - Do not mark a task as complete until the PR is created and the URL is confirmed.
 
-5. **Wait for review** before merging to main.
+6. **Wait for review** before merging to main.
 
 Commit message format: `type: description` where type is one of:
 - `feat:` - New feature
