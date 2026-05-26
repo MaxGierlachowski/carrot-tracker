@@ -104,7 +104,20 @@ export default function AccountSwitcher({
 
 			// Notify parent if account changed
 			if (activeAccount?.id !== currentAccountId) {
-				onAccountChange?.(activeAccount?.id ?? null);
+				if (onAccountChange) {
+					onAccountChange(activeAccount?.id ?? null);
+				} else {
+					const url = new URL(window.location.href);
+					if (activeAccount?.id != null) {
+						url.searchParams.set("account_id", String(activeAccount.id));
+					} else {
+						url.searchParams.delete("account_id");
+					}
+					window.history.replaceState({}, "", url);
+					window.dispatchEvent(new CustomEvent("filters-changed", {
+						detail: { accountId: activeAccount?.id ?? null },
+					}));
+				}
 			}
 		} catch (err) {
 			if (err instanceof DOMException && err.name === "AbortError") {
@@ -175,7 +188,16 @@ export default function AccountSwitcher({
 
 			// Select the new account
 			setCurrentAccount(newAccount);
-			onAccountChange?.(newAccount.id);
+			if (onAccountChange) {
+				onAccountChange(newAccount.id);
+			} else {
+				const url = new URL(window.location.href);
+				url.searchParams.set("account_id", String(newAccount.id));
+				window.history.replaceState({}, "", url);
+				window.dispatchEvent(new CustomEvent("filters-changed", {
+					detail: { accountId: newAccount.id },
+				}));
+			}
 
 			// Reset form and close dialog
 			setNewAccountName("");
@@ -266,7 +288,16 @@ export default function AccountSwitcher({
 			// If the deleted account was selected, switch to all accounts
 			if (currentAccount?.id === deletingAccount.id) {
 				setCurrentAccount(null);
-				onAccountChange?.(null);
+				if (onAccountChange) {
+					onAccountChange(null);
+				} else {
+					const url = new URL(window.location.href);
+					url.searchParams.delete("account_id");
+					window.history.replaceState({}, "", url);
+					window.dispatchEvent(new CustomEvent("filters-changed", {
+						detail: { accountId: null },
+					}));
+				}
 			}
 
 			// Reset and close dialog
