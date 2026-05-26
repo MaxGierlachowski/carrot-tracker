@@ -153,6 +153,8 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 	const [selectedTransferPair, setSelectedTransferPair] = useState<TransferPair | null>(null);
 	const [showTransferDialog, setShowTransferDialog] = useState(false);
 
+	const showAccountColumn = accountId === null || accountId === undefined;
+
 	const handleTransferClick = (transaction: Transaction) => {
 		if (transaction.transferPair) {
 			setSelectedTransferPair(transaction.transferPair);
@@ -160,7 +162,7 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 		}
 	};
 
-	const handleTransferUnlink = async (linkId: number) => {
+	const handleTransferUnlink = async () => {
 		await fetchTransactions();
 		window.dispatchEvent(new CustomEvent("expense-deleted"));
 		window.dispatchEvent(new CustomEvent("income-deleted"));
@@ -561,8 +563,6 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 									<h3 className="text-sm font-semibold text-muted-foreground mb-3 px-1">
 										{formatMonthHeader(monthKey)}
 									</h3>
-
-	const showAccountColumn = accountId === null || accountId === undefined;
 
 									{/* Desktop table view */}
 									<div className="hidden sm:block overflow-x-auto">
