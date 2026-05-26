@@ -377,6 +377,74 @@ export type Database = {
           }
         ]
       }
+      transfer_links: {
+        Row: {
+          id: number
+          tracker_id: number
+          expense_transaction_id: number
+          income_transaction_id: number
+          confidence: number
+          matched_by: string
+          status: "active" | "unlinked"
+          user_id: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: never
+          tracker_id: number
+          expense_transaction_id: number
+          income_transaction_id: number
+          confidence?: number
+          matched_by?: string
+          status?: "active" | "unlinked"
+          user_id: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: never
+          tracker_id?: number
+          expense_transaction_id?: number
+          income_transaction_id?: number
+          confidence?: number
+          matched_by?: string
+          status?: "active" | "unlinked"
+          user_id?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transfer_links_tracker_id_fkey"
+            columns: ["tracker_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_links_expense_transaction_id_fkey"
+            columns: ["expense_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_links_income_transaction_id_fkey"
+            columns: ["income_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "incomes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "transfer_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       merchants: {
         Row: {
           id: string
@@ -492,6 +560,46 @@ export type Database = {
           },
         ]
       }
+      transfer_links: {
+        Row: {
+          id: number
+          tracker_id: number
+          expense_transaction_id: number
+          income_transaction_id: number
+          created_by: string
+          status: "linked" | "unlinked"
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: never
+          tracker_id: number
+          expense_transaction_id: number
+          income_transaction_id: number
+          created_by?: string
+          status?: "linked" | "unlinked"
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: never
+          tracker_id?: number
+          expense_transaction_id?: number
+          income_transaction_id?: number
+          created_by?: string
+          status?: "linked" | "unlinked"
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transfer_links_tracker_id_fkey"
+            columns: ["tracker_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
