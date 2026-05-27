@@ -42,7 +42,6 @@ export interface CategorizationOutput {
 interface CategorizeOptions {
   systemPrompt?: string;
   mode?: "full" | "compact";
-  maxTransactions?: number;
 }
 
 const MAX_TRANSACTIONS = 100;
@@ -265,7 +264,7 @@ async function callAICategorization(
           {
             model,
             messages,
-            response_format: { type: "text" },
+            response_format: { type: "json_object" },
             temperature: 0.1,
             max_tokens: 4000,
           },
@@ -446,20 +445,22 @@ function parseCategorizationResponse(
   const validIds = new Set(transactions.map((t) => t.id));
   const txMap = new Map(transactions.map((t) => [t.id, t]));
 
-  const lines = content
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    return results;
+  }
 
-  for (const line of lines) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(line);
-    } catch {
-      continue;
-    }
+  const entries: unknown[] =
+    typeof parsed === "object" && parsed !== null && Array.isArray((parsed as Record<string, unknown>).results)
+      ? (parsed as Record<string, unknown>).results as unknown[]
+      : Array.isArray(parsed)
+        ? parsed
+        : [];
 
-    const entry = parseCategorizationEntry(parsed);
+  for (const raw of entries) {
+    const entry = parseCategorizationEntry(raw);
     if (!entry || !validIds.has(entry.id)) continue;
 
     const tx = txMap.get(entry.id);
@@ -474,40 +475,8 @@ function parseCategorizationResponse(
     });
   }
 
-  if (results.length === 0 && lines.length > 0) {
-    let array: unknown;
-    try {
-      array = JSON.parse(content);
-    } catch {
-      return results;
-    }
-    if (!Array.isArray(array)) return results;
-
-    for (const raw of array) {
-      const entry = parseCategorizationEntry(raw);
-      if (!entry || !validIds.has(entry.id)) continue;
-
-      const tx = txMap.get(entry.id);
-      results.push({
-        id: entry.id,
-        transactionType: tx?.transactionType || "expense",
-        category: entry.category,
-        confidence: validateConfidence(entry.confidence),
-        reason: entry.reason,
-        merchantSuggestion: entry.merchantSuggestion,
-        source: "ai",
-      });
-    }
-  }
-
   return results;
 }
-
-function validateConfidence(raw: unknown): number {
-  if (typeof raw !== "number" || !isFinite(raw)) {
-    console.warn(`Invalid confidence value received from AI: ${String(raw)}, defaulting to 0.5`);
-    return 0.5;
-  }
   return Math.min(1, Math.max(0, raw));
 }
 
@@ -540,6 +509,6 @@ async function storeCategorizationLogs(
   } as never);
 
   if (error) {
-    console.error("Error storing categorization logs:", error);
+    throw new Error(`Failed to store categorization logs: ${error.message}`);
   }
 }
