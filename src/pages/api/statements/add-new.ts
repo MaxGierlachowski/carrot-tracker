@@ -9,6 +9,7 @@ interface NewTransaction {
 	description: string;
 	amount: number;
 	category?: string;
+	category_source?: string;
 }
 
 interface AddNewRequest {
@@ -117,6 +118,7 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 				description: t.description.trim(),
 				amount: Math.abs(t.amount),
 				category: t.category || "other",
+				category_source: t.category_source || "keyword",
 				expense_date: t.date,
 				reconciled: true,
 				account_id: account_id ?? null,
@@ -147,6 +149,7 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 				description: t.description.trim(),
 				amount: Math.abs(t.amount),
 				category: t.category || "other",
+				category_source: t.category_source || "keyword",
 				income_date: t.date,
 				reconciled: true,
 				account_id: account_id ?? null,

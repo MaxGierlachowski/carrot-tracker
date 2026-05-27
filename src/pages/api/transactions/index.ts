@@ -7,6 +7,7 @@ interface Transaction {
   amount: number;
   description: string;
   category: string;
+  category_source?: string;
   transaction_date: string;
   recurring_id: number | null;
   account_id: number | null;
@@ -273,6 +274,7 @@ export const GET: APIRoute = async ({ request, locals, cookies }) => {
           amount: -expense.amount,
           description: expense.description,
           category: expense.category,
+          category_source: expense.category_source,
           transaction_date: expense.expense_date,
           recurring_id: expense.recurring_expense_id,
           account_id: expense.account_id,
@@ -296,6 +298,7 @@ export const GET: APIRoute = async ({ request, locals, cookies }) => {
           amount: income.amount,
           description: income.description,
           category: income.category,
+          category_source: income.category_source,
           transaction_date: income.income_date,
           recurring_id: income.recurring_income_id,
           account_id: income.account_id,

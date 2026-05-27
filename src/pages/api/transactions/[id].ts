@@ -189,6 +189,7 @@ export const PATCH: APIRoute = async ({ params, locals, request }) => {
 					});
 				}
 				updateData.category = category;
+				updateData.category_source = "manual";
 			}
 
 			if (account_id !== undefined) {
@@ -282,6 +283,7 @@ export const PATCH: APIRoute = async ({ params, locals, request }) => {
 					});
 				}
 				updateData.category = category;
+				updateData.category_source = "manual";
 			}
 
 			if (account_id !== undefined) {
@@ -427,15 +429,21 @@ export const PUT: APIRoute = async ({ params, locals, request }) => {
 				});
 			}
 
+			const updateData: TablesUpdate<"expenses"> = {
+				description: description.trim(),
+				amount: Math.abs(parsedAmount),
+				expense_date: transaction_date,
+				category,
+				account_id: account_id ? Number(account_id) : null,
+			};
+
+			if (category !== existing.category) {
+				updateData.category_source = "manual";
+			}
+
 			const { data, error } = await supabase
 				.from("expenses")
-				.update({
-					description: description.trim(),
-					amount: Math.abs(parsedAmount),
-					expense_date: transaction_date,
-					category,
-					account_id: account_id ? Number(account_id) : null,
-				})
+				.update(updateData)
 				.eq("id", id)
 				.select()
 				.single();
@@ -483,15 +491,21 @@ export const PUT: APIRoute = async ({ params, locals, request }) => {
 				});
 			}
 
+			const updateData: TablesUpdate<"incomes"> = {
+				description: description.trim(),
+				amount: Math.abs(parsedAmount),
+				income_date: transaction_date,
+				category,
+				account_id: account_id ? Number(account_id) : null,
+			};
+
+			if (category !== existing.category) {
+				updateData.category_source = "manual";
+			}
+
 			const { data, error } = await supabase
 				.from("incomes")
-				.update({
-					description: description.trim(),
-					amount: Math.abs(parsedAmount),
-					income_date: transaction_date,
-					category,
-					account_id: account_id ? Number(account_id) : null,
-				})
+				.update(updateData)
 				.eq("id", id)
 				.select()
 				.single();

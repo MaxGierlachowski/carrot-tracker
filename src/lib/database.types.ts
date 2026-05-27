@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           amount: number
           category: string
+          category_source: string
           created_at: string
           description: string
           expense_date: string
@@ -33,6 +34,7 @@ export type Database = {
         Insert: {
           amount: number
           category: string
+          category_source?: string
           created_at?: string
           description: string
           expense_date: string
@@ -48,6 +50,7 @@ export type Database = {
         Update: {
           amount?: number
           category?: string
+          category_source?: string
           created_at?: string
           description?: string
           expense_date?: string
@@ -81,6 +84,7 @@ export type Database = {
         Row: {
           amount: number
           category: string
+          category_source: string
           created_at: string
           description: string
           id: number
@@ -96,6 +100,7 @@ export type Database = {
         Insert: {
           amount: number
           category: string
+          category_source?: string
           created_at?: string
           description: string
           id?: never
@@ -111,6 +116,7 @@ export type Database = {
         Update: {
           amount?: number
           category?: string
+          category_source?: string
           created_at?: string
           description?: string
           id?: never

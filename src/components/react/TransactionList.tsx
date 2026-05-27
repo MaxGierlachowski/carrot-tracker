@@ -47,6 +47,7 @@ interface Transaction {
 	amount: number;
 	description: string;
 	category: string;
+	category_source?: string;
 	transaction_date: string;
 	recurring_id: number | null;
 	account_id: number | null;
@@ -474,6 +475,7 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 				id: transaction.id,
 				amount: Math.abs(transaction.amount),
 				category: transaction.category,
+				category_source: transaction.category_source || "keyword",
 				description: transaction.description,
 				expense_date: transaction.transaction_date,
 				recurring_expense_id: transaction.recurring_id,
@@ -489,6 +491,7 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 				id: transaction.id,
 				amount: transaction.amount,
 				category: transaction.category,
+				category_source: transaction.category_source || "keyword",
 				description: transaction.description,
 				income_date: transaction.transaction_date,
 				recurring_income_id: transaction.recurring_id,
@@ -775,9 +778,31 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 															)}
 														</td>
 														<td className="py-3 px-2">
-															<Badge variant={transaction.type === "transfer" ? "outline" : "secondary"}>
-																{getCategoryLabel(transaction)}
-															</Badge>
+															<div className="flex items-center gap-1.5">
+																<Badge variant={transaction.type === "transfer" ? "outline" : "secondary"}>
+																	{getCategoryLabel(transaction)}
+																</Badge>
+																{transaction.category_source && transaction.category_source !== "keyword" && (
+																	<span
+																		className={`text-[10px] font-medium uppercase tracking-wider ${
+																			transaction.category_source === "manual"
+																				? "text-blue-500 dark:text-blue-400"
+																				: transaction.category_source === "ai"
+																					? "text-purple-500 dark:text-purple-400"
+																					: "text-orange-500 dark:text-orange-400"
+																		}`}
+																		title={
+																			transaction.category_source === "manual"
+																				? "Manually set — will never be overridden"
+																				: transaction.category_source === "ai"
+																					? "Set by AI categorization"
+																					: "Inherited from merchant category"
+																		}
+																	>
+																		{transaction.category_source === "manual" ? "M" : transaction.category_source === "ai" ? "AI" : "MCH"}
+																	</span>
+																)}
+															</div>
 														</td>
 														<td className="py-3 px-2">
 															{transaction.aiConfidence != null ? (
@@ -944,6 +969,26 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 														<Badge variant={transaction.type === "transfer" ? "outline" : "secondary"} className="text-xs">
 															{getCategoryLabel(transaction)}
 														</Badge>
+														{transaction.category_source && transaction.category_source !== "keyword" && (
+															<span
+																className={`text-[10px] font-medium uppercase tracking-wider ${
+																	transaction.category_source === "manual"
+																		? "text-blue-500 dark:text-blue-400"
+																		: transaction.category_source === "ai"
+																			? "text-purple-500 dark:text-purple-400"
+																			: "text-orange-500 dark:text-orange-400"
+																}`}
+																title={
+																	transaction.category_source === "manual"
+																		? "Manually set — will never be overridden"
+																		: transaction.category_source === "ai"
+																			? "Set by AI categorization"
+																			: "Inherited from merchant category"
+																}
+															>
+																{transaction.category_source === "manual" ? "M" : transaction.category_source === "ai" ? "AI" : "MCH"}
+															</span>
+														)}
 														{transaction.aiConfidence != null && (
 															<span
 																className={`inline-flex items-center gap-0.5 text-[11px] font-medium cursor-help ${
