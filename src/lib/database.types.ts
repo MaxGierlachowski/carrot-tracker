@@ -560,40 +560,52 @@ export type Database = {
           },
         ]
       }
-      transfer_links: {
+      categorization_log: {
         Row: {
           id: number
           tracker_id: number
-          expense_transaction_id: number
-          income_transaction_id: number
-          created_by: string
-          status: "linked" | "unlinked"
+          transaction_type: string
+          transaction_id: number
+          ai_category: string
+          ai_confidence: number
+          ai_reason: string | null
+          ai_merchant_suggestion: string | null
+          ai_model: string
+          user_corrected_category: string | null
+          user_id: string
           created_at: string
-          updated_at: string
         }
         Insert: {
           id?: never
           tracker_id: number
-          expense_transaction_id: number
-          income_transaction_id: number
-          created_by?: string
-          status?: "linked" | "unlinked"
+          transaction_type: string
+          transaction_id: number
+          ai_category: string
+          ai_confidence: number
+          ai_reason?: string | null
+          ai_merchant_suggestion?: string | null
+          ai_model: string
+          user_corrected_category?: string | null
+          user_id: string
           created_at?: string
-          updated_at?: string
         }
         Update: {
           id?: never
           tracker_id?: number
-          expense_transaction_id?: number
-          income_transaction_id?: number
-          created_by?: string
-          status?: "linked" | "unlinked"
+          transaction_type?: string
+          transaction_id?: number
+          ai_category?: string
+          ai_confidence?: number
+          ai_reason?: string | null
+          ai_merchant_suggestion?: string | null
+          ai_model?: string
+          user_corrected_category?: string | null
+          user_id?: string
           created_at?: string
-          updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "transfer_links_tracker_id_fkey"
+            foreignKeyName: "categorization_log_tracker_id_fkey"
             columns: ["tracker_id"]
             isOneToOne: false
             referencedRelation: "trackers"
@@ -601,7 +613,45 @@ export type Database = {
           },
         ]
       }
-    }
+      tracker_settings: {
+        Row: {
+          id: number
+          tracker_id: number
+          ai_enabled: boolean
+          ai_model: string | null
+          ai_custom_prompt: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: never
+          tracker_id: number
+          ai_enabled?: boolean
+          ai_model?: string | null
+          ai_custom_prompt?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: never
+          tracker_id?: number
+          ai_enabled?: boolean
+          ai_model?: string | null
+          ai_custom_prompt?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tracker_settings_tracker_id_fkey"
+            columns: ["tracker_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      }
     Views: {
       [_ in never]: never
     }
