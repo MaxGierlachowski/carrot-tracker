@@ -1,0 +1,524 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/database.types";
+import { getAIClient, getDefaultModel, isAIConfigured } from "./client";
+import {
+  CATEGORIZATION_SYSTEM_PROMPT,
+  CATEGORIZATION_SYSTEM_PROMPT_COMPACT,
+  EXPENSE_CATEGORIES,
+  INCOME_CATEGORIES,
+  buildUserPromptWithExamples,
+  buildUserPromptWithPatterns,
+} from "./prompts";
+import { suggestCategory } from "@/lib/transaction-matcher";
+import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
+
+export interface CategorizationInput {
+  id: number;
+  transactionType: "expense" | "income";
+  description: string;
+  amount: number;
+  date: string;
+  existingCategory?: string;
+}
+
+export interface CategorizationResult {
+  category: string;
+  confidence: number;
+  reason: string;
+  merchantSuggestion: string | null;
+}
+
+export interface CategorizationOutput {
+  id: number;
+  transactionType: "expense" | "income";
+  category: string;
+  confidence: number;
+  reason: string;
+  merchantSuggestion: string | null;
+  source: "ai" | "fallback";
+  error?: string;
+}
+
+interface CategorizeOptions {
+  systemPrompt?: string;
+  mode?: "full" | "compact";
+}
+
+const MAX_TRANSACTIONS = 100;
+const PATTERN_HISTORY_LIMIT = 50;
+const LITELLM_TIMEOUT_MS = 25000;
+const VALID_EXPENSE_CATEGORIES = new Set<string>(EXPENSE_CATEGORIES);
+const VALID_INCOME_CATEGORIES = new Set<string>(INCOME_CATEGORIES);
+
+export async function categorizeTransactions(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  trackerId: number,
+  transactionIds: number[],
+  options: CategorizeOptions = {}
+): Promise<CategorizationOutput[]> {
+  if (transactionIds.length === 0) {
+    return [];
+  }
+
+  const clampedIds = transactionIds.slice(0, MAX_TRANSACTIONS);
+
+  const [expensesResult, incomesResult] = await Promise.all([
+    fetchExpenses(supabase, userId, trackerId, clampedIds),
+    fetchIncomes(supabase, userId, trackerId, clampedIds),
+  ]);
+
+  const expenseMap: CategorizationInput[] = (expensesResult ?? []).map((e) => ({
+    id: e.id,
+    transactionType: "expense" as const,
+    description: e.description,
+    amount: e.amount,
+    date: e.expense_date,
+    existingCategory: e.category || undefined,
+  }));
+
+  const incomeMap: CategorizationInput[] = (incomesResult ?? []).map((i) => ({
+    id: i.id,
+    transactionType: "income" as const,
+    description: i.description,
+    amount: i.amount,
+    date: i.income_date,
+    existingCategory: i.category || undefined,
+  }));
+
+  const allTransactions = [...expenseMap, ...incomeMap];
+
+  if (allTransactions.length === 0) {
+    return [];
+  }
+
+  const foundIds = new Set(allTransactions.map((t) => t.id));
+  const missingIds = new Set(clampedIds.filter((id) => !foundIds.has(id)));
+
+  const trackerSettings = await fetchTrackerSettings(supabase, trackerId);
+
+  let aiResults: Map<number, CategorizationOutput> | null =
+    await callAICategorization(supabase, userId, trackerId, allTransactions, trackerSettings, options);
+
+  const results: CategorizationOutput[] = [];
+
+  for (const tx of allTransactions) {
+    if (missingIds.has(tx.id)) {
+      results.push({
+        id: tx.id,
+        transactionType: tx.transactionType,
+        category: "other",
+        confidence: 0,
+        reason: "Transaction not found",
+        merchantSuggestion: null,
+        source: "fallback",
+        error: "Transaction not found",
+      });
+      continue;
+    }
+
+    const aiResult = aiResults?.get(tx.id);
+
+    if (aiResult && isValidCategory(aiResult.category, tx.transactionType)) {
+      results.push(aiResult);
+    } else if (aiResult) {
+      const fallbackCategory =
+        suggestCategory(tx.description, tx.transactionType === "income") || "other";
+
+      results.push({
+        id: tx.id,
+        transactionType: tx.transactionType,
+        category: fallbackCategory,
+        confidence: 0.3,
+        reason: "AI returned invalid category, fallback used",
+        merchantSuggestion: aiResult.merchantSuggestion,
+        source: "ai",
+        error: `AI category "${aiResult.category}" is not a valid ${tx.transactionType} category`,
+      });
+    } else {
+      const fallbackCategory =
+        suggestCategory(tx.description, tx.transactionType === "income") || "other";
+      const keywordConfidence = fallbackCategory === "other" ? 0.2 : 0.5;
+
+      results.push({
+        id: tx.id,
+        transactionType: tx.transactionType,
+        category: fallbackCategory,
+        confidence: keywordConfidence,
+        reason: "AI unavailable, keyword-based fallback",
+        merchantSuggestion: null,
+        source: "fallback",
+      });
+    }
+  }
+
+  const effectiveModel = trackerSettings?.ai_model || getDefaultModel();
+
+  await storeCategorizationLogs(supabase, userId, trackerId, results, effectiveModel);
+
+  return results;
+}
+
+export async function categorizeRawTransactions(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  trackerId: number,
+  transactions: { description: string; amount: number; date: string; type: "expense" | "income" }[],
+  options: CategorizeOptions = {}
+): Promise<{ index: number; category: string; confidence: number; reason: string; merchantSuggestion: string | null }[]> {
+  if (transactions.length === 0) return [];
+
+  const clamped = transactions.slice(0, MAX_TRANSACTIONS);
+
+  const inputs: CategorizationInput[] = clamped.map((t, i) => ({
+    id: -(i + 1),
+    transactionType: t.type,
+    description: t.description,
+    amount: t.amount,
+    date: t.date,
+  }));
+
+  const trackerSettings = await fetchTrackerSettings(supabase, trackerId);
+
+  const aiResults = await callAICategorization(supabase, userId, trackerId, inputs, trackerSettings, options);
+
+  const results: { index: number; category: string; confidence: number; reason: string; merchantSuggestion: string | null }[] = [];
+
+  for (let i = 0; i < clamped.length; i++) {
+    const tx = clamped[i];
+    const aiResult = aiResults?.get(-(i + 1));
+
+    if (aiResult && isValidCategory(aiResult.category, tx.type)) {
+      results.push({
+        index: i,
+        category: aiResult.category,
+        confidence: aiResult.confidence,
+        reason: aiResult.reason,
+        merchantSuggestion: aiResult.merchantSuggestion,
+      });
+    } else if (aiResult) {
+      const fallback = suggestCategory(tx.description, tx.type === "income") || "other";
+      results.push({
+        index: i,
+        category: fallback,
+        confidence: 0.3,
+        reason: "AI returned invalid category, fallback used",
+        merchantSuggestion: aiResult.merchantSuggestion,
+      });
+    } else {
+      const fallback = suggestCategory(tx.description, tx.type === "income") || "other";
+      results.push({
+        index: i,
+        category: fallback,
+        confidence: fallback === "other" ? 0.2 : 0.5,
+        reason: "AI unavailable, keyword-based fallback",
+        merchantSuggestion: null,
+      });
+    }
+  }
+
+  return results;
+}
+
+async function callAICategorization(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  trackerId: number,
+  allTransactions: CategorizationInput[],
+  trackerSettings: { ai_enabled: boolean; ai_model: string | null; ai_custom_prompt: string | null; ai_base_url: string | null; ai_api_key: string | null } | null,
+  options: CategorizeOptions = {}
+): Promise<Map<number, CategorizationOutput> | null> {
+  const overrides = trackerSettings?.ai_base_url || trackerSettings?.ai_api_key
+    ? {
+        baseURL: trackerSettings.ai_base_url || undefined,
+        apiKey: trackerSettings.ai_api_key || undefined,
+      }
+    : undefined;
+
+  if (!isAIConfigured(overrides) || trackerSettings?.ai_enabled === false) {
+    return null;
+  }
+
+  try {
+    const patternTransactions = await fetchPatternTransactions(supabase, userId, trackerId);
+    const effectiveSystemPrompt =
+      options.systemPrompt ||
+      trackerSettings?.ai_custom_prompt ||
+      (options.mode === "compact"
+        ? CATEGORIZATION_SYSTEM_PROMPT_COMPACT
+        : CATEGORIZATION_SYSTEM_PROMPT);
+
+    const aiClient = getAIClient(overrides ? { baseURL: overrides.baseURL, apiKey: overrides.apiKey } : undefined);
+    const model = trackerSettings?.ai_model || getDefaultModel();
+
+    const messages: ChatCompletionMessageParam[] = [
+      { role: "system", content: effectiveSystemPrompt },
+    ];
+
+    const userPrompt = patternTransactions.length > 0
+      ? buildUserPromptWithPatterns(allTransactions, patternTransactions)
+      : buildUserPromptWithExamples(allTransactions);
+
+    messages.push({ role: "user", content: userPrompt });
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), LITELLM_TIMEOUT_MS);
+
+    let responseContent: string | null = null;
+    try {
+      const response = await Promise.race([
+        aiClient.chat.completions.create(
+          {
+            model,
+            messages,
+            response_format: { type: "json_object" },
+            temperature: 0.1,
+            max_tokens: 4000,
+          },
+          { signal: controller.signal }
+        ),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("AI categorization timed out")), LITELLM_TIMEOUT_MS + 5000)
+        ),
+      ]);
+
+      responseContent = response.choices[0]?.message?.content ?? null;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+
+    if (responseContent) {
+      return new Map(
+        parseCategorizationResponse(responseContent, allTransactions).map((r) => [r.id, r])
+      );
+    }
+  } catch (err) {
+    console.warn(
+      "AI categorization failed, falling back to keyword matching:",
+      err instanceof Error ? err.message : String(err)
+    );
+  }
+
+  return null;
+}
+
+function isValidCategory(category: string, type: "expense" | "income"): boolean {
+  const set = type === "expense" ? VALID_EXPENSE_CATEGORIES : VALID_INCOME_CATEGORIES;
+  return set.has(category.toLowerCase());
+}
+
+async function fetchExpenses(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  trackerId: number,
+  ids: number[]
+) {
+  const { data, error } = await supabase
+    .from("expenses")
+    .select("id, description, amount, expense_date, category")
+    .eq("user_id", userId)
+    .eq("tracker_id", trackerId)
+    .in("id", ids);
+
+  if (error) {
+    console.error("Error fetching expenses for categorization:", error);
+    return null;
+  }
+
+  return data;
+}
+
+async function fetchIncomes(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  trackerId: number,
+  ids: number[]
+) {
+  const { data, error } = await supabase
+    .from("incomes")
+    .select("id, description, amount, income_date, category")
+    .eq("user_id", userId)
+    .eq("tracker_id", trackerId)
+    .in("id", ids);
+
+  if (error) {
+    console.error("Error fetching incomes for categorization:", error);
+    return null;
+  }
+
+  return data;
+}
+
+async function fetchPatternTransactions(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  trackerId: number
+): Promise<{ description: string; category: string; transactionType: "expense" | "income" }[]> {
+  const [expensesResult, incomesResult] = await Promise.all([
+    supabase
+      .from("expenses")
+      .select("description, category")
+      .eq("user_id", userId)
+      .eq("tracker_id", trackerId)
+      .not("category", "is", null)
+      .neq("category", "other")
+      .order("expense_date", { ascending: false })
+      .limit(PATTERN_HISTORY_LIMIT),
+    supabase
+      .from("incomes")
+      .select("description, category")
+      .eq("user_id", userId)
+      .eq("tracker_id", trackerId)
+      .not("category", "is", null)
+      .neq("category", "other")
+      .order("income_date", { ascending: false })
+      .limit(PATTERN_HISTORY_LIMIT),
+  ]);
+
+  const patterns: { description: string; category: string; transactionType: "expense" | "income" }[] = [];
+
+  for (const e of (expensesResult.data ?? [])) {
+    if (e.description && e.category) {
+      patterns.push({
+        description: e.description,
+        category: e.category,
+        transactionType: "expense",
+      });
+    }
+  }
+
+  for (const i of (incomesResult.data ?? [])) {
+    if (i.description && i.category) {
+      patterns.push({
+        description: i.description,
+        category: i.category,
+        transactionType: "income",
+      });
+    }
+  }
+
+  return patterns.slice(0, PATTERN_HISTORY_LIMIT);
+}
+
+async function fetchTrackerSettings(
+  supabase: SupabaseClient<Database>,
+  trackerId: number
+): Promise<{ ai_enabled: boolean; ai_model: string | null; ai_custom_prompt: string | null; ai_base_url: string | null; ai_api_key: string | null } | null> {
+  const { data, error } = await supabase
+    .from("tracker_settings")
+    .select("ai_enabled, ai_model, ai_custom_prompt, ai_base_url, ai_api_key")
+    .eq("tracker_id", trackerId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Error fetching tracker settings:", error);
+    return null;
+  }
+
+  return data;
+}
+
+interface ParsedCategorizationEntry {
+  id: number;
+  category: string;
+  confidence: number;
+  reason: string;
+  merchantSuggestion: string | null;
+}
+
+function parseCategorizationEntry(raw: unknown): ParsedCategorizationEntry | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.id !== "number" || obj.id < 1) return null;
+  if (typeof obj.category !== "string" || obj.category.length === 0) return null;
+  if (obj.confidence !== undefined && (typeof obj.confidence !== "number" || !isFinite(obj.confidence))) return null;
+  if (obj.reason !== undefined && typeof obj.reason !== "string") return null;
+  if (obj.merchantSuggestion !== undefined && typeof obj.merchantSuggestion !== "string") return null;
+
+  return {
+    id: obj.id,
+    category: obj.category.toLowerCase(),
+    confidence: typeof obj.confidence === "number" ? obj.confidence : 0,
+    reason: typeof obj.reason === "string" ? obj.reason : "",
+    merchantSuggestion: typeof obj.merchantSuggestion === "string" ? obj.merchantSuggestion : null,
+  };
+}
+
+function parseCategorizationResponse(
+  content: string,
+  transactions: CategorizationInput[]
+): CategorizationOutput[] {
+  const results: CategorizationOutput[] = [];
+  const validIds = new Set(transactions.map((t) => t.id));
+  const txMap = new Map(transactions.map((t) => [t.id, t]));
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    return results;
+  }
+
+  const entries: unknown[] =
+    typeof parsed === "object" && parsed !== null && Array.isArray((parsed as Record<string, unknown>).results)
+      ? (parsed as Record<string, unknown>).results as unknown[]
+      : Array.isArray(parsed)
+        ? parsed
+        : [];
+
+  for (const raw of entries) {
+    const entry = parseCategorizationEntry(raw);
+    if (!entry || !validIds.has(entry.id)) continue;
+
+    const tx = txMap.get(entry.id);
+    results.push({
+      id: entry.id,
+      transactionType: tx?.transactionType || "expense",
+      category: entry.category,
+      confidence: validateConfidence(entry.confidence),
+      reason: entry.reason,
+      merchantSuggestion: entry.merchantSuggestion,
+      source: "ai",
+    });
+  }
+
+  return results;
+}
+
+function validateConfidence(raw: unknown): number {
+  const n = typeof raw === "number" && isFinite(raw) ? raw : 0;
+  return Math.min(1, Math.max(0, n));
+}
+
+async function storeCategorizationLogs(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  trackerId: number,
+  results: CategorizationOutput[],
+  model: string
+): Promise<void> {
+  const validResults = results.filter((r) => !r.error);
+
+  const rows = validResults.map((r) => ({
+    tracker_id: trackerId,
+    transaction_type: r.transactionType,
+    transaction_id: r.id,
+    ai_category: r.category,
+    ai_confidence: r.confidence,
+    ai_reason: r.reason || null,
+    ai_merchant_suggestion: r.merchantSuggestion,
+    ai_model: model,
+    user_id: userId,
+  }));
+
+  if (rows.length === 0) return;
+
+  const { error } = await supabase.from("categorization_log").upsert(rows, {
+    onConflict: "transaction_type, transaction_id",
+    ignoreDuplicates: true,
+  } as never);
+
+  if (error) {
+    throw new Error(`Failed to store categorization logs: ${error.message}`);
+  }
+}

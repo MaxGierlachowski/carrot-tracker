@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Trash2, Repeat, AlertTriangle, Pencil, RefreshCw, ChevronLeft, ChevronRight, ArrowLeftRight, ExternalLink } from "lucide-react";
+import { Loader2, Trash2, Repeat, AlertTriangle, Pencil, RefreshCw, ChevronLeft, ChevronRight, ArrowLeftRight, ExternalLink, Sparkles, X, CheckCircle2 } from "lucide-react";
 import DeleteRecurringDialog, { type DeleteMode } from "./DeleteRecurringDialog";
 import EditRecurringDialog from "./EditRecurringDialog";
 import EditEntryModal from "./EditEntryModal";
@@ -59,6 +59,9 @@ interface Transaction {
 		domain: string | null;
 		logo_url: string | null;
 	} | null;
+	aiConfidence?: number;
+	aiCategory?: string;
+	aiReason?: string;
 	transferPair?: TransferPair;
 }
 
@@ -69,6 +72,7 @@ interface TransactionsResponse {
 	limit: number;
 	transferPairs?: TransferPair[];
 	transferRemovedIds?: string[];
+	aiEnabled: boolean;
 }
 
 const expenseCategoryLabels: Record<string, string> = {
@@ -109,6 +113,27 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 	const [isClearingAll, setIsClearingAll] = useState(false);
 	const [filter, setFilter] = useState<FilterType>("all");
 
+	// AI settings
+	const [aiEnabled, setAiEnabled] = useState(false);
+	const [showAiNudge, setShowAiNudge] = useState(false);
+	const [isRecategorizing, setIsRecategorizing] = useState(false);
+	const [recategorizeMessage, setRecategorizeMessage] = useState<string | null>(null);
+
+	// Fetch AI configuration status
+	useEffect(() => {
+		let cancelled = false;
+		fetch("/api/tracker-settings")
+			.then((res) => res.json().catch(() => ({})))
+			.then((data) => {
+				if (!cancelled) {
+					const configured = data.settings?.ai_enabled === true;
+					setShowAiNudge(!configured);
+				}
+			})
+			.catch(() => {});
+		return () => { cancelled = true; };
+	}, [trackerId]);
+
 	// Pagination state
 	const [currentPage, setCurrentPage] = useState(1);
 	const [totalCount, setTotalCount] = useState(0);
@@ -123,6 +148,7 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 		dateRange: startDate && endDate
 			? { from: new Date(startDate), to: new Date(endDate) }
 			: undefined,
+		aiCategorized: false,
 	});
 
 	// Sync external date range changes into local filters
@@ -202,6 +228,11 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 				params.set("accountId", String(accountId));
 			}
 
+			// AI filter
+			if (filters.aiCategorized) {
+				params.set("aiCategorized", "true");
+			}
+
 			const response = await fetch(`/api/transactions?${params.toString()}`);
 			const result: TransactionsResponse = await response.json();
 
@@ -212,6 +243,7 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 
 			setTransactions(result.data ?? []);
 			setTotalCount(result.total);
+			setAiEnabled(result.aiEnabled);
 			setError(null);
 		} catch {
 			setError("Network error. Please try again.");
@@ -375,6 +407,35 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 		}
 	};
 
+	const handleRecategorize = async () => {
+		setIsRecategorizing(true);
+		setRecategorizeMessage(null);
+		const transactionIds = categoryFilteredTransactions
+			.filter((t) => t.type !== "transfer")
+			.map((t) => t.id);
+		try {
+			const response = await fetch("/api/ai/categorize", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ transaction_ids: transactionIds }),
+			});
+			const result = await response.json();
+			if (!response.ok) {
+				throw new Error(result.error || "Re-categorization failed");
+			}
+			setRecategorizeMessage(
+				`Categorized ${result.meta?.ai_categorized ?? 0} with AI, ${result.meta?.fallback ?? 0} by keyword`
+			);
+			await fetchTransactions();
+		} catch (err) {
+			setRecategorizeMessage(
+				err instanceof Error ? err.message : "Re-categorization failed"
+			);
+		} finally {
+			setIsRecategorizing(false);
+		}
+	};
+
 	const formatDate = (dateStr: string) => {
 		return new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", {
 			year: "numeric",
@@ -511,6 +572,22 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 									</TabsTrigger>
 								</TabsList>
 							</Tabs>
+							{aiEnabled && (
+								<Button
+									variant="outline"
+									size="sm"
+									onClick={handleRecategorize}
+									disabled={isRecategorizing || categoryFilteredTransactions.length === 0}
+									className="gap-2 shrink-0"
+								>
+									{isRecategorizing ? (
+										<Loader2 className="h-4 w-4 animate-spin" />
+									) : (
+										<Sparkles className="h-4 w-4" />
+									)}
+									<span className="hidden sm:inline">Re-categorize</span>
+								</Button>
+							)}
 							<Button
 								variant="destructive"
 								size="sm"
@@ -532,9 +609,62 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 					<TransactionFilters
 						onFiltersChange={setFilters}
 						dateRange={filters.dateRange}
+						aiEnabled={aiEnabled}
 					/>
 				</CardHeader>
 				<CardContent>
+					{recategorizeMessage && (
+						<div className={`flex items-center gap-2 rounded-md px-4 py-3 text-sm mb-4 ${
+							recategorizeMessage.includes("failed")
+								? "bg-destructive/10 border border-destructive/20 text-destructive"
+								: "bg-green-50 border border-green-200 text-green-700 dark:bg-green-950 dark:border-green-800 dark:text-green-300"
+						}`}>
+							{recategorizeMessage.includes("failed") ? (
+								<AlertTriangle className="h-4 w-4 shrink-0" />
+							) : (
+								<CheckCircle2 className="h-4 w-4 shrink-0" />
+							)}
+							{recategorizeMessage}
+							<button
+								type="button"
+								onClick={() => setRecategorizeMessage(null)}
+								className="ml-auto text-current opacity-70 hover:opacity-100"
+								aria-label="Dismiss"
+							>
+								<X className="h-4 w-4" />
+							</button>
+						</div>
+					)}
+					{showAiNudge && !isLoading && (
+						<div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 mb-4 dark:border-amber-800 dark:bg-amber-950">
+							<Sparkles className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+							<div className="flex-1 text-sm">
+								<p className="font-medium text-amber-800 dark:text-amber-200">
+									Enable AI Categorization
+								</p>
+								<p className="text-amber-700 dark:text-amber-300 mt-0.5">
+									Automatically categorize your transactions using AI. Configure your LiteLLM
+									connection in settings to get started.
+								</p>
+							</div>
+							<div className="flex items-center gap-2 shrink-0">
+								<a
+									href={`/dashboard/settings`}
+									className="inline-flex items-center rounded-md bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700 transition-colors dark:bg-amber-500 dark:hover:bg-amber-600"
+								>
+									Open Settings
+								</a>
+								<button
+									type="button"
+									onClick={() => setShowAiNudge(false)}
+									className="text-amber-600 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-200"
+									aria-label="Dismiss"
+								>
+									<X className="h-4 w-4" />
+								</button>
+							</div>
+						</div>
+					)}
 					{isLoading ? (
 						<div className="flex items-center justify-center py-12">
 							<Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -576,6 +706,7 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Description</th>
 													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Merchant</th>
 													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Category</th>
+													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Confidence</th>
 													<th className="text-left py-2 px-2 text-sm font-medium text-muted-foreground">Type</th>
 													<th className="text-right py-2 px-2 text-sm font-medium text-muted-foreground">Amount</th>
 													<th className="w-[100px]"></th>
@@ -647,6 +778,25 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 															<Badge variant={transaction.type === "transfer" ? "outline" : "secondary"}>
 																{getCategoryLabel(transaction)}
 															</Badge>
+														</td>
+														<td className="py-3 px-2">
+															{transaction.aiConfidence != null ? (
+																<span
+																	className={`inline-flex items-center gap-0.5 text-[11px] font-medium cursor-help ${
+																		transaction.aiConfidence >= 0.8
+																			? "text-green-600 dark:text-green-400"
+																			: transaction.aiConfidence >= 0.5
+																				? "text-yellow-600 dark:text-yellow-400"
+																				: "text-red-500 dark:text-red-400"
+																	}`}
+																	title={transaction.aiReason || undefined}
+																>
+																	<Sparkles className="h-3 w-3" />
+																	{Math.round(transaction.aiConfidence * 100)}%
+																</span>
+															) : (
+																<span className="text-sm text-muted-foreground">-</span>
+															)}
 														</td>
 														<td className="py-3 px-2">
 															{transaction.type === "transfer" ? (
@@ -794,6 +944,21 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 														<Badge variant={transaction.type === "transfer" ? "outline" : "secondary"} className="text-xs">
 															{getCategoryLabel(transaction)}
 														</Badge>
+														{transaction.aiConfidence != null && (
+															<span
+																className={`inline-flex items-center gap-0.5 text-[11px] font-medium cursor-help ${
+																	transaction.aiConfidence >= 0.8
+																		? "text-green-600 dark:text-green-400"
+																		: transaction.aiConfidence >= 0.5
+																			? "text-yellow-600 dark:text-yellow-400"
+																			: "text-red-500 dark:text-red-400"
+																}`}
+																title={transaction.aiReason || undefined}
+															>
+																<Sparkles className="h-3 w-3" />
+																{Math.round(transaction.aiConfidence * 100)}%
+															</span>
+														)}
 														{transaction.type === "transfer" ? (
 															<Badge variant="outline" className="gap-1 text-xs">
 																<ArrowLeftRight className="h-3 w-3" />
