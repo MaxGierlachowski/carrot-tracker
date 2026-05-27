@@ -16,12 +16,24 @@ export {
 	type MerchantResult,
 } from "./resolution";
 
+// Category constants
+export {
+	MERCHANT_CATEGORIES,
+	isValidMerchantCategory,
+} from "./categories";
+
 // Enrichment service
 export {
 	enrichMerchantCategory,
-	isValidMerchantCategory,
-	MERCHANT_CATEGORIES,
 } from "./enrichment";
+
+// Inheritance service (post-process step)
+export {
+	shouldInheritFromMerchant,
+	inheritCategoryFromMerchant,
+	isValidCategoryForType,
+	type InheritInput,
+} from "./inheritance";
 
 // Logo service
 export {
