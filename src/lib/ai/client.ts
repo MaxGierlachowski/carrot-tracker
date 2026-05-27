@@ -38,8 +38,10 @@ export function getDefaultModel(): string {
   return defaultModel;
 }
 
-export function isAIConfigured(): boolean {
-  return !!(baseURL && apiKey);
+export function isAIConfigured(overrides?: { baseURL?: string; apiKey?: string }): boolean {
+  const effectiveBaseURL = overrides?.baseURL || baseURL;
+  const effectiveApiKey = overrides?.apiKey || apiKey;
+  return !!(effectiveBaseURL && effectiveApiKey);
 }
 
 export function clearAIClient(): void {
