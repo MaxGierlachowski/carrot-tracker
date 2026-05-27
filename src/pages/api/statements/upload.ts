@@ -3,8 +3,9 @@ import { parseCSV, canParseCSV } from "@/lib/parsers/csvParser";
 import { matchTransactions, suggestCategory } from "@/lib/transaction-matcher";
 import type { ColumnMapping } from "@/lib/parsers/types";
 import { resolveMerchant } from "@/lib/merchants/resolution";
+import { categorizeRawTransactions } from "@/lib/ai/categorize";
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST: APIRoute = async ({ request, locals, cookies }) => {
 	const { supabase, user } = locals;
 
 	if (!user) {
@@ -97,6 +98,62 @@ export const POST: APIRoute = async ({ request, locals }) => {
 			};
 		};
 
+		// AI categorization for new transactions (non-blocking — fall back to keyword matches on failure)
+		const currentTrackerIdCookie = cookies.get("current_tracker_id");
+		const trackerId = currentTrackerIdCookie
+			? parseInt(currentTrackerIdCookie.value, 10)
+			: null;
+
+		const newTransactionsForAI = [
+			...matchResult.newExpenses.map((t) => ({ ...t, type: "expense" as const })),
+			...matchResult.newIncomes.map((t) => ({ ...t, type: "income" as const })),
+		];
+
+		let aiCategories: { index: number; category: string; confidence: number; reason: string; merchantSuggestion: string | null }[] | null = null;
+
+		if (trackerId && newTransactionsForAI.length > 0) {
+			try {
+				aiCategories = await categorizeRawTransactions(
+					supabase,
+					user.id,
+					trackerId,
+					newTransactionsForAI.map((t) => ({
+						description: t.description,
+						amount: Math.abs(t.amount),
+						date: t.date,
+						type: t.type,
+					})),
+				);
+			} catch {
+				// AI failure is non-fatal — fall back to keyword categories
+			}
+		}
+
+		const expenseCount = matchResult.newExpenses.length;
+		const newExpenses = matchResult.newExpenses.map((t, i) => {
+			const aiCat = aiCategories?.[i];
+			return {
+				...t,
+				suggestedCategory: aiCat?.category || suggestCategory(t.description, false),
+				aiConfidence: aiCat?.confidence ?? null,
+				aiReason: aiCat?.reason ?? null,
+				aiMerchantSuggestion: aiCat?.merchantSuggestion ?? null,
+				merchant: resolveMerchantPreview(t.description),
+			};
+		});
+
+		const newIncomes = matchResult.newIncomes.map((t, i) => {
+			const aiCat = aiCategories?.[expenseCount + i];
+			return {
+				...t,
+				suggestedCategory: aiCat?.category || suggestCategory(t.description, true),
+				aiConfidence: aiCat?.confidence ?? null,
+				aiReason: aiCat?.reason ?? null,
+				aiMerchantSuggestion: aiCat?.merchantSuggestion ?? null,
+				merchant: resolveMerchantPreview(t.description),
+			};
+		});
+
 		return new Response(
 			JSON.stringify({
 				data: {
@@ -105,19 +162,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
 						...m,
 						merchant: resolveMerchantPreview(m.csvTransaction.description),
 					})),
-					newExpenses: matchResult.newExpenses.map((t) => ({
-						...t,
-						suggestedCategory: suggestCategory(t.description, false),
-						merchant: resolveMerchantPreview(t.description),
-					})),
-					newIncomes: matchResult.newIncomes.map((t) => ({
-						...t,
-						suggestedCategory: suggestCategory(t.description, true),
-						merchant: resolveMerchantPreview(t.description),
-					})),
+					newExpenses,
+					newIncomes,
 					ignored: matchResult.ignored,
 					errors: [...parsedDocument.errors, ...matchResult.errors],
 					detectedMapping: parsedDocument.detectedMapping,
+					aiCategorized: aiCategories !== null,
 				},
 			}),
 			{ status: 200, headers: { "Content-Type": "application/json" } },

@@ -21,15 +21,17 @@ import { Checkbox } from "@/components/ui/checkbox";
 export interface FilterState {
 	search: string;
 	categories: string[];
-	sortBy: "transaction_date" | "amount" | "description" | "created_at";
+	sortBy: "transaction_date" | "amount" | "description" | "created_at" | "confidence";
 	sortOrder: "asc" | "desc";
 	dateRange: DateRange | undefined;
+	aiCategorized: boolean;
 }
 
 interface TransactionFiltersProps {
 	onFiltersChange: (filters: FilterState) => void;
 	className?: string;
 	dateRange?: DateRange | undefined;
+	aiEnabled?: boolean;
 }
 
 const expenseCategories = [
@@ -62,12 +64,15 @@ const sortOptions = [
 	{ value: "amount:asc", label: "Amount (low to high)" },
 	{ value: "description:asc", label: "Description (A-Z)" },
 	{ value: "description:desc", label: "Description (Z-A)" },
+	{ value: "confidence:desc", label: "AI confidence (high to low)" },
+	{ value: "confidence:asc", label: "AI confidence (low to high)" },
 ];
 
-export default function TransactionFilters({ onFiltersChange, className, dateRange }: TransactionFiltersProps) {
+export default function TransactionFilters({ onFiltersChange, className, dateRange, aiEnabled }: TransactionFiltersProps) {
 	const [search, setSearch] = useState("");
 	const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
 	const [sortValue, setSortValue] = useState("transaction_date:desc");
+	const [aiCategorized, setAiCategorized] = useState(false);
 	const [isMobile, setIsMobile] = useState(false);
 
 	useEffect(() => {
@@ -101,10 +106,11 @@ export default function TransactionFilters({ onFiltersChange, className, dateRan
 		setSearch("");
 		setSelectedCategories([]);
 		setSortValue("transaction_date:desc");
+		setAiCategorized(false);
 	};
 
 	const hasActiveFilters =
-		search || selectedCategories.length > 0 || sortValue !== "transaction_date:desc";
+		search || selectedCategories.length > 0 || sortValue !== "transaction_date:desc" || aiCategorized;
 
 	const [sortBy, sortOrder] = sortValue.split(":") as [
 		FilterState["sortBy"],
@@ -118,8 +124,9 @@ export default function TransactionFilters({ onFiltersChange, className, dateRan
 			sortBy,
 			sortOrder,
 			dateRange,
+			aiCategorized,
 		}),
-		[search, selectedCategories, sortBy, sortOrder, dateRange]
+		[search, selectedCategories, sortBy, sortOrder, dateRange, aiCategorized]
 	);
 
 	useEffect(() => {
@@ -129,7 +136,12 @@ export default function TransactionFilters({ onFiltersChange, className, dateRan
 	const activeFilterCount =
 		(search ? 1 : 0) +
 		selectedCategories.length +
-		(sortValue !== "transaction_date:desc" ? 1 : 0);
+		(sortValue !== "transaction_date:desc" ? 1 : 0) +
+		(aiCategorized ? 1 : 0);
+
+	const availableSortOptions = aiEnabled
+		? sortOptions
+		: sortOptions.filter((o) => !o.value.startsWith("confidence:"));
 
 	return (
 		<div className={cn("space-y-4", className)}>
@@ -162,7 +174,7 @@ export default function TransactionFilters({ onFiltersChange, className, dateRan
 						<SelectValue placeholder="Sort by" />
 					</SelectTrigger>
 					<SelectContent>
-						{sortOptions.map((option) => (
+						{availableSortOptions.map((option) => (
 							<SelectItem key={option.value} value={option.value}>
 								{option.label}
 							</SelectItem>
@@ -236,6 +248,20 @@ export default function TransactionFilters({ onFiltersChange, className, dateRan
 								</Button>
 							)}
 						</div>
+						{aiEnabled && (
+							<div className="border-t pt-3">
+								<div className="flex items-center space-x-2">
+									<Checkbox
+										id="ai-categorized"
+										checked={aiCategorized}
+										onCheckedChange={(checked) => setAiCategorized(checked === true)}
+									/>
+									<label htmlFor="ai-categorized" className="text-sm cursor-pointer">
+										AI categorized only
+									</label>
+								</div>
+							</div>
+						)}
 					</PopoverContent>
 				</Popover>
 
@@ -274,6 +300,17 @@ export default function TransactionFilters({ onFiltersChange, className, dateRan
 							{sortOptions.find((o) => o.value === sortValue)?.label}
 							<button
 								onClick={() => setSortValue("transaction_date:desc")}
+								className="ml-1 hover:text-destructive"
+							>
+								<X className="h-3 w-3" />
+							</button>
+						</Badge>
+					)}
+					{aiCategorized && (
+						<Badge variant="secondary" className="gap-1">
+							AI categorized
+							<button
+								onClick={() => setAiCategorized(false)}
 								className="ml-1 hover:text-destructive"
 							>
 								<X className="h-3 w-3" />

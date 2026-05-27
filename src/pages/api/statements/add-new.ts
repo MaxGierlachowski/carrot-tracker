@@ -22,7 +22,7 @@ const validExpenseCategories = [
 ];
 
 const validIncomeCategories = [
-	"salary", "freelance", "investment", "refund", "gift", "other",
+	"salary", "freelance", "investment", "rental", "business", "refund", "gift", "other",
 ];
 
 function validateTransaction(
@@ -164,30 +164,35 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 			);
 		}
 
-		// Insert expenses and incomes in parallel
-		const [expenseResult, incomeResult] = await Promise.all([
-			expensesToInsert.length > 0
-				? supabase.from("expenses").insert(expensesToInsert).select()
-				: Promise.resolve({ data: [], error: null }),
-			incomesToInsert.length > 0
-				? supabase.from("incomes").insert(incomesToInsert).select()
-				: Promise.resolve({ data: [], error: null }),
-		]);
+		// Insert sequentially to avoid silent partial commits
+		let expenseInsertResult: { data: any[] | null; error: any } = { data: [], error: null };
+		let incomeInsertResult: { data: any[] | null; error: any } = { data: [], error: null };
 
-		if (expenseResult.error) {
-			console.error("Error inserting expenses:", expenseResult.error);
-			return new Response(
-				JSON.stringify({ error: `Failed to add expenses: ${expenseResult.error.message}` }),
-				{ status: 500, headers: { "Content-Type": "application/json" } },
-			);
+		if (expensesToInsert.length > 0) {
+			const result = await supabase.from("expenses").insert(expensesToInsert).select();
+			if (result.error) {
+				console.error("Error inserting expenses:", result.error);
+				return new Response(
+					JSON.stringify({ error: `Failed to add expenses: ${result.error.message}` }),
+					{ status: 500, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			expenseInsertResult = result;
 		}
 
-		if (incomeResult.error) {
-			console.error("Error inserting incomes:", incomeResult.error);
-			return new Response(
-				JSON.stringify({ error: `Failed to add incomes: ${incomeResult.error.message}` }),
-				{ status: 500, headers: { "Content-Type": "application/json" } },
-			);
+		if (incomesToInsert.length > 0) {
+			const result = await supabase.from("incomes").insert(incomesToInsert).select();
+			if (result.error) {
+				console.error("Error inserting incomes:", result.error);
+				return new Response(
+					JSON.stringify({
+						error: `Failed to add incomes: ${result.error.message}`,
+						note: `${expenseInsertResult.data?.length ?? 0} expenses were already saved`,
+					}),
+					{ status: 500, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			incomeInsertResult = result;
 		}
 
 		// Fetch logos for new merchants in the background (don't block response)
@@ -208,8 +213,8 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 		return new Response(
 			JSON.stringify({
 				data: {
-					expensesCreated: expenseResult.data?.length || 0,
-					incomesCreated: incomeResult.data?.length || 0,
+					expensesCreated: expenseInsertResult.data?.length || 0,
+					incomesCreated: incomeInsertResult.data?.length || 0,
 					failed: validationErrors.length,
 					errors: validationErrors,
 					merchantsResolved: merchantMap.size,
