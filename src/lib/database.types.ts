@@ -620,6 +620,8 @@ export type Database = {
           ai_enabled: boolean
           ai_model: string | null
           ai_custom_prompt: string | null
+          ai_base_url: string | null
+          ai_api_key: string | null
           created_at: string
           updated_at: string
         }
@@ -629,6 +631,8 @@ export type Database = {
           ai_enabled?: boolean
           ai_model?: string | null
           ai_custom_prompt?: string | null
+          ai_base_url?: string | null
+          ai_api_key?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -638,6 +642,8 @@ export type Database = {
           ai_enabled?: boolean
           ai_model?: string | null
           ai_custom_prompt?: string | null
+          ai_base_url?: string | null
+          ai_api_key?: string | null
           created_at?: string
           updated_at?: string
         }

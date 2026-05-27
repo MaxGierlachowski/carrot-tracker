@@ -225,10 +225,17 @@ async function callAICategorization(
   userId: string,
   trackerId: number,
   allTransactions: CategorizationInput[],
-  trackerSettings: { ai_enabled: boolean; ai_model: string | null; ai_custom_prompt: string | null } | null,
+  trackerSettings: { ai_enabled: boolean; ai_model: string | null; ai_custom_prompt: string | null; ai_base_url: string | null; ai_api_key: string | null } | null,
   options: CategorizeOptions = {}
 ): Promise<Map<number, CategorizationOutput> | null> {
-  if (!isAIConfigured() || trackerSettings?.ai_enabled === false) {
+  const overrides = trackerSettings?.ai_base_url || trackerSettings?.ai_api_key
+    ? {
+        baseURL: trackerSettings.ai_base_url || undefined,
+        apiKey: trackerSettings.ai_api_key || undefined,
+      }
+    : undefined;
+
+  if (!isAIConfigured(overrides) || trackerSettings?.ai_enabled === false) {
     return null;
   }
 
@@ -241,7 +248,7 @@ async function callAICategorization(
         ? CATEGORIZATION_SYSTEM_PROMPT_COMPACT
         : CATEGORIZATION_SYSTEM_PROMPT);
 
-    const aiClient = getAIClient();
+    const aiClient = getAIClient(overrides ? { baseURL: overrides.baseURL, apiKey: overrides.apiKey } : undefined);
     const model = trackerSettings?.ai_model || getDefaultModel();
 
     const messages: ChatCompletionMessageParam[] = [
@@ -396,10 +403,10 @@ async function fetchPatternTransactions(
 async function fetchTrackerSettings(
   supabase: SupabaseClient<Database>,
   trackerId: number
-): Promise<{ ai_enabled: boolean; ai_model: string | null; ai_custom_prompt: string | null } | null> {
+): Promise<{ ai_enabled: boolean; ai_model: string | null; ai_custom_prompt: string | null; ai_base_url: string | null; ai_api_key: string | null } | null> {
   const { data, error } = await supabase
     .from("tracker_settings")
-    .select("ai_enabled, ai_model, ai_custom_prompt")
+    .select("ai_enabled, ai_model, ai_custom_prompt, ai_base_url, ai_api_key")
     .eq("tracker_id", trackerId)
     .maybeSingle();
 
@@ -477,7 +484,10 @@ function parseCategorizationResponse(
 
   return results;
 }
-  return Math.min(1, Math.max(0, raw));
+
+function validateConfidence(raw: unknown): number {
+  const n = typeof raw === "number" && isFinite(raw) ? raw : 0;
+  return Math.min(1, Math.max(0, n));
 }
 
 async function storeCategorizationLogs(
