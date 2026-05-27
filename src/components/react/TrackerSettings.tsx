@@ -22,8 +22,12 @@ import {
   Bot,
   Eye,
   EyeOff,
+  Search,
+  ChevronsUpDown,
+  RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import MerchantBackfillPanel from "./MerchantBackfillPanel";
 
 interface Member {
@@ -45,6 +49,7 @@ interface AISettings {
   ai_enabled: boolean;
   ai_base_url: string;
   ai_api_key: string;
+  ai_model: string;
 }
 
 interface TrackerSettingsProps {
@@ -66,6 +71,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
     ai_enabled: false,
     ai_base_url: "",
     ai_api_key: "",
+    ai_model: "",
   });
   const [isLoadingAi, setIsLoadingAi] = useState(false);
   const [isSavingAi, setIsSavingAi] = useState(false);
@@ -73,6 +79,11 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
   const [aiSaveSuccess, setAiSaveSuccess] = useState<string | null>(null);
   const [showApiKey, setShowApiKey] = useState(false);
   const [hasExistingApiKey, setHasExistingApiKey] = useState(false);
+
+  const [models, setModels] = useState<{ id: string }[]>([]);
+  const [isLoadingModels, setIsLoadingModels] = useState(false);
+  const [modelsPopoverOpen, setModelsPopoverOpen] = useState(false);
+  const [modelQuery, setModelQuery] = useState("");
 
   const fetchAiSettings = useCallback(async () => {
     try {
@@ -89,6 +100,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
           ai_enabled: data.settings.ai_enabled ?? false,
           ai_base_url: data.settings.ai_base_url ?? "",
           ai_api_key: "",
+          ai_model: data.settings.ai_model ?? "",
         });
         setHasExistingApiKey(!!data.settings.ai_base_url);
       }
@@ -96,6 +108,25 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
       console.error("Error fetching AI settings:", err);
     } finally {
       setIsLoadingAi(false);
+    }
+  }, []);
+
+  const fetchModels = useCallback(async () => {
+    try {
+      setIsLoadingModels(true);
+      const response = await fetch("/api/models");
+
+      if (!response.ok) {
+        setModels([]);
+        return;
+      }
+
+      const data = await response.json();
+      setModels(data.models || []);
+    } catch {
+      setModels([]);
+    } finally {
+      setIsLoadingModels(false);
     }
   }, []);
 
@@ -123,6 +154,12 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
     fetchAiSettings();
   }, [fetchMembers, fetchAiSettings]);
 
+  useEffect(() => {
+    if (hasExistingApiKey) {
+      fetchModels();
+    }
+  }, [hasExistingApiKey, fetchModels]);
+
   const handleSaveAiSettings = async () => {
     try {
       setIsSavingAi(true);
@@ -139,6 +176,10 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
 
       if (aiSettings.ai_api_key) {
         body.ai_api_key = aiSettings.ai_api_key;
+      }
+
+      if (aiSettings.ai_model !== undefined) {
+        body.ai_model = aiSettings.ai_model || null;
       }
 
       const response = await fetch("/api/tracker-settings", {
@@ -159,6 +200,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
           ai_enabled: data.settings.ai_enabled ?? prev.ai_enabled,
           ai_base_url: data.settings.ai_base_url ?? prev.ai_base_url,
           ai_api_key: "",
+          ai_model: data.settings.ai_model ?? prev.ai_model,
         }));
         setHasExistingApiKey(true);
       }
@@ -587,6 +629,159 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                     </button>
                   </div>
                 </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-sm font-semibold">
+                  AI Model
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Select the model used for AI categorization.
+                </p>
+
+                {!hasExistingApiKey ? (
+                  <div className="flex items-center gap-2 rounded-md border bg-muted/50 px-3 py-2">
+                    <Search className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <p className="text-sm text-muted-foreground">
+                      Save settings to fetch models
+                    </p>
+                  </div>
+                ) : (
+                  <Popover
+                    open={modelsPopoverOpen}
+                    onOpenChange={(open) => {
+                      setModelsPopoverOpen(open);
+                      if (open) {
+                        setModelQuery(aiSettings.ai_model);
+                      }
+                    }}>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        role="combobox"
+                        aria-expanded={modelsPopoverOpen}
+                        className="flex w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                        disabled={isLoadingModels}
+                      >
+                        <span className={aiSettings.ai_model ? "" : "text-muted-foreground"}>
+                          {aiSettings.ai_model || "Select a model..."}
+                        </span>
+                        {isLoadingModels ? (
+                          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground shrink-0" />
+                        ) : (
+                          <ChevronsUpDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                        )}
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      className="w-[--radix-popover-trigger-width] p-0"
+                      align="start"
+                    >
+                      <div className="flex items-center border-b px-3">
+                        <Search className="h-4 w-4 text-muted-foreground shrink-0" />
+                        <Input
+                          placeholder="Type to search or create model..."
+                          value={modelQuery}
+                          onChange={(e) => setModelQuery(e.target.value)}
+                          className="h-9 border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
+                        />
+                        {isLoadingModels && (
+                          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground shrink-0" />
+                        )}
+                      </div>
+                      <div className="max-h-60 overflow-y-auto p-1">
+                        {isLoadingModels ? (
+                          <div className="flex items-center justify-center py-6">
+                            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                          </div>
+                        ) : models.length === 0 ? (
+                          <p className="py-6 text-center text-sm text-muted-foreground">
+                            No models available
+                          </p>
+                        ) : (
+                          (() => {
+                            const filtered = models.filter((m) =>
+                              m.id.toLowerCase().includes(modelQuery.toLowerCase())
+                            );
+                            if (filtered.length === 0) {
+                              return (
+                                <div className="py-2">
+                                  <p className="px-2 py-1 text-sm text-muted-foreground">
+                                    No matching models
+                                  </p>
+                                  {modelQuery.trim() && (
+                                    <button
+                                      type="button"
+                                      className="flex w-full items-center rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
+                                      onClick={() => {
+                                        setAiSettings((prev) => ({
+                                          ...prev,
+                                          ai_model: modelQuery.trim(),
+                                        }));
+                                        setAiSaveError(null);
+                                        setAiSaveSuccess(null);
+                                        setModelQuery("");
+                                        setModelsPopoverOpen(false);
+                                      }}
+                                    >
+                                      <Check
+                                        className={cn(
+                                          "mr-2 h-4 w-4",
+                                          aiSettings.ai_model === modelQuery.trim()
+                                            ? "opacity-100"
+                                            : "opacity-0"
+                                        )}
+                                      />
+                                      Use custom model: {modelQuery.trim()}
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            }
+                            return filtered.map((m) => (
+                              <button
+                                key={m.id}
+                                type="button"
+                                className={cn(
+                                  "flex w-full items-center rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground",
+                                  aiSettings.ai_model === m.id && "bg-accent text-accent-foreground"
+                                )}
+                                onClick={() => {
+                                  setAiSettings((prev) => ({ ...prev, ai_model: m.id }));
+                                  setAiSaveError(null);
+                                  setAiSaveSuccess(null);
+                                  setModelQuery("");
+                                  setModelsPopoverOpen(false);
+                                }}
+                              >
+                                <Check
+                                  className={cn(
+                                    "mr-2 h-4 w-4",
+                                    aiSettings.ai_model === m.id ? "opacity-100" : "opacity-0"
+                                  )}
+                                />
+                                {m.id}
+                              </button>
+                            ));
+                          })()
+                        )}
+                      </div>
+                      <div className="border-t p-2">
+                        <button
+                          type="button"
+                          className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                          onClick={() => {
+                            setModelsPopoverOpen(false);
+                            fetchModels();
+                          }}
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          Refresh model list
+                        </button>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                )}
               </div>
 
               <Button
