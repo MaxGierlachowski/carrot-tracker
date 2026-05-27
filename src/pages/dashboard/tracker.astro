@@ -12,6 +12,8 @@ const accountId = Astro.url.searchParams.get("account_id")
 // Get tracker ID from cookie
 const currentTrackerIdCookie = Astro.cookies.get("current_tracker_id");
 const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : undefined;
+
+const aiEnabled = Boolean(import.meta.env.LITELLM_API_KEY);
 ---
 
 <DashboardLayout
@@ -27,6 +29,7 @@ const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value
 			initialEndDate={endDate}
 			initialAccountId={accountId}
 			initialTrackerId={trackerId}
+			aiEnabled={aiEnabled}
 		/>
 	</div>
 </DashboardLayout>

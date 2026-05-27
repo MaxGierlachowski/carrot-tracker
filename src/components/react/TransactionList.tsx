@@ -102,9 +102,10 @@ interface TransactionListProps {
 	endDate?: string;
 	accountId?: number | null;
 	trackerId?: number;
+	aiEnabled?: boolean;
 }
 
-export default function TransactionList({ startDate, endDate, accountId, trackerId }: TransactionListProps) {
+export default function TransactionList({ startDate, endDate, accountId, trackerId, aiEnabled = false }: TransactionListProps) {
 	const [transactions, setTransactions] = useState<Transaction[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
@@ -112,6 +113,8 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 	const [deletingType, setDeletingType] = useState<"expense" | "income" | null>(null);
 	const [deleteDialogTransaction, setDeleteDialogTransaction] = useState<Transaction | null>(null);
 	const [isClearingAll, setIsClearingAll] = useState(false);
+	const [isRecategorizing, setIsRecategorizing] = useState(false);
+	const [recategorizeError, setRecategorizeError] = useState<string | null>(null);
 	const [filter, setFilter] = useState<FilterType>("all");
 
 	// AI settings
@@ -409,29 +412,42 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 	};
 
 	const handleRecategorize = async () => {
+		const visibleTransactions = categoryFilteredTransactions.map((tx) => ({
+			id: tx.id,
+			type: tx.type,
+		}));
+
+		if (visibleTransactions.length === 0) return;
+
 		setIsRecategorizing(true);
-		setRecategorizeMessage(null);
-		const transactionIds = categoryFilteredTransactions
-			.filter((t) => t.type !== "transfer")
-			.map((t) => t.id);
+		setRecategorizeError(null);
+
 		try {
 			const response = await fetch("/api/ai/categorize", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ transaction_ids: transactionIds }),
+				body: JSON.stringify({ transactionIds: visibleTransactions }),
 			});
+
 			const result = await response.json();
+
 			if (!response.ok) {
-				throw new Error(result.error || "Re-categorization failed");
+				setRecategorizeError(result.error || "Re-categorization failed");
+				return;
 			}
-			setRecategorizeMessage(
-				`Categorized ${result.meta?.ai_categorized ?? 0} with AI, ${result.meta?.fallback ?? 0} by keyword`
-			);
+
+			const { summary } = result;
 			await fetchTransactions();
-		} catch (err) {
-			setRecategorizeMessage(
-				err instanceof Error ? err.message : "Re-categorization failed"
-			);
+			window.dispatchEvent(new CustomEvent("expense-updated"));
+			window.dispatchEvent(new CustomEvent("income-updated"));
+
+			if (summary.failureCount > 0) {
+				setRecategorizeError(
+					`${summary.successCount} categorized, ${summary.failureCount} failed. Check the console for details.`,
+				);
+			}
+		} catch {
+			setRecategorizeError("Network error. Please try again.");
 		} finally {
 			setIsRecategorizing(false);
 		}
@@ -690,6 +706,14 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 						</div>
 					) : (
 						<div className="space-y-6">
+							{recategorizeError && (
+								<div className="rounded-md bg-yellow-100 border border-yellow-200 px-4 py-3 text-sm text-yellow-800 dark:bg-yellow-900/20 dark:border-yellow-800/30 dark:text-yellow-300">
+									<div className="flex items-center gap-2">
+										<AlertTriangle className="h-4 w-4 shrink-0" />
+										<span>{recategorizeError}</span>
+									</div>
+								</div>
+							)}
 							{sortedKeys.map((monthKey) => (
 								<div key={monthKey}>
 									{/* Month header */}
