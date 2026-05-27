@@ -25,6 +25,7 @@ import {
   Search,
   ChevronsUpDown,
   RefreshCw,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -86,6 +87,16 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
   const [modelsPopoverOpen, setModelsPopoverOpen] = useState(false);
   const [modelQuery, setModelQuery] = useState("");
 
+  const [isRecategorizingAll, setIsRecategorizingAll] = useState(false);
+  const [recategorizeAllProgress, setRecategorizeAllProgress] = useState<{
+    current: number;
+    total: number;
+  } | null>(null);
+  const [recategorizeAllResult, setRecategorizeAllResult] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+
   const fetchAiSettings = useCallback(async () => {
     try {
       setIsLoadingAi(true);
@@ -130,6 +141,37 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
       setIsLoadingModels(false);
     }
   }, []);
+
+  const handleRecategorizeAll = async () => {
+    setIsRecategorizingAll(true);
+    setRecategorizeAllProgress(null);
+    setRecategorizeAllResult(null);
+
+    try {
+      const response = await fetch("/api/ai/categorize-all", {
+        method: "POST",
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || "Re-categorization failed");
+      }
+
+      setRecategorizeAllResult({
+        type: "success",
+        message: `${result.meta?.ai_categorized ?? 0} categorized with AI, ${result.meta?.fallback ?? 0} by keyword${result.meta?.batch_errors ? ` (${result.meta.batch_errors.length} batch errors)` : ""}`,
+      });
+    } catch (err) {
+      setRecategorizeAllResult({
+        type: "error",
+        message: err instanceof Error ? err.message : "Re-categorization failed",
+      });
+    } finally {
+      setIsRecategorizingAll(false);
+      setRecategorizeAllProgress(null);
+    }
+  };
 
   const fetchMembers = useCallback(async () => {
     try {
@@ -796,6 +838,63 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                   <Check className="h-4 w-4" />
                 )}
                 Save AI Settings
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5" />
+                Re-categorize All
+              </CardTitle>
+              <CardDescription>
+                Run AI categorization on all transactions in this tracker. Transfer
+                transactions are excluded. This may take a few moments depending on
+                the number of transactions.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {recategorizeAllResult && (
+                <div
+                  className={`flex items-start gap-2 text-sm ${
+                    recategorizeAllResult.type === "success"
+                      ? "text-green-600"
+                      : "text-destructive"
+                  }`}
+                >
+                  {recategorizeAllResult.type === "success" ? (
+                    <Check className="h-4 w-4 mt-0.5 shrink-0" />
+                  ) : (
+                    <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                  )}
+                  <span>{recategorizeAllResult.message}</span>
+                </div>
+              )}
+
+              {isRecategorizingAll && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>
+                    {recategorizeAllProgress
+                      ? `Processing ${recategorizeAllProgress.current} of ${recategorizeAllProgress.total} transactions...`
+                      : "Re-categorizing all transactions..."}
+                  </span>
+                </div>
+              )}
+
+              <Button
+                onClick={handleRecategorizeAll}
+                disabled={isRecategorizingAll}
+                variant="outline"
+                className="gap-2"
+              >
+                {isRecategorizingAll ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                Re-categorize All Transactions
               </Button>
             </CardContent>
           </Card>
