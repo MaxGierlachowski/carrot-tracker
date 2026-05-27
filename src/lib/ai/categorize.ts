@@ -354,10 +354,10 @@ async function fetchPatternTransactions(
   userId: string,
   trackerId: number
 ): Promise<{ description: string; category: string; transactionType: "expense" | "income" }[]> {
-  const [expensesResult, incomesResult] = await Promise.all([
+  const [expensesResult, incomesResult, correctionsResult] = await Promise.all([
     supabase
       .from("expenses")
-      .select("description, category")
+      .select("id, description, category")
       .eq("user_id", userId)
       .eq("tracker_id", trackerId)
       .not("category", "is", null)
@@ -366,22 +366,36 @@ async function fetchPatternTransactions(
       .limit(PATTERN_HISTORY_LIMIT),
     supabase
       .from("incomes")
-      .select("description, category")
+      .select("id, description, category")
       .eq("user_id", userId)
       .eq("tracker_id", trackerId)
       .not("category", "is", null)
       .neq("category", "other")
       .order("income_date", { ascending: false })
       .limit(PATTERN_HISTORY_LIMIT),
+    supabase
+      .from("categorization_log")
+      .select("transaction_type, transaction_id, user_corrected_category")
+      .eq("user_id", userId)
+      .eq("tracker_id", trackerId)
+      .not("user_corrected_category", "is", null),
   ]);
+
+  const correctionsByKey = new Map<string, string>();
+  for (const c of (correctionsResult.data ?? [])) {
+    if (c.user_corrected_category) {
+      correctionsByKey.set(`${c.transaction_type}:${c.transaction_id}`, c.user_corrected_category);
+    }
+  }
 
   const patterns: { description: string; category: string; transactionType: "expense" | "income" }[] = [];
 
   for (const e of (expensesResult.data ?? [])) {
     if (e.description && e.category) {
+      const corrected = correctionsByKey.get(`expense:${e.id}`);
       patterns.push({
         description: e.description,
-        category: e.category,
+        category: corrected ?? e.category,
         transactionType: "expense",
       });
     }
@@ -389,15 +403,47 @@ async function fetchPatternTransactions(
 
   for (const i of (incomesResult.data ?? [])) {
     if (i.description && i.category) {
+      const corrected = correctionsByKey.get(`income:${i.id}`);
       patterns.push({
         description: i.description,
-        category: i.category,
+        category: corrected ?? i.category,
         transactionType: "income",
       });
     }
   }
 
   return patterns.slice(0, PATTERN_HISTORY_LIMIT);
+}
+
+export async function recordUserCorrection(
+  supabase: SupabaseClient<Database>,
+  trackerId: number,
+  transactionType: "expense" | "income",
+  transactionId: number,
+  correctedCategory: string
+): Promise<void> {
+  // NOTE: select-then-update is not atomic here, but concurrent writes to the same
+  // transaction produce the same value (idempotent). Two simultaneous corrections for
+  // the same transaction both set user_corrected_category to the user's chosen category.
+  // This is a known non-issue — no data corruption possible.
+  const { data: existing } = await supabase
+    .from("categorization_log")
+    .select("id")
+    .eq("tracker_id", trackerId)
+    .eq("transaction_type", transactionType)
+    .eq("transaction_id", transactionId)
+    .maybeSingle();
+
+  if (!existing) return { recorded: false };
+
+  await supabase
+    .from("categorization_log")
+    .update({
+      user_corrected_category: correctedCategory,
+    })
+    .eq("id", existing.id);
+
+  return { recorded: true };
 }
 
 async function fetchTrackerSettings(
