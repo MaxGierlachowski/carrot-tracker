@@ -15,14 +15,22 @@ import ColumnMapping from "./ColumnMapping";
 import MerchantIcon from "./MerchantIcon";
 import type { ColumnMapping as ColumnMappingType, MatchResult, ParsedTransaction } from "@/lib/parsers/types";
 
+interface ParseError {
+	row: number;
+	column?: string;
+	message: string;
+	rawData?: string;
+}
+
 interface ProcessingResults {
 	totalTransactions: number;
 	matched: MatchResult[];
 	newExpenses: ParsedTransaction[];
 	newIncomes: ParsedTransaction[];
 	ignored: { transaction: ParsedTransaction; reason: string }[];
-	errors: { row: number; message: string }[];
+	errors: ParseError[];
 	detectedMapping?: ColumnMappingType;
+	aiCategorized?: boolean;
 }
 
 interface BankStatementUploadProps {
@@ -34,6 +42,7 @@ type UploadState =
 	| { type: "uploading" }
 	| { type: "mapping"; headers: string[]; sampleRows: Record<string, string>[]; detectedMapping?: ColumnMappingType }
 	| { type: "processing" }
+	| { type: "categorizing"; results: ProcessingResults }
 	| { type: "review"; results: ProcessingResults }
 	| { type: "saving" }
 	| { type: "success"; expensesCreated: number; incomesCreated: number; expensesUpdated: number; incomesUpdated: number };
@@ -130,9 +139,9 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 				return;
 			}
 
-			// Process successful
+			// Process successful — transition through AI categorization loading state
 			const results: ProcessingResults = result.data;
-			setUploadState({ type: "review", results });
+			setUploadState({ type: "categorizing", results });
 
 			// Select all by default
 			setSelectedMatches(new Set(results.matched.map((_, i) => i)));
@@ -171,7 +180,7 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 			}
 
 			const results: ProcessingResults = result.data;
-			setUploadState({ type: "review", results });
+			setUploadState({ type: "categorizing", results });
 
 			// Select all by default
 			setSelectedMatches(new Set(results.matched.map((_, i) => i)));
@@ -182,6 +191,16 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 			setUploadState({ type: "idle" });
 		}
 	};
+
+	// Transition from "categorizing" to "review" after showing the loading state
+	useEffect(() => {
+		if (uploadState.type === "categorizing") {
+			const timer = setTimeout(() => {
+				setUploadState({ type: "review", results: uploadState.results });
+			}, 800);
+			return () => clearTimeout(timer);
+		}
+	}, [uploadState]);
 
 	const handleRemoveFile = () => {
 		setUploadedFile(null);
@@ -459,14 +478,20 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 					</div>
 				)}
 
-				{(uploadState.type === "uploading" || uploadState.type === "processing" || uploadState.type === "saving") && (
+				{(uploadState.type === "uploading" || uploadState.type === "processing" || uploadState.type === "saving" || uploadState.type === "categorizing") && (
 					<div className="border rounded-lg p-4 text-center">
 						<Loader2 className="mx-auto h-8 w-8 text-primary animate-spin mb-3" aria-hidden="true" />
 						<p className="text-sm font-medium">
 							{uploadState.type === "uploading" && "Uploading..."}
 							{uploadState.type === "processing" && "Processing transactions..."}
+							{uploadState.type === "categorizing" && "Categorizing your transactions..."}
 							{uploadState.type === "saving" && "Saving transactions..."}
 						</p>
+						{uploadState.type === "categorizing" && (
+							<p className="text-xs text-muted-foreground mt-1">
+								AI is assigning categories to your transactions
+							</p>
+						)}
 					</div>
 				)}
 
@@ -674,9 +699,25 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 																{formatCurrency(transaction.amount)}
 															</TableCell>
 															<TableCell className="py-2">
-																<Badge variant="outline" className="text-xs">
-																	{transaction.suggestedCategory || "other"}
-																</Badge>
+																<div className="flex items-center gap-1.5">
+																	<Badge variant="outline" className="text-xs">
+																		{transaction.suggestedCategory || "other"}
+																	</Badge>
+																	{transaction.aiConfidence !== undefined && transaction.aiConfidence !== null && (
+																		<span
+																			className={`text-[10px] font-medium ${
+																				transaction.aiConfidence >= 0.7
+																					? "text-green-600 dark:text-green-400"
+																					: transaction.aiConfidence >= 0.4
+																						? "text-yellow-600 dark:text-yellow-400"
+																						: "text-muted-foreground"
+																			}`}
+																			title={transaction.aiReason || undefined}
+																		>
+																			{Math.round(transaction.aiConfidence * 100)}%
+																		</span>
+																	)}
+																</div>
 															</TableCell>
 														</TableRow>
 													);
@@ -745,9 +786,25 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 																{formatCurrency(transaction.amount)}
 															</TableCell>
 															<TableCell className="py-2">
-																<Badge variant="outline" className="text-xs">
-																	{transaction.suggestedCategory || "other"}
-																</Badge>
+																<div className="flex items-center gap-1.5">
+																	<Badge variant="outline" className="text-xs">
+																		{transaction.suggestedCategory || "other"}
+																	</Badge>
+																	{transaction.aiConfidence !== undefined && transaction.aiConfidence !== null && (
+																		<span
+																			className={`text-[10px] font-medium ${
+																				transaction.aiConfidence >= 0.7
+																					? "text-green-600 dark:text-green-400"
+																					: transaction.aiConfidence >= 0.4
+																						? "text-yellow-600 dark:text-yellow-400"
+																						: "text-muted-foreground"
+																			}`}
+																			title={transaction.aiReason || undefined}
+																		>
+																			{Math.round(transaction.aiConfidence * 100)}%
+																		</span>
+																	)}
+																</div>
 															</TableCell>
 														</TableRow>
 													);

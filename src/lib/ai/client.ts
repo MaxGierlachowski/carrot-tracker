@@ -1,36 +1,37 @@
 import OpenAI from "openai";
 
-const baseURL = (import.meta.env.LITELLM_BASE_URL || process.env.LITELLM_BASE_URL) as
-  | string
-  | undefined;
-const apiKey = (import.meta.env.LITELLM_API_KEY || process.env.LITELLM_API_KEY) as
-  | string
-  | undefined;
-const defaultModel = (import.meta.env.LITELLM_MODEL || process.env.LITELLM_MODEL || "gpt-4o-mini") as string;
+const baseURL = import.meta.env.LITELLM_BASE_URL as string | undefined;
+const apiKey = import.meta.env.LITELLM_API_KEY as string | undefined;
+const defaultModel = (import.meta.env.LITELLM_MODEL || "gpt-4o-mini") as string;
 const defaultTimeout = 30000;
 
-let client: OpenAI | null = null;
+let defaultClient: OpenAI | null = null;
 
 export function getAIClient(overrides?: { baseURL?: string; apiKey?: string; timeout?: number }): OpenAI {
-  const effectiveBaseURL = overrides?.baseURL || baseURL;
-  const effectiveApiKey = overrides?.apiKey || apiKey;
-  const effectiveTimeout = overrides?.timeout || defaultTimeout;
+  if (overrides?.baseURL || overrides?.apiKey) {
+    return new OpenAI({
+      baseURL: overrides.baseURL,
+      apiKey: overrides.apiKey,
+      timeout: overrides.timeout ?? defaultTimeout,
+      maxRetries: 1,
+    });
+  }
 
-  if (!effectiveBaseURL || !effectiveApiKey) {
+  if (!baseURL || !apiKey) {
     throw new Error(
       "LiteLLM client not configured. Set LITELLM_BASE_URL and LITELLM_API_KEY environment variables."
     );
   }
 
-  if (!client) {
-    client = new OpenAI({
-      baseURL: effectiveBaseURL,
-      apiKey: effectiveApiKey,
-      timeout: effectiveTimeout,
+  if (!defaultClient) {
+    defaultClient = new OpenAI({
+      baseURL,
+      apiKey,
+      timeout: defaultTimeout,
       maxRetries: 1,
     });
   }
-  return client;
+  return defaultClient;
 }
 
 export function getDefaultModel(): string {
@@ -42,5 +43,5 @@ export function isAIConfigured(): boolean {
 }
 
 export function clearAIClient(): void {
-  client = null;
+  defaultClient = null;
 }
