@@ -10,6 +10,7 @@ import {
   buildUserPromptWithPatterns,
 } from "./prompts";
 import { suggestCategory } from "@/lib/transaction-matcher";
+import { inheritCategoryFromMerchant } from "@/lib/merchants/inheritance";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
 export interface CategorizationInput {
@@ -20,6 +21,7 @@ export interface CategorizationInput {
   date: string;
   existingCategory?: string;
   categorySource?: string;
+  merchantId?: string | null;
 }
 
 export interface CategorizationResult {
@@ -78,6 +80,7 @@ export async function categorizeTransactions(
     date: e.expense_date,
     existingCategory: e.category || undefined,
     categorySource: e.category_source,
+    merchantId: (e as any).merchant_id ?? null,
   }));
 
   const incomeMap: CategorizationInput[] = (incomesResult ?? []).map((i) => ({
@@ -88,6 +91,7 @@ export async function categorizeTransactions(
     date: i.income_date,
     existingCategory: i.category || undefined,
     categorySource: i.category_source,
+    merchantId: (i as any).merchant_id ?? null,
   }));
 
   const allTransactions = [...expenseMap, ...incomeMap];
@@ -181,6 +185,35 @@ export async function categorizeTransactions(
   }
 
   const effectiveModel = trackerSettings?.ai_model || getDefaultModel();
+
+  const txsWithMerchant = allTransactions.filter((tx) => tx.merchantId);
+  if (txsWithMerchant.length > 0) {
+    const merchantIds = [...new Set(txsWithMerchant.map((tx) => tx.merchantId).filter(Boolean))] as string[];
+
+    if (merchantIds.length > 0) {
+      const { data: merchants } = await supabase
+        .from("merchants")
+        .select("id, category")
+        .in("id", merchantIds);
+
+      if (merchants && merchants.length > 0) {
+        const categoryByMerchantId = new Map(
+          merchants.map((m) => [m.id, m.category as string | null])
+        );
+
+        for (const result of results) {
+          const tx = allTransactions.find((t) => t.id === result.id);
+          if (!tx?.merchantId) continue;
+
+          const merchantCategory = categoryByMerchantId.get(tx.merchantId);
+          const inherited = inheritCategoryFromMerchant(result, merchantCategory);
+          if (inherited) {
+            Object.assign(result, inherited);
+          }
+        }
+      }
+    }
+  }
 
   await storeCategorizationLogs(supabase, userId, trackerId, results, effectiveModel);
 
@@ -343,7 +376,7 @@ async function fetchExpenses(
 ) {
   const { data, error } = await supabase
     .from("expenses")
-    .select("id, description, amount, expense_date, category, category_source")
+    .select("id, description, amount, expense_date, category, category_source, merchant_id")
     .eq("user_id", userId)
     .eq("tracker_id", trackerId)
     .in("id", ids);
@@ -364,7 +397,7 @@ async function fetchIncomes(
 ) {
   const { data, error } = await supabase
     .from("incomes")
-    .select("id, description, amount, income_date, category, category_source")
+    .select("id, description, amount, income_date, category, category_source, merchant_id")
     .eq("user_id", userId)
     .eq("tracker_id", trackerId)
     .in("id", ids);

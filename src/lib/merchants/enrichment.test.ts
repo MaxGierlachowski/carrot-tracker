@@ -1,6 +1,6 @@
 // Run: npx tsx src/lib/merchants/enrichment.test.ts
 
-import { isValidMerchantCategory } from "./enrichment";
+import { isValidMerchantCategory } from "./categories";
 
 let passed = 0;
 let failed = 0;
