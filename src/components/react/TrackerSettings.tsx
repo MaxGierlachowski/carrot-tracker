@@ -29,6 +29,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import MerchantBackfillPanel from "./MerchantBackfillPanel";
+import AccuracyTrendChart from "./AccuracyTrendChart";
 
 interface Member {
   user_id: string;
@@ -798,6 +799,8 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
               </Button>
             </CardContent>
           </Card>
+
+          <AccuracyTrendChart trackerId={trackerId} />
         </TabsContent>
       )}
 
