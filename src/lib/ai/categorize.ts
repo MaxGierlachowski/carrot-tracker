@@ -93,92 +93,13 @@ export async function categorizeTransactions(
     return [];
   }
 
-  const requestedIds = new Set(clampedIds);
   const foundIds = new Set(allTransactions.map((t) => t.id));
-  const missingIds = new Set([...requestedIds].filter((id) => !foundIds.has(id)));
+  const missingIds = new Set(clampedIds.filter((id) => !foundIds.has(id)));
 
-  for (const missingId of missingIds) {
-    allTransactions.push({
-      id: missingId,
-      transactionType: "expense",
-      description: "",
-      amount: 0,
-      date: "",
-    });
-  }
+  const trackerSettings = await fetchTrackerSettings(supabase, trackerId);
 
-  let aiResults: Map<number, CategorizationOutput> | null = null;
-
-  if (isAIConfigured()) {
-    try {
-      const patternTransactions = await fetchPatternTransactions(
-        supabase,
-        userId,
-        trackerId
-      );
-
-      const trackerSettings = await fetchTrackerSettings(supabase, trackerId);
-
-      if (trackerSettings?.ai_enabled === false) {
-        throw new Error("AI disabled for this tracker");
-      }
-
-      const effectiveSystemPrompt =
-        options.systemPrompt ||
-        trackerSettings?.ai_custom_prompt ||
-        (options.mode === "compact"
-          ? CATEGORIZATION_SYSTEM_PROMPT_COMPACT
-          : CATEGORIZATION_SYSTEM_PROMPT);
-
-      const aiClient = getAIClient();
-      const model = trackerSettings?.ai_model || getDefaultModel();
-
-      const messages: ChatCompletionMessageParam[] = [
-        { role: "system", content: effectiveSystemPrompt },
-      ];
-
-      const userPrompt = patternTransactions.length > 0
-        ? buildUserPromptWithPatterns(allTransactions, patternTransactions)
-        : buildUserPromptWithExamples(allTransactions);
-
-      messages.push({ role: "user", content: userPrompt });
-
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), LITELLM_TIMEOUT_MS);
-
-      let responseContent: string | null = null;
-      try {
-        const response = await aiClient.chat.completions.create(
-          {
-            model,
-            messages,
-            response_format: { type: "text" },
-            temperature: 0.1,
-            max_tokens: 4000,
-          },
-          { signal: controller.signal }
-        );
-
-        responseContent = response.choices[0]?.message?.content ?? null;
-      } finally {
-        clearTimeout(timeoutId);
-      }
-
-      if (responseContent) {
-        aiResults = new Map(
-          parseCategorizationResponse(
-            responseContent,
-            allTransactions
-          ).map((r) => [r.id, r])
-        );
-      }
-    } catch (err) {
-      console.warn(
-        "AI categorization failed, falling back to keyword matching:",
-        err instanceof Error ? err.message : String(err)
-      );
-    }
-  }
+  let aiResults: Map<number, CategorizationOutput> | null =
+    await callAICategorization(supabase, userId, trackerId, allTransactions, trackerSettings, options);
 
   const results: CategorizationOutput[] = [];
 
@@ -232,12 +153,147 @@ export async function categorizeTransactions(
     }
   }
 
-  const effectiveModel =
-    (await fetchTrackerSettings(supabase, trackerId))?.ai_model || getDefaultModel();
+  const effectiveModel = trackerSettings?.ai_model || getDefaultModel();
 
   await storeCategorizationLogs(supabase, userId, trackerId, results, effectiveModel);
 
   return results;
+}
+
+export async function categorizeRawTransactions(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  trackerId: number,
+  transactions: { description: string; amount: number; date: string; type: "expense" | "income" }[],
+  options: CategorizeOptions = {}
+): Promise<{ index: number; category: string; confidence: number; reason: string; merchantSuggestion: string | null }[]> {
+  if (transactions.length === 0) return [];
+
+  const clamped = transactions.slice(0, MAX_TRANSACTIONS);
+
+  const inputs: CategorizationInput[] = clamped.map((t, i) => ({
+    id: -(i + 1),
+    transactionType: t.type,
+    description: t.description,
+    amount: t.amount,
+    date: t.date,
+  }));
+
+  const trackerSettings = await fetchTrackerSettings(supabase, trackerId);
+
+  const aiResults = await callAICategorization(supabase, userId, trackerId, inputs, trackerSettings, options);
+
+  const results: { index: number; category: string; confidence: number; reason: string; merchantSuggestion: string | null }[] = [];
+
+  for (let i = 0; i < clamped.length; i++) {
+    const tx = clamped[i];
+    const aiResult = aiResults?.get(-(i + 1));
+
+    if (aiResult && isValidCategory(aiResult.category, tx.type)) {
+      results.push({
+        index: i,
+        category: aiResult.category,
+        confidence: aiResult.confidence,
+        reason: aiResult.reason,
+        merchantSuggestion: aiResult.merchantSuggestion,
+      });
+    } else if (aiResult) {
+      const fallback = suggestCategory(tx.description, tx.type === "income") || "other";
+      results.push({
+        index: i,
+        category: fallback,
+        confidence: 0.3,
+        reason: "AI returned invalid category, fallback used",
+        merchantSuggestion: aiResult.merchantSuggestion,
+      });
+    } else {
+      const fallback = suggestCategory(tx.description, tx.type === "income") || "other";
+      results.push({
+        index: i,
+        category: fallback,
+        confidence: fallback === "other" ? 0.2 : 0.5,
+        reason: "AI unavailable, keyword-based fallback",
+        merchantSuggestion: null,
+      });
+    }
+  }
+
+  return results;
+}
+
+async function callAICategorization(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  trackerId: number,
+  allTransactions: CategorizationInput[],
+  trackerSettings: { ai_enabled: boolean; ai_model: string | null; ai_custom_prompt: string | null } | null,
+  options: CategorizeOptions = {}
+): Promise<Map<number, CategorizationOutput> | null> {
+  if (!isAIConfigured() || trackerSettings?.ai_enabled === false) {
+    return null;
+  }
+
+  try {
+    const patternTransactions = await fetchPatternTransactions(supabase, userId, trackerId);
+    const effectiveSystemPrompt =
+      options.systemPrompt ||
+      trackerSettings?.ai_custom_prompt ||
+      (options.mode === "compact"
+        ? CATEGORIZATION_SYSTEM_PROMPT_COMPACT
+        : CATEGORIZATION_SYSTEM_PROMPT);
+
+    const aiClient = getAIClient();
+    const model = trackerSettings?.ai_model || getDefaultModel();
+
+    const messages: ChatCompletionMessageParam[] = [
+      { role: "system", content: effectiveSystemPrompt },
+    ];
+
+    const userPrompt = patternTransactions.length > 0
+      ? buildUserPromptWithPatterns(allTransactions, patternTransactions)
+      : buildUserPromptWithExamples(allTransactions);
+
+    messages.push({ role: "user", content: userPrompt });
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), LITELLM_TIMEOUT_MS);
+
+    let responseContent: string | null = null;
+    try {
+      const response = await Promise.race([
+        aiClient.chat.completions.create(
+          {
+            model,
+            messages,
+            response_format: { type: "text" },
+            temperature: 0.1,
+            max_tokens: 4000,
+          },
+          { signal: controller.signal }
+        ),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("AI categorization timed out")), LITELLM_TIMEOUT_MS + 5000)
+        ),
+      ]);
+
+      responseContent = response.choices[0]?.message?.content ?? null;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+
+    if (responseContent) {
+      return new Map(
+        parseCategorizationResponse(responseContent, allTransactions).map((r) => [r.id, r])
+      );
+    }
+  } catch (err) {
+    console.warn(
+      "AI categorization failed, falling back to keyword matching:",
+      err instanceof Error ? err.message : String(err)
+    );
+  }
+
+  return null;
 }
 
 function isValidCategory(category: string, type: "expense" | "income"): boolean {
@@ -356,12 +412,39 @@ async function fetchTrackerSettings(
   return data;
 }
 
+interface ParsedCategorizationEntry {
+  id: number;
+  category: string;
+  confidence: number;
+  reason: string;
+  merchantSuggestion: string | null;
+}
+
+function parseCategorizationEntry(raw: unknown): ParsedCategorizationEntry | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.id !== "number" || obj.id < 1) return null;
+  if (typeof obj.category !== "string" || obj.category.length === 0) return null;
+  if (obj.confidence !== undefined && (typeof obj.confidence !== "number" || !isFinite(obj.confidence))) return null;
+  if (obj.reason !== undefined && typeof obj.reason !== "string") return null;
+  if (obj.merchantSuggestion !== undefined && typeof obj.merchantSuggestion !== "string") return null;
+
+  return {
+    id: obj.id,
+    category: obj.category.toLowerCase(),
+    confidence: typeof obj.confidence === "number" ? obj.confidence : 0,
+    reason: typeof obj.reason === "string" ? obj.reason : "",
+    merchantSuggestion: typeof obj.merchantSuggestion === "string" ? obj.merchantSuggestion : null,
+  };
+}
+
 function parseCategorizationResponse(
   content: string,
   transactions: CategorizationInput[]
 ): CategorizationOutput[] {
   const results: CategorizationOutput[] = [];
   const validIds = new Set(transactions.map((t) => t.id));
+  const txMap = new Map(transactions.map((t) => [t.id, t]));
 
   const lines = content
     .split("\n")
@@ -369,79 +452,51 @@ function parseCategorizationResponse(
     .filter((l) => l.length > 0);
 
   for (const line of lines) {
-    let parsed: Record<string, unknown> | null = null;
+    let parsed: unknown;
     try {
       parsed = JSON.parse(line);
     } catch {
-      const match = line.match(
-        /\{.*"id"\s*:\s*(\d+).*"category"\s*:\s*"([^"]+)".*"confidence"\s*:\s*([0-9.]+)/
-      );
-      if (match) {
-        const id = Number(match[1]);
-        if (!validIds.has(id)) continue;
-        const reasonMatch = line.match(/"reason"\s*:\s*"((?:[^"\\]|\\.)*)"/);
-        const merchantMatch = line.match(/"merchantSuggestion"\s*:\s*"((?:[^"\\]|\\.)*)"/);
-        const confidence = validateConfidence(Number(match[3]));
-
-        results.push({
-          id,
-          transactionType: transactions.find((t) => t.id === id)?.transactionType || "expense",
-          category: match[2].toLowerCase(),
-          confidence,
-          reason: reasonMatch?.[1] || "",
-          merchantSuggestion: merchantMatch?.[1] || null,
-          source: "ai",
-        });
-      }
       continue;
     }
 
-    if (
-      parsed &&
-      typeof parsed.id === "number" &&
-      validIds.has(parsed.id) &&
-      typeof parsed.category === "string"
-    ) {
-      const tx = transactions.find((t) => t.id === parsed!.id);
-      results.push({
-        id: parsed.id as number,
-        transactionType: tx?.transactionType || "expense",
-        category: String(parsed.category).toLowerCase(),
-        confidence: validateConfidence(Number(parsed.confidence)),
-        reason: typeof parsed.reason === "string" ? parsed.reason : "",
-        merchantSuggestion:
-          typeof parsed.merchantSuggestion === "string" ? parsed.merchantSuggestion : null,
-        source: "ai",
-      });
-    }
+    const entry = parseCategorizationEntry(parsed);
+    if (!entry || !validIds.has(entry.id)) continue;
+
+    const tx = txMap.get(entry.id);
+    results.push({
+      id: entry.id,
+      transactionType: tx?.transactionType || "expense",
+      category: entry.category,
+      confidence: validateConfidence(entry.confidence),
+      reason: entry.reason,
+      merchantSuggestion: entry.merchantSuggestion,
+      source: "ai",
+    });
   }
 
   if (results.length === 0 && lines.length > 0) {
+    let array: unknown;
     try {
-      const parsed = JSON.parse(content);
-      if (Array.isArray(parsed)) {
-        for (const entry of parsed) {
-          if (
-            typeof entry.id === "number" &&
-            validIds.has(entry.id) &&
-            typeof entry.category === "string"
-          ) {
-            const tx = transactions.find((t) => t.id === entry.id);
-            results.push({
-              id: entry.id as number,
-              transactionType: tx?.transactionType || "expense",
-              category: String(entry.category).toLowerCase(),
-              confidence: validateConfidence(Number(entry.confidence) || 0),
-              reason: typeof entry.reason === "string" ? entry.reason : "",
-              merchantSuggestion:
-                typeof entry.merchantSuggestion === "string" ? entry.merchantSuggestion : null,
-              source: "ai",
-            });
-          }
-        }
-      }
+      array = JSON.parse(content);
     } catch {
-      // not JSONL or JSON array — no results
+      return results;
+    }
+    if (!Array.isArray(array)) return results;
+
+    for (const raw of array) {
+      const entry = parseCategorizationEntry(raw);
+      if (!entry || !validIds.has(entry.id)) continue;
+
+      const tx = txMap.get(entry.id);
+      results.push({
+        id: entry.id,
+        transactionType: tx?.transactionType || "expense",
+        category: entry.category,
+        confidence: validateConfidence(entry.confidence),
+        reason: entry.reason,
+        merchantSuggestion: entry.merchantSuggestion,
+        source: "ai",
+      });
     }
   }
 
@@ -463,7 +518,9 @@ async function storeCategorizationLogs(
   results: CategorizationOutput[],
   model: string
 ): Promise<void> {
-  const rows = results.map((r) => ({
+  const validResults = results.filter((r) => !r.error);
+
+  const rows = validResults.map((r) => ({
     tracker_id: trackerId,
     transaction_type: r.transactionType,
     transaction_id: r.id,
@@ -479,7 +536,7 @@ async function storeCategorizationLogs(
 
   const { error } = await supabase.from("categorization_log").upsert(rows, {
     onConflict: "transaction_type, transaction_id",
-    ignoreDuplicates: false,
+    ignoreDuplicates: true,
   } as never);
 
   if (error) {
