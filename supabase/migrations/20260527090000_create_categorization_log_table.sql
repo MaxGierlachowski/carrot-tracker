@@ -33,7 +33,7 @@ comment on column public.categorization_log.user_corrected_category is 'User-ove
 
 -- Unique constraint to prevent duplicate entries per transaction
 alter table public.categorization_log
-  add constraint categorization_log_transaction_unique unique (transaction_type, transaction_id);
+  add constraint categorization_log_transaction_unique unique (tracker_id, transaction_type, transaction_id);
 
 -- Indexes for common queries
 create index categorization_log_tracker_id_idx on public.categorization_log (tracker_id);

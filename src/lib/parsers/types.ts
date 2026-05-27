@@ -10,6 +10,9 @@ export interface ParsedTransaction {
 	currency?: string;
 	rawText?: string; // original text for debugging
 	suggestedCategory?: string; // AI/category suggestion from matcher
+	aiConfidence?: number | null; // confidence score 0-1 from AI categorization
+	aiReason?: string | null; // explanation from AI categorization
+	aiMerchantSuggestion?: string | null; // merchant name extracted by AI
 	merchant?: MerchantPreview; // Resolved merchant preview for import review
 }
 
