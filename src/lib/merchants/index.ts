@@ -16,6 +16,13 @@ export {
 	type MerchantResult,
 } from "./resolution";
 
+// Enrichment service
+export {
+	enrichMerchantCategory,
+	isValidMerchantCategory,
+	MERCHANT_CATEGORIES,
+} from "./enrichment";
+
 // Logo service
 export {
 	fetchMerchantLogo,
