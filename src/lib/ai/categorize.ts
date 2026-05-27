@@ -19,6 +19,7 @@ export interface CategorizationInput {
   amount: number;
   date: string;
   existingCategory?: string;
+  categorySource?: string;
 }
 
 export interface CategorizationResult {
@@ -36,6 +37,7 @@ export interface CategorizationOutput {
   reason: string;
   merchantSuggestion: string | null;
   source: "ai" | "fallback";
+  categorySource: "ai" | "keyword" | "manual" | "merchant";
   error?: string;
 }
 
@@ -75,6 +77,7 @@ export async function categorizeTransactions(
     amount: e.amount,
     date: e.expense_date,
     existingCategory: e.category || undefined,
+    categorySource: e.category_source,
   }));
 
   const incomeMap: CategorizationInput[] = (incomesResult ?? []).map((i) => ({
@@ -84,6 +87,7 @@ export async function categorizeTransactions(
     amount: i.amount,
     date: i.income_date,
     existingCategory: i.category || undefined,
+    categorySource: i.category_source,
   }));
 
   const allTransactions = [...expenseMap, ...incomeMap];
@@ -97,8 +101,15 @@ export async function categorizeTransactions(
 
   const trackerSettings = await fetchTrackerSettings(supabase, trackerId);
 
-  let aiResults: Map<number, CategorizationOutput> | null =
-    await callAICategorization(supabase, userId, trackerId, allTransactions, trackerSettings, options);
+  let aiResults: Map<number, CategorizationOutput> | null = null;
+
+  const nonManualTransactions = allTransactions.filter(
+    (tx) => tx.categorySource !== "manual"
+  );
+
+  if (nonManualTransactions.length > 0) {
+    aiResults = await callAICategorization(supabase, userId, trackerId, nonManualTransactions, trackerSettings, options);
+  }
 
   const results: CategorizationOutput[] = [];
 
@@ -112,7 +123,22 @@ export async function categorizeTransactions(
         reason: "Transaction not found",
         merchantSuggestion: null,
         source: "fallback",
+        categorySource: "keyword",
         error: "Transaction not found",
+      });
+      continue;
+    }
+
+    if (tx.categorySource === "manual") {
+      results.push({
+        id: tx.id,
+        transactionType: tx.transactionType,
+        category: tx.existingCategory || "other",
+        confidence: 1.0,
+        reason: "User-set category — preserved by CEO rule",
+        merchantSuggestion: null,
+        source: "fallback",
+        categorySource: "manual",
       });
       continue;
     }
@@ -133,6 +159,7 @@ export async function categorizeTransactions(
         reason: "AI returned invalid category, fallback used",
         merchantSuggestion: aiResult.merchantSuggestion,
         source: "ai",
+        categorySource: "keyword",
         error: `AI category "${aiResult.category}" is not a valid ${tx.transactionType} category`,
       });
     } else {
@@ -148,6 +175,7 @@ export async function categorizeTransactions(
         reason: "AI unavailable, keyword-based fallback",
         merchantSuggestion: null,
         source: "fallback",
+        categorySource: "keyword",
       });
     }
   }
@@ -315,7 +343,7 @@ async function fetchExpenses(
 ) {
   const { data, error } = await supabase
     .from("expenses")
-    .select("id, description, amount, expense_date, category")
+    .select("id, description, amount, expense_date, category, category_source")
     .eq("user_id", userId)
     .eq("tracker_id", trackerId)
     .in("id", ids);
@@ -336,7 +364,7 @@ async function fetchIncomes(
 ) {
   const { data, error } = await supabase
     .from("incomes")
-    .select("id, description, amount, income_date, category")
+    .select("id, description, amount, income_date, category, category_source")
     .eq("user_id", userId)
     .eq("tracker_id", trackerId)
     .in("id", ids);
@@ -421,7 +449,7 @@ export async function recordUserCorrection(
   transactionType: "expense" | "income",
   transactionId: number,
   correctedCategory: string
-): Promise<void> {
+): Promise<{ recorded: boolean }> {
   // NOTE: select-then-update is not atomic here, but concurrent writes to the same
   // transaction produce the same value (idempotent). Two simultaneous corrections for
   // the same transaction both set user_corrected_category to the user's chosen category.
@@ -525,6 +553,7 @@ function parseCategorizationResponse(
       reason: entry.reason,
       merchantSuggestion: entry.merchantSuggestion,
       source: "ai",
+      categorySource: "ai",
     });
   }
 
