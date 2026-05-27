@@ -2,7 +2,6 @@ import type { APIRoute } from "astro";
 import type { TablesInsert } from "@/lib/database.types";
 import { lookupOrCreateMerchant, batchLookupOrCreateMerchants } from "@/lib/merchants/resolution";
 import { fetchAndUpdateMerchantLogo } from "@/lib/merchants/logos";
-import { isValidCategoryForType } from "@/lib/merchants/inheritance";
 import type { MerchantResult } from "@/lib/merchants/resolution";
 
 interface NewTransaction {
@@ -24,7 +23,7 @@ const validExpenseCategories = [
 ];
 
 const validIncomeCategories = [
-	"salary", "freelance", "investment", "rental", "business", "refund", "gift", "other",
+	"salary", "freelance", "investment", "refund", "gift", "other",
 ];
 
 function validateTransaction(
@@ -113,21 +112,13 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 				newMerchants.push(merchant);
 			}
 
-			let expenseCategory = t.category || "other";
-			let expenseCategorySource = t.category_source || "keyword";
-
-			if (merchant?.category && expenseCategorySource !== "manual" && isValidCategoryForType(merchant.category, "expense")) {
-				expenseCategory = merchant.category.toLowerCase();
-				expenseCategorySource = "merchant";
-			}
-
 			expensesToInsert.push({
 				user_id: user.id,
 				tracker_id: trackerId,
 				description: t.description.trim(),
 				amount: Math.abs(t.amount),
-				category: expenseCategory,
-				category_source: expenseCategorySource,
+				category: t.category || "other",
+				category_source: t.category_source || "keyword",
 				expense_date: t.date,
 				reconciled: true,
 				account_id: account_id ?? null,
@@ -152,21 +143,13 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 				newMerchants.push(merchant);
 			}
 
-			let incomeCategory = t.category || "other";
-			let incomeCategorySource = t.category_source || "keyword";
-
-			if (merchant?.category && incomeCategorySource !== "manual" && isValidCategoryForType(merchant.category, "income")) {
-				incomeCategory = merchant.category.toLowerCase();
-				incomeCategorySource = "merchant";
-			}
-
 			incomesToInsert.push({
 				user_id: user.id,
 				tracker_id: trackerId,
 				description: t.description.trim(),
 				amount: Math.abs(t.amount),
-				category: incomeCategory,
-				category_source: incomeCategorySource,
+				category: t.category || "other",
+				category_source: t.category_source || "keyword",
 				income_date: t.date,
 				reconciled: true,
 				account_id: account_id ?? null,
@@ -184,35 +167,30 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 			);
 		}
 
-		// Insert sequentially to avoid silent partial commits
-		let expenseInsertResult: { data: any[] | null; error: any } = { data: [], error: null };
-		let incomeInsertResult: { data: any[] | null; error: any } = { data: [], error: null };
+		// Insert expenses and incomes in parallel
+		const [expenseResult, incomeResult] = await Promise.all([
+			expensesToInsert.length > 0
+				? supabase.from("expenses").insert(expensesToInsert).select()
+				: Promise.resolve({ data: [], error: null }),
+			incomesToInsert.length > 0
+				? supabase.from("incomes").insert(incomesToInsert).select()
+				: Promise.resolve({ data: [], error: null }),
+		]);
 
-		if (expensesToInsert.length > 0) {
-			const result = await supabase.from("expenses").insert(expensesToInsert).select();
-			if (result.error) {
-				console.error("Error inserting expenses:", result.error);
-				return new Response(
-					JSON.stringify({ error: `Failed to add expenses: ${result.error.message}` }),
-					{ status: 500, headers: { "Content-Type": "application/json" } },
-				);
-			}
-			expenseInsertResult = result;
+		if (expenseResult.error) {
+			console.error("Error inserting expenses:", expenseResult.error);
+			return new Response(
+				JSON.stringify({ error: `Failed to add expenses: ${expenseResult.error.message}` }),
+				{ status: 500, headers: { "Content-Type": "application/json" } },
+			);
 		}
 
-		if (incomesToInsert.length > 0) {
-			const result = await supabase.from("incomes").insert(incomesToInsert).select();
-			if (result.error) {
-				console.error("Error inserting incomes:", result.error);
-				return new Response(
-					JSON.stringify({
-						error: `Failed to add incomes: ${result.error.message}`,
-						note: `${expenseInsertResult.data?.length ?? 0} expenses were already saved`,
-					}),
-					{ status: 500, headers: { "Content-Type": "application/json" } },
-				);
-			}
-			incomeInsertResult = result;
+		if (incomeResult.error) {
+			console.error("Error inserting incomes:", incomeResult.error);
+			return new Response(
+				JSON.stringify({ error: `Failed to add incomes: ${incomeResult.error.message}` }),
+				{ status: 500, headers: { "Content-Type": "application/json" } },
+			);
 		}
 
 		// Fetch logos for new merchants in the background (don't block response)
@@ -233,8 +211,8 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 		return new Response(
 			JSON.stringify({
 				data: {
-					expensesCreated: expenseInsertResult.data?.length || 0,
-					incomesCreated: incomeInsertResult.data?.length || 0,
+					expensesCreated: expenseResult.data?.length || 0,
+					incomesCreated: incomeResult.data?.length || 0,
 					failed: validationErrors.length,
 					errors: validationErrors,
 					merchantsResolved: merchantMap.size,
