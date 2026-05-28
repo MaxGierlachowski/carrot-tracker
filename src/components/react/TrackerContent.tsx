@@ -18,6 +18,7 @@ interface TrackerContentProps {
   initialEndDate?: string;
   initialAccountId?: number | null;
   initialTrackerId?: number;
+  aiEnabled?: boolean;
 }
 
 export default function TrackerContent({
@@ -25,6 +26,7 @@ export default function TrackerContent({
   initialEndDate,
   initialAccountId,
   initialTrackerId,
+  aiEnabled = false,
 }: TrackerContentProps) {
   // Initialize state from URL params
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
@@ -102,7 +104,7 @@ export default function TrackerContent({
         <SummaryCards startDate={startDate} endDate={endDate} accountId={currentAccountId} />
 
         <section aria-label="Transaction history">
-          <TransactionList startDate={startDate} endDate={endDate} accountId={currentAccountId} trackerId={initialTrackerId} />
+          <TransactionList startDate={startDate} endDate={endDate} accountId={currentAccountId} trackerId={initialTrackerId} aiEnabled={aiEnabled} />
         </section>
       </div>
     </>
