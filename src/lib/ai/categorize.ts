@@ -48,7 +48,7 @@ interface CategorizeOptions {
 
 const MAX_TRANSACTIONS = 100;
 const PATTERN_HISTORY_LIMIT = 50;
-const LITELLM_TIMEOUT_MS = 25000;
+const LITELLM_TIMEOUT_MS = 120000;
 const VALID_EXPENSE_CATEGORIES = new Set<string>(EXPENSE_CATEGORIES);
 const VALID_INCOME_CATEGORIES = new Set<string>(INCOME_CATEGORIES);
 
@@ -589,7 +589,7 @@ async function storeCategorizationLogs(
   if (rows.length === 0) return;
 
   const { error } = await supabase.from("categorization_log").upsert(rows, {
-    onConflict: "transaction_type, transaction_id",
+    onConflict: "tracker_id, transaction_type, transaction_id",
     ignoreDuplicates: true,
   } as never);
 

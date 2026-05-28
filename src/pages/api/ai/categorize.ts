@@ -60,43 +60,57 @@ async function categorizeTransaction(
   const prompt = `Transaction: "${description}" (${type}, ${Math.abs(amount).toFixed(2)} EUR)
 Category:`;
 
-  const response = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      messages: [
-        { role: "system", content: buildSystemPrompt() },
-        { role: "user", content: prompt },
-      ],
-      temperature: 0,
-      max_tokens: 20,
-    }),
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 60000);
 
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`AI API error: ${response.status} ${text.slice(0, 200)}`);
-  }
+  try {
+    const response = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: buildSystemPrompt() },
+          { role: "user", content: prompt },
+        ],
+        temperature: 0,
+        max_tokens: 20,
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
 
-  const data = await response.json();
-  const category = data.choices?.[0]?.message?.content?.trim().toLowerCase() ?? "other";
-
-  const validCategories = type === "expense" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
-  if (validCategories.includes(category)) {
-    return category;
-  }
-
-  for (const valid of validCategories) {
-    if (category.includes(valid)) {
-      return valid;
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(`AI API error: ${response.status} ${text.slice(0, 200)}`);
     }
-  }
 
-  return "other";
+    const data = await response.json();
+    const category = data.choices?.[0]?.message?.content?.trim().toLowerCase() ?? "other";
+
+    const validCategories = type === "expense" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
+    if (validCategories.includes(category)) {
+      return category;
+    }
+
+    for (const valid of validCategories) {
+      if (category.includes(valid)) {
+        return valid;
+      }
+    }
+
+    return "other";
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("AI categorization timed out");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 export const POST: APIRoute = async ({ request, locals }) => {
@@ -130,7 +144,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     });
   }
 
-  const { transactionIds } = body;
+  const { transaction_ids: transactionIds } = body;
   if (!Array.isArray(transactionIds) || transactionIds.length === 0) {
     return new Response(JSON.stringify({ error: "transactionIds array is required" }), {
       status: 400,
