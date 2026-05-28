@@ -10,6 +10,7 @@ import {
   buildUserPromptWithPatterns,
 } from "./prompts";
 import { suggestCategory } from "@/lib/transaction-matcher";
+import { inheritCategoryFromMerchant } from "@/lib/merchants/inheritance";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
 export interface CategorizationInput {
@@ -19,6 +20,8 @@ export interface CategorizationInput {
   amount: number;
   date: string;
   existingCategory?: string;
+  categorySource?: string;
+  merchantId?: string | null;
 }
 
 export interface CategorizationResult {
@@ -36,6 +39,7 @@ export interface CategorizationOutput {
   reason: string;
   merchantSuggestion: string | null;
   source: "ai" | "fallback";
+  categorySource: "ai" | "keyword" | "manual" | "merchant";
   error?: string;
 }
 
@@ -75,6 +79,8 @@ export async function categorizeTransactions(
     amount: e.amount,
     date: e.expense_date,
     existingCategory: e.category || undefined,
+    categorySource: e.category_source,
+    merchantId: (e as any).merchant_id ?? null,
   }));
 
   const incomeMap: CategorizationInput[] = (incomesResult ?? []).map((i) => ({
@@ -84,6 +90,8 @@ export async function categorizeTransactions(
     amount: i.amount,
     date: i.income_date,
     existingCategory: i.category || undefined,
+    categorySource: i.category_source,
+    merchantId: (i as any).merchant_id ?? null,
   }));
 
   const allTransactions = [...expenseMap, ...incomeMap];
@@ -97,8 +105,15 @@ export async function categorizeTransactions(
 
   const trackerSettings = await fetchTrackerSettings(supabase, trackerId);
 
-  let aiResults: Map<number, CategorizationOutput> | null =
-    await callAICategorization(supabase, userId, trackerId, allTransactions, trackerSettings, options);
+  let aiResults: Map<number, CategorizationOutput> | null = null;
+
+  const nonManualTransactions = allTransactions.filter(
+    (tx) => tx.categorySource !== "manual"
+  );
+
+  if (nonManualTransactions.length > 0) {
+    aiResults = await callAICategorization(supabase, userId, trackerId, nonManualTransactions, trackerSettings, options);
+  }
 
   const results: CategorizationOutput[] = [];
 
@@ -112,7 +127,22 @@ export async function categorizeTransactions(
         reason: "Transaction not found",
         merchantSuggestion: null,
         source: "fallback",
+        categorySource: "keyword",
         error: "Transaction not found",
+      });
+      continue;
+    }
+
+    if (tx.categorySource === "manual") {
+      results.push({
+        id: tx.id,
+        transactionType: tx.transactionType,
+        category: tx.existingCategory || "other",
+        confidence: 1.0,
+        reason: "User-set category — preserved by CEO rule",
+        merchantSuggestion: null,
+        source: "fallback",
+        categorySource: "manual",
       });
       continue;
     }
@@ -133,6 +163,7 @@ export async function categorizeTransactions(
         reason: "AI returned invalid category, fallback used",
         merchantSuggestion: aiResult.merchantSuggestion,
         source: "ai",
+        categorySource: "keyword",
         error: `AI category "${aiResult.category}" is not a valid ${tx.transactionType} category`,
       });
     } else {
@@ -148,11 +179,41 @@ export async function categorizeTransactions(
         reason: "AI unavailable, keyword-based fallback",
         merchantSuggestion: null,
         source: "fallback",
+        categorySource: "keyword",
       });
     }
   }
 
   const effectiveModel = trackerSettings?.ai_model || getDefaultModel();
+
+  const txsWithMerchant = allTransactions.filter((tx) => tx.merchantId);
+  if (txsWithMerchant.length > 0) {
+    const merchantIds = [...new Set(txsWithMerchant.map((tx) => tx.merchantId).filter(Boolean))] as string[];
+
+    if (merchantIds.length > 0) {
+      const { data: merchants } = await supabase
+        .from("merchants")
+        .select("id, category")
+        .in("id", merchantIds);
+
+      if (merchants && merchants.length > 0) {
+        const categoryByMerchantId = new Map(
+          merchants.map((m) => [m.id, m.category as string | null])
+        );
+
+        for (const result of results) {
+          const tx = allTransactions.find((t) => t.id === result.id);
+          if (!tx?.merchantId) continue;
+
+          const merchantCategory = categoryByMerchantId.get(tx.merchantId);
+          const inherited = inheritCategoryFromMerchant(result, merchantCategory);
+          if (inherited) {
+            Object.assign(result, inherited);
+          }
+        }
+      }
+    }
+  }
 
   await storeCategorizationLogs(supabase, userId, trackerId, results, effectiveModel);
 
@@ -315,7 +376,7 @@ async function fetchExpenses(
 ) {
   const { data, error } = await supabase
     .from("expenses")
-    .select("id, description, amount, expense_date, category")
+    .select("id, description, amount, expense_date, category, category_source, merchant_id")
     .eq("user_id", userId)
     .eq("tracker_id", trackerId)
     .in("id", ids);
@@ -336,7 +397,7 @@ async function fetchIncomes(
 ) {
   const { data, error } = await supabase
     .from("incomes")
-    .select("id, description, amount, income_date, category")
+    .select("id, description, amount, income_date, category, category_source, merchant_id")
     .eq("user_id", userId)
     .eq("tracker_id", trackerId)
     .in("id", ids);
@@ -354,10 +415,10 @@ async function fetchPatternTransactions(
   userId: string,
   trackerId: number
 ): Promise<{ description: string; category: string; transactionType: "expense" | "income" }[]> {
-  const [expensesResult, incomesResult] = await Promise.all([
+  const [expensesResult, incomesResult, correctionsResult] = await Promise.all([
     supabase
       .from("expenses")
-      .select("description, category")
+      .select("id, description, category")
       .eq("user_id", userId)
       .eq("tracker_id", trackerId)
       .not("category", "is", null)
@@ -366,22 +427,36 @@ async function fetchPatternTransactions(
       .limit(PATTERN_HISTORY_LIMIT),
     supabase
       .from("incomes")
-      .select("description, category")
+      .select("id, description, category")
       .eq("user_id", userId)
       .eq("tracker_id", trackerId)
       .not("category", "is", null)
       .neq("category", "other")
       .order("income_date", { ascending: false })
       .limit(PATTERN_HISTORY_LIMIT),
+    supabase
+      .from("categorization_log")
+      .select("transaction_type, transaction_id, user_corrected_category")
+      .eq("user_id", userId)
+      .eq("tracker_id", trackerId)
+      .not("user_corrected_category", "is", null),
   ]);
+
+  const correctionsByKey = new Map<string, string>();
+  for (const c of (correctionsResult.data ?? [])) {
+    if (c.user_corrected_category) {
+      correctionsByKey.set(`${c.transaction_type}:${c.transaction_id}`, c.user_corrected_category);
+    }
+  }
 
   const patterns: { description: string; category: string; transactionType: "expense" | "income" }[] = [];
 
   for (const e of (expensesResult.data ?? [])) {
     if (e.description && e.category) {
+      const corrected = correctionsByKey.get(`expense:${e.id}`);
       patterns.push({
         description: e.description,
-        category: e.category,
+        category: corrected ?? e.category,
         transactionType: "expense",
       });
     }
@@ -389,15 +464,47 @@ async function fetchPatternTransactions(
 
   for (const i of (incomesResult.data ?? [])) {
     if (i.description && i.category) {
+      const corrected = correctionsByKey.get(`income:${i.id}`);
       patterns.push({
         description: i.description,
-        category: i.category,
+        category: corrected ?? i.category,
         transactionType: "income",
       });
     }
   }
 
   return patterns.slice(0, PATTERN_HISTORY_LIMIT);
+}
+
+export async function recordUserCorrection(
+  supabase: SupabaseClient<Database>,
+  trackerId: number,
+  transactionType: "expense" | "income",
+  transactionId: number,
+  correctedCategory: string
+): Promise<{ recorded: boolean }> {
+  // NOTE: select-then-update is not atomic here, but concurrent writes to the same
+  // transaction produce the same value (idempotent). Two simultaneous corrections for
+  // the same transaction both set user_corrected_category to the user's chosen category.
+  // This is a known non-issue — no data corruption possible.
+  const { data: existing } = await supabase
+    .from("categorization_log")
+    .select("id")
+    .eq("tracker_id", trackerId)
+    .eq("transaction_type", transactionType)
+    .eq("transaction_id", transactionId)
+    .maybeSingle();
+
+  if (!existing) return { recorded: false };
+
+  await supabase
+    .from("categorization_log")
+    .update({
+      user_corrected_category: correctedCategory,
+    })
+    .eq("id", existing.id);
+
+  return { recorded: true };
 }
 
 async function fetchTrackerSettings(
@@ -479,6 +586,7 @@ function parseCategorizationResponse(
       reason: entry.reason,
       merchantSuggestion: entry.merchantSuggestion,
       source: "ai",
+      categorySource: "ai",
     });
   }
 

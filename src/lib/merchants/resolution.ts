@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, TablesInsert } from "@/lib/database.types";
+import { enrichMerchantCategory } from "./enrichment";
 
 /**
  * Merchant resolution service - maps messy bank statement descriptions
@@ -348,13 +349,48 @@ export interface MerchantResult {
 	name: string;
 	domain: string | null;
 	logo_url: string | null;
+	category: string | null;
 	isNew: boolean;
+}
+
+const CACHE_MAX_SIZE = 1000;
+const CACHE_TTL_MS = 10 * 60 * 1000;
+
+interface CacheEntry {
+	result: MerchantResult;
+	timestamp: number;
+}
+
+function cacheGet(map: Map<string, CacheEntry>, key: string): MerchantResult | undefined {
+	const entry = map.get(key);
+	if (!entry) return undefined;
+	if (Date.now() - entry.timestamp > CACHE_TTL_MS) {
+		map.delete(key);
+		return undefined;
+	}
+	return entry.result;
+}
+
+function cacheSet(map: Map<string, CacheEntry>, key: string, result: MerchantResult): void {
+	if (map.size >= CACHE_MAX_SIZE) {
+		const oldest = map.entries().next().value;
+		if (oldest) map.delete(oldest[0]);
+	}
+	map.set(key, { result, timestamp: Date.now() });
 }
 
 /**
  * Cache for merchant lookups to avoid duplicate DB queries
+ * Keyed by raw description text for fast repeat-lookup of identical descriptions
  */
-const merchantCache = new Map<string, MerchantResult>();
+const merchantCache = new Map<string, CacheEntry>();
+
+/**
+ * Secondary cache keyed by normalized merchant name.
+ * Ensures different descriptions resolving to the same merchant ("UBER TRIP SF"
+ * and "UBER TRIP NYC" both -> "Uber") always hit cache and skip AI enrichment.
+ */
+const merchantNameCache = new Map<string, CacheEntry>();
 
 /**
  * Look up or create a merchant from a description
@@ -370,26 +406,36 @@ export async function lookupOrCreateMerchant(
 
 	const trimmedDescription = description.trim();
 
-	// Check cache first
-	if (merchantCache.has(trimmedDescription)) {
-		return merchantCache.get(trimmedDescription)!;
-	}
+	// Check description cache first
+	const cachedDesc = cacheGet(merchantCache, trimmedDescription);
+	if (cachedDesc) return cachedDesc;
 
 	// Resolve merchant from description
 	const resolved = resolveMerchant(trimmedDescription);
 
+	// Check name-based cache (catches different descriptions mapping to same merchant)
+	const cachedName = cacheGet(merchantNameCache, resolved.name);
+	if (cachedName) {
+		cacheSet(merchantCache, trimmedDescription, cachedName);
+		return cachedName;
+	}
+
 	// Look up by exact name match
 	const { data: existing } = await supabase
 		.from("merchants")
-		.select("id, name, domain, logo_url")
+		.select("id, name, domain, logo_url, category")
 		.eq("name", resolved.name)
 		.maybeSingle();
 
 	if (existing) {
 		const result: MerchantResult = { ...existing, isNew: false };
-		merchantCache.set(trimmedDescription, result);
+		cacheSet(merchantCache, trimmedDescription, result);
+		cacheSet(merchantNameCache, resolved.name, result);
 		return result;
 	}
+
+	// Enrich with AI-based category before creating
+	const enrichedCategory = await enrichMerchantCategory(resolved.name, resolved.domain);
 
 	// Create new merchant
 	const newMerchant: TablesInsert<"merchants"> = {
@@ -398,22 +444,40 @@ export async function lookupOrCreateMerchant(
 		logo_url: null, // Will be populated later by logo service
 		description: null,
 		website_url: resolved.domain ? `https://${resolved.domain}` : null,
-		category: null,
+		category: enrichedCategory,
 	};
 
 	const { data: created, error } = await supabase
 		.from("merchants")
 		.insert(newMerchant)
-		.select("id, name, domain, logo_url")
+		.select("id, name, domain, logo_url, category")
 		.single();
 
 	if (error) {
+		// Unique violation (code 23505): another request created this merchant first.
+		// Re-query by name to return the existing record instead of null.
+		if ((error as any)?.code === "23505") {
+			const { data: existing } = await supabase
+				.from("merchants")
+				.select("id, name, domain, logo_url, category")
+				.eq("name", resolved.name)
+				.single();
+
+			if (existing) {
+				const result: MerchantResult = { ...existing, isNew: false };
+				cacheSet(merchantCache, trimmedDescription, result);
+				cacheSet(merchantNameCache, resolved.name, result);
+				return result;
+			}
+		}
+
 		console.error("Failed to create merchant:", error);
 		return null;
 	}
 
 	const result: MerchantResult = { ...created, isNew: true };
-	merchantCache.set(trimmedDescription, result);
+	cacheSet(merchantCache, trimmedDescription, result);
+	cacheSet(merchantNameCache, resolved.name, result);
 	return result;
 }
 
@@ -452,6 +516,7 @@ export async function batchLookupOrCreateMerchants(
  */
 export function clearMerchantCache(): void {
 	merchantCache.clear();
+	merchantNameCache.clear();
 }
 
 /**

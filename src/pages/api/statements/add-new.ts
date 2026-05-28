@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import type { TablesInsert } from "@/lib/database.types";
 import { lookupOrCreateMerchant, batchLookupOrCreateMerchants } from "@/lib/merchants/resolution";
 import { fetchAndUpdateMerchantLogo } from "@/lib/merchants/logos";
+import { isValidCategoryForType } from "@/lib/merchants/inheritance";
 import type { MerchantResult } from "@/lib/merchants/resolution";
 
 interface NewTransaction {
@@ -9,6 +10,7 @@ interface NewTransaction {
 	description: string;
 	amount: number;
 	category?: string;
+	category_source?: string;
 }
 
 interface AddNewRequest {
@@ -111,12 +113,21 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 				newMerchants.push(merchant);
 			}
 
+			let expenseCategory = t.category || "other";
+			let expenseCategorySource = t.category_source || "keyword";
+
+			if (merchant?.category && expenseCategorySource !== "manual" && isValidCategoryForType(merchant.category, "expense")) {
+				expenseCategory = merchant.category.toLowerCase();
+				expenseCategorySource = "merchant";
+			}
+
 			expensesToInsert.push({
 				user_id: user.id,
 				tracker_id: trackerId,
 				description: t.description.trim(),
 				amount: Math.abs(t.amount),
-				category: t.category || "other",
+				category: expenseCategory,
+				category_source: expenseCategorySource,
 				expense_date: t.date,
 				reconciled: true,
 				account_id: account_id ?? null,
@@ -141,12 +152,21 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 				newMerchants.push(merchant);
 			}
 
+			let incomeCategory = t.category || "other";
+			let incomeCategorySource = t.category_source || "keyword";
+
+			if (merchant?.category && incomeCategorySource !== "manual" && isValidCategoryForType(merchant.category, "income")) {
+				incomeCategory = merchant.category.toLowerCase();
+				incomeCategorySource = "merchant";
+			}
+
 			incomesToInsert.push({
 				user_id: user.id,
 				tracker_id: trackerId,
 				description: t.description.trim(),
 				amount: Math.abs(t.amount),
-				category: t.category || "other",
+				category: incomeCategory,
+				category_source: incomeCategorySource,
 				income_date: t.date,
 				reconciled: true,
 				account_id: account_id ?? null,

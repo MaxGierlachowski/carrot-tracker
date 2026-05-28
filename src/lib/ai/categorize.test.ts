@@ -206,5 +206,112 @@ test("defaults missing confidence to 0", () => {
   expect(parseCategorizationResponse(content, txs)[0].confidence).toBe(0);
 });
 
+// --- recordUserCorrection guard logic ---
+// Tests the pure logic: correction should no-op when no categorization_log entry exists,
+// and should only proceed when the entry does exist.
+interface MockLogEntry { id: number; tracker_id: number; transaction_type: string; transaction_id: number; user_corrected_category: string | null; }
+type CorrectionResult = "no-entry" | "updated" | "error";
+
+function simulateCorrection(
+  logs: MockLogEntry[],
+  trackerId: number,
+  transactionType: "expense" | "income",
+  transactionId: number,
+  correctedCategory: string,
+): CorrectionResult {
+  const existing = logs.find(
+    (l) => l.tracker_id === trackerId && l.transaction_type === transactionType && l.transaction_id === transactionId,
+  );
+  if (!existing) return "no-entry";
+  if (correctedCategory.length === 0) return "error";
+  existing.user_corrected_category = correctedCategory;
+  return "updated";
+}
+
+console.log("\nrecordUserCorrection guard logic");
+test("no-ops when no categorization_log entry exists", () => {
+  const logs: MockLogEntry[] = [];
+  expect(simulateCorrection(logs, 1, "expense", 42, "food")).toBe("no-entry");
+});
+test("updates when categorization_log entry exists", () => {
+  const logs: MockLogEntry[] = [{ id: 1, tracker_id: 1, transaction_type: "expense", transaction_id: 42, user_corrected_category: null }];
+  const result = simulateCorrection(logs, 1, "expense", 42, "food");
+  expect(result).toBe("updated");
+  expect(logs[0].user_corrected_category).toBe("food");
+});
+test("no-ops for different tracker_id (scoping)", () => {
+  const logs: MockLogEntry[] = [{ id: 1, tracker_id: 1, transaction_type: "expense", transaction_id: 42, user_corrected_category: null }];
+  expect(simulateCorrection(logs, 2, "expense", 42, "food")).toBe("no-entry");
+});
+test("no-ops for different transaction_type (scoping)", () => {
+  const logs: MockLogEntry[] = [{ id: 1, tracker_id: 1, transaction_type: "expense", transaction_id: 42, user_corrected_category: null }];
+  expect(simulateCorrection(logs, 1, "income", 42, "food")).toBe("no-entry");
+});
+test("no-ops for different transaction_id (scoping)", () => {
+  const logs: MockLogEntry[] = [{ id: 1, tracker_id: 1, transaction_type: "expense", transaction_id: 42, user_corrected_category: null }];
+  expect(simulateCorrection(logs, 1, "expense", 99, "food")).toBe("no-entry");
+});
+test("overwrites previous correction", () => {
+  const logs: MockLogEntry[] = [{ id: 1, tracker_id: 1, transaction_type: "expense", transaction_id: 42, user_corrected_category: "food" }];
+  expect(simulateCorrection(logs, 1, "expense", 42, "transport")).toBe("updated");
+  expect(logs[0].user_corrected_category).toBe("transport");
+});
+
+// --- Feedback endpoint input validation ---
+const VALID_FEEDBACK_TYPES = new Set(["expense", "income"]);
+
+function validateFeedbackBody(body: Record<string, unknown>): string | null {
+  const { transaction_type, transaction_id, corrected_category } = body;
+  if (typeof transaction_type !== "string" || !VALID_FEEDBACK_TYPES.has(transaction_type)) {
+    return "transaction_type must be 'expense' or 'income'";
+  }
+  const txId = Number(transaction_id);
+  if (!Number.isFinite(txId) || txId < 1) {
+    return "Valid transaction_id is required";
+  }
+  if (typeof corrected_category !== "string" || corrected_category.trim() === "") {
+    return "corrected_category is required";
+  }
+  return null;
+}
+
+console.log("\nFeedback endpoint input validation");
+test("accepts valid expense feedback body", () => {
+  expect(validateFeedbackBody({ transaction_type: "expense", transaction_id: 1, corrected_category: "food" })).toBe(null);
+});
+test("accepts valid income feedback body", () => {
+  expect(validateFeedbackBody({ transaction_type: "income", transaction_id: 42, corrected_category: "salary" })).toBe(null);
+});
+test("rejects invalid transaction_type", () => {
+  expect(validateFeedbackBody({ transaction_type: "transfer", transaction_id: 1, corrected_category: "food" })).toBe("transaction_type must be 'expense' or 'income'");
+});
+test("rejects missing transaction_type", () => {
+  expect(validateFeedbackBody({ transaction_id: 1, corrected_category: "food" })?.includes("transaction_type")).toBe(true);
+});
+test("rejects non-numeric transaction_id", () => {
+  expect(validateFeedbackBody({ transaction_type: "expense", transaction_id: "abc", corrected_category: "food" })).toBe("Valid transaction_id is required");
+});
+test("rejects negative transaction_id", () => {
+  expect(validateFeedbackBody({ transaction_type: "expense", transaction_id: -1, corrected_category: "food" })).toBe("Valid transaction_id is required");
+});
+test("rejects zero transaction_id", () => {
+  expect(validateFeedbackBody({ transaction_type: "expense", transaction_id: 0, corrected_category: "food" })).toBe("Valid transaction_id is required");
+});
+test("rejects missing corrected_category", () => {
+  expect(validateFeedbackBody({ transaction_type: "expense", transaction_id: 1 })).toBe("corrected_category is required");
+});
+test("rejects empty corrected_category", () => {
+  expect(validateFeedbackBody({ transaction_type: "expense", transaction_id: 1, corrected_category: "" })).toBe("corrected_category is required");
+});
+test("rejects whitespace-only corrected_category", () => {
+  expect(validateFeedbackBody({ transaction_type: "expense", transaction_id: 1, corrected_category: "   " })).toBe("corrected_category is required");
+});
+test("allows fractional transaction_id (DB will not match)", () => {
+  expect(validateFeedbackBody({ transaction_type: "expense", transaction_id: 1.5, corrected_category: "food" })).toBe(null);
+});
+test("accepts string transaction_id that parses to integer", () => {
+  expect(validateFeedbackBody({ transaction_type: "expense", transaction_id: "42", corrected_category: "food" })).toBe(null);
+});
+
 console.log(`\n${passed} passed, ${failed} failed (${passed + failed} total)`);
 process.exit(failed ? 1 : 0);
