@@ -34,6 +34,16 @@ This agent works on the Carrot Tracker personal finance application.
 - **Direct Report**: Founding Engineer (a527a0f0-51db-45bf-ae54-d1c8cc2dc882)
 - **Chain of Command**: CEO → CTO → Founding Engineer
 
+## Database Migration Requirements (MANDATORY)
+
+When reviewing or planning work that involves `supabase/migrations/`:
+
+- **All migration files must be pushed to the remote Supabase database** using `npx supabase db push` before marking any related task complete.
+- If the project isn't linked yet, run `npx supabase link --project-ref rodsbfarllbrfyfsgarf` first.
+- Verify migrations are applied with `npx supabase migration list`.
+- **Never leave migrations unapplied for the user to handle manually.**
+- This is enforced by `.opencode/rules/git-workflow.mdc` — every agent must follow it.
+
 ## Notes
 - 103 tasks completed as of 2026-04-18
 - Zero open assignments currently for CTO or Founding Engineer
