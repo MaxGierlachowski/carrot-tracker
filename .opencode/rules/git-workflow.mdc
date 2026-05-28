@@ -74,6 +74,33 @@ When you finish implementing changes, you **MUST** push your work to the appropr
    gh pr view   # Should show the open PR
    ```
 
+### ⚠️ CRITICAL: Always Push Migrations When Database Changes Exist
+
+When your work includes new or modified migration files in `supabase/migrations/`, you **MUST** apply them to the remote database before marking your task complete.
+
+#### Required Steps After Creating/Modifying Migrations:
+
+1. **Push migrations to the remote Supabase database**:
+   ```bash
+   npx supabase db push
+   ```
+   - Confirm each migration when prompted.
+   - If the project isn't linked yet, run `npx supabase link --project-ref rodsbfarllbrfyfsgarf` first.
+
+2. **Verify migrations were applied**:
+   ```bash
+   npx supabase migration list
+   ```
+   - All local migrations should show as applied.
+   - **Do NOT leave migrations unapplied for the user to handle manually.**
+
+#### Migration Enforcement:
+
+- Any task that touches `supabase/migrations/` is **NOT complete** until migrations are pushed to the remote database.
+- This step comes **after** pushing code and **before** creating the PR.
+- If `npx supabase db push` fails, investigate and fix before marking the task complete.
+- Agents are responsible for verifying migrations are actually applied — not just that the SQL files exist.
+
 ### Branch Naming:
 
 - **Feature work**: `feature/descriptive-name`
@@ -86,6 +113,7 @@ When you finish implementing changes, you **MUST** push your work to the appropr
 - ✅ After completing a feature or fix — **must create PR before marking task complete**
 - ✅ After updating documentation — **must create PR before marking task complete**
 - ✅ After refactoring code — **must create PR before marking task complete**
+- ✅ After creating/modifying migrations — **must push to Supabase before marking task complete**
 - ✅ Before marking any task as complete — **PR must be open on GitHub**
 - ✅ After any significant milestone — **PR must be open on GitHub**
 
