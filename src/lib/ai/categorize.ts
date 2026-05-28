@@ -301,7 +301,7 @@ async function callAICategorization(
             messages,
             response_format: { type: "json_object" },
             temperature: 0.1,
-            max_tokens: 4000,
+            max_tokens: Math.min(16384, Math.max(4000, allTransactions.length * 200)),
           },
           { signal: controller.signal }
         ),
