@@ -3,6 +3,7 @@ import type { Database } from "@/lib/database.types";
 
 interface PatchTrackerSettingsBody {
   ai_enabled?: boolean;
+  ai_model?: string | null;
   ai_base_url?: string | null;
   ai_api_key?: string | null;
 }
@@ -116,11 +117,12 @@ export const PATCH: APIRoute = async ({ request, locals, cookies }) => {
 
   if (
     body.ai_enabled === undefined &&
+    body.ai_model === undefined &&
     body.ai_base_url === undefined &&
     body.ai_api_key === undefined
   ) {
     return new Response(
-      JSON.stringify({ error: "At least one field (ai_enabled, ai_base_url, ai_api_key) is required" }),
+      JSON.stringify({ error: "At least one field (ai_enabled, ai_model, ai_base_url, ai_api_key) is required" }),
       { status: 400, headers: { "Content-Type": "application/json" } }
     );
   }
@@ -143,6 +145,7 @@ export const PATCH: APIRoute = async ({ request, locals, cookies }) => {
 
     const updates: Database["public"]["Tables"]["tracker_settings"]["Update"] = {};
     if (body.ai_enabled !== undefined) updates.ai_enabled = body.ai_enabled;
+    if (body.ai_model !== undefined) updates.ai_model = body.ai_model;
     if (body.ai_base_url !== undefined) updates.ai_base_url = body.ai_base_url;
     if (body.ai_api_key !== undefined) updates.ai_api_key = body.ai_api_key;
 

@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import type { TablesUpdate } from "@/lib/database.types";
+import { recordUserCorrection } from "@/lib/ai/categorize";
 
 interface Transaction {
 	id: number;
@@ -140,7 +141,7 @@ export const PATCH: APIRoute = async ({ params, locals, request }) => {
 		// Try to find as expense first
 		const { data: existingExpense } = await supabase
 			.from("expenses")
-			.select("id, amount, description, expense_date, category, account_id")
+			.select("id, tracker_id, amount, description, expense_date, category, account_id")
 			.eq("id", id)
 			.eq("user_id", user.id)
 			.single();
@@ -188,6 +189,7 @@ export const PATCH: APIRoute = async ({ params, locals, request }) => {
 					});
 				}
 				updateData.category = category;
+				updateData.category_source = "manual";
 			}
 
 			if (account_id !== undefined) {
@@ -202,6 +204,14 @@ export const PATCH: APIRoute = async ({ params, locals, request }) => {
 				.single();
 
 			if (error) throw error;
+
+			if (category !== undefined && category !== existingExpense.category) {
+				try {
+					await recordUserCorrection(supabase, existingExpense.tracker_id, "expense", existingExpense.id, category);
+				} catch (err) {
+					console.warn("Failed to record user correction for expense:", err instanceof Error ? err.message : String(err));
+				}
+			}
 
 			const transaction: Transaction = {
 				id: data.id,
@@ -225,7 +235,7 @@ export const PATCH: APIRoute = async ({ params, locals, request }) => {
 		// Try to find as income
 		const { data: existingIncome } = await supabase
 			.from("incomes")
-			.select("id, amount, description, income_date, category, account_id")
+			.select("id, tracker_id, amount, description, income_date, category, account_id")
 			.eq("id", id)
 			.eq("user_id", user.id)
 			.single();
@@ -273,6 +283,7 @@ export const PATCH: APIRoute = async ({ params, locals, request }) => {
 					});
 				}
 				updateData.category = category;
+				updateData.category_source = "manual";
 			}
 
 			if (account_id !== undefined) {
@@ -287,6 +298,14 @@ export const PATCH: APIRoute = async ({ params, locals, request }) => {
 				.single();
 
 			if (error) throw error;
+
+			if (category !== undefined && category !== existingIncome.category) {
+				try {
+					await recordUserCorrection(supabase, existingIncome.tracker_id, "income", existingIncome.id, category);
+				} catch (err) {
+					console.warn("Failed to record user correction for income:", err instanceof Error ? err.message : String(err));
+				}
+			}
 
 			const transaction: Transaction = {
 				id: data.id,
@@ -398,7 +417,7 @@ export const PUT: APIRoute = async ({ params, locals, request }) => {
 			// Check if expense exists and belongs to user
 			const { data: existing } = await supabase
 				.from("expenses")
-				.select("id")
+				.select("id, tracker_id, category")
 				.eq("id", id)
 				.eq("user_id", user.id)
 				.single();
@@ -410,20 +429,34 @@ export const PUT: APIRoute = async ({ params, locals, request }) => {
 				});
 			}
 
+			const updateData: TablesUpdate<"expenses"> = {
+				description: description.trim(),
+				amount: Math.abs(parsedAmount),
+				expense_date: transaction_date,
+				category,
+				account_id: account_id ? Number(account_id) : null,
+			};
+
+			if (category !== existing.category) {
+				updateData.category_source = "manual";
+			}
+
 			const { data, error } = await supabase
 				.from("expenses")
-				.update({
-					description: description.trim(),
-					amount: Math.abs(parsedAmount),
-					expense_date: transaction_date,
-					category,
-					account_id: account_id ? Number(account_id) : null,
-				})
+				.update(updateData)
 				.eq("id", id)
 				.select()
 				.single();
 
 			if (error) throw error;
+
+			if (category !== undefined && category !== existing.category) {
+				try {
+					await recordUserCorrection(supabase, existing.tracker_id, "expense", existing.id, category);
+				} catch {
+					// Correction logging is best-effort; don't fail the transaction update
+				}
+			}
 
 			const transaction: Transaction = {
 				id: data.id,
@@ -446,7 +479,7 @@ export const PUT: APIRoute = async ({ params, locals, request }) => {
 			// Check if income exists and belongs to user
 			const { data: existing } = await supabase
 				.from("incomes")
-				.select("id")
+				.select("id, tracker_id, category")
 				.eq("id", id)
 				.eq("user_id", user.id)
 				.single();
@@ -458,20 +491,34 @@ export const PUT: APIRoute = async ({ params, locals, request }) => {
 				});
 			}
 
+			const updateData: TablesUpdate<"incomes"> = {
+				description: description.trim(),
+				amount: Math.abs(parsedAmount),
+				income_date: transaction_date,
+				category,
+				account_id: account_id ? Number(account_id) : null,
+			};
+
+			if (category !== existing.category) {
+				updateData.category_source = "manual";
+			}
+
 			const { data, error } = await supabase
 				.from("incomes")
-				.update({
-					description: description.trim(),
-					amount: Math.abs(parsedAmount),
-					income_date: transaction_date,
-					category,
-					account_id: account_id ? Number(account_id) : null,
-				})
+				.update(updateData)
 				.eq("id", id)
 				.select()
 				.single();
 
 			if (error) throw error;
+
+			if (category !== undefined && category !== existing.category) {
+				try {
+					await recordUserCorrection(supabase, existing.tracker_id, "income", existing.id, category);
+				} catch {
+					// Correction logging is best-effort; don't fail the transaction update
+				}
+			}
 
 			const transaction: Transaction = {
 				id: data.id,
