@@ -48,7 +48,7 @@ interface CategorizeOptions {
 
 const MAX_TRANSACTIONS = 100;
 const PATTERN_HISTORY_LIMIT = 50;
-const LITELLM_TIMEOUT_MS = 120000;
+const LITELLM_TIMEOUT_MS = 180000;
 const VALID_EXPENSE_CATEGORIES = new Set<string>(EXPENSE_CATEGORIES);
 const VALID_INCOME_CATEGORIES = new Set<string>(INCOME_CATEGORIES);
 
@@ -306,10 +306,18 @@ async function callAICategorization(
     messages.push({ role: "user", content: userPrompt });
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => {
+    const abortTimeoutId = setTimeout(() => {
       console.warn(`[categorize] AbortController fired at ${LITELLM_TIMEOUT_MS}ms`);
       controller.abort();
     }, LITELLM_TIMEOUT_MS);
+
+    let raceTimeoutId: ReturnType<typeof setTimeout> | undefined;
+    const racePromise = new Promise<never>((_, reject) => {
+      raceTimeoutId = setTimeout(() => {
+        console.warn(`[categorize] Promise.race timeout fired at ${LITELLM_TIMEOUT_MS + 5000}ms`);
+        reject(new Error("AI categorization timed out"));
+      }, LITELLM_TIMEOUT_MS + 5000);
+    });
 
     let responseContent: string | null = null;
     const aiStartTime = Date.now();
@@ -325,12 +333,7 @@ async function callAICategorization(
           },
           { signal: controller.signal }
         ),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => {
-            console.warn(`[categorize] Promise.race timeout fired at ${LITELLM_TIMEOUT_MS + 5000}ms`);
-            reject(new Error("AI categorization timed out"));
-          }, LITELLM_TIMEOUT_MS + 5000)
-        ),
+        racePromise,
       ]);
 
       const duration = Date.now() - aiStartTime;
@@ -344,7 +347,8 @@ async function callAICategorization(
         console.warn("[categorize] AI response had no content");
       }
     } finally {
-      clearTimeout(timeoutId);
+      clearTimeout(abortTimeoutId);
+      if (raceTimeoutId) clearTimeout(raceTimeoutId);
     }
 
     if (responseContent) {
