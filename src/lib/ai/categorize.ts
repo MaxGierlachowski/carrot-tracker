@@ -59,11 +59,14 @@ export async function categorizeTransactions(
   transactionIds: number[],
   options: CategorizeOptions = {}
 ): Promise<CategorizationOutput[]> {
+  console.log(`[categorize] categorizeTransactions called: ${transactionIds.length} ids, tracker=${trackerId}`);
+
   if (transactionIds.length === 0) {
     return [];
   }
 
   const clampedIds = transactionIds.slice(0, MAX_TRANSACTIONS);
+  console.log(`[categorize] clamped to ${clampedIds.length} transactions (max ${MAX_TRANSACTIONS})`);
 
   const [expensesResult, incomesResult] = await Promise.all([
     fetchExpenses(supabase, userId, trackerId, clampedIds),
@@ -180,6 +183,11 @@ export async function categorizeTransactions(
     }
   }
 
+  const aiCount = results.filter((r) => r.source === "ai").length;
+  const fallbackCount = results.filter((r) => r.source === "fallback").length;
+  const manualCount = results.filter((r) => r.categorySource === "manual").length;
+  console.log(`[categorize] results summary: ${aiCount} ai, ${fallbackCount} fallback, ${manualCount} manual, ${results.length} total`);
+
   const effectiveModel = trackerSettings?.ai_model || getDefaultModel();
 
   await storeCategorizationLogs(supabase, userId, trackerId, results, effectiveModel);
@@ -264,11 +272,14 @@ async function callAICategorization(
     : undefined;
 
   if (!isAIConfigured(overrides) || trackerSettings?.ai_enabled === false) {
+    console.log("[categorize] AI not configured or disabled, skipping");
     return null;
   }
 
   try {
     const patternTransactions = await fetchPatternTransactions(supabase, userId, trackerId);
+    console.log(`[categorize] patterns loaded: ${patternTransactions.length} patterns, ${allTransactions.length} transactions to categorize`);
+
     const effectiveSystemPrompt =
       options.systemPrompt ||
       trackerSettings?.ai_custom_prompt ||
@@ -278,6 +289,9 @@ async function callAICategorization(
 
     const aiClient = getAIClient(overrides ? { baseURL: overrides.baseURL, apiKey: overrides.apiKey } : undefined);
     const model = trackerSettings?.ai_model || getDefaultModel();
+    const maxTokens = Math.min(16384, Math.max(4000, allTransactions.length * 200));
+
+    console.log(`[categorize] calling AI: model=${model}, txCount=${allTransactions.length}, maxTokens=${maxTokens}, timeoutMs=${LITELLM_TIMEOUT_MS} (abort) + 5000 (race)`);
 
     const messages: ChatCompletionMessageParam[] = [
       { role: "system", content: effectiveSystemPrompt },
@@ -287,12 +301,18 @@ async function callAICategorization(
       ? buildUserPromptWithPatterns(allTransactions, patternTransactions)
       : buildUserPromptWithExamples(allTransactions);
 
+    console.log(`[categorize] prompt size: system=${effectiveSystemPrompt.length} chars, user=${userPrompt.length} chars`);
+
     messages.push({ role: "user", content: userPrompt });
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), LITELLM_TIMEOUT_MS);
+    const timeoutId = setTimeout(() => {
+      console.warn(`[categorize] AbortController fired at ${LITELLM_TIMEOUT_MS}ms`);
+      controller.abort();
+    }, LITELLM_TIMEOUT_MS);
 
     let responseContent: string | null = null;
+    const aiStartTime = Date.now();
     try {
       const response = await Promise.race([
         aiClient.chat.completions.create(
@@ -301,30 +321,48 @@ async function callAICategorization(
             messages,
             response_format: { type: "json_object" },
             temperature: 0.1,
-            max_tokens: Math.min(16384, Math.max(4000, allTransactions.length * 200)),
+            max_tokens: maxTokens,
           },
           { signal: controller.signal }
         ),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("AI categorization timed out")), LITELLM_TIMEOUT_MS + 5000)
+          setTimeout(() => {
+            console.warn(`[categorize] Promise.race timeout fired at ${LITELLM_TIMEOUT_MS + 5000}ms`);
+            reject(new Error("AI categorization timed out"));
+          }, LITELLM_TIMEOUT_MS + 5000)
         ),
       ]);
 
+      const duration = Date.now() - aiStartTime;
       responseContent = response.choices[0]?.message?.content ?? null;
+      const usage = response.usage;
+      console.log(`[categorize] AI response received: duration=${duration}ms, content_length=${responseContent?.length ?? 0}, prompt_tokens=${usage?.prompt_tokens ?? '?'}, completion_tokens=${usage?.completion_tokens ?? '?'}, finish_reason=${response.choices[0]?.finish_reason ?? '?'}`);
+
+      if (responseContent) {
+        console.log(`[categorize] raw response (first 500 chars): ${responseContent.slice(0, 500)}`);
+      } else {
+        console.warn("[categorize] AI response had no content");
+      }
     } finally {
       clearTimeout(timeoutId);
     }
 
     if (responseContent) {
-      return new Map(
-        parseCategorizationResponse(responseContent, allTransactions).map((r) => [r.id, r])
-      );
+      const parsed = parseCategorizationResponse(responseContent, allTransactions);
+      console.log(`[categorize] parsed ${parsed.length}/${allTransactions.length} transactions from AI response`);
+      if (parsed.length < allTransactions.length && parsed.length > 0) {
+        console.warn(`[categorize] incomplete parse: ${parsed.length}/${allTransactions.length} — likely truncated or malformed JSON, response end: ${responseContent.slice(-200)}`);
+      }
+      if (parsed.length === 0) {
+        console.error(`[categorize] zero entries parsed! Full response (${responseContent.length} chars): ${responseContent.slice(0, 1000)}`);
+      }
+      return new Map(parsed.map((r) => [r.id, r]));
     }
   } catch (err) {
-    console.warn(
-      "AI categorization failed, falling back to keyword matching:",
-      err instanceof Error ? err.message : String(err)
-    );
+    const message = err instanceof Error ? err.message : String(err);
+    const stack = err instanceof Error ? err.stack : undefined;
+    console.warn("[categorize] AI categorization failed, falling back to keyword matching:", message);
+    if (stack) console.warn(`[categorize] error stack: ${stack}`);
   }
 
   return null;
@@ -529,7 +567,10 @@ function parseCategorizationResponse(
   let parsed: unknown;
   try {
     parsed = JSON.parse(content);
-  } catch {
+  } catch (parseErr) {
+    console.error(
+      `[categorize] JSON parse failed: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}. Content length: ${content.length}, first 200: "${content.slice(0, 200)}", last 200: "${content.slice(-200)}"`
+    );
     return results;
   }
 
@@ -573,6 +614,7 @@ async function storeCategorizationLogs(
   model: string
 ): Promise<void> {
   const validResults = results.filter((r) => !r.error);
+  console.log(`[categorize] storeCategorizationLogs: ${validResults.length} valid results, ${results.length - validResults.length} with errors`);
 
   const rows = validResults.map((r) => ({
     tracker_id: trackerId,
@@ -594,6 +636,9 @@ async function storeCategorizationLogs(
   } as never);
 
   if (error) {
+    console.error(`[categorize] upsert failed: ${error.message}`, error);
     throw new Error(`Failed to store categorization logs: ${error.message}`);
   }
+
+  console.log(`[categorize] stored ${rows.length} categorization logs`);
 }
