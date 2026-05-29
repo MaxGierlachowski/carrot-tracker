@@ -3,7 +3,7 @@ import OpenAI from "openai";
 const baseURL = import.meta.env.LITELLM_BASE_URL as string | undefined;
 const apiKey = import.meta.env.LITELLM_API_KEY as string | undefined;
 const defaultModel = (import.meta.env.LITELLM_MODEL || "gpt-4o-mini") as string;
-const defaultTimeout = 30000;
+const defaultTimeout = 120000;
 
 let defaultClient: OpenAI | null = null;
 
