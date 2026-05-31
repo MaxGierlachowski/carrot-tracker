@@ -17,6 +17,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useCategories } from "./useCategories";
 
 export interface FilterState {
 	search: string;
@@ -33,29 +34,6 @@ interface TransactionFiltersProps {
 	dateRange?: DateRange | undefined;
 	aiEnabled?: boolean;
 }
-
-const expenseCategories = [
-	{ value: "food", label: "Food & Dining" },
-	{ value: "transport", label: "Transportation" },
-	{ value: "shopping", label: "Shopping" },
-	{ value: "bills", label: "Bills & Utilities" },
-	{ value: "entertainment", label: "Entertainment" },
-	{ value: "health", label: "Health & Fitness" },
-	{ value: "other", label: "Other" },
-];
-
-const incomeCategories = [
-	{ value: "salary", label: "Salary" },
-	{ value: "freelance", label: "Freelance" },
-	{ value: "investment", label: "Investment" },
-	{ value: "rental", label: "Rental" },
-	{ value: "business", label: "Business" },
-	{ value: "gift", label: "Gift" },
-	{ value: "refund", label: "Refund" },
-	{ value: "other", label: "Other" },
-];
-
-const allCategories = [...expenseCategories, ...incomeCategories];
 
 const sortOptions = [
 	{ value: "transaction_date:desc", label: "Date (newest first)" },
@@ -74,6 +52,15 @@ export default function TransactionFilters({ onFiltersChange, className, dateRan
 	const [sortValue, setSortValue] = useState("transaction_date:desc");
 	const [aiCategorized, setAiCategorized] = useState(false);
 	const [isMobile, setIsMobile] = useState(false);
+
+	const { categories: expenseCats } = useCategories("expense");
+	const { categories: incomeCats } = useCategories("income");
+
+	const allCategories = useMemo(() =>
+		[...expenseCats.map((c) => ({ value: c.name, label: `${c.emoji} ${c.name.charAt(0).toUpperCase() + c.name.slice(1)}` })),
+		 ...incomeCats.map((c) => ({ value: c.name, label: `${c.emoji} ${c.name.charAt(0).toUpperCase() + c.name.slice(1)}` }))],
+		[expenseCats, incomeCats]
+	);
 
 	useEffect(() => {
 		const mq = window.matchMedia("(max-width: 639px)");
@@ -195,23 +182,23 @@ export default function TransactionFilters({ onFiltersChange, className, dateRan
 							)}
 						</Button>
 					</PopoverTrigger>
-					<PopoverContent className="w-[280px] p-4" align="end">
+						<PopoverContent className="w-[280px] p-4 max-h-[400px] overflow-y-auto" align="end">
 						<div className="space-y-4">
 							<div>
 								<p className="text-sm font-medium mb-2">Expense Categories</p>
 								<div className="space-y-2">
-									{expenseCategories.map((cat) => (
-										<div key={cat.value} className="flex items-center space-x-2">
+									{expenseCats.map((cat) => (
+										<div key={`expense-${cat.id}`} className="flex items-center space-x-2">
 											<Checkbox
-												id={`expense-${cat.value}`}
-												checked={selectedCategories.includes(cat.value)}
-												onCheckedChange={() => toggleCategory(cat.value)}
+												id={`expense-${cat.name}`}
+												checked={selectedCategories.includes(cat.name)}
+												onCheckedChange={() => toggleCategory(cat.name)}
 											/>
 											<label
-												htmlFor={`expense-${cat.value}`}
+												htmlFor={`expense-${cat.name}`}
 												className="text-sm cursor-pointer"
 											>
-												{cat.label}
+												{cat.emoji} {cat.name.charAt(0).toUpperCase() + cat.name.slice(1)}
 											</label>
 										</div>
 									))}
@@ -220,18 +207,18 @@ export default function TransactionFilters({ onFiltersChange, className, dateRan
 							<div className="border-t pt-3">
 								<p className="text-sm font-medium mb-2">Income Categories</p>
 								<div className="space-y-2">
-									{incomeCategories.map((cat) => (
-										<div key={cat.value} className="flex items-center space-x-2">
+									{incomeCats.map((cat) => (
+										<div key={`income-${cat.id}`} className="flex items-center space-x-2">
 											<Checkbox
-												id={`income-${cat.value}`}
-												checked={selectedCategories.includes(cat.value)}
-												onCheckedChange={() => toggleCategory(cat.value)}
+												id={`income-${cat.name}`}
+												checked={selectedCategories.includes(cat.name)}
+												onCheckedChange={() => toggleCategory(cat.name)}
 											/>
 											<label
-												htmlFor={`income-${cat.value}`}
+												htmlFor={`income-${cat.name}`}
 												className="text-sm cursor-pointer"
 											>
-												{cat.label}
+												{cat.emoji} {cat.name.charAt(0).toUpperCase() + cat.name.slice(1)}
 											</label>
 										</div>
 									))}
