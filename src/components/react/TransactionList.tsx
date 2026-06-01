@@ -227,9 +227,6 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 			}
 			return prev;
 		}), 5000);
-
-		await fetchTransactions();
-		window.dispatchEvent(new CustomEvent(`${transaction.type}-updated`));
 	};
 
 	const handleUndoCategoryChange = async () => {
@@ -253,8 +250,6 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 		} catch {}
 
 		setUndoToast(null);
-		await fetchTransactions();
-		window.dispatchEvent(new CustomEvent(`${type}-updated`));
 	};
 
 	const fetchTransactions = useCallback(async () => {
