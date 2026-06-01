@@ -10,7 +10,7 @@ create table public.categories (
   emoji text not null default '📌',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint categories_tracker_name_type_unique unique (tracker_id, lower(name), type)
+  constraint categories_tracker_name_type_unique unique (tracker_id, type, name)
 );
 
 comment on table public.categories is 'Per-tracker custom categories with emoji icons';
@@ -38,21 +38,7 @@ begin
       (t.tracker_id, 'entertainment', 'expense', '🎮'),
       (t.tracker_id, 'health', 'expense', '🏥'),
       (t.tracker_id, 'other', 'expense', '📦')
-    on conflict (tracker_id, lower(name), type) do nothing;
-  end loop;
-
-  for t in select distinct tracker_id from public.incomes where tracker_id is not null
-  loop
-    insert into public.categories (tracker_id, name, type, emoji) values
-      (t.tracker_id, 'salary', 'income', '💼'),
-      (t.tracker_id, 'freelance', 'income', '💻'),
-      (t.tracker_id, 'investment', 'income', '📈'),
-      (t.tracker_id, 'rental', 'income', '🏠'),
-      (t.tracker_id, 'business', 'income', '🏢'),
-      (t.tracker_id, 'gift', 'income', '🎁'),
-      (t.tracker_id, 'refund', 'income', '↩️'),
-      (t.tracker_id, 'other', 'income', '📦')
-    on conflict (tracker_id, lower(name), type) do nothing;
+    on conflict (tracker_id, type, name) do nothing;
   end loop;
 end $$;
 
