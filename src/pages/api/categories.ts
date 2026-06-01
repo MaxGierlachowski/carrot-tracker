@@ -1,5 +1,36 @@
 import type { APIRoute } from "astro";
-import { addCategoryTypeIfNeeded } from "../../lib/category-types";
+import { addCategoryTypeIfNeeded, defaultCategoryEmojis } from "../../lib/category-types";
+
+const defaultExpenseCategories = ["food", "transport", "shopping", "bills", "entertainment", "health", "other"];
+const defaultIncomeCategories = ["salary", "freelance", "investment", "rental", "business", "gift", "refund", "other"];
+
+function getDefaultCategories(trackerId: number, type?: string | null) {
+  const now = new Date().toISOString();
+  const all = [
+    ...defaultExpenseCategories.map((name) => ({
+      id: 0,
+      tracker_id: trackerId,
+      name,
+      type: "expense" as const,
+      emoji: defaultCategoryEmojis[name] || "📌",
+      created_at: now,
+      updated_at: now,
+    })),
+    ...defaultIncomeCategories.map((name) => ({
+      id: 0,
+      tracker_id: trackerId,
+      name,
+      type: "income" as const,
+      emoji: defaultCategoryEmojis[name] || "📌",
+      created_at: now,
+      updated_at: now,
+    })),
+  ];
+  if (type === "expense" || type === "income") {
+    return all.filter((c) => c.type === type);
+  }
+  return all;
+}
 
 export const GET: APIRoute = async ({ locals, url, cookies }) => {
   const { supabase, user } = locals;
@@ -39,24 +70,29 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
     const { data, error } = await query;
 
     if (error) {
-      console.error("Error fetching categories:", error);
-      return new Response(JSON.stringify({ error: error.message }), {
-        status: 500,
+      console.warn("Error fetching categories, using defaults:", error.message);
+      const defaults = addCategoryTypeIfNeeded(getDefaultCategories(trackerId, type), type, trackerId);
+      return new Response(JSON.stringify({ data: defaults }), {
+        status: 200,
         headers: { "Content-Type": "application/json" },
       });
     }
 
-    const categories = addCategoryTypeIfNeeded(data ?? [], type ?? null, trackerId);
+    let categories = data ?? [];
+    if (categories.length === 0) {
+      categories = getDefaultCategories(trackerId, type);
+    }
+    categories = addCategoryTypeIfNeeded(categories, type, trackerId);
 
     return new Response(JSON.stringify({ data: categories }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
     });
   } catch (error) {
-    console.error("Error in categories GET:", error);
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return new Response(JSON.stringify({ error: message }), {
-      status: 500,
+    console.warn("Exception fetching categories, using defaults:", error);
+    const defaults = addCategoryTypeIfNeeded(getDefaultCategories(trackerId, type), type, trackerId);
+    return new Response(JSON.stringify({ data: defaults }), {
+      status: 200,
       headers: { "Content-Type": "application/json" },
     });
   }
