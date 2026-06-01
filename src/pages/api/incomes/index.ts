@@ -103,9 +103,8 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
       { status: 400, headers: { "Content-Type": "application/json" } },
     );
   }
-}
 
-if (is_recurring) {
+  if (is_recurring) {
     const { frequency, start_date, end_date } = body;
     const validFrequencies = ["daily", "weekly", "monthly", "yearly"];
 
