@@ -104,16 +104,6 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
     );
   }
 
-  const validCategories = [
-    "salary", "freelance", "investment", "rental", "business", "gift", "refund", "other",
-  ];
-  if (!category || !validCategories.includes(category as string)) {
-    return new Response(
-      JSON.stringify({ error: `Category must be one of: ${validCategories.join(", ")}` }),
-      { status: 400, headers: { "Content-Type": "application/json" } },
-    );
-  }
-
   if (is_recurring) {
     const { frequency, start_date, end_date } = body;
     const validFrequencies = ["daily", "weekly", "monthly", "yearly"];

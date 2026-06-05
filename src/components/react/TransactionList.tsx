@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Trash2, Repeat, AlertTriangle, Pencil, RefreshCw, ChevronLeft, ChevronRight, ArrowLeftRight, ExternalLink, Sparkles, X, CheckCircle2 } from "lucide-react";
+import { Loader2, Trash2, Repeat, AlertTriangle, Pencil, RefreshCw, ChevronLeft, ChevronRight, ArrowLeftRight, ExternalLink, Sparkles, X, CheckCircle2, Undo2 } from "lucide-react";
 import DeleteRecurringDialog, { type DeleteMode } from "./DeleteRecurringDialog";
 import EditRecurringDialog from "./EditRecurringDialog";
 import EditEntryModal from "./EditEntryModal";
@@ -15,6 +15,8 @@ import RecurringConversionModal from "./RecurringConversionModal";
 import TransactionFilters, { type FilterState } from "./TransactionFilters";
 import TransferDetailDialog from "./TransferDetailDialog";
 import MerchantIcon from "./MerchantIcon";
+import CategorySwitcher from "./CategorySwitcher";
+import { getCategoryEmoji } from "@/lib/category-types";
 import type { EditMode } from "@/lib/edit-types";
 import type { Tables } from "@/lib/database.types";
 import { format } from "date-fns";
@@ -180,6 +182,13 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 	const [selectedTransferPair, setSelectedTransferPair] = useState<TransferPair | null>(null);
 	const [showTransferDialog, setShowTransferDialog] = useState(false);
 
+	const [undoToast, setUndoToast] = useState<{
+		transactionId: number;
+		previousCategory: string;
+		newCategory: string;
+		type: "expense" | "income";
+	} | null>(null);
+
 	const showAccountColumn = accountId === null || accountId === undefined;
 
 	const handleTransferClick = (transaction: Transaction) => {
@@ -193,6 +202,54 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 		await fetchTransactions();
 		window.dispatchEvent(new CustomEvent("expense-deleted"));
 		window.dispatchEvent(new CustomEvent("income-deleted"));
+	};
+
+	const handleCategoryChange = async (transaction: Transaction, newCategory: string) => {
+		const previous = transaction.category;
+		setTransactions((prev) =>
+			prev.map((t) =>
+				t.id === transaction.id && t.type === transaction.type
+					? { ...t, category: newCategory, category_source: "manual" }
+					: t,
+			),
+		);
+
+		setUndoToast({
+			transactionId: transaction.id,
+			previousCategory: previous,
+			newCategory,
+			type: transaction.type as "expense" | "income",
+		});
+
+		setTimeout(() => setUndoToast((prev) => {
+			if (prev && prev.transactionId === transaction.id && prev.newCategory === newCategory) {
+				return null;
+			}
+			return prev;
+		}), 5000);
+	};
+
+	const handleUndoCategoryChange = async () => {
+		if (!undoToast) return;
+		const { transactionId, previousCategory, type } = undoToast;
+
+		try {
+			await fetch(`/api/transactions/${transactionId}`, {
+				method: "PATCH",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ category: previousCategory }),
+			});
+
+			setTransactions((prev) =>
+				prev.map((t) =>
+					t.id === transactionId && t.type === type
+						? { ...t, category: previousCategory }
+						: t,
+				),
+			);
+		} catch {}
+
+		setUndoToast(null);
 	};
 
 	const fetchTransactions = useCallback(async () => {
@@ -638,6 +695,31 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 							</button>
 						</div>
 					)}
+					{undoToast && (
+						<div className="flex items-center gap-2 rounded-md bg-primary/10 border border-primary/20 px-4 py-2 text-sm mb-4">
+							<span>
+								Category changed to{" "}
+								<span className="font-medium">{getCategoryEmoji(undoToast.newCategory)} {getCategoryLabel({ category: undoToast.newCategory } as Transaction)}</span>
+							</span>
+							<Button
+								variant="ghost"
+								size="sm"
+								className="ml-auto gap-1 h-7 text-xs"
+								onClick={handleUndoCategoryChange}
+							>
+								<Undo2 className="h-3 w-3" />
+								Undo
+							</Button>
+							<button
+								type="button"
+								onClick={() => setUndoToast(null)}
+								className="text-current opacity-70 hover:opacity-100"
+								aria-label="Dismiss"
+							>
+								<X className="h-3 w-3" />
+							</button>
+						</div>
+					)}
 					{showAiNudge && !isLoading && (
 						<div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 mb-4 dark:border-amber-800 dark:bg-amber-950">
 							<Sparkles className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
@@ -779,9 +861,22 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 														</td>
 														<td className="py-3 px-2">
 															<div className="flex items-center gap-1.5">
-																<Badge variant={transaction.type === "transfer" ? "outline" : "secondary"}>
-																	{getCategoryLabel(transaction)}
-																</Badge>
+																{transaction.type !== "transfer" ? (
+																	<CategorySwitcher
+																		currentCategory={transaction.category}
+																		transactionType={transaction.type as "expense" | "income"}
+																		transactionId={transaction.id}
+																		onCategoryChanged={(newCat) => handleCategoryChange(transaction, newCat)}
+																	>
+																		<Badge variant="secondary" className="cursor-pointer hover:bg-secondary/80 transition-colors">
+																			{getCategoryEmoji(transaction.category)} {getCategoryLabel(transaction)}
+																		</Badge>
+																	</CategorySwitcher>
+																) : (
+																	<Badge variant="outline">
+																		{getCategoryLabel(transaction)}
+																	</Badge>
+																)}
 																{transaction.category_source && transaction.category_source !== "keyword" && (
 																	<span
 																		className={`text-[10px] font-medium uppercase tracking-wider ${
@@ -965,10 +1060,23 @@ export default function TransactionList({ startDate, endDate, accountId, tracker
 													</div>
 												</div>
 												<div className="flex items-center justify-between gap-2">
-													<div className="flex items-center gap-1.5 flex-wrap">
-														<Badge variant={transaction.type === "transfer" ? "outline" : "secondary"} className="text-xs">
+											<div className="flex items-center gap-1.5 flex-wrap">
+													{transaction.type !== "transfer" ? (
+														<CategorySwitcher
+															currentCategory={transaction.category}
+															transactionType={transaction.type as "expense" | "income"}
+															transactionId={transaction.id}
+															onCategoryChanged={(newCat) => handleCategoryChange(transaction, newCat)}
+														>
+															<Badge variant="secondary" className="text-xs cursor-pointer hover:bg-secondary/80 transition-colors">
+																{getCategoryEmoji(transaction.category)} {getCategoryLabel(transaction)}
+															</Badge>
+														</CategorySwitcher>
+													) : (
+														<Badge variant="outline" className="text-xs">
 															{getCategoryLabel(transaction)}
 														</Badge>
+													)}
 														{transaction.category_source && transaction.category_source !== "keyword" && (
 															<span
 																className={`text-[10px] font-medium uppercase tracking-wider ${

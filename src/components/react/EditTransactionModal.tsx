@@ -20,6 +20,8 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useCategories } from "./useCategories";
+import { getCategoryEmoji } from "@/lib/category-types";
 
 interface Transaction {
 	id: number;
@@ -41,27 +43,6 @@ interface EditTransactionModalProps {
 	onSuccess: () => void;
 }
 
-const expenseCategories = [
-	{ value: "food", label: "Food & Dining" },
-	{ value: "transport", label: "Transportation" },
-	{ value: "shopping", label: "Shopping" },
-	{ value: "bills", label: "Bills & Utilities" },
-	{ value: "entertainment", label: "Entertainment" },
-	{ value: "health", label: "Health & Fitness" },
-	{ value: "other", label: "Other" },
-];
-
-const incomeCategories = [
-	{ value: "salary", label: "Salary" },
-	{ value: "freelance", label: "Freelance" },
-	{ value: "investment", label: "Investment" },
-	{ value: "rental", label: "Rental" },
-	{ value: "business", label: "Business" },
-	{ value: "gift", label: "Gift" },
-	{ value: "refund", label: "Refund" },
-	{ value: "other", label: "Other" },
-];
-
 export default function EditTransactionModal({
 	open,
 	onOpenChange,
@@ -80,7 +61,8 @@ export default function EditTransactionModal({
 	const [success, setSuccess] = useState<string | null>(null);
 
 	const isRecurring = transaction?.recurring_id !== null;
-	const categories = transaction?.type === "expense" ? expenseCategories : incomeCategories;
+	const transactionType = transaction?.type ?? "expense";
+	const { categories } = useCategories(transactionType);
 
 	// Fetch accounts
 	useEffect(() => {
@@ -246,8 +228,8 @@ export default function EditTransactionModal({
 								</SelectTrigger>
 								<SelectContent>
 									{categories.map((cat) => (
-										<SelectItem key={cat.value} value={cat.value}>
-											{cat.label}
+										<SelectItem key={cat.id} value={cat.name}>
+											{cat.emoji} {cat.name.charAt(0).toUpperCase() + cat.name.slice(1)}
 										</SelectItem>
 									))}
 								</SelectContent>
