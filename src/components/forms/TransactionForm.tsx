@@ -1,6 +1,7 @@
 import { Calendar, Loader2, Plus, Repeat, Save, X } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 
+import TypeConversionDialog from "@/components/react/TypeConversionDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,35 +16,67 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { api } from "@/lib/api-client";
+import { api, errorMessage } from "@/lib/api-client";
 import type { EditMode } from "@/lib/edit-types";
 import { emit } from "@/lib/events";
-import type { Account, Transaction } from "@/shared/types";
+import type { Account, Transaction, TransactionType } from "@/shared/types";
 
-import TypeConversionDialog from "./TypeConversionDialog";
-
-export interface IncomeFormProps {
+export interface TransactionFormProps {
+  /** Which side of the ledger this form records. */
+  type: TransactionType;
   redirectOnSuccess?: string;
-  // Edit mode props
-  income?: Transaction;
+  /** The row being edited, when `mode` is "edit". */
+  transaction?: Transaction;
   mode?: "create" | "edit";
   editMode?: EditMode;
   onCancel?: () => void;
   onSuccess?: () => void;
 }
 
-export default function IncomeForm({
+/** The wording that differs between the two directions. */
+const COPY = {
+  expense: {
+    noun: "Expense",
+    createTitle: "Add New Expense",
+    editTitle: "Edit Expense",
+    createBlurb: "Record a new expense to track your spending",
+    editBlurb: "Update the expense details below",
+    descriptionPlaceholder: "e.g., Groceries, Coffee, etc.",
+    submitLabel: "Add Expense",
+    recurringSubmitLabel: "Add Recurring Expense",
+  },
+  income: {
+    noun: "Income",
+    createTitle: "Add New Income",
+    editTitle: "Edit Income",
+    createBlurb: "Record a new income source to track your earnings",
+    editBlurb: "Update the income details below",
+    descriptionPlaceholder: "e.g., Freelance project, Bonus, etc.",
+    submitLabel: "Add Income",
+    recurringSubmitLabel: "Add Recurring Income",
+  },
+} as const;
+
+/**
+ * Records a one-off or recurring transaction, in either direction.
+ *
+ * Expenses and incomes were two 635-line components that differed only in copy
+ * and element ids, so a fix to one routinely missed the other.
+ */
+export default function TransactionForm({
+  type,
   redirectOnSuccess,
-  income,
+  transaction,
   mode = "create",
   editMode = "single",
   onCancel,
   onSuccess,
-}: IncomeFormProps) {
+}: TransactionFormProps) {
+  const copy = COPY[type];
   const isEditMode = mode === "edit";
-  const incomeId = income?.id;
-  const isOriginallyRecurring = !!income?.recurringId;
-  const originalIncomeDate = income?.date;
+  const transactionId = transaction?.id;
+  const isOriginallyRecurring = !!transaction?.recurringId;
+  const originalExpenseDate = transaction?.date;
 
   const [hasEndDate, setHasEndDate] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -106,31 +139,31 @@ export default function IncomeForm({
     fetchAccounts();
   }, [isEditMode]);
 
-  // Initialize form with income data when editing
+  // Initialize form with transaction data when editing
   useEffect(() => {
-    if (isEditMode && income) {
-      // Pre-populate BOTH one-time and recurring fields with income data
+    if (isEditMode && transaction) {
+      // Pre-populate BOTH one-time and recurring fields with transaction data
       // This ensures data is available when switching tabs
-      setOtDescription(income.description);
-      setOtAmount(income.amount.toString());
-      setOtCategory(income.category);
-      setOtDate(income.date);
+      setOtDescription(transaction.description);
+      setOtAmount(transaction.amount.toString());
+      setOtCategory(transaction.category);
+      setOtDate(transaction.date);
 
-      setRecDescription(income.description);
-      setRecAmount(income.amount.toString());
-      setRecCategory(income.category);
-      setRecStartDate(income.date);
+      setRecDescription(transaction.description);
+      setRecAmount(transaction.amount.toString());
+      setRecCategory(transaction.category);
+      setRecStartDate(transaction.date);
       // Note: frequency and end_date come from the template, which we'd need to fetch
       // For now, set defaults and let user adjust
       setRecFrequency("monthly");
       setHasEndDate(false);
       setRecEndDate("");
       // Set account if available
-      if (income.accountId) {
-        setSelectedAccountId(String(income.accountId));
+      if (transaction.accountId) {
+        setSelectedAccountId(String(transaction.accountId));
       }
     }
-  }, [isEditMode, income]);
+  }, [isEditMode, transaction]);
 
   const resetOneTimeForm = () => {
     setOtDescription("");
@@ -168,75 +201,43 @@ export default function IncomeForm({
     setError(null);
     setSuccess(null);
 
+    const noun = copy.noun.toLowerCase();
     try {
-      if (isEditMode && incomeId) {
-        // PUT request for edit
-        const isTypeConversion = checkTypeConversion(isRecurring);
+      if (isEditMode && transactionId) {
+        // How far the edit reaches only matters for a materialized occurrence
+        // of a series; a standalone row ignores the mode.
         const effectiveEditMode =
           isOriginallyRecurring && editMode !== "single" ? seriesScope : editMode;
-
-        const response = await fetch(`/api/incomes/${incomeId}?mode=${effectiveEditMode}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            ...formData,
-            convert_to_recurring: isTypeConversion && isRecurring,
-          }),
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          setError(result.error || "Failed to update income");
-          return;
-        }
-
-        setSuccess("Income updated successfully!");
+        await api.patch(`/api/transactions/${transactionId}?mode=${effectiveEditMode}`, formData);
+        setSuccess(`${copy.noun} updated.`);
         emit("transactions-changed");
-
-        if (onSuccess) {
-          onSuccess();
-        }
+        onSuccess?.();
       } else {
-        // POST request for create
-        const response = await fetch("/api/incomes", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(formData),
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          setError(result.error || "Failed to create income");
-          return;
-        }
-
-        setSuccess(
-          isRecurring ? "Recurring income added successfully!" : "Income added successfully!",
-        );
+        // A series is a template, created through its own endpoint; the
+        // occurrences appear when a date range containing them is next read.
+        await api.post(isRecurring ? "/api/recurring" : "/api/transactions", formData);
+        setSuccess(isRecurring ? `Recurring ${noun} added.` : `${copy.noun} added.`);
 
         if (isRecurring) {
           resetRecurringForm();
+          emit("recurring-changed");
         } else {
           resetOneTimeForm();
         }
-
         emit("transactions-changed");
 
         if (redirectOnSuccess) {
           setTimeout(() => {
             window.location.href = redirectOnSuccess;
-          }, 1000);
+          }, 800);
         } else {
-          setTimeout(() => setSuccess(null), 3000);
+          onSuccess?.();
         }
       }
-    } catch {
-      setError("Network error. Please try again.");
+    } catch (err) {
+      setError(errorMessage(err, `Could not save the ${noun}`));
     } finally {
       setIsSubmitting(false);
-      setPendingSubmitData(null);
     }
   };
 
@@ -244,11 +245,11 @@ export default function IncomeForm({
     e.preventDefault();
 
     const formData = {
+      type,
       description: otDescription,
       amount: parseFloat(otAmount),
       category: otCategory,
-      is_recurring: false,
-      income_date: otDate,
+      date: otDate,
       accountId: selectedAccountId || null,
     };
 
@@ -265,14 +266,13 @@ export default function IncomeForm({
     e.preventDefault();
 
     const formData = {
+      type,
       description: recDescription,
       amount: parseFloat(recAmount),
       category: recCategory,
-      is_recurring: true,
       frequency: recFrequency,
-      start_date: recStartDate,
-      end_date: hasEndDate ? recEndDate : null,
-      income_date: isEditMode ? originalIncomeDate : recStartDate,
+      startDate: recStartDate,
+      endDate: hasEndDate ? recEndDate : null,
       accountId: selectedAccountId || null,
     };
 
@@ -299,12 +299,8 @@ export default function IncomeForm({
     <>
       <Card className="flex h-full flex-col border-0 shadow-none">
         <CardHeader>
-          <CardTitle>{isEditMode ? "Edit Income" : "Add New Income"}</CardTitle>
-          <CardDescription>
-            {isEditMode
-              ? "Update the income details below"
-              : "Record a new income source to track your earnings"}
-          </CardDescription>
+          <CardTitle></CardTitle>
+          <CardDescription>{isEditMode ? copy.editBlurb : copy.createBlurb}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-1 flex-col">
           {/* Feedback messages */}
@@ -338,8 +334,8 @@ export default function IncomeForm({
                   <RadioGroupItem value="future" id="scope-future" />
                   <Label htmlFor="scope-future" className="cursor-pointer text-sm font-normal">
                     Future events only (from{" "}
-                    {originalIncomeDate
-                      ? new Date(originalIncomeDate + "T00:00:00").toLocaleDateString()
+                    {originalExpenseDate
+                      ? new Date(originalExpenseDate + "T00:00:00").toLocaleDateString()
                       : "today"}{" "}
                     onwards)
                   </Label>
@@ -364,24 +360,24 @@ export default function IncomeForm({
               </TabsTrigger>
             </TabsList>
 
-            {/* One-time Income Form */}
+            {/* One-time Expense Form */}
             <TabsContent value="one-time" className="flex-1">
               <form onSubmit={handleOneTimeSubmit} className="flex h-full flex-col space-y-4">
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="income-description">Description</Label>
+                    <Label htmlFor={`${type}-description`}>Description</Label>
                     <Input
-                      id="income-description"
-                      placeholder="e.g., Freelance project, Bonus, etc."
+                      id={`${type}-description`}
+                      placeholder={copy.descriptionPlaceholder}
                       value={otDescription}
                       onChange={(e) => setOtDescription(e.target.value)}
                       required
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="income-amount">Amount</Label>
+                    <Label htmlFor={`${type}-amount`}>Amount</Label>
                     <Input
-                      id="income-amount"
+                      id={`${type}-amount`}
                       type="number"
                       placeholder="0.00"
                       step="0.01"
@@ -394,27 +390,26 @@ export default function IncomeForm({
                 </div>
                 <div className="grid gap-4 md:grid-cols-3">
                   <div className="space-y-2">
-                    <Label htmlFor="income-category">Category</Label>
+                    <Label htmlFor={`${type}-category`}>Category</Label>
                     <Select value={otCategory} onValueChange={setOtCategory} required>
-                      <SelectTrigger id="income-category">
+                      <SelectTrigger id={`${type}-category`}>
                         <SelectValue placeholder="Select category" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="salary">Salary</SelectItem>
-                        <SelectItem value="freelance">Freelance</SelectItem>
-                        <SelectItem value="investment">Investment</SelectItem>
-                        <SelectItem value="rental">Rental</SelectItem>
-                        <SelectItem value="business">Business</SelectItem>
-                        <SelectItem value="gift">Gift</SelectItem>
-                        <SelectItem value="refund">Refund</SelectItem>
+                        <SelectItem value="food">Food & Dining</SelectItem>
+                        <SelectItem value="transport">Transportation</SelectItem>
+                        <SelectItem value="shopping">Shopping</SelectItem>
+                        <SelectItem value="bills">Bills & Utilities</SelectItem>
+                        <SelectItem value="entertainment">Entertainment</SelectItem>
+                        <SelectItem value="health">Health & Fitness</SelectItem>
                         <SelectItem value="other">Other</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="income-date">Date</Label>
+                    <Label htmlFor={`${type}-date`}>Date</Label>
                     <Input
-                      id="income-date"
+                      id={`${type}-date`}
                       type="date"
                       value={otDate}
                       onChange={(e) => setOtDate(e.target.value)}
@@ -422,13 +417,13 @@ export default function IncomeForm({
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="income-account">Account</Label>
+                    <Label htmlFor={`${type}-account`}>Account</Label>
                     <Select
                       value={selectedAccountId}
                       onValueChange={setSelectedAccountId}
                       disabled={isLoadingAccounts}
                     >
-                      <SelectTrigger id="income-account">
+                      <SelectTrigger id={`${type}-account`}>
                         <SelectValue
                           placeholder={isLoadingAccounts ? "Loading..." : "Select account"}
                         />
@@ -452,7 +447,7 @@ export default function IncomeForm({
                     ) : (
                       <Plus className="mr-2 h-4 w-4" />
                     )}
-                    {isSubmitting ? "Saving..." : isEditMode ? "Save Changes" : "Add Income"}
+                    {isSubmitting ? "Saving..." : isEditMode ? "Save Changes" : copy.submitLabel}
                   </Button>
                   {isEditMode && onCancel && (
                     <Button
@@ -469,24 +464,24 @@ export default function IncomeForm({
               </form>
             </TabsContent>
 
-            {/* Recurring Income Form */}
+            {/* Recurring Expense Form */}
             <TabsContent value="recurring" className="flex-1">
               <form onSubmit={handleRecurringSubmit} className="flex h-full flex-col space-y-4">
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="recurring-income-description">Description</Label>
+                    <Label htmlFor="recurring-description">Description</Label>
                     <Input
-                      id="recurring-income-description"
-                      placeholder="e.g., Monthly Salary, Rental Income, etc."
+                      id="recurring-description"
+                      placeholder="e.g., Netflix Subscription, Rent, etc."
                       value={recDescription}
                       onChange={(e) => setRecDescription(e.target.value)}
                       required
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="recurring-income-amount">Amount</Label>
+                    <Label htmlFor="recurring-amount">Amount</Label>
                     <Input
-                      id="recurring-income-amount"
+                      id="recurring-amount"
                       type="number"
                       placeholder="0.00"
                       step="0.01"
@@ -499,27 +494,26 @@ export default function IncomeForm({
                 </div>
                 <div className="grid gap-4 md:grid-cols-3">
                   <div className="space-y-2">
-                    <Label htmlFor="recurring-income-category">Category</Label>
+                    <Label htmlFor="recurring-category">Category</Label>
                     <Select value={recCategory} onValueChange={setRecCategory} required>
-                      <SelectTrigger id="recurring-income-category">
+                      <SelectTrigger id="recurring-category">
                         <SelectValue placeholder="Select category" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="salary">Salary</SelectItem>
-                        <SelectItem value="freelance">Freelance</SelectItem>
-                        <SelectItem value="investment">Investment</SelectItem>
-                        <SelectItem value="rental">Rental</SelectItem>
-                        <SelectItem value="business">Business</SelectItem>
-                        <SelectItem value="gift">Gift</SelectItem>
-                        <SelectItem value="refund">Refund</SelectItem>
+                        <SelectItem value="food">Food & Dining</SelectItem>
+                        <SelectItem value="transport">Transportation</SelectItem>
+                        <SelectItem value="shopping">Shopping</SelectItem>
+                        <SelectItem value="bills">Bills & Utilities</SelectItem>
+                        <SelectItem value="entertainment">Entertainment</SelectItem>
+                        <SelectItem value="health">Health & Fitness</SelectItem>
                         <SelectItem value="other">Other</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="income-frequency">Frequency</Label>
+                    <Label htmlFor="frequency">Frequency</Label>
                     <Select value={recFrequency} onValueChange={setRecFrequency} required>
-                      <SelectTrigger id="income-frequency">
+                      <SelectTrigger id="frequency">
                         <SelectValue placeholder="Select frequency" />
                       </SelectTrigger>
                       <SelectContent>
@@ -531,13 +525,13 @@ export default function IncomeForm({
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="recurring-income-account">Account</Label>
+                    <Label htmlFor="recurring-account">Account</Label>
                     <Select
                       value={selectedAccountId}
                       onValueChange={setSelectedAccountId}
                       disabled={isLoadingAccounts}
                     >
-                      <SelectTrigger id="recurring-income-account">
+                      <SelectTrigger id="recurring-account">
                         <SelectValue
                           placeholder={isLoadingAccounts ? "Loading..." : "Select account"}
                         />
@@ -554,9 +548,9 @@ export default function IncomeForm({
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="income-start-date">Start Date</Label>
+                    <Label htmlFor={`${type}-start-date`}>Start Date</Label>
                     <Input
-                      id="income-start-date"
+                      id={`${type}-start-date`}
                       type="date"
                       value={recStartDate}
                       onChange={(e) => setRecStartDate(e.target.value)}
@@ -565,30 +559,32 @@ export default function IncomeForm({
                   </div>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label htmlFor="income-end-date">End Date (Optional)</Label>
+                      <Label htmlFor={`${type}-end-date`}>End Date (Optional)</Label>
                       <div className="flex items-center space-x-2">
                         <Switch
-                          id="income-has-end-date"
+                          id="has-end-date"
                           checked={hasEndDate}
                           onCheckedChange={setHasEndDate}
                         />
-                        <Label
-                          htmlFor="income-has-end-date"
-                          className="text-muted-foreground text-xs"
-                        >
+                        <Label htmlFor="has-end-date" className="text-muted-foreground text-xs">
                           Set end date
                         </Label>
                       </div>
                     </div>
                     {hasEndDate ? (
                       <Input
-                        id="income-end-date"
+                        id={`${type}-end-date`}
                         type="date"
                         value={recEndDate}
                         onChange={(e) => setRecEndDate(e.target.value)}
                       />
                     ) : (
-                      <Input id="income-end-date" type="date" disabled placeholder="No end date" />
+                      <Input
+                        id={`${type}-end-date`}
+                        type="date"
+                        disabled
+                        placeholder="No end date"
+                      />
                     )}
                   </div>
                 </div>
@@ -605,7 +601,7 @@ export default function IncomeForm({
                       ? "Saving..."
                       : isEditMode
                         ? "Save Changes"
-                        : "Add Recurring Income"}
+                        : copy.recurringSubmitLabel}
                   </Button>
                   {isEditMode && onCancel && (
                     <Button
@@ -631,8 +627,8 @@ export default function IncomeForm({
         onConfirm={handleTypeConversionConfirm}
         fromType={isOriginallyRecurring ? "recurring" : "one-time"}
         toType={activeTab === "recurring" ? "recurring" : "one-time"}
-        itemType="income"
-        date={originalIncomeDate}
+        itemType={type}
+        date={originalExpenseDate}
       />
     </>
   );

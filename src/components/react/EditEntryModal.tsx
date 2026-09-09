@@ -1,11 +1,9 @@
 import { X } from "lucide-react";
 
+import TransactionForm from "@/components/forms/TransactionForm";
 import { Button } from "@/components/ui/button";
 import type { EditMode } from "@/lib/edit-types";
 import type { Transaction } from "@/shared/types";
-
-import ExpenseForm from "./ExpenseForm";
-import IncomeForm from "./IncomeForm";
 
 interface EditEntryModalProps {
   open: boolean;
@@ -56,23 +54,14 @@ export default function EditEntryModal({
 
           {/* Content */}
           <div className="flex-1 overflow-y-auto p-6">
-            {type === "expense" ? (
-              <ExpenseForm
-                mode="edit"
-                expense={entry}
-                editMode={editMode}
-                onCancel={handleCancel}
-                onSuccess={handleSuccess}
-              />
-            ) : (
-              <IncomeForm
-                mode="edit"
-                income={entry}
-                editMode={editMode}
-                onCancel={handleCancel}
-                onSuccess={handleSuccess}
-              />
-            )}
+            <TransactionForm
+              type={type}
+              mode="edit"
+              transaction={entry}
+              editMode={editMode}
+              onCancel={handleCancel}
+              onSuccess={handleSuccess}
+            />
           </div>
         </div>
       </div>
