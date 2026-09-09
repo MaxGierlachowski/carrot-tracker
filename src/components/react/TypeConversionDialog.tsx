@@ -11,6 +11,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { formatDate } from "@/lib/format";
 
 interface TypeConversionDialogProps {
   open: boolean;
@@ -44,7 +45,7 @@ export default function TypeConversionDialog({
 
   const getMessage = () => {
     if (fromType === "one-time" && toType === "recurring") {
-      return `This will convert this ${itemType} to a recurring series starting from ${date ? new Date(date + "T00:00:00").toLocaleDateString() : "today"}. Are you sure?`;
+      return `This will convert this ${itemType} to a recurring series starting from ${date ? formatDate(date) : "today"}. Are you sure?`;
     }
     if (fromType === "recurring" && toType === "one-time") {
       return `This will detach this entry from the recurring series and make it a one-time ${itemType}. The series will continue without this entry. Are you sure?`;

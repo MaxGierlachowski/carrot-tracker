@@ -12,6 +12,7 @@ import {
 } from "recharts";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatCurrency } from "@/lib/format";
 
 const CATEGORY_COLORS: Record<string, string> = {
   food: "#ef4444",
@@ -41,13 +42,6 @@ interface CategoryBarChartProps {
   startDate?: string;
   endDate?: string;
   accountId?: string | null;
-}
-
-function formatCurrency(value: number): string {
-  return new Intl.NumberFormat("de-DE", {
-    style: "currency",
-    currency: "EUR",
-  }).format(value);
 }
 
 export default function CategoryBarChart({ startDate, endDate, accountId }: CategoryBarChartProps) {

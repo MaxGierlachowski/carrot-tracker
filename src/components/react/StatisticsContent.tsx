@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { api } from "@/lib/api-client";
 import { onAppEvent } from "@/lib/events";
+import { formatCurrency } from "@/lib/format";
 
 import CategoryBarChart from "./CategoryBarChart";
 
@@ -59,13 +60,6 @@ interface ChartDataPoint {
   date: string;
   expenses: number;
   income: number;
-}
-
-function formatCurrency(value: number): string {
-  return new Intl.NumberFormat("de-DE", {
-    style: "currency",
-    currency: "EUR",
-  }).format(value);
 }
 
 function formatDateLabel(date: string, granularity: Granularity): string {

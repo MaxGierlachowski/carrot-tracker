@@ -27,7 +27,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, errorMessage } from "@/lib/api-client";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, LOCALE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Transaction, Trip } from "@/shared/types";
 
@@ -149,7 +149,7 @@ function LinkDialog({
                       <p className="truncate font-medium">{item.description}</p>
                       <div className="text-muted-foreground flex items-center gap-2 text-sm">
                         <Badge variant="secondary">{item.category}</Badge>
-                        <span>{new Date(date).toLocaleDateString()}</span>
+                        <span>{formatDate(date)}</span>
                       </div>
                     </div>
                     <span
@@ -328,7 +328,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
     const timelineData = Object.entries(expensesByDate)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, amount]) => ({
-        date: new Date(date).toLocaleDateString("en-US", {
+        date: new Date(date).toLocaleDateString(LOCALE, {
           month: "short",
           day: "numeric",
         }),
@@ -586,7 +586,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
                         <p className="font-medium">{expense.description}</p>
                         <div className="text-muted-foreground flex items-center gap-2 text-sm">
                           <Badge variant="secondary">{expense.category}</Badge>
-                          <span>{new Date(expense.date).toLocaleDateString()}</span>
+                          <span>{formatDate(expense.date)}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-4">
@@ -641,7 +641,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
                         <p className="font-medium">{income.description}</p>
                         <div className="text-muted-foreground flex items-center gap-2 text-sm">
                           <Badge variant="secondary">{income.category}</Badge>
-                          <span>{new Date(income.date).toLocaleDateString()}</span>
+                          <span>{formatDate(income.date)}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-4">

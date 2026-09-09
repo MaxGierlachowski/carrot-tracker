@@ -396,7 +396,7 @@ export default function TransactionList({
   const formatMonthHeader = (key: string) => {
     const [year, month] = key.split("-");
     const date = new Date(parseInt(year), parseInt(month) - 1);
-    return date.toLocaleDateString("en-US", { year: "numeric", month: "long" });
+    return formatDate(date, "long").replace(/^\d+\.\s*/, "");
   };
 
   // Filter transactions based on selected filter (type filter)
