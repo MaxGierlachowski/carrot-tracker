@@ -210,7 +210,8 @@ export function sanitizeDescription(description: string): string {
 }
 
 export interface TransactionForPrompt {
-  id: number;
+  /** Record id. Not shown to the model: the prompt numbers rows positionally. */
+  id: string;
   transactionType: "expense" | "income";
   description: string;
   amount: number;
@@ -233,9 +234,11 @@ export function buildUserPromptWithPatterns(
         ]
       : [];
 
-  const transactionLines = transactions.map((t) => {
+  const transactionLines = transactions.map((t, index) => {
     const parts = [
-      `ID: ${t.id}`,
+      // Positional, so the model echoes a small integer rather than copying a
+      // record id back verbatim.
+      `ID: ${index + 1}`,
       `Type: ${t.transactionType}`,
       `Description: "${sanitizeDescription(t.description)}"`,
       `Amount: ${t.amount.toFixed(2)}`,
@@ -263,9 +266,11 @@ export function buildUserPromptWithExamples(transactions: TransactionForPrompt[]
     return `${inputStr}\n${outputStr}`;
   });
 
-  const transactionLines = transactions.map((t) => {
+  const transactionLines = transactions.map((t, index) => {
     const parts = [
-      `ID: ${t.id}`,
+      // Positional, so the model echoes a small integer rather than copying a
+      // record id back verbatim.
+      `ID: ${index + 1}`,
       `Type: ${t.transactionType}`,
       `Description: "${sanitizeDescription(t.description)}"`,
       `Amount: ${t.amount.toFixed(2)}`,

@@ -27,9 +27,8 @@ export function isRecordId(value: unknown): value is string {
 /**
  * What the middleware puts on every request.
  *
- * Declared here rather than read off `App.Locals` so this layer compiles on its
- * own while the Supabase middleware is still in place; `App.Locals` is pointed
- * at this type when the middleware is swapped over.
+ * Declared here rather than read off `App.Locals` so this layer stands on its
+ * own; `App.Locals` is an alias for it.
  */
 export interface ServerLocals {
   /** PocketBase client acting as the signed-in user, or anonymous. */

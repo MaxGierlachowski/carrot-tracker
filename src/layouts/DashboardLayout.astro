@@ -17,22 +17,18 @@ interface Props {
 
 const { title, description, image, type, keywords, activeTab } = Astro.props;
 
-// Get verified user from middleware (authenticated via supabase.auth.getUser())
+// Verified user, set by the auth middleware.
 const user = Astro.locals.user;
 const userEmail = user?.email || "User";
 
 // Get current tracker from cookie
 const currentTrackerIdCookie = Astro.cookies.get("current_tracker_id");
-let currentTrackerId: number | null = currentTrackerIdCookie
-  ? parseInt(currentTrackerIdCookie.value, 10)
-  : null;
+const currentTrackerId: string | null = currentTrackerIdCookie?.value ?? null;
 
 // Get date range from query params for URL-based state
 const startDate = Astro.url.searchParams.get("start_date") || undefined;
 const endDate = Astro.url.searchParams.get("end_date") || undefined;
-const accountId = Astro.url.searchParams.get("account_id")
-  ? parseInt(Astro.url.searchParams.get("account_id")!, 10)
-  : null;
+const accountId = Astro.url.searchParams.get("account_id") || null;
 
 // Parse dates for DateRangePicker
 const parsedDateRange =

@@ -1,188 +1,100 @@
-import type { APIRoute } from "astro";
-
-import { categorizeRawTransactions } from "@/lib/ai/categorize";
-import { resolveMerchant } from "@/lib/merchants/resolution";
 import { canParseCSV, parseCSV } from "@/lib/parsers/csvParser";
 import type { ColumnMapping } from "@/lib/parsers/types";
-import { matchTransactions, suggestCategory } from "@/lib/transaction-matcher";
+import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
+import { isRecordId } from "@/server/auth";
+import { getAdminPb } from "@/server/db/pb";
+import { badRequest, handle, json } from "@/server/http";
+import { trackerSettings } from "@/server/repositories/misc";
+import { categorizeRawTransactions } from "@/server/services/ai/categorize";
+import { matchStatement } from "@/server/services/matching";
+import { resolveMerchant } from "@/server/services/merchants/resolution";
 
-export const POST: APIRoute = async ({ request, locals, cookies }) => {
-  const { supabase, user } = locals;
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-  if (!user) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
+/**
+ * Parses an uploaded statement and previews what importing it would do.
+ *
+ * Nothing is written here: the response drives a review screen, and the user
+ * confirms through /api/statements/accept-matches or /add-new.
+ */
+export const POST = handle(async ({ request, locals, cookies }) => {
+  const user = requireUser(locals);
+  const trackerId = getTrackerId(cookies);
+  await requireMembership(locals.pb, trackerId, user.id);
+
+  const formData = await request.formData();
+  const file = formData.get("file");
+  if (!(file instanceof File)) throw badRequest("No file provided");
+  if (file.size > MAX_FILE_BYTES) throw badRequest("File size exceeds the 5MB limit");
+  if (!canParseCSV(file)) throw badRequest("Invalid file type. Please upload a CSV file.");
+
+  const dateFormat = (formData.get("dateFormat") as string) || undefined;
+  const mappingJson = formData.get("columnMapping") as string | null;
+  let columnMapping: ColumnMapping | undefined;
+  if (mappingJson) {
+    try {
+      columnMapping = JSON.parse(mappingJson) as ColumnMapping;
+    } catch {
+      throw badRequest("columnMapping is not valid JSON");
+    }
   }
+  const accountParam = formData.get("accountId");
+  const accountId =
+    typeof accountParam === "string" && isRecordId(accountParam) ? accountParam : undefined;
 
-  try {
-    const formData = await request.formData();
-    const file = formData.get("file") as File | null;
+  const parsed = await parseCSV(file, { dateFormat, columnMapping });
+  const result = await matchStatement(locals.pb, trackerId, parsed.transactions, accountId);
 
-    if (!file) {
-      return new Response(JSON.stringify({ error: "No file provided" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
+  // Resolve a merchant for each unmatched row so the review screen can show
+  // who the counterparty is before anything is written.
+  const withMerchants = result.unmatched.map((row) => ({
+    ...row,
+    merchant: resolveMerchant(row.csvTransaction.description),
+  }));
 
-    // Validate file size (5MB limit)
-    const maxSize = 5 * 1024 * 1024;
-    if (file.size > maxSize) {
-      return new Response(JSON.stringify({ error: "File size exceeds 5MB limit" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
+  const adminPb = await getAdminPb();
+  const settings = await trackerSettings.get(adminPb, trackerId);
 
-    // Validate file type
-    if (!canParseCSV(file)) {
-      return new Response(
-        JSON.stringify({
-          error: "Invalid file type. Please upload a CSV file.",
-        }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
+  let aiSuggestions: Awaited<ReturnType<typeof categorizeRawTransactions>> = [];
+  if (settings.aiEnabled && withMerchants.length) {
+    try {
+      aiSuggestions = await categorizeRawTransactions(
+        locals.pb,
+        adminPb,
+        trackerId,
+        withMerchants.map((r) => ({
+          description: r.csvTransaction.description,
+          amount: Math.abs(r.csvTransaction.amount),
+          date: r.csvTransaction.date,
+          type: r.type,
+        })),
       );
+    } catch (err) {
+      // The preview is still useful without AI categories.
+      console.error("[statements] AI categorization failed:", err);
     }
-
-    // Parse optional parameters
-    const dateFormat = formData.get("dateFormat") as string | undefined;
-    const columnMappingJson = formData.get("columnMapping") as string | undefined;
-    const columnMapping: ColumnMapping | undefined = columnMappingJson
-      ? JSON.parse(columnMappingJson)
-      : undefined;
-    const accountIdParam = formData.get("accountId") as string | undefined;
-    const accountId = accountIdParam ? parseInt(accountIdParam, 10) : undefined;
-
-    // Parse the CSV
-    const parsedDocument = await parseCSV(file, {
-      dateFormat,
-      columnMapping,
-    });
-
-    // If auto-detection failed, return the raw data for manual mapping
-    if (parsedDocument.transactions.length === 0 && parsedDocument.errors.length > 0) {
-      const hasMappingError = parsedDocument.errors.some((e) => e.message.includes("auto-detect"));
-
-      if (hasMappingError) {
-        return new Response(
-          JSON.stringify({
-            data: {
-              requiresMapping: true,
-              headers: parsedDocument.rawHeaders,
-              sampleRows: parsedDocument.sampleRows,
-              errors: parsedDocument.errors,
-            },
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        );
-      }
-    }
-
-    // Match transactions against existing expenses and incomes
-    const matchResult = await matchTransactions(
-      supabase,
-      user.id,
-      parsedDocument.transactions,
-      accountId,
-    );
-
-    // Resolve merchants for preview (without creating in DB)
-    const resolveMerchantPreview = (description: string) => {
-      const resolved = resolveMerchant(description);
-      return {
-        name: resolved.name,
-        confidence: resolved.confidence,
-      };
-    };
-
-    // AI categorization for new transactions (non-blocking — fall back to keyword matches on failure)
-    const currentTrackerIdCookie = cookies.get("current_tracker_id");
-    const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : null;
-
-    const newTransactionsForAI = [
-      ...matchResult.newExpenses.map((t) => ({ ...t, type: "expense" as const })),
-      ...matchResult.newIncomes.map((t) => ({ ...t, type: "income" as const })),
-    ];
-
-    let aiCategories:
-      | {
-          index: number;
-          category: string;
-          confidence: number;
-          reason: string;
-          merchantSuggestion: string | null;
-        }[]
-      | null = null;
-
-    if (trackerId && newTransactionsForAI.length > 0) {
-      try {
-        aiCategories = await categorizeRawTransactions(
-          supabase,
-          user.id,
-          trackerId,
-          newTransactionsForAI.map((t) => ({
-            description: t.description,
-            amount: Math.abs(t.amount),
-            date: t.date,
-            type: t.type,
-          })),
-        );
-      } catch {
-        // AI failure is non-fatal — fall back to keyword categories
-      }
-    }
-
-    const expenseCount = matchResult.newExpenses.length;
-    const newExpenses = matchResult.newExpenses.map((t, i) => {
-      const aiCat = aiCategories?.[i];
-      return {
-        ...t,
-        suggestedCategory: aiCat?.category || suggestCategory(t.description, false),
-        aiConfidence: aiCat?.confidence ?? null,
-        aiReason: aiCat?.reason ?? null,
-        aiMerchantSuggestion: aiCat?.merchantSuggestion ?? null,
-        merchant: resolveMerchantPreview(t.description),
-      };
-    });
-
-    const newIncomes = matchResult.newIncomes.map((t, i) => {
-      const aiCat = aiCategories?.[expenseCount + i];
-      return {
-        ...t,
-        suggestedCategory: aiCat?.category || suggestCategory(t.description, true),
-        aiConfidence: aiCat?.confidence ?? null,
-        aiReason: aiCat?.reason ?? null,
-        aiMerchantSuggestion: aiCat?.merchantSuggestion ?? null,
-        merchant: resolveMerchantPreview(t.description),
-      };
-    });
-
-    return new Response(
-      JSON.stringify({
-        data: {
-          totalTransactions: matchResult.totalTransactions,
-          matched: matchResult.matched.map((m) => ({
-            ...m,
-            merchant: resolveMerchantPreview(m.csvTransaction.description),
-          })),
-          newExpenses,
-          newIncomes,
-          ignored: matchResult.ignored,
-          errors: [...parsedDocument.errors, ...matchResult.errors],
-          detectedMapping: parsedDocument.detectedMapping,
-          aiCategorized: aiCategories !== null,
-        },
-      }),
-      { status: 200, headers: { "Content-Type": "application/json" } },
-    );
-  } catch (error) {
-    console.error("Error processing statement:", error);
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return new Response(JSON.stringify({ error: message }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
   }
-};
+
+  const suggestionByIndex = new Map(aiSuggestions.map((s) => [s.index, s]));
+  const unmatched = withMerchants.map((row, index) => {
+    const suggestion = suggestionByIndex.get(index);
+    return suggestion
+      ? {
+          ...row,
+          suggestedCategory: suggestion.category,
+          aiConfidence: suggestion.confidence,
+          aiReason: suggestion.reason,
+        }
+      : row;
+  });
+
+  return json({
+    data: {
+      totalTransactions: result.totalTransactions,
+      matched: result.matched,
+      unmatched,
+      errors: parsed.errors ?? [],
+      aiEnabled: settings.aiEnabled,
+    },
+  });
+});

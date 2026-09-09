@@ -1,233 +1,81 @@
-import type { APIRoute } from "astro";
+import { requireMembership, requireUser } from "@/server/auth";
+import { isUniqueViolation } from "@/server/db/errors";
+import { getAdminPb } from "@/server/db/pb";
+import { badRequest, conflict, handle, json, notFound, readBody } from "@/server/http";
+import { invitations } from "@/server/repositories/misc";
+import * as trackers from "@/server/repositories/trackers";
+import { sendTrackerInvitationEmail } from "@/server/services/email";
+import { createInvitationBody } from "@/shared/schemas";
 
-import { sendTrackerInvitationEmail } from "@/lib/email";
+/** Per-tracker hourly cap, so an owner cannot use invitations to send mail in
+ *  bulk. Per process, which is enough for a single container. */
+const sent = new Map<string, { count: number; resetAt: number }>();
+const WINDOW_MS = 60 * 60 * 1000;
+const MAX_PER_WINDOW = 10;
 
-/**
- * Simple in-memory rate limiter for invitation creation.
- * Tracks invitations per tracker in the last hour.
- */
-const rateLimitMap = new Map<number, { count: number; resetAt: number }>();
-const MAX_INVITES_PER_HOUR = 10;
-const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
-
-/**
- * Validates email format using RFC 5322 compliant regex.
- */
-function isValidEmail(email: string): boolean {
-  const emailRegex =
-    /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
-  return emailRegex.test(email);
-}
-
-/**
- * Sends email with retry logic.
- */
-async function sendWithRetry(
-  sendFn: () => Promise<void>,
-  retries = 1,
-  delayMs = 1000,
-): Promise<void> {
-  try {
-    await sendFn();
-  } catch (error) {
-    if (retries > 0) {
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
-      return sendWithRetry(sendFn, retries - 1, delayMs);
-    }
-    throw error;
-  }
-}
-
-/**
- * Checks rate limit for a tracker.
- */
-function checkRateLimit(trackerId: number): boolean {
+function rateLimited(trackerId: string): boolean {
   const now = Date.now();
-  const record = rateLimitMap.get(trackerId);
-
-  if (!record || now > record.resetAt) {
-    // New window
-    rateLimitMap.set(trackerId, {
-      count: 1,
-      resetAt: now + RATE_LIMIT_WINDOW_MS,
-    });
-    return true;
-  }
-
-  if (record.count >= MAX_INVITES_PER_HOUR) {
+  const entry = sent.get(trackerId);
+  if (!entry || now > entry.resetAt) {
+    sent.set(trackerId, { count: 1, resetAt: now + WINDOW_MS });
     return false;
   }
-
-  record.count++;
-  return true;
+  entry.count += 1;
+  return entry.count > MAX_PER_WINDOW;
 }
 
-export const POST: APIRoute = async ({ params, request, locals }) => {
-  const { supabase, user } = locals;
+export const POST = handle(async ({ params, request, locals }) => {
+  const user = requireUser(locals);
   const trackerId = params.id;
+  if (!trackerId) throw badRequest("Tracker id is required");
 
-  if (!user) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
+  await requireMembership(locals.pb, trackerId, user.id, { owner: true });
+
+  const { email } = await readBody(request, createInvitationBody);
+  if (email === user.email.toLowerCase()) {
+    throw badRequest("You are already a member of this tracker");
   }
-
-  if (!trackerId || isNaN(parseInt(trackerId, 10))) {
-    return new Response(JSON.stringify({ error: "Invalid tracker ID" }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-
-  const trackerIdNum = parseInt(trackerId, 10);
-
-  // Check rate limit
-  if (!checkRateLimit(trackerIdNum)) {
-    return new Response(
-      JSON.stringify({
-        error: "Rate limit exceeded. Maximum 10 invitations per hour.",
-      }),
-      { status: 429, headers: { "Content-Type": "application/json" } },
+  if (rateLimited(trackerId)) {
+    throw badRequest(
+      "Too many invitations sent for this tracker. Try again later.",
+      "rate_limited",
     );
   }
 
-  let body: Record<string, unknown>;
+  const tracker = await trackers.getById(locals.pb, trackerId);
+  if (!tracker) throw notFound("Tracker not found");
+
+  let invitation;
   try {
-    body = await request.json();
-  } catch {
-    return new Response(JSON.stringify({ error: "Invalid JSON body" }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
+    invitation = await invitations.create(locals.pb, {
+      trackerId,
+      email,
+      invitedBy: user.id,
     });
-  }
-
-  const { email } = body;
-
-  // Validate email format with regex
-  if (!email || typeof email !== "string" || !isValidEmail(email)) {
-    return new Response(JSON.stringify({ error: "Valid email address is required" }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-
-  const normalizedEmail = email.toLowerCase().trim();
-
-  // Prevent self-invitation
-  if (normalizedEmail === user.email?.toLowerCase()) {
-    return new Response(JSON.stringify({ error: "Cannot invite yourself" }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
-    });
+  } catch (err) {
+    // The partial unique index allows only one pending invite per address.
+    if (isUniqueViolation(err)) {
+      throw conflict("An invitation is already pending for that address", "already_invited");
+    }
+    throw err;
   }
 
   try {
-    // Verify user is owner of the tracker
-    const { data: membership, error: membershipError } = await supabase
-      .from("tracker_memberships")
-      .select("role")
-      .eq("tracker_id", trackerIdNum)
-      .eq("user_id", user.id)
-      .eq("role", "owner")
-      .single();
-
-    if (membershipError || !membership) {
-      return new Response(JSON.stringify({ error: "Only owners can invite members" }), {
-        status: 403,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    // Get tracker name for the email
-    const { data: tracker, error: trackerError } = await supabase
-      .from("trackers")
-      .select("name")
-      .eq("id", trackerIdNum)
-      .single();
-
-    if (trackerError || !tracker) {
-      console.error("Error fetching tracker:", trackerError);
-      return new Response(JSON.stringify({ error: "Tracker not found" }), {
-        status: 404,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    // Create invitation
-    const { data: invitation, error: invitationError } = await supabase
-      .from("tracker_invitations")
-      .insert({
-        tracker_id: trackerIdNum,
-        invited_email: normalizedEmail,
-        invited_by_user_id: user.id,
-      })
-      .select()
-      .single();
-
-    if (invitationError) {
-      // Check for unique constraint violation (pending invitation already exists)
-      if (invitationError.message.includes("unique_pending_invitation")) {
-        return new Response(
-          JSON.stringify({ error: "An invitation is already pending for this email" }),
-          { status: 409, headers: { "Content-Type": "application/json" } },
-        );
-      }
-
-      console.error("Error creating invitation:", invitationError);
-      return new Response(JSON.stringify({ error: "Failed to create invitation" }), {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    // Send invitation email with retry logic
-    // Non-blocking - log errors but don't fail the invitation creation
-    try {
-      await sendWithRetry(
-        async () => {
-          await sendTrackerInvitationEmail({
-            to: invitation.invited_email,
-            trackerName: tracker.name,
-            inviterName: user.user_metadata?.name || user.email?.split("@")[0] || "Someone",
-            inviterEmail: user.email || "",
-            token: invitation.token,
-            expiresAt: invitation.expires_at,
-          });
-        },
-        1,
-        1000,
-      ); // 1 retry with 1 second delay
-    } catch (emailError) {
-      // Log email error but don't fail the invitation creation
-      console.error("Failed to send invitation email after retry:", {
-        invitationId: invitation.id,
-        to: invitation.invited_email,
-        error: emailError instanceof Error ? emailError.message : "Unknown error",
-      });
-    }
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: "Invitation sent successfully",
-        invitation: {
-          id: invitation.id,
-          email: invitation.invited_email,
-          expiresAt: invitation.expires_at,
-        },
-      }),
-      {
-        status: 201,
-        headers: { "Content-Type": "application/json" },
-      },
-    );
-  } catch (error) {
-    console.error("Error creating invitation:", error);
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return new Response(JSON.stringify({ error: message }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
+    await sendTrackerInvitationEmail({
+      to: email,
+      trackerName: tracker.name,
+      inviterName: user.name ?? user.email,
+      inviterEmail: user.email,
+      token: invitation.token,
+      expiresAt: invitation.expiresAt,
     });
+  } catch (err) {
+    // Without the email the invitation is unreachable, so do not leave a
+    // pending row that blocks re-inviting the same address.
+    const adminPb = await getAdminPb();
+    await invitations.remove(adminPb, invitation.id).catch(() => {});
+    throw err;
   }
-};
+
+  return json({ data: { id: invitation.id, invitedEmail: email } }, 201);
+});

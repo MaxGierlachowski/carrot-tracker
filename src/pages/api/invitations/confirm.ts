@@ -1,146 +1,55 @@
 import type { APIRoute } from "astro";
 
-export const GET: APIRoute = async ({ request, locals }) => {
-  const { supabase, user } = locals;
-  const url = new URL(request.url);
+import { getAdminPb } from "@/server/db/pb";
+import { invitations } from "@/server/repositories/misc";
+import * as trackers from "@/server/repositories/trackers";
+import { setTrackerCookie } from "@/server/session";
+
+/**
+ * Target of the link in an invitation email.
+ *
+ * Reached by a person clicking through from their inbox, so every outcome is a
+ * redirect to a readable page rather than a JSON error. A signed-out visitor is
+ * sent to sign in first and returned here afterwards, which the middleware
+ * arranges by not answering this path with a 401.
+ */
+const result = (status: string, extra: Record<string, string> = {}) => {
+  const params = new URLSearchParams({ status, ...extra });
+  return `/invitations/result?${params.toString()}`;
+};
+
+export const GET: APIRoute = async ({ url, locals, cookies, redirect }) => {
   const token = url.searchParams.get("token");
+  if (!token) return redirect(result("invalid"));
 
-  if (!token) {
-    return new Response(null, {
-      status: 302,
-      headers: {
-        Location:
-          "/invitations/result?status=error&message=" +
-          encodeURIComponent("Missing invitation token"),
-      },
-    });
+  if (!locals.user) {
+    const returnTo = encodeURIComponent(`/api/invitations/confirm?token=${token}`);
+    return redirect(`/?returnTo=${returnTo}`);
   }
 
-  try {
-    // Find the invitation by token
-    const { data: invitation, error: invitationError } = await supabase
-      .from("tracker_invitations")
-      .select("*, trackers(name)")
-      .eq("token", token)
-      .eq("status", "pending")
-      .single();
+  // The token is looked up as superuser: the recipient is not a member yet, so
+  // the collection rules would not let them read their own invitation by token.
+  const adminPb = await getAdminPb();
+  const invitation = await invitations.findByToken(adminPb, token);
+  if (!invitation) return redirect(result("invalid"));
 
-    if (invitationError || !invitation) {
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location:
-            "/invitations/result?status=error&message=" +
-            encodeURIComponent("Invalid or expired invitation"),
-        },
-      });
-    }
-
-    // Check if invitation is expired
-    if (new Date(invitation.expires_at) < new Date()) {
-      // Update invitation to expired
-      await supabase
-        .from("tracker_invitations")
-        .update({ status: "expired" })
-        .eq("id", invitation.id);
-
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: "/invitations/result?status=expired",
-        },
-      });
-    }
-
-    // If user is not logged in, redirect to login with return URL
-    if (!user) {
-      const returnUrl = encodeURIComponent(`/api/invitations/confirm?token=${token}`);
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: `/?returnTo=${returnUrl}`,
-        },
-      });
-    }
-
-    // Verify the invitation is for this user
-    if (invitation.invited_email.toLowerCase() !== user.email?.toLowerCase()) {
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: "/invitations/result?status=wrong-email",
-        },
-      });
-    }
-
-    // Check if user is already a member
-    const { data: existingMembership } = await supabase
-      .from("tracker_memberships")
-      .select("user_id")
-      .eq("tracker_id", invitation.tracker_id)
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (existingMembership) {
-      // Update invitation status to accepted anyway
-      await supabase
-        .from("tracker_invitations")
-        .update({ status: "accepted" })
-        .eq("id", invitation.id);
-
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: "/invitations/result?status=already-member",
-        },
-      });
-    }
-
-    // Create membership
-    const { error: membershipError } = await supabase.from("tracker_memberships").insert({
-      tracker_id: invitation.tracker_id,
-      user_id: user.id,
-      role: "member",
-      invited_by_user_id: invitation.invited_by_user_id,
-    });
-
-    if (membershipError) {
-      console.error("Error creating membership:", membershipError);
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location:
-            "/invitations/result?status=error&message=" +
-            encodeURIComponent("Failed to join tracker"),
-        },
-      });
-    }
-
-    // Update invitation status to accepted
-    await supabase
-      .from("tracker_invitations")
-      .update({
-        status: "accepted",
-        accepted_at: new Date().toISOString(),
-      })
-      .eq("id", invitation.id);
-
-    // Redirect to result page with success message
-    return new Response(null, {
-      status: 302,
-      headers: {
-        Location: "/invitations/result?status=success&trackerId=" + invitation.tracker_id,
-      },
-    });
-  } catch (error) {
-    console.error("Error confirming invitation:", error);
-    return new Response(null, {
-      status: 302,
-      headers: {
-        Location:
-          "/invitations/result?status=error&message=" +
-          encodeURIComponent("Failed to process invitation"),
-      },
-    });
+  if (invitation.invitedEmail !== locals.user.email.toLowerCase()) {
+    return redirect(result("wrong_account", { email: invitation.invitedEmail }));
   }
+
+  if (invitation.status === "accepted") {
+    setTrackerCookie(cookies, invitation.trackerId);
+    return redirect(result("already_member", { tracker: invitation.trackerName }));
+  }
+  if (invitation.status !== "pending") return redirect(result("invalid"));
+  if (invitations.isExpired(invitation)) {
+    await invitations.setStatus(adminPb, invitation.id, "expired");
+    return redirect(result("expired"));
+  }
+
+  await trackers.addMember(adminPb, invitation.trackerId, locals.user.id, "member");
+  await invitations.setStatus(adminPb, invitation.id, "accepted");
+  setTrackerCookie(cookies, invitation.trackerId);
+
+  return redirect(result("accepted", { tracker: invitation.trackerName }));
 };

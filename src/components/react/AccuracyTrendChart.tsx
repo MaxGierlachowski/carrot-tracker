@@ -26,7 +26,7 @@ interface DailyPoint {
 }
 
 interface AIStatsResponse {
-  tracker_id: number;
+  tracker_id: string;
   period_days: number;
   overall: {
     total_categorized: number;
@@ -39,7 +39,7 @@ interface AIStatsResponse {
 }
 
 interface AccuracyTrendChartProps {
-  trackerId: number;
+  trackerId: string;
 }
 
 function formatChartDate(isoDate: string, days: number): string {

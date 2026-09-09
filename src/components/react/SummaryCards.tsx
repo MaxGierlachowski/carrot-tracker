@@ -14,7 +14,7 @@ interface SummaryData {
 interface SummaryCardsProps {
   startDate?: string;
   endDate?: string;
-  accountId?: number | null;
+  accountId?: string | null;
 }
 
 function formatCurrency(value: number): string {

@@ -40,7 +40,7 @@ interface Member {
 }
 
 interface Invitation {
-  id: number;
+  id: string;
   invited_email: string;
   status: string;
   created_at: string;
@@ -55,7 +55,7 @@ interface AISettings {
 }
 
 interface TrackerSettingsProps {
-  trackerId: number;
+  trackerId: string;
   isOwner: boolean;
 }
 
@@ -291,7 +291,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
     }
   };
 
-  const handleRevokeInvitation = async (invitationId: number) => {
+  const handleRevokeInvitation = async (invitationId: string) => {
     try {
       const response = await fetch(`/api/invitations/${invitationId}`, {
         method: "DELETE",

@@ -14,8 +14,8 @@ import {
 } from "@/components/ui/dialog";
 
 interface Invitation {
-  id: number;
-  trackerId: number;
+  id: string;
+  trackerId: string;
   trackerName: string;
   invitedBy: string;
   status: string;
@@ -26,7 +26,7 @@ interface Invitation {
 export default function InvitationNotifications() {
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isProcessing, setIsProcessing] = useState<number | null>(null);
+  const [isProcessing, setIsProcessing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [processingAction, setProcessingAction] = useState<"accept" | "decline" | null>(null);
 
@@ -56,7 +56,7 @@ export default function InvitationNotifications() {
     return () => clearInterval(interval);
   }, [fetchInvitations]);
 
-  const handleAccept = async (invitationId: number) => {
+  const handleAccept = async (invitationId: string) => {
     try {
       setIsProcessing(invitationId);
       setProcessingAction("accept");
@@ -94,7 +94,7 @@ export default function InvitationNotifications() {
     }
   };
 
-  const handleDecline = async (invitationId: number) => {
+  const handleDecline = async (invitationId: string) => {
     try {
       setIsProcessing(invitationId);
       setProcessingAction("decline");

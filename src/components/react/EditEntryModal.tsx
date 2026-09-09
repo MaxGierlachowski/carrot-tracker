@@ -1,19 +1,16 @@
 import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import type { Tables } from "@/lib/database.types";
 import type { EditMode } from "@/lib/edit-types";
+import type { Transaction } from "@/shared/types";
 
 import ExpenseForm from "./ExpenseForm";
 import IncomeForm from "./IncomeForm";
 
-type Expense = Tables<"expenses">;
-type Income = Tables<"incomes">;
-
 interface EditEntryModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  entry: Expense | Income | null;
+  entry: Transaction | null;
   type: "expense" | "income";
   editMode: EditMode;
   onSuccess: () => void;
@@ -62,7 +59,7 @@ export default function EditEntryModal({
             {type === "expense" ? (
               <ExpenseForm
                 mode="edit"
-                expense={entry as Expense}
+                expense={entry}
                 editMode={editMode}
                 onCancel={handleCancel}
                 onSuccess={handleSuccess}
@@ -70,7 +67,7 @@ export default function EditEntryModal({
             ) : (
               <IncomeForm
                 mode="edit"
-                income={entry as Income}
+                income={entry}
                 editMode={editMode}
                 onCancel={handleCancel}
                 onSuccess={handleSuccess}

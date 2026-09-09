@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 interface CategorySwitcherProps {
   currentCategory: string;
   transactionType: "expense" | "income";
-  transactionId: number;
+  transactionId: string;
   onCategoryChanged: (newCategory: string) => void;
   children: React.ReactNode;
 }

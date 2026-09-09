@@ -247,8 +247,7 @@ await upsert({
   listRule: `${AUTH} && ${MEMBER("tracker")}`,
   viewRule: `${AUTH} && ${MEMBER("tracker")}`,
   createRule: `${AUTH} && ${MEMBER(body("tracker"))}`,
-  // Supabase RLS had no UPDATE/DELETE policy here, so categories could never be
-  // renamed or removed. Members can now do both.
+  // Members may rename and remove categories, not only create them.
   updateRule: `${AUTH} && ${MEMBER("tracker")} && ${body("tracker")}:isset = false`,
   deleteRule: `${AUTH} && ${MEMBER("tracker")}`,
 });
@@ -267,8 +266,8 @@ await upsert({
     ...autodates,
   ],
   indexes: ["CREATE UNIQUE INDEX `idx_merchants_name` ON `merchants` (`name`)"],
-  // Globally readable reference data. Under Supabase any authenticated user
-  // could also write and delete it; writes now go through the server only.
+  // Globally readable reference data. Writes go through the server only, so one
+  // user cannot edit or delete entries every other user depends on.
   listRule: AUTH,
   viewRule: AUTH,
   createRule: null,
@@ -318,10 +317,9 @@ await upsert({
 });
 
 // ---------------------------------------------------------- transactions
-// One collection for expenses and incomes. Under Supabase these were two
-// tables, which forced trip_transactions, categorization_log and transfer_links
-// to reference "expense-or-income id" polymorphically with no foreign key.
-// Merged, those become ordinary relations with cascade and expand.
+// One collection for expenses and incomes. This is what lets trips, the
+// categorization log and transfer links reference a transaction with an
+// ordinary relation, with cascade and expand, rather than a bare id.
 await upsert({
   name: "transactions",
   type: "base",
@@ -427,7 +425,7 @@ await upsert({
     "CREATE INDEX `idx_trips_user` ON `trips` (`user`)",
     "CREATE INDEX `idx_trips_tracker` ON `trips` (`tracker`)",
   ],
-  // Trips were user-scoped rather than tracker-scoped under Supabase; kept.
+  // Trips are scoped to the user who created them, not to the whole tracker.
   listRule: `${AUTH} && user = @request.auth.id`,
   viewRule: `${AUTH} && user = @request.auth.id`,
   createRule: `${AUTH} && ${body("user")} = @request.auth.id && ${MEMBER(body("tracker"))}`,
@@ -464,8 +462,8 @@ await upsert({
 });
 
 // ----------------------------------------------------- tracker_settings
-// Superuser-only: this row holds `ai_api_key`. Under Supabase every tracker
-// member could read it through the REST API.
+// Superuser-only: this row holds `ai_api_key`, which no tracker member should
+// be able to read through the API.
 await upsert({
   name: "tracker_settings",
   type: "base",

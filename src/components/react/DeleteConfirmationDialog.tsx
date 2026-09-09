@@ -12,16 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-
-interface Transaction {
-  id: number;
-  type: "expense" | "income";
-  amount: number;
-  description: string;
-  category: string;
-  transaction_date: string;
-  recurring_id: number | null;
-}
+import type { Transaction } from "@/shared/types";
 
 interface DeleteConfirmationDialogProps {
   open: boolean;
@@ -95,7 +86,7 @@ export default function DeleteConfirmationDialog({
 
   if (!transaction) return null;
 
-  const isRecurring = transaction.recurring_id !== null;
+  const isRecurring = transaction.recurringId !== null;
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -131,7 +122,7 @@ export default function DeleteConfirmationDialog({
                 </div>
                 <div className="mt-1 flex justify-between">
                   <span className="text-muted-foreground">Date:</span>
-                  <span>{formatDate(transaction.transaction_date)}</span>
+                  <span>{formatDate(transaction.date)}</span>
                 </div>
               </div>
 

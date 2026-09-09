@@ -15,9 +15,8 @@ function toDateString(date: Date): string {
 interface TrackerContentProps {
   initialStartDate?: string;
   initialEndDate?: string;
-  initialAccountId?: number | null;
-  initialTrackerId?: number;
-  aiEnabled?: boolean;
+  initialAccountId?: string | null;
+  initialTrackerId?: string;
 }
 
 export default function TrackerContent({
@@ -25,7 +24,6 @@ export default function TrackerContent({
   initialEndDate,
   initialAccountId,
   initialTrackerId,
-  aiEnabled = false,
 }: TrackerContentProps) {
   // Initialize state from URL params
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
@@ -38,7 +36,7 @@ export default function TrackerContent({
     return undefined;
   });
 
-  const [currentAccountId, setCurrentAccountId] = useState<number | null>(initialAccountId ?? null);
+  const [currentAccountId, setCurrentAccountId] = useState<string | null>(initialAccountId ?? null);
 
   // Listen for filter changes from header components
   useEffect(() => {
@@ -73,7 +71,6 @@ export default function TrackerContent({
             endDate={endDate}
             accountId={currentAccountId}
             trackerId={initialTrackerId}
-            aiEnabled={aiEnabled}
           />
         </section>
       </div>

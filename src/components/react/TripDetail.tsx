@@ -26,21 +26,18 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { Tables } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
+import type { Transaction, Trip } from "@/shared/types";
 
-type Trip = Tables<"trips">;
-type Expense = Tables<"expenses">;
-type Income = Tables<"incomes">;
-type TripTransaction = Tables<"trip_transactions">;
+type Expense = Transaction;
+type Income = Transaction;
 
 interface TripDetailProps {
-  tripId: number;
+  tripId: string;
 }
 
 interface TripData {
   trip: Trip;
-  transactions: TripTransaction[];
   expenses: Expense[];
   incomes: Income[];
 }
@@ -61,8 +58,8 @@ interface LinkDialogProps {
   onClose: () => void;
   mode: LinkDialogMode;
   availableItems: Expense[] | Income[];
-  selectedIds: number[];
-  onToggleSelection: (id: number) => void;
+  selectedIds: string[];
+  onToggleSelection: (id: string) => void;
   onLink: () => void;
   isLinking: boolean;
   formatCurrency: (amount: number) => string;
@@ -136,9 +133,7 @@ function LinkDialog({
           ) : (
             <div className="space-y-2">
               {filteredItems.map((item) => {
-                const date = isExpense
-                  ? (item as Expense).expense_date
-                  : (item as Income).income_date;
+                const date = isExpense ? (item as Expense).date : (item as Income).date;
                 return (
                   <div
                     key={item.id}
@@ -193,8 +188,8 @@ export function TripDetail({ tripId }: TripDetailProps) {
     expenses: Expense[];
     incomes: Income[];
   }>({ expenses: [], incomes: [] });
-  const [selectedExpenses, setSelectedExpenses] = useState<number[]>([]);
-  const [selectedIncomes, setSelectedIncomes] = useState<number[]>([]);
+  const [selectedExpenses, setSelectedExpenses] = useState<string[]>([]);
+  const [selectedIncomes, setSelectedIncomes] = useState<string[]>([]);
   const [isLinking, setIsLinking] = useState(false);
 
   const fetchTripData = useCallback(async () => {
@@ -231,26 +226,17 @@ export function TripDetail({ tripId }: TripDetailProps) {
       const expensesData = expensesRes.ok ? await expensesRes.json() : { data: [] };
       const incomesData = incomesRes.ok ? await incomesRes.json() : { data: [] };
 
-      // Filter out already linked transactions
-      const linkedExpenseIds = new Set(
-        data?.transactions
-          .filter((t) => t.transaction_type === "expense")
-          .map((t) => t.transaction_id) || [],
-      );
-      const linkedIncomeIds = new Set(
-        data?.transactions
-          .filter((t) => t.transaction_type === "income")
-          .map((t) => t.transaction_id) || [],
-      );
+      // Anything already on the trip is not offered again.
+      const linked = new Set(data?.trip.transactionIds ?? []);
 
       setAvailableTransactions({
-        expenses: (expensesData.data || []).filter((e: Expense) => !linkedExpenseIds.has(e.id)),
-        incomes: (incomesData.data || []).filter((i: Income) => !linkedIncomeIds.has(i.id)),
+        expenses: (expensesData.data || []).filter((e: Expense) => !linked.has(e.id)),
+        incomes: (incomesData.data || []).filter((i: Income) => !linked.has(i.id)),
       });
     } catch (err) {
       console.error("Error fetching available transactions:", err);
     }
-  }, [data?.transactions]);
+  }, [data?.trip.transactionIds]);
 
   useEffect(() => {
     if (linkDialogMode) {
@@ -301,13 +287,13 @@ export function TripDetail({ tripId }: TripDetailProps) {
     }
   };
 
-  const handleToggleExpense = (id: number) => {
+  const handleToggleExpense = (id: string) => {
     setSelectedExpenses((prev) =>
       prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id],
     );
   };
 
-  const handleToggleIncome = (id: number) => {
+  const handleToggleIncome = (id: string) => {
     setSelectedIncomes((prev) =>
       prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id],
     );
@@ -315,7 +301,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
 
   const handleUnlinkTransaction = async (
     transactionType: "expense" | "income",
-    transactionId: number,
+    transactionId: string,
   ) => {
     try {
       const response = await fetch(`/api/trips/${tripId}/transactions`, {
@@ -378,7 +364,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
     // Group expenses by date for bar chart
     const expensesByDate = data.expenses.reduce(
       (acc, expense) => {
-        const date = expense.expense_date;
+        const date = expense.date;
         acc[date] = (acc[date] || 0) + expense.amount;
         return acc;
       },
@@ -438,9 +424,9 @@ export function TripDetail({ tripId }: TripDetailProps) {
       {/* Full-screen Header with Cover Image */}
       <div className="relative h-[50vh] min-h-[400px] w-full overflow-hidden">
         {/* Background Image */}
-        {trip.cover_photo_url ? (
+        {trip.coverPhotoUrl ? (
           <img
-            src={trip.cover_photo_url}
+            src={trip.coverPhotoUrl}
             alt={trip.title}
             className="absolute inset-0 h-full w-full object-cover"
           />
@@ -488,14 +474,14 @@ export function TripDetail({ tripId }: TripDetailProps) {
                 <p className="text-muted-foreground mb-1 text-sm">Start Date</p>
                 <p className="flex items-center gap-1 font-medium">
                   <Calendar className="text-muted-foreground h-4 w-4" />
-                  {formatDate(trip.start_date)}
+                  {formatDate(trip.startDate)}
                 </p>
               </div>
               <div>
                 <p className="text-muted-foreground mb-1 text-sm">End Date</p>
                 <p className="flex items-center gap-1 font-medium">
                   <Calendar className="text-muted-foreground h-4 w-4" />
-                  {formatDate(trip.end_date)}
+                  {formatDate(trip.endDate)}
                 </p>
               </div>
               <div>
@@ -563,7 +549,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
                               <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                             ))}
                           </Pie>
-                          <Tooltip formatter={(value: number) => formatCurrency(value)} />
+                          <Tooltip formatter={(value) => formatCurrency(Number(value ?? 0))} />
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
@@ -599,7 +585,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
                             <CartesianGrid strokeDasharray="3 3" />
                             <XAxis dataKey="date" />
                             <YAxis tickFormatter={(value) => `$${value}`} />
-                            <Tooltip formatter={(value: number) => formatCurrency(value)} />
+                            <Tooltip formatter={(value) => formatCurrency(Number(value ?? 0))} />
                             <Bar dataKey="amount" fill="hsl(var(--primary))" />
                           </BarChart>
                         </ResponsiveContainer>
@@ -646,7 +632,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
                         <p className="font-medium">{expense.description}</p>
                         <div className="text-muted-foreground flex items-center gap-2 text-sm">
                           <Badge variant="secondary">{expense.category}</Badge>
-                          <span>{new Date(expense.expense_date).toLocaleDateString()}</span>
+                          <span>{new Date(expense.date).toLocaleDateString()}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-4">
@@ -701,7 +687,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
                         <p className="font-medium">{income.description}</p>
                         <div className="text-muted-foreground flex items-center gap-2 text-sm">
                           <Badge variant="secondary">{income.category}</Badge>
-                          <span>{new Date(income.income_date).toLocaleDateString()}</span>
+                          <span>{new Date(income.date).toLocaleDateString()}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-4">

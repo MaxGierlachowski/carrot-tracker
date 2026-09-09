@@ -34,7 +34,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
   ColumnMapping as ColumnMappingType,
-  MatchResult,
+  MerchantPreview,
   ParsedTransaction,
 } from "@/lib/parsers/types";
 import { cn } from "@/lib/utils";
@@ -49,15 +49,76 @@ interface ParseError {
   rawData?: string;
 }
 
+/** An existing transaction a statement row was matched to. */
+interface MatchedTransaction {
+  id: string;
+  description: string;
+  amount: number;
+  date: string;
+  category: string;
+}
+
+/** A statement row paired with the transaction it appears to be. */
+interface StatementMatch {
+  csvTransaction: ParsedTransaction;
+  type: "expense" | "income";
+  matched: MatchedTransaction | null;
+  confidence: number;
+  suggestedCategory?: string;
+  merchant?: MerchantPreview & { domain?: string | null };
+  aiConfidence?: number;
+  aiReason?: string;
+}
+
+/** A statement row with no counterpart, flattened for the review table. */
+type NewTransaction = Omit<ParsedTransaction, "merchant"> & {
+  suggestedCategory?: string;
+  merchant?: MerchantPreview & { domain?: string | null };
+  aiConfidence?: number;
+};
+
 interface ProcessingResults {
   totalTransactions: number;
-  matched: MatchResult[];
-  newExpenses: ParsedTransaction[];
-  newIncomes: ParsedTransaction[];
-  ignored: { transaction: ParsedTransaction; reason: string }[];
+  matched: StatementMatch[];
+  newExpenses: NewTransaction[];
+  newIncomes: NewTransaction[];
   errors: ParseError[];
   detectedMapping?: ColumnMappingType;
-  aiCategorized?: boolean;
+  aiEnabled?: boolean;
+}
+
+/** Shape returned by POST /api/statements/upload. */
+interface UploadResponse {
+  totalTransactions: number;
+  matched: StatementMatch[];
+  unmatched: StatementMatch[];
+  errors: ParseError[];
+  aiEnabled?: boolean;
+}
+
+/**
+ * Splits the single unmatched list the API returns back into the two the review
+ * table renders, flattening each row so the table can read its fields directly.
+ */
+function toProcessingResults(
+  response: UploadResponse,
+  detectedMapping?: ColumnMappingType,
+): ProcessingResults {
+  const flatten = (row: StatementMatch): NewTransaction => ({
+    ...row.csvTransaction,
+    suggestedCategory: row.suggestedCategory,
+    merchant: row.merchant,
+    aiConfidence: row.aiConfidence,
+  });
+  return {
+    totalTransactions: response.totalTransactions,
+    matched: response.matched,
+    newExpenses: response.unmatched.filter((r) => r.type === "expense").map(flatten),
+    newIncomes: response.unmatched.filter((r) => r.type === "income").map(flatten),
+    errors: response.errors ?? [],
+    detectedMapping,
+    aiEnabled: response.aiEnabled,
+  };
 }
 
 interface BankStatementUploadProps {
@@ -77,13 +138,7 @@ type UploadState =
   | { type: "categorizing"; results: ProcessingResults }
   | { type: "review"; results: ProcessingResults }
   | { type: "saving" }
-  | {
-      type: "success";
-      expensesCreated: number;
-      incomesCreated: number;
-      expensesUpdated: number;
-      incomesUpdated: number;
-    };
+  | { type: "success"; created: number; updated: number };
 
 export default function BankStatementUpload({ redirectOnSuccess }: BankStatementUploadProps = {}) {
   const [uploadState, setUploadState] = useState<UploadState>({ type: "idle" });
@@ -92,11 +147,11 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
   const [selectedMatches, setSelectedMatches] = useState<Set<number>>(new Set());
   const [selectedNewExpenses, setSelectedNewExpenses] = useState<Set<string>>(new Set());
   const [selectedNewIncomes, setSelectedNewIncomes] = useState<Set<string>>(new Set());
-  const [updateAmounts, setUpdateAmounts] = useState<Set<number>>(new Set());
+  const [updateAmounts, setUpdateAmounts] = useState<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Account selection
-  const [accounts, setAccounts] = useState<{ id: number; name: string }[]>([]);
+  const [accounts, setAccounts] = useState<{ id: string; name: string }[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState<string>("");
   const [isLoadingAccounts, setIsLoadingAccounts] = useState(true);
 
@@ -183,7 +238,7 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
       }
 
       // Process successful — transition through AI categorization loading state
-      const results: ProcessingResults = result.data;
+      const results = toProcessingResults(result.data as UploadResponse);
       setUploadState({ type: "categorizing", results });
 
       // Select all by default
@@ -222,7 +277,7 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
         return;
       }
 
-      const results: ProcessingResults = result.data;
+      const results = toProcessingResults(result.data as UploadResponse);
       setUploadState({ type: "categorizing", results });
 
       // Select all by default
@@ -266,83 +321,59 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
     try {
       const results = uploadState.results;
 
-      // Separate expense and income matches
-      const expenseMatches = results.matched
-        .filter(
-          (match) =>
-            match.type === "expense" && selectedMatches.has(results.matched.indexOf(match)),
-        )
-        .map((match) => ({
-          expenseId: match.matchedExpense!.id,
-          csvTransaction: match.csvTransaction,
-          updateAmount: updateAmounts.has(match.matchedExpense!.id),
-        }));
+      const selectedMatchRows = results.matched.filter((_, index) => selectedMatches.has(index));
+      const key = (t: NewTransaction) => `${t.date}-${t.description}`;
+      const selectedNewRows = [
+        ...results.newExpenses
+          .filter((t) => selectedNewExpenses.has(key(t)))
+          .map((t) => ({ row: t, type: "expense" as const })),
+        ...results.newIncomes
+          .filter((t) => selectedNewIncomes.has(key(t)))
+          .map((t) => ({ row: t, type: "income" as const })),
+      ];
 
-      const incomeMatches = results.matched
-        .filter(
-          (match) => match.type === "income" && selectedMatches.has(results.matched.indexOf(match)),
-        )
-        .map((match) => ({
-          incomeId: match.matchedIncome!.id,
-          csvTransaction: match.csvTransaction,
-          updateAmount: updateAmounts.has(match.matchedIncome!.id),
-        }));
+      let updated = 0;
+      let created = 0;
 
-      // Prepare new expenses and incomes
-      const newExpenses = results.newExpenses
-        .filter((t) => selectedNewExpenses.has(`${t.date}-${t.description}`))
-        .map((t) => ({
-          date: t.date,
-          description: t.description,
-          amount: Math.abs(t.amount),
-          category: t.suggestedCategory || "other",
-        }));
-
-      const newIncomes = results.newIncomes
-        .filter((t) => selectedNewIncomes.has(`${t.date}-${t.description}`))
-        .map((t) => ({
-          date: t.date,
-          description: t.description,
-          amount: Math.abs(t.amount),
-          category: t.suggestedCategory || "other",
-        }));
-
-      let expensesUpdated = 0;
-      let incomesUpdated = 0;
-      let expensesCreated = 0;
-      let incomesCreated = 0;
-
-      // Accept matches
-      if (expenseMatches.length > 0 || incomeMatches.length > 0) {
+      if (selectedMatchRows.length > 0) {
         const response = await fetch("/api/statements/accept-matches", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ expenseMatches, incomeMatches }),
+          body: JSON.stringify({
+            matches: selectedMatchRows.map((row) => ({
+              transactionId: row.matched!.id,
+              description: row.csvTransaction.description,
+              ...(updateAmounts.has(row.matched!.id)
+                ? { amount: Math.abs(row.csvTransaction.amount) }
+                : {}),
+            })),
+          }),
         });
-
         if (response.ok) {
           const result = await response.json();
-          expensesUpdated = result.data.expensesUpdated || 0;
-          incomesUpdated = result.data.incomesUpdated || 0;
+          updated = result.data.updated ?? 0;
         }
       }
 
-      // Add new transactions
-      if (newExpenses.length > 0 || newIncomes.length > 0) {
+      if (selectedNewRows.length > 0) {
         const response = await fetch("/api/statements/add-new", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            expenses: newExpenses,
-            incomes: newIncomes,
-            account_id: selectedAccountId ? parseInt(selectedAccountId, 10) : null,
+            accountId: selectedAccountId || null,
+            transactions: selectedNewRows.map(({ row, type }) => ({
+              type,
+              date: row.date,
+              description: row.description,
+              amount: Math.abs(row.amount),
+              category: row.suggestedCategory || "other",
+              categorySource: row.aiConfidence !== undefined ? "ai" : "keyword",
+            })),
           }),
         });
-
         if (response.ok) {
           const result = await response.json();
-          expensesCreated = result.data.expensesCreated || 0;
-          incomesCreated = result.data.incomesCreated || 0;
+          created = result.data.created ?? 0;
         }
       }
 
@@ -350,13 +381,7 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
       window.dispatchEvent(new CustomEvent("expense-created"));
       window.dispatchEvent(new CustomEvent("income-created"));
 
-      setUploadState({
-        type: "success",
-        expensesCreated,
-        incomesCreated,
-        expensesUpdated,
-        incomesUpdated,
-      });
+      setUploadState({ type: "success", created, updated });
 
       if (redirectOnSuccess) {
         setTimeout(() => {
@@ -399,7 +424,7 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
     setSelectedNewIncomes(newSet);
   };
 
-  const toggleUpdateAmount = (id: number) => {
+  const toggleUpdateAmount = (id: string) => {
     const newSet = new Set(updateAmounts);
     if (newSet.has(id)) {
       newSet.delete(id);
@@ -445,12 +470,8 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
           <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-green-500" />
           <h3 className="mb-2 text-lg font-semibold">Success!</h3>
           <p className="text-muted-foreground">
-            {uploadState.expensesCreated > 0 &&
-              `${uploadState.expensesCreated} new expenses added. `}
-            {uploadState.incomesCreated > 0 && `${uploadState.incomesCreated} new incomes added. `}
-            {uploadState.expensesUpdated > 0 &&
-              `${uploadState.expensesUpdated} expenses reconciled. `}
-            {uploadState.incomesUpdated > 0 && `${uploadState.incomesUpdated} incomes reconciled.`}
+            {uploadState.created > 0 && `${uploadState.created} transactions added. `}
+            {uploadState.updated > 0 && `${uploadState.updated} reconciled.`}
           </p>
         </CardContent>
       </Card>
@@ -624,8 +645,7 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
                       </TableHeader>
                       <TableBody>
                         {uploadState.results.matched.map((match, idx) => {
-                          const matchedItem =
-                            match.type === "expense" ? match.matchedExpense : match.matchedIncome;
+                          const matchedItem = match.matched;
                           const matchedId = matchedItem?.id;
                           return (
                             <TableRow key={idx}>

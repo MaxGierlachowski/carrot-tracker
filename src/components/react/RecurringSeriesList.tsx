@@ -36,7 +36,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 interface Transaction {
-  id: number;
+  id: string;
   description: string;
   amount: number;
   expense_date?: string;
@@ -46,7 +46,7 @@ interface Transaction {
 }
 
 interface RecurringSeries {
-  id: number;
+  id: string;
   description: string;
   amount: number;
   category: string;
@@ -95,7 +95,7 @@ export default function RecurringSeriesList() {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterType>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   // Edit state
   const [editingSeries, setEditingSeries] = useState<RecurringSeries | null>(null);
@@ -104,7 +104,7 @@ export default function RecurringSeriesList() {
   const [editError, setEditError] = useState<string | null>(null);
 
   // Delete state
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const fetchSeries = useCallback(async () => {
     try {
@@ -144,7 +144,7 @@ export default function RecurringSeriesList() {
     fetchSeries();
   }, [fetchSeries]);
 
-  const fetchSeriesDetails = async (id: number, _type: "expense" | "income") => {
+  const fetchSeriesDetails = async (id: string, _type: "expense" | "income") => {
     try {
       const response = await fetch(`/api/recurring/${id}`);
       const result = await response.json();
@@ -162,7 +162,7 @@ export default function RecurringSeriesList() {
     }
   };
 
-  const handleToggleExpand = (id: number, type: "expense" | "income") => {
+  const handleToggleExpand = (id: string, type: "expense" | "income") => {
     if (expandedId === id) {
       setExpandedId(null);
     } else {
@@ -220,7 +220,7 @@ export default function RecurringSeriesList() {
     }
   };
 
-  const handleDelete = async (id: number, _type: "expense" | "income") => {
+  const handleDelete = async (id: string, _type: "expense" | "income") => {
     if (
       !confirm(
         "Are you sure you want to delete this recurring series? Linked transactions will be unlinked but not deleted.",

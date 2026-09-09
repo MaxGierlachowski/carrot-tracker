@@ -22,24 +22,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-
-interface Transaction {
-  id: number;
-  type: "expense" | "income";
-  amount: number;
-  description: string;
-  category: string;
-  transaction_date: string;
-  recurring_id: number | null;
-  account_id: number | null;
-}
+import type { Transaction } from "@/shared/types";
 
 interface RecurringConversionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
   sourceTransaction: Transaction | null;
-  trackerId?: number;
+  trackerId?: string;
 }
 
 const frequencyOptions = [
@@ -60,7 +50,7 @@ export default function RecurringConversionModal({
   const [isDetecting, setIsDetecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [similarTransactions, setSimilarTransactions] = useState<Transaction[]>([]);
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // Form state
   const [name, setName] = useState("");
@@ -76,7 +66,7 @@ export default function RecurringConversionModal({
   useEffect(() => {
     if (open && sourceTransaction) {
       setName(sourceTransaction.description);
-      setStartDate(sourceTransaction.transaction_date);
+      setStartDate(sourceTransaction.date);
       setEndDate("");
       setFrequency("monthly");
       setError(null);
@@ -116,7 +106,7 @@ export default function RecurringConversionModal({
     }
   }, [sourceTransaction]);
 
-  const handleToggleTransaction = (id: number) => {
+  const handleToggleTransaction = (id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) {
@@ -134,7 +124,7 @@ export default function RecurringConversionModal({
     setIsSearching(true);
     try {
       const excludeIds = [
-        sourceTransaction.id,
+        sourceTransaction!.id,
         ...similarTransactions.map((t) => t.id),
         ...Array.from(selectedIds),
       ];
@@ -213,7 +203,7 @@ export default function RecurringConversionModal({
           transaction_ids: transactionIds,
           category: sourceTransaction.category,
           tracker_id: trackerId,
-          account_id: sourceTransaction.account_id,
+          accountId: sourceTransaction.accountId,
         }),
       });
 
@@ -282,7 +272,7 @@ export default function RecurringConversionModal({
               <div>
                 <p className="font-medium">{sourceTransaction.description}</p>
                 <p className="text-muted-foreground text-sm">
-                  {formatDate(sourceTransaction.transaction_date)}
+                  {formatDate(sourceTransaction.date)}
                 </p>
               </div>
               <span
@@ -398,7 +388,7 @@ export default function RecurringConversionModal({
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{transaction.description}</p>
                       <p className="text-muted-foreground text-xs">
-                        {formatDate(transaction.transaction_date)}
+                        {formatDate(transaction.date)}
                       </p>
                     </div>
                     <span
@@ -477,9 +467,7 @@ export default function RecurringConversionModal({
                       >
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm">{t.description}</p>
-                          <p className="text-muted-foreground text-xs">
-                            {formatDate(t.transaction_date)}
-                          </p>
+                          <p className="text-muted-foreground text-xs">{formatDate(t.date)}</p>
                         </div>
                         <span
                           className={cn(

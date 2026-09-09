@@ -5,8 +5,8 @@
  * filter, never see a raw record, and never learn that `merchant` arrives under
  * `expand`. Every other repository follows the same shape.
  *
- * Expenses and incomes share one collection, discriminated by `type`. Under
- * Supabase they were two tables with two near-identical 555-line route files.
+ * Expenses and incomes share one collection, discriminated by `type`, so there
+ * is one code path rather than two near-identical ones.
  */
 import type PocketBase from "pocketbase";
 

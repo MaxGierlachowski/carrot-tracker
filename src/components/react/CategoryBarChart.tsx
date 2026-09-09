@@ -40,7 +40,7 @@ interface CategoryBreakdownResponse {
 interface CategoryBarChartProps {
   startDate?: string;
   endDate?: string;
-  accountId?: number | null;
+  accountId?: string | null;
 }
 
 function formatCurrency(value: number): string {
@@ -171,8 +171,8 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
                   borderRadius: "6px",
                 }}
                 labelStyle={{ color: "hsl(var(--foreground))" }}
-                formatter={(value: number) => [formatCurrency(value), "Amount"]}
-                labelFormatter={(label: string) => label}
+                formatter={(value) => [formatCurrency(Number(value ?? 0)), "Amount"]}
+                labelFormatter={(label) => String(label ?? "")}
               />
               <Bar dataKey="amount" name="Amount" radius={[0, 4, 4, 0]} barSize={24}>
                 {data.items.map((entry) => (
