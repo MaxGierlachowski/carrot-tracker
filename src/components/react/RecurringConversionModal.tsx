@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Transaction } from "@/shared/types";
 
@@ -223,21 +224,6 @@ export default function RecurringConversionModal({
     }
   };
 
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
-
-  const formatAmount = (amount: number) => {
-    return new Intl.NumberFormat("de-DE", {
-      style: "currency",
-      currency: "EUR",
-    }).format(Math.abs(amount));
-  };
-
   if (!sourceTransaction) return null;
 
   return (
@@ -284,7 +270,7 @@ export default function RecurringConversionModal({
                 )}
               >
                 {sourceTransaction.type === "expense" ? "-" : "+"}
-                {formatAmount(sourceTransaction.amount)}
+                {formatCurrency(sourceTransaction.amount)}
               </span>
             </div>
           </div>
@@ -400,7 +386,7 @@ export default function RecurringConversionModal({
                       )}
                     >
                       {transaction.type === "expense" ? "-" : "+"}
-                      {formatAmount(transaction.amount)}
+                      {formatCurrency(transaction.amount)}
                     </span>
                   </div>
                 ))}
@@ -478,7 +464,7 @@ export default function RecurringConversionModal({
                           )}
                         >
                           {t.type === "expense" ? "-" : "+"}
-                          {formatAmount(t.amount)}
+                          {formatCurrency(t.amount)}
                         </span>
                         <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0">
                           <Plus className="h-3.5 w-3.5" />

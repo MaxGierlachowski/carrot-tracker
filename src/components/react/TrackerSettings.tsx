@@ -27,25 +27,17 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { api } from "@/lib/api-client";
+import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type {
+  Invitation,
+  TrackerMember,
+  TrackerSettings as TrackerSettingsData,
+} from "@/shared/types";
 
 import AccuracyTrendChart from "./AccuracyTrendChart";
 import MerchantBackfillPanel from "./MerchantBackfillPanel";
-
-interface Member {
-  user_id: string;
-  role: "owner" | "member";
-  joined_at: string;
-  invited_by_user_id: string | null;
-}
-
-interface Invitation {
-  id: string;
-  invited_email: string;
-  status: string;
-  created_at: string;
-  expires_at: string;
-}
 
 interface AISettings {
   ai_enabled: boolean;
@@ -61,7 +53,7 @@ interface TrackerSettingsProps {
 
 export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsProps) {
   const [activeTab, setActiveTab] = useState("general");
-  const [members, setMembers] = useState<Member[]>([]);
+  const [members, setMembers] = useState<TrackerMember[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [isLoadingMembers, setIsLoadingMembers] = useState(true);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -100,22 +92,15 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
   const fetchAiSettings = useCallback(async () => {
     try {
       setIsLoadingAi(true);
-      const response = await fetch("/api/tracker-settings");
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch AI settings");
-      }
-
-      const data = await response.json();
-      if (data.settings) {
-        setAiSettings({
-          ai_enabled: data.settings.ai_enabled ?? false,
-          ai_base_url: data.settings.ai_base_url ?? "",
-          ai_api_key: "",
-          ai_model: data.settings.ai_model ?? "",
-        });
-        setHasExistingApiKey(!!data.settings.ai_base_url);
-      }
+      const settings = await api.get<TrackerSettingsData>("/api/tracker-settings");
+      setAiSettings({
+        ai_enabled: settings.aiEnabled,
+        ai_base_url: settings.aiBaseUrl ?? "",
+        // The stored key is never sent to the client; only its presence is.
+        ai_api_key: "",
+        ai_model: settings.aiModel ?? "",
+      });
+      setHasExistingApiKey(settings.hasApiKey);
     } catch (err) {
       console.error("Error fetching AI settings:", err);
     } finally {
@@ -176,15 +161,11 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
   const fetchMembers = useCallback(async () => {
     try {
       setIsLoadingMembers(true);
-      const response = await fetch(`/api/trackers/${trackerId}/members`);
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch members");
-      }
-
-      const data = await response.json();
-      setMembers(data.members || []);
-      setInvitations(data.invitations || []);
+      const data = await api.get<{ members: TrackerMember[]; invitations: Invitation[] }>(
+        `/api/trackers/${trackerId}/members`,
+      );
+      setMembers(data.members ?? []);
+      setInvitations(data.invitations ?? []);
     } catch (err) {
       console.error("Error fetching members:", err);
     } finally {
@@ -331,14 +312,6 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
     }
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
-
   const isExpired = (expiresAt: string) => {
     return new Date(expiresAt) < new Date();
   };
@@ -478,7 +451,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
               <div className="space-y-3">
                 {members.map((member) => (
                   <div
-                    key={member.user_id}
+                    key={member.userId}
                     className="flex items-center justify-between rounded-lg border p-3"
                   >
                     <div className="flex items-center gap-3">
@@ -491,10 +464,10 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                       </div>
                       <div>
                         <p className="text-sm font-medium">
-                          {member.user_id === "current-user" ? "You" : "Member"}
+                          {member.userId === "current-user" ? "You" : "Member"}
                         </p>
                         <p className="text-muted-foreground text-xs">
-                          Joined {formatDate(member.joined_at)}
+                          Joined {formatDate(member.joined)}
                         </p>
                       </div>
                     </div>
@@ -507,7 +480,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                           variant="ghost"
                           size="icon"
                           className="text-destructive h-8 w-8"
-                          onClick={() => handleRemoveMember(member.user_id)}
+                          onClick={() => handleRemoveMember(member.userId)}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -536,7 +509,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                     key={invitation.id}
                     className={cn(
                       "flex items-center justify-between rounded-lg border p-3",
-                      isExpired(invitation.expires_at) && "opacity-50",
+                      isExpired(invitation.expiresAt) && "opacity-50",
                     )}
                   >
                     <div className="flex items-center gap-3">
@@ -544,10 +517,10 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                         <Mail className="text-muted-foreground h-4 w-4" />
                       </div>
                       <div>
-                        <p className="text-sm font-medium">{invitation.invited_email}</p>
+                        <p className="text-sm font-medium">{invitation.invitedEmail}</p>
                         <p className="text-muted-foreground text-xs">
-                          Sent {formatDate(invitation.created_at)}
-                          {isExpired(invitation.expires_at) && " • Expired"}
+                          Expires {formatDate(invitation.expiresAt)}
+                          {isExpired(invitation.expiresAt) && " • Expired"}
                         </p>
                       </div>
                     </div>

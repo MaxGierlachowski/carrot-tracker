@@ -4,14 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
-
-interface Tracker {
-  id: string;
-  name: string;
-  role: "owner" | "member";
-  isDefault?: boolean;
-}
+import type { Tracker } from "@/shared/types";
 
 interface TrackerSwitcherProps {
   currentTrackerId?: string;
@@ -34,20 +29,14 @@ export default function TrackerSwitcher({
       setIsLoading(true);
       setError(null);
 
-      const response = await fetch("/api/trackers");
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch trackers");
-      }
-
-      const data = await response.json();
-      setTrackers(data.trackers || []);
+      const { data, currentTrackerId: activeId } = await api.get<{
+        data: Tracker[];
+        currentTrackerId: string | null;
+      }>("/api/trackers");
+      setTrackers(data || []);
 
       // Set current tracker from API or fallback to first tracker
-      const activeTracker =
-        data.trackers?.find((t: Tracker) => t.id === data.currentTrackerId) ||
-        data.trackers?.[0] ||
-        null;
+      const activeTracker = data.find((t: Tracker) => t.id === activeId) || data?.[0] || null;
 
       setCurrentTracker(activeTracker);
 

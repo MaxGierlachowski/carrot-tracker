@@ -1,9 +1,6 @@
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/ai/prompts";
+import { isValidCategory } from "@/lib/categories";
 
 import type { CategorizationOutput } from "../ai/categorize";
-
-const VALID_EXPENSE_CATEGORIES = new Set<string>(EXPENSE_CATEGORIES);
-const VALID_INCOME_CATEGORIES = new Set<string>(INCOME_CATEGORIES);
 
 export interface InheritInput {
   id: string;
@@ -16,8 +13,7 @@ export function isValidCategoryForType(
   category: string,
   transactionType: "expense" | "income",
 ): boolean {
-  const set = transactionType === "expense" ? VALID_EXPENSE_CATEGORIES : VALID_INCOME_CATEGORIES;
-  return set.has(category.toLowerCase());
+  return isValidCategory(category, transactionType);
 }
 
 export function shouldInheritFromMerchant(

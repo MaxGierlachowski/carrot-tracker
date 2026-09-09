@@ -11,6 +11,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { emit } from "@/lib/events";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Transaction } from "@/shared/types";
 
@@ -30,21 +32,6 @@ export default function DeleteConfirmationDialog({
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const formatAmount = (amount: number) => {
-    return new Intl.NumberFormat("de-DE", {
-      style: "currency",
-      currency: "EUR",
-    }).format(Math.abs(amount));
-  };
-
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
-
   const handleDelete = async () => {
     if (!transaction) return;
 
@@ -63,9 +50,7 @@ export default function DeleteConfirmationDialog({
         return;
       }
 
-      // Dispatch event for other components
-      const eventType = transaction.type === "expense" ? "expense-deleted" : "income-deleted";
-      window.dispatchEvent(new CustomEvent(eventType));
+      emit("transactions-changed");
 
       if (onSuccess) {
         onSuccess();
@@ -117,7 +102,7 @@ export default function DeleteConfirmationDialog({
                     )}
                   >
                     {transaction.type === "expense" ? "-" : "+"}
-                    {formatAmount(transaction.amount)}
+                    {formatCurrency(transaction.amount)}
                   </span>
                 </div>
                 <div className="mt-1 flex justify-between">

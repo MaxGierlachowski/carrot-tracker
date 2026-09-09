@@ -32,12 +32,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { api } from "@/lib/api-client";
+import { emit } from "@/lib/events";
+import { formatCurrency, formatDate } from "@/lib/format";
 import type {
   ColumnMapping as ColumnMappingType,
   MerchantPreview,
   ParsedTransaction,
 } from "@/lib/parsers/types";
 import { cn } from "@/lib/utils";
+import type { Account } from "@/shared/types";
 
 import ColumnMapping from "./ColumnMapping";
 import MerchantIcon from "./MerchantIcon";
@@ -160,13 +164,12 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
     const fetchAccounts = async () => {
       try {
         setIsLoadingAccounts(true);
-        const response = await fetch("/api/accounts");
-        if (response.ok) {
-          const data = await response.json();
-          setAccounts(data.accounts || []);
+        {
+          const data = await api.get<Account[]>("/api/accounts");
+          setAccounts(data || []);
           // Set default account if available
-          if (data.accounts?.length > 0) {
-            setSelectedAccountId(String(data.accounts[0].id));
+          if (data.length > 0) {
+            setSelectedAccountId(String(data[0].id));
           }
         }
       } catch (err) {
@@ -378,8 +381,7 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
       }
 
       // Dispatch events to refresh dashboard
-      window.dispatchEvent(new CustomEvent("expense-created"));
-      window.dispatchEvent(new CustomEvent("income-created"));
+      emit("transactions-changed");
 
       setUploadState({ type: "success", created, updated });
 
@@ -432,20 +434,6 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
       newSet.add(id);
     }
     setUpdateAmounts(newSet);
-  };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("de-DE", {
-      style: "currency",
-      currency: "EUR",
-    }).format(Math.abs(amount));
-  };
-
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-    });
   };
 
   const totalSelected = selectedMatches.size + selectedNewExpenses.size + selectedNewIncomes.size;

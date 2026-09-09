@@ -36,13 +36,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
-interface Account {
-  id: string;
-  name: string;
-  iban: string | null;
-  tracker_id: string;
-}
+import { api } from "@/lib/api-client";
+import { emit } from "@/lib/events";
+import type { Account } from "@/shared/types";
 
 interface AccountSwitcherProps {
   currentAccountId?: string | null;
@@ -83,20 +79,12 @@ export default function AccountSwitcher({
         setIsLoading(true);
         setError(null);
 
-        const response = await fetch("/api/accounts", { signal });
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch accounts");
-        }
-
-        const data = await response.json();
-        setAccounts(data.accounts || []);
+        const data = await api.get<Account[]>("/api/accounts");
+        setAccounts(data || []);
 
         // Set current account from prop or fallback to first account
         const activeAccount =
-          data.accounts?.find((a: Account) => a.id === currentAccountId) ||
-          data.accounts?.[0] ||
-          null;
+          data.find((a: Account) => a.id === currentAccountId) || data?.[0] || null;
 
         setCurrentAccount(activeAccount);
 
@@ -112,11 +100,7 @@ export default function AccountSwitcher({
               url.searchParams.delete("account_id");
             }
             window.history.replaceState({}, "", url);
-            window.dispatchEvent(
-              new CustomEvent("filters-changed", {
-                detail: { accountId: activeAccount?.id ?? null },
-              }),
-            );
+            emit("filters-changed", { accountId: activeAccount?.id ?? null });
           }
         }
       } catch (err) {
@@ -156,11 +140,7 @@ export default function AccountSwitcher({
       }
       window.history.replaceState({}, "", url);
       // Dispatch event to notify content components
-      window.dispatchEvent(
-        new CustomEvent("filters-changed", {
-          detail: { accountId },
-        }),
-      );
+      emit("filters-changed", { accountId });
     }
   };
 
@@ -198,11 +178,7 @@ export default function AccountSwitcher({
         const url = new URL(window.location.href);
         url.searchParams.set("account_id", String(newAccount.id));
         window.history.replaceState({}, "", url);
-        window.dispatchEvent(
-          new CustomEvent("filters-changed", {
-            detail: { accountId: newAccount.id },
-          }),
-        );
+        emit("filters-changed", { accountId: newAccount.id });
       }
 
       // Reset form and close dialog
@@ -300,11 +276,7 @@ export default function AccountSwitcher({
           const url = new URL(window.location.href);
           url.searchParams.delete("account_id");
           window.history.replaceState({}, "", url);
-          window.dispatchEvent(
-            new CustomEvent("filters-changed", {
-              detail: { accountId: null },
-            }),
-          );
+          emit("filters-changed", { accountId: null });
         }
       }
 

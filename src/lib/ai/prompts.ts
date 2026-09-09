@@ -1,23 +1,5 @@
-export const EXPENSE_CATEGORIES = [
-  "food",
-  "transport",
-  "shopping",
-  "bills",
-  "entertainment",
-  "health",
-  "other",
-] as const;
-
-export const INCOME_CATEGORIES = [
-  "salary",
-  "freelance",
-  "investment",
-  "rental",
-  "business",
-  "gift",
-  "refund",
-  "other",
-] as const;
+export { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/categories";
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/categories";
 
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 export type IncomeCategory = (typeof INCOME_CATEGORIES)[number];

@@ -1,6 +1,7 @@
 import { BarChart3, Plane, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { emit } from "@/lib/events";
 import { cn } from "@/lib/utils";
 
 interface FloatingBottomNavProps {
@@ -74,12 +75,7 @@ export function FloatingBottomNav({
       }
       onTabChange?.(tab);
 
-      // Dispatch custom event for backward compatibility
-      window.dispatchEvent(
-        new CustomEvent("bottom-nav-change", {
-          detail: { tab },
-        }),
-      );
+      emit("bottom-nav-change", { tab });
     },
     [controlledActiveTab, onTabChange],
   );

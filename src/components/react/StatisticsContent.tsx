@@ -20,6 +20,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { api } from "@/lib/api-client";
+import { onAppEvent } from "@/lib/events";
 
 import CategoryBarChart from "./CategoryBarChart";
 
@@ -99,22 +101,17 @@ export default function StatisticsContent({
   });
   const [currentAccountId, setCurrentAccountId] = useState<string | null>(initialAccountId ?? null);
 
-  // Listen for filter changes from header components
-  useEffect(() => {
-    const handleFiltersChanged = (e: CustomEvent) => {
-      if (e.detail?.accountId !== undefined) {
-        setCurrentAccountId(e.detail.accountId);
-      }
-      if ("dateRange" in e.detail) {
-        setDateRange(e.detail.dateRange);
-      }
-    };
-
-    window.addEventListener("filters-changed", handleFiltersChanged as EventListener);
-    return () => {
-      window.removeEventListener("filters-changed", handleFiltersChanged as EventListener);
-    };
-  }, []);
+  // The date range and account pickers live in the layout header, in a separate
+  // island, so they announce their changes rather than passing props down.
+  useEffect(
+    () =>
+      onAppEvent(["filters-changed"], (detail) => {
+        const filters = detail as { accountId?: string | null; dateRange?: DateRange };
+        if (filters.accountId !== undefined) setCurrentAccountId(filters.accountId);
+        if ("dateRange" in filters) setDateRange(filters.dateRange);
+      }),
+    [],
+  );
 
   // Derived values for API calls
   const startDate = dateRange?.from ? toDateString(dateRange.from) : initialStartDate;
@@ -132,12 +129,8 @@ export default function StatisticsContent({
         params.set("accountId", String(effectiveAccountId));
       }
 
-      const response = await fetch(`/api/statistics?${params.toString()}`);
-      if (!response.ok) {
-        throw new Error("Failed to fetch statistics");
-      }
-      const result = await response.json();
-      setData(result.data);
+      const result = await api.get<never>(`/api/statistics?${params.toString()}`);
+      setData(result);
       setError(null);
     } catch (err) {
       console.error("Error fetching statistics:", err);

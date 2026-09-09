@@ -1,0 +1,121 @@
+/**
+ * The typed client for this app's own `/api` routes.
+ *
+ * Every island used to call `fetch` directly and re-implement the same three
+ * steps: build the request, decide whether the response was an error, and dig
+ * the message out of the body. That was around seventy call sites, each with
+ * slightly different error handling, and several that silently ignored a
+ * failure. This does it once.
+ */
+import type { ApiErrorBody } from "@/shared/types";
+
+/** A non-2xx response from an API route. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+
+  /** True when the session has expired or was never established. */
+  get isUnauthorized(): boolean {
+    return this.status === 401;
+  }
+}
+
+/** Routes answer `{ data }` on success and `{ error, code }` on failure. */
+interface Envelope<T> {
+  data?: T;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...init,
+      headers: {
+        ...(init.body ? { "Content-Type": "application/json" } : {}),
+        ...(init.headers ?? {}),
+      },
+    });
+  } catch {
+    // Offline, or the server went away mid-request.
+    throw new ApiError(0, "Could not reach the server. Check your connection.");
+  }
+
+  const text = await response.text();
+  let body: unknown = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      body = null;
+    }
+  }
+
+  if (!response.ok) {
+    const err = body as ApiErrorBody | null;
+    throw new ApiError(
+      response.status,
+      err?.error ?? `Request failed (${response.status})`,
+      err?.code,
+    );
+  }
+
+  // Most routes wrap their payload in `data`; a few answer with a bare object.
+  const envelope = body as Envelope<T> | null;
+  return (envelope && "data" in envelope ? envelope.data : body) as T;
+}
+
+/** Appends defined query parameters, skipping null and undefined. */
+export function withQuery(path: string, params: Record<string, unknown> = {}): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") continue;
+    search.set(key, String(value));
+  }
+  const qs = search.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
+export const api = {
+  get: <T>(path: string, params?: Record<string, unknown>) =>
+    request<T>(withQuery(path, params), { method: "GET" }),
+
+  post: <T>(path: string, body?: unknown) =>
+    request<T>(path, {
+      method: "POST",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+
+  patch: <T>(path: string, body?: unknown) =>
+    request<T>(path, {
+      method: "PATCH",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+
+  put: <T>(path: string, body?: unknown) =>
+    request<T>(path, {
+      method: "PUT",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+
+  delete: <T>(path: string, body?: unknown) =>
+    request<T>(path, {
+      method: "DELETE",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+
+  /** Multipart upload, for the bank-statement import. */
+  upload: <T>(path: string, form: FormData) => request<T>(path, { method: "POST", body: form }),
+};
+
+/** The message to show a user for any thrown value. */
+export function errorMessage(err: unknown, fallback = "Something went wrong"): string {
+  if (err instanceof ApiError) return err.message;
+  if (err instanceof Error) return err.message;
+  return fallback;
+}
