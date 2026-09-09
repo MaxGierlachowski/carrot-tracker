@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -15,7 +14,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -24,9 +23,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useConfirm } from "@/hooks/useConfirm";
+import { useTransactions } from "@/hooks/useTransactions";
+import { api, errorMessage } from "@/lib/api-client";
 import { getCategoryEmoji } from "@/lib/category-types";
 import type { EditMode } from "@/lib/edit-types";
-import { emit, onAppEvent } from "@/lib/events";
+import { emit } from "@/lib/events";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { Transaction as WireTransaction, TransferPair } from "@/shared/types";
 
@@ -38,7 +39,7 @@ import EditRecurringDialog from "./EditRecurringDialog";
 import EditTransactionModal from "./EditTransactionModal";
 import MerchantIcon from "./MerchantIcon";
 import RecurringConversionModal from "./RecurringConversionModal";
-import TransactionFilters, { type FilterState } from "./TransactionFilters";
+import TransactionFilters from "./TransactionFilters";
 import TransferDetailDialog from "./TransferDetailDialog";
 
 type FilterType = "all" | "expenses" | "incomes";
@@ -52,16 +53,6 @@ type Transaction = Omit<WireTransaction, "type"> & {
   type: WireTransaction["type"] | "transfer";
   transferPair?: TransferPair;
 };
-
-interface TransactionsResponse {
-  data: Transaction[];
-  total: number;
-  page: number;
-  limit: number;
-  transferPairs?: TransferPair[];
-  transferRemovedIds?: string[];
-  aiEnabled: boolean;
-}
 
 const expenseCategoryLabels: Record<string, string> = {
   food: "Food & Dining",
@@ -97,10 +88,7 @@ export default function TransactionList({
   accountId,
   trackerId,
 }: TransactionListProps) {
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const { confirm, dialogProps } = useConfirm();
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [_deletingType, setDeletingType] = useState<"expense" | "income" | null>(null);
   const [deleteDialogTransaction, setDeleteDialogTransaction] = useState<WireTransaction | null>(
@@ -110,7 +98,6 @@ export default function TransactionList({
   const [filter, setFilter] = useState<FilterType>("all");
 
   // AI settings
-  const [aiEnabled, setAiEnabled] = useState(false);
   const [showAiNudge, setShowAiNudge] = useState(false);
   const [isRecategorizing, setIsRecategorizing] = useState(false);
   const [recategorizeMessage, setRecategorizeMessage] = useState<string | null>(null);
@@ -133,28 +120,40 @@ export default function TransactionList({
   }, [trackerId]);
 
   // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-  const pageSize = 20;
-
-  // Filters state
-  const [filters, setFilters] = useState<FilterState>({
-    search: "",
-    categories: [],
-    sortBy: "date" as FilterState["sortBy"],
-    sortOrder: "desc",
-    dateRange:
-      startDate && endDate ? { from: new Date(startDate), to: new Date(endDate) } : undefined,
-    aiCategorized: false,
-  });
-
-  // Sync external date range changes into local filters
-  useEffect(() => {
-    setFilters((prev) => ({
-      ...prev,
+  const {
+    transactions,
+    aiEnabled,
+    totalCount,
+    totalPages,
+    currentPage,
+    setCurrentPage,
+    filters,
+    applyFilters,
+    isLoading,
+    error,
+    refetch: fetchTransactions,
+  } = useTransactions({
+    accountId,
+    initialFilters: {
+      search: "",
+      categories: [],
+      sortBy: "date",
+      sortOrder: "desc",
       dateRange:
         startDate && endDate ? { from: new Date(startDate), to: new Date(endDate) } : undefined,
-    }));
+      aiCategorized: false,
+    },
+  });
+
+  // The date range lives in the layout header, so it arrives as a prop rather
+  // than through the filter panel.
+  useEffect(() => {
+    applyFilters({
+      ...filters,
+      dateRange:
+        startDate && endDate ? { from: new Date(startDate), to: new Date(endDate) } : undefined,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startDate, endDate]);
 
   // Edit state
@@ -196,13 +195,7 @@ export default function TransactionList({
 
   const handleCategoryChange = async (transaction: Transaction, newCategory: string) => {
     const previous = transaction.category;
-    setTransactions((prev) =>
-      prev.map((t) =>
-        t.id === transaction.id && t.type === transaction.type
-          ? { ...t, category: newCategory, categorySource: "manual" }
-          : t,
-      ),
-    );
+    await fetchTransactions();
 
     setUndoToast({
       transactionId: transaction.id,
@@ -225,114 +218,17 @@ export default function TransactionList({
 
   const handleUndoCategoryChange = async () => {
     if (!undoToast) return;
-    const { transactionId, previousCategory, type } = undoToast;
+    const { transactionId, previousCategory } = undoToast;
 
     try {
-      await fetch(`/api/transactions/${transactionId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: previousCategory }),
-      });
-
-      setTransactions((prev) =>
-        prev.map((t) =>
-          t.id === transactionId && t.type === type ? { ...t, category: previousCategory } : t,
-        ),
-      );
-    } catch {
-      // Undo is best-effort: the list refreshes from the server anyway.
+      await api.patch(`/api/transactions/${transactionId}`, { category: previousCategory });
+      await fetchTransactions();
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not undo the change"));
     }
 
     setUndoToast(null);
   };
-
-  const fetchTransactions = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const params = new URLSearchParams();
-      params.set("page", String(currentPage));
-      params.set("limit", String(pageSize));
-
-      // Date range from filters
-      if (filters.dateRange?.from) {
-        params.set("startDate", format(filters.dateRange.from, "yyyy-MM-dd"));
-      }
-      if (filters.dateRange?.to) {
-        params.set("endDate", format(filters.dateRange.to, "yyyy-MM-dd"));
-      }
-
-      // Search
-      if (filters.search) {
-        params.set("search", filters.search);
-      }
-
-      // Categories (only if not showing all)
-      if (filters.categories.length > 0) {
-        params.set("category", filters.categories[0]); // API supports single category
-      }
-
-      // Sorting
-      params.set("sortBy", filters.sortBy);
-      params.set("sortOrder", filters.sortOrder);
-
-      // Account filter
-      if (accountId) {
-        params.set("accountId", String(accountId));
-      }
-
-      // AI filter
-      if (filters.aiCategorized) {
-        params.set("aiCategorized", "true");
-      }
-
-      const response = await fetch(`/api/transactions?${params.toString()}`);
-      const result: TransactionsResponse = await response.json();
-
-      if (!response.ok) {
-        setError(
-          "error" in result ? (result as { error: string }).error : "Failed to fetch transactions",
-        );
-        return;
-      }
-
-      setTransactions(result.data ?? []);
-      setTotalCount(result.total);
-      setAiEnabled(result.aiEnabled);
-      setError(null);
-    } catch {
-      setError("Network error. Please try again.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [currentPage, filters, accountId]);
-
-  useEffect(() => {
-    fetchTransactions();
-
-    const handleExpenseCreated = () => fetchTransactions();
-
-    return onAppEvent(["transactions-changed"], handleExpenseCreated);
-    const handleExpenseUpdated = () => fetchTransactions();
-
-    return onAppEvent(["transactions-changed"], handleExpenseUpdated);
-    const handleExpenseDeleted = () => fetchTransactions();
-
-    return onAppEvent(["transactions-changed"], handleExpenseDeleted);
-    const handleIncomeCreated = () => fetchTransactions();
-
-    return onAppEvent(["transactions-changed"], handleIncomeCreated);
-    const handleIncomeUpdated = () => fetchTransactions();
-
-    return onAppEvent(["transactions-changed"], handleIncomeUpdated);
-    const handleIncomeDeleted = () => fetchTransactions();
-
-    return onAppEvent(["transactions-changed"], handleIncomeDeleted);
-  }, [fetchTransactions]);
-
-  // Reset to page 1 when filters change
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [filters]);
 
   const executeDelete = async (
     id: string,
@@ -343,21 +239,11 @@ export default function TransactionList({
     setDeletingType(type);
 
     try {
-      const endpoint = type === "expense" ? `/api/expenses/${id}` : `/api/incomes/${id}`;
-      const response = await fetch(`${endpoint}?mode=${mode}`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        const result = await response.json();
-        setError(result.error || `Failed to delete ${type}`);
-        return;
-      }
-
+      await api.delete(`/api/transactions/${id}?mode=${mode}`);
       await fetchTransactions();
       emit("transactions-changed");
-    } catch {
-      setError("Network error. Please try again.");
+    } catch (err) {
+      toast.error(errorMessage(err, `Could not delete the ${type}`));
     } finally {
       setDeletingId(null);
       setDeletingType(null);
@@ -453,21 +339,12 @@ export default function TransactionList({
 
     setIsClearingAll(true);
     try {
-      const response = await fetch("/api/admin/clear-data", {
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        const result = await response.json();
-        setError(result.error || "Failed to clear data");
-        return;
-      }
-
+      await api.post("/api/admin/clear-data");
       await fetchTransactions();
       emit("transactions-changed");
-      toast.success("All expenses and incomes have been deleted!");
-    } catch {
-      setError("Network error. Please try again.");
+      toast.success("Every transaction in this tracker was deleted.");
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not clear the data"));
     } finally {
       setIsClearingAll(false);
     }
@@ -477,7 +354,7 @@ export default function TransactionList({
     setIsRecategorizing(true);
     setRecategorizeMessage(null);
     const transactionIds = categoryFilteredTransactions
-      .filter((t) => t.type !== "transfer")
+      .filter((t: Transaction) => t.type !== "transfer")
       .map((t) => t.id);
     try {
       const response = await fetch("/api/ai/categorize", {
@@ -547,8 +424,6 @@ export default function TransactionList({
   const groupedTransactions = groupTransactionsByMonth(categoryFilteredTransactions);
   const sortedKeys = Object.keys(groupedTransactions).sort((a, b) => b.localeCompare(a));
 
-  const totalPages = Math.ceil(totalCount / pageSize);
-
   return (
     <>
       <Card>
@@ -615,7 +490,7 @@ export default function TransactionList({
 
           {/* Filters */}
           <TransactionFilters
-            onFiltersChange={setFilters}
+            onFiltersChange={applyFilters}
             dateRange={filters.dateRange}
             aiEnabled={aiEnabled}
           />
