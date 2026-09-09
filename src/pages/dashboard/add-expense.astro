@@ -1,5 +1,5 @@
 ---
-import ExpenseForm from "@/components/react/ExpenseForm";
+import TransactionForm from "@/components/forms/TransactionForm";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
 
 // Verified user, set by the auth middleware.
@@ -55,7 +55,7 @@ const userEmail = user?.email || "User";
 
       <div class="mx-auto max-w-3xl md:max-w-2/3">
         <!-- Expense Form -->
-        <ExpenseForm client:load redirectOnSuccess="/dashboard" />
+        <TransactionForm client:load type="expense" redirectOnSuccess="/dashboard" />
       </div>
     </div>
   </main>
