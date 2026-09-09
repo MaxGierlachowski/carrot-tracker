@@ -35,26 +35,47 @@ export const POST = handle(async ({ locals, cookies }) => {
   );
 
   const adminPb = await getAdminPb();
-  const touched: Array<{ id: string; name: string; domain: string | null }> = [];
+  const created: Array<{ id: string; name: string; domain: string | null }> = [];
+  const errors: string[] = [];
+  let updated = 0;
 
   for (const t of page.items) {
-    const merchant = await lookupOrCreateMerchant(adminPb, t.description);
-    if (!merchant) continue;
-    await transactionsRepo.update(locals.pb, t.id, { merchantId: merchant.id });
-    if (merchant.isNew) {
-      touched.push({ id: merchant.id, name: merchant.name, domain: merchant.domain });
+    try {
+      const merchant = await lookupOrCreateMerchant(adminPb, t.description);
+      if (!merchant) continue;
+      await transactionsRepo.update(locals.pb, t.id, { merchantId: merchant.id });
+      updated += 1;
+      if (merchant.isNew) {
+        created.push({ id: merchant.id, name: merchant.name, domain: merchant.domain });
+      }
+    } catch (err) {
+      // One unresolvable description must not abandon the rest of the batch.
+      errors.push(`${t.description}: ${err instanceof Error ? err.message : "failed"}`);
     }
   }
 
   // Logos are cosmetic, so a failure here must not fail the backfill.
-  if (touched.length) {
+  let logosFetched = 0;
+  if (created.length) {
     try {
-      await batchFetchMerchantLogos(adminPb, touched);
+      const results = await batchFetchMerchantLogos(adminPb, created);
+      logosFetched = results.filter((r) => r.success).length;
     } catch (err) {
       console.error("[backfill] logo fetch failed:", err);
     }
   }
 
   const remaining = await transactionsRepo.count(locals.pb, { trackerId, merchantId: null });
-  return json({ data: { processed: page.items.length, remaining } });
+  return json({
+    data: {
+      processed: page.items.length,
+      updated,
+      failed: errors.length,
+      newMerchants: created.length,
+      logosFetched,
+      remaining,
+      isComplete: remaining === 0,
+      errors,
+    },
+  });
 });
