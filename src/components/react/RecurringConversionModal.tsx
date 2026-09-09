@@ -21,6 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { api, errorMessage } from "@/lib/api-client";
+import { emit } from "@/lib/events";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Transaction } from "@/shared/types";
@@ -100,8 +102,8 @@ export default function RecurringConversionModal({
       setSimilarTransactions(result.data.similar || []);
       // Auto-select all similar transactions
       setSelectedIds(new Set(result.data.similar.map((t: Transaction) => t.id)));
-    } catch {
-      setError("Network error. Please try again.");
+    } catch (err) {
+      setError(errorMessage(err, "Could not create the recurring series"));
     } finally {
       setIsDetecting(false);
     }
@@ -189,36 +191,26 @@ export default function RecurringConversionModal({
     setError(null);
 
     try {
-      const transactionIds = [sourceTransaction.id, ...Array.from(selectedIds)];
-
-      const response = await fetch("/api/recurring", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          amount: Math.abs(sourceTransaction.amount),
-          type: sourceTransaction.type,
-          frequency,
-          start_date: startDate,
-          end_date: endDate || null,
-          transaction_ids: transactionIds,
-          category: sourceTransaction.category,
-          tracker_id: trackerId,
-          accountId: sourceTransaction.accountId,
-        }),
+      // The conversion endpoint creates the template and attaches the rows in
+      // one step; posting to /api/recurring would create an unlinked series.
+      await api.post("/api/recurring/convert", {
+        transactionId: sourceTransaction.id,
+        description: name.trim(),
+        amount: Math.abs(sourceTransaction.amount),
+        category: sourceTransaction.category,
+        frequency,
+        startDate,
+        endDate: endDate || null,
+        accountId: sourceTransaction.accountId,
+        additionalTransactionIds: Array.from(selectedIds),
       });
 
-      const result = await response.json();
-
-      if (!response.ok) {
-        setError(result.error || "Failed to create recurring series");
-        return;
-      }
-
+      emit("recurring-changed");
+      emit("transactions-changed");
       onSuccess();
       onOpenChange(false);
-    } catch {
-      setError("Network error. Please try again.");
+    } catch (err) {
+      setError(errorMessage(err, "Could not create the recurring series"));
     } finally {
       setIsLoading(false);
     }

@@ -6,7 +6,11 @@ import * as transactionsRepo from "@/server/repositories/transactions";
 import { convertToRecurring } from "@/server/services/recurring";
 import { createRecurringBody, recordId } from "@/shared/schemas";
 
-const body = createRecurringBody.omit({ type: true }).extend({ transactionId: recordId });
+const body = createRecurringBody.omit({ type: true }).extend({
+  transactionId: recordId,
+  /** Other existing rows the user identified as the same recurring charge. */
+  additionalTransactionIds: z.array(recordId).max(200).optional(),
+});
 
 /** Turns an existing one-off transaction into the first occurrence of a series. */
 export const POST = handle(async ({ request, locals, cookies }) => {
@@ -32,5 +36,16 @@ export const POST = handle(async ({ request, locals, cookies }) => {
     accountId: input.accountId ?? transaction.accountId,
   });
 
-  return json({ data: template }, 201);
+  // Fold the rows the user matched into the same series, so its history is
+  // complete rather than starting from the one row they happened to click.
+  const extras = (input.additionalTransactionIds ?? []).filter((id) => id !== transaction.id);
+  if (extras.length) {
+    await transactionsRepo.updateWhere(
+      locals.pb,
+      { trackerId, ids: extras },
+      { recurringId: template.id },
+    );
+  }
+
+  return json({ data: template, attached: extras.length }, 201);
 });

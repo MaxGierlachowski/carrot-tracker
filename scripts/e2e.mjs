@@ -405,6 +405,94 @@ console.log("\nisolation between users");
   check("and none of the accounts", theirAccounts.body?.data?.length === 0);
 }
 
+console.log("\nrequest shapes");
+{
+  // The shapes components actually send. Each of these was wrong at some point:
+  // a component kept sending the pre-migration payload and the route rejected
+  // it, which nothing noticed because the failure surfaced only in the UI.
+  const trip = await session.json("/api/trips", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Shape check",
+      description: null,
+      coverPhotoUrl: null,
+      startDate: "2026-05-01",
+      endDate: "2026-05-05",
+    }),
+  });
+  check("trips accept the camelCase body", trip.status === 201, `${trip.status}`);
+
+  const row = await session.json("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "expense",
+      description: "Shape check",
+      amount: 9.5,
+      category: "food",
+      date: "2026-05-02",
+    }),
+  });
+
+  const attach = await session.json(`/api/trips/${trip.body.data.id}/transactions`, {
+    method: "POST",
+    body: JSON.stringify({ transactionIds: [row.body.data.id] }),
+  });
+  check("trip attach takes an array of ids", attach.status === 200, `${attach.status}`);
+
+  const detach = await session.json(`/api/trips/${trip.body.data.id}/transactions`, {
+    method: "DELETE",
+    body: JSON.stringify({ transactionIds: [row.body.data.id] }),
+  });
+  check("trip detach takes an array of ids", detach.status === 200, `${detach.status}`);
+
+  const ai = await session.json("/api/ai/categorize", {
+    method: "POST",
+    body: JSON.stringify({ transactionIds: [row.body.data.id] }),
+  });
+  check("ai categorize takes transactionIds", ai.status === 200, `${ai.status}`);
+
+  const first = await session.json("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "expense",
+      description: "Netflix",
+      amount: 12.99,
+      category: "entertainment",
+      date: "2026-06-01",
+    }),
+  });
+  const second = await session.json("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "expense",
+      description: "Netflix",
+      amount: 12.99,
+      category: "entertainment",
+      date: "2026-07-01",
+    }),
+  });
+  const converted = await session.json("/api/recurring/convert", {
+    method: "POST",
+    body: JSON.stringify({
+      transactionId: first.body.data.id,
+      description: "Netflix",
+      amount: 12.99,
+      category: "entertainment",
+      frequency: "monthly",
+      startDate: "2026-06-01",
+      endDate: null,
+      additionalTransactionIds: [second.body.data.id],
+    }),
+  });
+  check("conversion folds in the rows the user matched", converted.body?.attached === 1);
+  const series = await session.json(`/api/recurring/${converted.body.data.id}`);
+  check(
+    "both rows end up on the series",
+    series.body?.data?.occurrences?.length === 2,
+    `${series.body?.data?.occurrences?.length}`,
+  );
+}
+
 console.log("\nresponse shapes");
 {
   // Components read these payloads through typed helpers, so a route quietly

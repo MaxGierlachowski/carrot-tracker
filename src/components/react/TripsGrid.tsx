@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/hooks/useConfirm";
-import { api } from "@/lib/api-client";
+import { api, errorMessage } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Trip } from "@/shared/types";
@@ -109,7 +109,7 @@ export function TripsGrid() {
       const data = await api.get<Trip[]>("/api/trips");
       setTrips(data || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
+      setError(errorMessage(err));
     } finally {
       setIsLoading(false);
     }
@@ -125,21 +125,13 @@ export function TripsGrid() {
 
     setIsSubmitting(true);
     try {
-      const response = await fetch("/api/trips", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: title.trim(),
-          description: description.trim() || null,
-          cover_photo_url: coverPhotoUrl.trim() || null,
-          start_date: startDate || null,
-          end_date: endDate || null,
-        }),
+      await api.post("/api/trips", {
+        title: title.trim(),
+        description: description.trim() || null,
+        coverPhotoUrl: coverPhotoUrl.trim() || null,
+        startDate: startDate || null,
+        endDate: endDate || null,
       });
-
-      if (!response.ok) {
-        throw new Error("Failed to create trip");
-      }
 
       // Reset form
       setTitle("");
@@ -152,7 +144,7 @@ export function TripsGrid() {
       // Refresh trips
       fetchTrips();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
+      setError(errorMessage(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -170,18 +162,12 @@ export function TripsGrid() {
     if (!ok) return;
 
     try {
-      const response = await fetch(`/api/trips/${id}`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to delete trip");
-      }
+      await api.delete(`/api/trips/${id}`);
 
       // Refresh trips
       fetchTrips();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
+      setError(errorMessage(err));
     }
   };
 
