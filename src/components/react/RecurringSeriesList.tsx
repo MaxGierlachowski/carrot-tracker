@@ -37,21 +37,10 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useConfirm } from "@/hooks/useConfirm";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { Transaction } from "@/shared/types";
+import type { RecurringTemplate, Transaction } from "@/shared/types";
 
-interface RecurringSeries {
-  id: string;
-  description: string;
-  amount: number;
-  category: string;
-  frequency: string;
-  start_date: string;
-  end_date: string | null;
-  created_at: string;
-  updated_at: string;
-  type: "expense" | "income";
-  transactions?: Transaction[];
-}
+/** A series plus the occurrences it has produced. */
+type RecurringSeries = RecurringTemplate & { transactions?: Transaction[] };
 
 type FilterType = "all" | "expenses" | "incomes";
 
@@ -124,7 +113,6 @@ export default function RecurringSeriesList() {
       ];
 
       // Sort by created_at desc
-      allSeries.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
       setSeries(allSeries);
       setError(null);
@@ -187,10 +175,9 @@ export default function RecurringSeriesList() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: editingSeries.description,
+          description: editingSeries.description,
           frequency: editingSeries.frequency,
-          end_date: editingSeries.end_date,
-          type: editingSeries.type,
+          endDate: editingSeries.endDate,
         }),
       });
 
@@ -383,7 +370,7 @@ export default function RecurringSeriesList() {
                         </span>
                         <span className="flex items-center gap-1">
                           <Calendar className="h-3 w-3" />
-                          {formatDate(s.start_date)} - {formatDate(s.end_date)}
+                          {formatDate(s.startDate)} - {formatDate(s.endDate)}
                         </span>
                       </div>
                     </div>
@@ -505,7 +492,10 @@ export default function RecurringSeriesList() {
                 <Select
                   value={editingSeries.frequency}
                   onValueChange={(value) =>
-                    setEditingSeries({ ...editingSeries, frequency: value })
+                    setEditingSeries({
+                      ...editingSeries,
+                      frequency: value as RecurringTemplate["frequency"],
+                    })
                   }
                 >
                   <SelectTrigger id="edit-frequency">
@@ -526,11 +516,11 @@ export default function RecurringSeriesList() {
                 <Input
                   id="edit-end-date"
                   type="date"
-                  value={editingSeries.end_date || ""}
+                  value={editingSeries.endDate || ""}
                   onChange={(e) =>
                     setEditingSeries({
                       ...editingSeries,
-                      end_date: e.target.value || null,
+                      endDate: e.target.value || null,
                     })
                   }
                 />

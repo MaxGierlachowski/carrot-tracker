@@ -118,7 +118,8 @@ export const createTrackerBody = z.object({
 
 export const createAccountBody = z.object({
   name: z.string().trim().min(1).max(255),
-  iban: z.string().trim().max(34).optional(),
+  /** Nullable as well as optional: clearing the IBAN is a real edit. */
+  iban: z.string().trim().max(34).nullish(),
 });
 
 export const updateAccountBody = createAccountBody.partial();
