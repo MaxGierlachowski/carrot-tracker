@@ -1,0 +1,183 @@
+/**
+ * Request validation. Every API route parses its body and query string through
+ * one of these before touching a repository, so a route body is never used
+ * unvalidated and the error message is consistent.
+ *
+ * Shared with the client so a form can validate against the same rules the
+ * server enforces.
+ */
+import { z } from "zod";
+
+export const recordId = z.string().regex(/^[a-z0-9]{15}$/, "Invalid id");
+
+export const dateString = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD")
+  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), "Not a real date");
+
+export const transactionType = z.enum(["expense", "income"]);
+export const categorySource = z.enum(["ai", "keyword", "merchant", "manual"]);
+export const frequency = z.enum(["daily", "weekly", "monthly", "yearly"]);
+
+/** Money is stored as a decimal with 2 places; reject more precision rather
+ *  than silently rounding a user's input. */
+export const amount = z
+  .number()
+  .positive("Amount must be greater than zero")
+  .max(99_999_999.99, "Amount is too large")
+  .refine(
+    (n) => Number.isInteger(Math.round(n * 100)) && Math.abs(n * 100 - Math.round(n * 100)) < 1e-6,
+    {
+      message: "Amount can have at most 2 decimal places",
+    },
+  );
+
+const description = z.string().trim().min(1, "Description is required").max(500);
+const categoryName = z.string().trim().min(1, "Category is required").max(100);
+
+// ------------------------------------------------------------- transactions
+
+export const createTransactionBody = z.object({
+  type: transactionType,
+  description,
+  amount,
+  category: categoryName,
+  date: dateString,
+  accountId: recordId.nullish(),
+  categorySource: categorySource.default("manual"),
+});
+export type CreateTransactionBody = z.infer<typeof createTransactionBody>;
+
+export const updateTransactionBody = createTransactionBody.partial().extend({
+  reconciled: z.boolean().optional(),
+  merchantId: recordId.nullish(),
+});
+export type UpdateTransactionBody = z.infer<typeof updateTransactionBody>;
+
+/** How an edit or delete applies to a recurring series. */
+export const seriesMode = z.enum(["single", "future", "all"]).default("single");
+export type SeriesMode = z.infer<typeof seriesMode>;
+
+const numeric = (fallback: number, min: number, max: number) =>
+  z.coerce.number().int().min(min).max(max).catch(fallback);
+
+export const transactionQuery = z.object({
+  page: numeric(1, 1, 100_000),
+  perPage: numeric(50, 1, 100),
+  startDate: dateString.optional(),
+  endDate: dateString.optional(),
+  type: transactionType.optional(),
+  category: z.string().max(100).optional(),
+  search: z.string().max(200).optional(),
+  accountId: recordId.optional(),
+  aiCategorized: z.coerce.boolean().optional(),
+  sortBy: z
+    .enum(["date", "amount", "description", "category", "created", "confidence"])
+    .default("date"),
+  sortOrder: z.enum(["asc", "desc"]).default("desc"),
+});
+export type TransactionQuery = z.infer<typeof transactionQuery>;
+
+// --------------------------------------------------------------- recurring
+
+export const createRecurringBody = z.object({
+  type: transactionType,
+  description,
+  amount,
+  category: categoryName,
+  frequency,
+  startDate: dateString,
+  endDate: dateString.nullish(),
+  accountId: recordId.nullish(),
+});
+export type CreateRecurringBody = z.infer<typeof createRecurringBody>;
+
+export const updateRecurringBody = createRecurringBody.partial().omit({ type: true });
+export type UpdateRecurringBody = z.infer<typeof updateRecurringBody>;
+
+// ------------------------------------------------------ trackers, accounts
+
+export const createTrackerBody = z.object({
+  name: z.string().trim().min(1).max(100),
+});
+
+export const createAccountBody = z.object({
+  name: z.string().trim().min(1).max(255),
+  iban: z.string().trim().max(34).optional(),
+});
+
+export const updateAccountBody = createAccountBody.partial();
+
+export const createCategoryBody = z.object({
+  name: categoryName,
+  type: transactionType,
+  emoji: z.string().max(16).optional(),
+});
+
+// -------------------------------------------------------------- invitations
+
+export const createInvitationBody = z.object({
+  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+});
+
+// --------------------------------------------------------------------- auth
+
+const password = z.string().min(8, "Password must be at least 8 characters").max(128);
+
+/**
+ * Post-login redirect. Only same-site absolute paths are accepted: an open
+ * redirect here would let a phishing link bounce a freshly authenticated user
+ * to an attacker's page.
+ */
+export const returnTo = z
+  .string()
+  .max(500)
+  .refine((v) => v.startsWith("/") && !v.startsWith("//") && !v.includes("://"), {
+    message: "Invalid redirect",
+  });
+
+export const loginBody = z.object({
+  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+  password: z.string().min(1, "Password is required"),
+  returnTo: returnTo.optional(),
+});
+export type LoginBody = z.infer<typeof loginBody>;
+
+export const signupBody = z
+  .object({
+    email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+    password,
+    passwordConfirm: z.string(),
+  })
+  .refine((v) => v.password === v.passwordConfirm, {
+    message: "Passwords do not match",
+    path: ["passwordConfirm"],
+  });
+export type SignupBody = z.infer<typeof signupBody>;
+
+// ----------------------------------------------------------------- settings
+
+export const updateTrackerSettingsBody = z.object({
+  aiEnabled: z.boolean().optional(),
+  aiModel: z.string().max(100).nullish(),
+  aiCustomPrompt: z.string().max(5000).nullish(),
+  aiBaseUrl: z.string().url().max(500).nullish(),
+  /** Empty string clears the stored key; omitted leaves it unchanged. */
+  aiApiKey: z.string().max(255).optional(),
+});
+
+// -------------------------------------------------------------------- trips
+
+export const createTripBody = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().max(2000).nullish(),
+  coverPhotoUrl: z.string().url().nullish(),
+  startDate: dateString.nullish(),
+  endDate: dateString.nullish(),
+});
+
+export const updateTripBody = createTripBody.partial();
+
+export const tripTransactionsBody = z.object({
+  transactionIds: z.array(recordId).min(1).max(500),
+});
