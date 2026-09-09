@@ -8,6 +8,7 @@
  */
 import type PocketBase from "pocketbase";
 
+import { defaultCategories } from "@/lib/categories";
 import type { Id, Tracker, TrackerMember, TrackerRole } from "@/shared/types";
 
 import { isUniqueViolation } from "../db/errors";
@@ -30,26 +31,6 @@ interface MembershipRecord {
     user?: { id: string; email: string; name: string };
   };
 }
-
-/** Categories every new tracker starts with, matching the old SQL backfill. */
-const DEFAULT_EXPENSE_CATEGORIES: Array<[string, string]> = [
-  ["food", "🍕"],
-  ["transport", "🚗"],
-  ["shopping", "🛍️"],
-  ["bills", "📄"],
-  ["entertainment", "🎮"],
-  ["health", "🏥"],
-  ["other", "📦"],
-];
-
-const DEFAULT_INCOME_CATEGORIES: Array<[string, string]> = [
-  ["salary", "💼"],
-  ["freelance", "💻"],
-  ["investment", "📈"],
-  ["gift", "🎁"],
-  ["refund", "↩️"],
-  ["other", "📦"],
-];
 
 /** Every tracker the user belongs to, with their role. */
 export async function listForUser(pb: PocketBase, userId: Id): Promise<Tracker[]> {
@@ -141,8 +122,8 @@ export async function removeMember(pb: PocketBase, membershipId: Id): Promise<vo
 /** Seeds a tracker's starting categories. Ignores ones that already exist. */
 export async function seedDefaultCategories(adminPb: PocketBase, trackerId: Id): Promise<void> {
   const rows = [
-    ...DEFAULT_EXPENSE_CATEGORIES.map(([name, emoji]) => ({ name, emoji, type: "expense" })),
-    ...DEFAULT_INCOME_CATEGORIES.map(([name, emoji]) => ({ name, emoji, type: "income" })),
+    ...defaultCategories("expense").map((c) => ({ ...c, type: "expense" })),
+    ...defaultCategories("income").map((c) => ({ ...c, type: "income" })),
   ];
   const batch = adminPb.createBatch();
   for (const row of rows) {

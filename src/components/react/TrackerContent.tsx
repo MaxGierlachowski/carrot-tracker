@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import type { DateRange } from "react-day-picker";
 
+import { onAppEvent } from "@/lib/events";
+
 import SummaryCards from "./SummaryCards";
 import TransactionList from "./TransactionList";
 
@@ -38,22 +40,17 @@ export default function TrackerContent({
 
   const [currentAccountId, setCurrentAccountId] = useState<string | null>(initialAccountId ?? null);
 
-  // Listen for filter changes from header components
-  useEffect(() => {
-    const handleFiltersChanged = (e: CustomEvent) => {
-      if (e.detail?.accountId !== undefined) {
-        setCurrentAccountId(e.detail.accountId);
-      }
-      if ("dateRange" in e.detail) {
-        setDateRange(e.detail.dateRange);
-      }
-    };
-
-    window.addEventListener("filters-changed", handleFiltersChanged as EventListener);
-    return () => {
-      window.removeEventListener("filters-changed", handleFiltersChanged as EventListener);
-    };
-  }, []);
+  // The date range and account pickers live in the layout header, in a separate
+  // island, so they announce their changes rather than passing props down.
+  useEffect(
+    () =>
+      onAppEvent(["filters-changed"], (detail) => {
+        const filters = detail as { accountId?: string | null; dateRange?: DateRange };
+        if (filters.accountId !== undefined) setCurrentAccountId(filters.accountId);
+        if ("dateRange" in filters) setDateRange(filters.dateRange);
+      }),
+    [],
+  );
 
   // Only pass dates if a range is selected, otherwise undefined = all data
   const startDate = dateRange?.from ? toDateString(dateRange.from) : undefined;

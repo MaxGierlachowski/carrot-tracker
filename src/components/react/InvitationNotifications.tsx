@@ -12,16 +12,9 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-
-interface Invitation {
-  id: string;
-  trackerId: string;
-  trackerName: string;
-  invitedBy: string;
-  status: string;
-  createdAt: string;
-  expiresAt: string;
-}
+import { api } from "@/lib/api-client";
+import { formatDate } from "@/lib/format";
+import type { Invitation } from "@/shared/types";
 
 export default function InvitationNotifications() {
   const [invitations, setInvitations] = useState<Invitation[]>([]);
@@ -33,14 +26,8 @@ export default function InvitationNotifications() {
   const fetchInvitations = useCallback(async () => {
     try {
       setIsLoading(true);
-      const response = await fetch("/api/invitations");
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch invitations");
-      }
-
-      const data = await response.json();
-      setInvitations(data.invitations || []);
+      const data = await api.get<Invitation[]>("/api/invitations");
+      setInvitations(data || []);
     } catch (err) {
       console.error("Error fetching invitations:", err);
     } finally {
@@ -129,14 +116,6 @@ export default function InvitationNotifications() {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
-
   if (isLoading) {
     return (
       <Button variant="ghost" size="icon" className="relative h-9 w-9" disabled>
@@ -184,7 +163,7 @@ export default function InvitationNotifications() {
                   {invitation.trackerName}
                 </CardTitle>
                 <CardDescription>
-                  Invited by {invitation.invitedBy === "system" ? "system" : "a member"}
+                  Invited to {invitation.trackerName}
                   <br />
                   Expires {formatDate(invitation.expiresAt)}
                 </CardDescription>

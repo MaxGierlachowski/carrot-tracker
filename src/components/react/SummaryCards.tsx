@@ -2,6 +2,7 @@ import { ArrowLeftRight, DollarSign, Loader2, TrendingDown, TrendingUp } from "l
 import { useCallback, useEffect, useState } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { onAppEvent } from "@/lib/events";
 
 interface SummaryData {
   totalSpent: number;
@@ -56,17 +57,7 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
 
     const handleRefresh = () => fetchSummary();
 
-    window.addEventListener("expense-created", handleRefresh);
-    window.addEventListener("expense-deleted", handleRefresh);
-    window.addEventListener("income-created", handleRefresh);
-    window.addEventListener("income-deleted", handleRefresh);
-
-    return () => {
-      window.removeEventListener("expense-created", handleRefresh);
-      window.removeEventListener("expense-deleted", handleRefresh);
-      window.removeEventListener("income-created", handleRefresh);
-      window.removeEventListener("income-deleted", handleRefresh);
-    };
+    return onAppEvent(["transactions-changed"], handleRefresh);
   }, [fetchSummary]);
 
   const periodLabel = summary?.label ?? "Selected period";

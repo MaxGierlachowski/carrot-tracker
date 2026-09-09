@@ -14,6 +14,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { api } from "@/lib/api-client";
+import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Trip } from "@/shared/types";
 
@@ -24,15 +26,6 @@ interface TripCardProps {
 
 function TripCard({ trip, onDelete }: TripCardProps) {
   const [isHovered, setIsHovered] = useState(false);
-
-  const formatDate = (dateString: string | null) => {
-    if (!dateString) return null;
-    return new Date(dateString).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  };
 
   const startDate = formatDate(trip.startDate);
   const endDate = formatDate(trip.endDate);
@@ -111,12 +104,8 @@ export function TripsGrid() {
     try {
       setLoading(true);
       setError(null);
-      const response = await fetch("/api/trips");
-      if (!response.ok) {
-        throw new Error("Failed to fetch trips");
-      }
-      const data = await response.json();
-      setTrips(data.trips || []);
+      const data = await api.get<Trip[]>("/api/trips");
+      setTrips(data || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown error");
     } finally {

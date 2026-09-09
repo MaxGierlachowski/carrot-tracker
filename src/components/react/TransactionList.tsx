@@ -23,6 +23,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getCategoryEmoji } from "@/lib/category-types";
 import type { EditMode } from "@/lib/edit-types";
+import { emit, onAppEvent } from "@/lib/events";
+import { formatCurrency, formatDate } from "@/lib/format";
 import type { Transaction as WireTransaction, TransferPair } from "@/shared/types";
 
 import CategorySwitcher from "./CategorySwitcher";
@@ -185,8 +187,7 @@ export default function TransactionList({
 
   const handleTransferUnlink = async () => {
     await fetchTransactions();
-    window.dispatchEvent(new CustomEvent("expense-deleted"));
-    window.dispatchEvent(new CustomEvent("income-deleted"));
+    emit("transactions-changed");
   };
 
   const handleCategoryChange = async (transaction: Transaction, newCategory: string) => {
@@ -305,27 +306,23 @@ export default function TransactionList({
     fetchTransactions();
 
     const handleExpenseCreated = () => fetchTransactions();
+
+    return onAppEvent(["transactions-changed"], handleExpenseCreated);
     const handleExpenseUpdated = () => fetchTransactions();
+
+    return onAppEvent(["transactions-changed"], handleExpenseUpdated);
     const handleExpenseDeleted = () => fetchTransactions();
+
+    return onAppEvent(["transactions-changed"], handleExpenseDeleted);
     const handleIncomeCreated = () => fetchTransactions();
+
+    return onAppEvent(["transactions-changed"], handleIncomeCreated);
     const handleIncomeUpdated = () => fetchTransactions();
+
+    return onAppEvent(["transactions-changed"], handleIncomeUpdated);
     const handleIncomeDeleted = () => fetchTransactions();
 
-    window.addEventListener("expense-created", handleExpenseCreated);
-    window.addEventListener("expense-updated", handleExpenseUpdated);
-    window.addEventListener("expense-deleted", handleExpenseDeleted);
-    window.addEventListener("income-created", handleIncomeCreated);
-    window.addEventListener("income-updated", handleIncomeUpdated);
-    window.addEventListener("income-deleted", handleIncomeDeleted);
-
-    return () => {
-      window.removeEventListener("expense-created", handleExpenseCreated);
-      window.removeEventListener("expense-updated", handleExpenseUpdated);
-      window.removeEventListener("expense-deleted", handleExpenseDeleted);
-      window.removeEventListener("income-created", handleIncomeCreated);
-      window.removeEventListener("income-updated", handleIncomeUpdated);
-      window.removeEventListener("income-deleted", handleIncomeDeleted);
-    };
+    return onAppEvent(["transactions-changed"], handleIncomeDeleted);
   }, [fetchTransactions]);
 
   // Reset to page 1 when filters change
@@ -354,7 +351,7 @@ export default function TransactionList({
       }
 
       await fetchTransactions();
-      window.dispatchEvent(new CustomEvent(`${type}-deleted`));
+      emit("transactions-changed");
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -435,7 +432,7 @@ export default function TransactionList({
 
   const handleConversionSuccess = () => {
     fetchTransactions();
-    window.dispatchEvent(new CustomEvent("recurring-series-created"));
+    emit("recurring-changed");
   };
 
   const handleClearAllData = async () => {
@@ -460,8 +457,7 @@ export default function TransactionList({
       }
 
       await fetchTransactions();
-      window.dispatchEvent(new CustomEvent("expense-deleted"));
-      window.dispatchEvent(new CustomEvent("income-deleted"));
+      emit("transactions-changed");
       alert("All expenses and incomes have been deleted!");
     } catch {
       setError("Network error. Please try again.");
@@ -495,27 +491,6 @@ export default function TransactionList({
     } finally {
       setIsRecategorizing(false);
     }
-  };
-
-  const formatDate = (dateStr: string) => {
-    return new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
-
-  const formatAmount = (amount: number, type: string = "expense") => {
-    if (type === "transfer") {
-      return new Intl.NumberFormat("de-DE", {
-        style: "currency",
-        currency: "EUR",
-      }).format(Math.abs(amount));
-    }
-    return new Intl.NumberFormat("de-DE", {
-      style: "currency",
-      currency: "EUR",
-    }).format(Math.abs(amount));
   };
 
   const getCategoryLabel = (transaction: Transaction) => {
@@ -949,7 +924,7 @@ export default function TransactionList({
                                   : transaction.type === "expense"
                                     ? "-"
                                     : "+"}
-                                {formatAmount(transaction.amount, transaction.type)}
+                                {formatCurrency(Math.abs(transaction.amount))}
                               </span>
                             </td>
                             <td className="px-2 py-3">
@@ -1078,7 +1053,7 @@ export default function TransactionList({
                                 : transaction.type === "expense"
                                   ? "-"
                                   : "+"}
-                              {formatAmount(transaction.amount, transaction.type)}
+                              {formatCurrency(Math.abs(transaction.amount))}
                             </p>
                           </div>
                         </div>

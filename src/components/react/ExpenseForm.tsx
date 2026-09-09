@@ -15,8 +15,10 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { api } from "@/lib/api-client";
 import type { EditMode } from "@/lib/edit-types";
-import type { Transaction } from "@/shared/types";
+import { emit } from "@/lib/events";
+import type { Account, Transaction } from "@/shared/types";
 
 import TypeConversionDialog from "./TypeConversionDialog";
 
@@ -87,13 +89,12 @@ export default function ExpenseForm({
     const fetchAccounts = async () => {
       try {
         setIsLoadingAccounts(true);
-        const response = await fetch("/api/accounts");
-        if (response.ok) {
-          const data = await response.json();
-          setAccounts(data.accounts || []);
+        {
+          const data = await api.get<Account[]>("/api/accounts");
+          setAccounts(data || []);
           // Set default account only when creating (not editing)
-          if (!isEditMode && data.accounts?.length > 0) {
-            setSelectedAccountId(String(data.accounts[0].id));
+          if (!isEditMode && data.length > 0) {
+            setSelectedAccountId(String(data[0].id));
           }
         }
       } catch (err) {
@@ -191,7 +192,7 @@ export default function ExpenseForm({
         }
 
         setSuccess("Expense updated successfully!");
-        window.dispatchEvent(new CustomEvent("expense-updated"));
+        emit("transactions-changed");
 
         if (onSuccess) {
           onSuccess();
@@ -221,7 +222,7 @@ export default function ExpenseForm({
           resetOneTimeForm();
         }
 
-        window.dispatchEvent(new CustomEvent("expense-created"));
+        emit("transactions-changed");
 
         if (redirectOnSuccess) {
           setTimeout(() => {

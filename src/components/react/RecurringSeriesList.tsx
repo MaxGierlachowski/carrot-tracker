@@ -33,17 +33,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-
-interface Transaction {
-  id: string;
-  description: string;
-  amount: number;
-  expense_date?: string;
-  income_date?: string;
-  category: string;
-  created_at: string;
-}
+import type { Transaction } from "@/shared/types";
 
 interface RecurringSeries {
   id: string;
@@ -252,22 +244,6 @@ export default function RecurringSeriesList() {
     }
   };
 
-  const formatDate = (dateStr: string | null) => {
-    if (!dateStr) return "No end date";
-    return new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
-
-  const formatAmount = (amount: number) => {
-    return new Intl.NumberFormat("de-DE", {
-      style: "currency",
-      currency: "EUR",
-    }).format(Math.abs(amount));
-  };
-
   const getCategoryLabel = (category: string, type: "expense" | "income") => {
     if (type === "expense") {
       return expenseCategoryLabels[category] || category;
@@ -415,7 +391,7 @@ export default function RecurringSeriesList() {
                         )}
                       >
                         {s.type === "expense" ? "-" : "+"}
-                        {formatAmount(s.amount)}
+                        {formatCurrency(s.amount)}
                       </span>
                       <Button
                         variant="ghost"
@@ -473,10 +449,10 @@ export default function RecurringSeriesList() {
                               <div>
                                 <p className="font-medium">{t.description}</p>
                                 <p className="text-muted-foreground text-xs">
-                                  {formatDate(t.expense_date || t.income_date || "")}
+                                  {formatDate(t.date)}
                                 </p>
                               </div>
-                              <span className="font-medium">{formatAmount(t.amount)}</span>
+                              <span className="font-medium">{formatCurrency(t.amount)}</span>
                             </div>
                           ))}
                         </div>

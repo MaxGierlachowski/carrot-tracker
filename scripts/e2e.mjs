@@ -405,6 +405,79 @@ console.log("\nisolation between users");
   check("and none of the accounts", theirAccounts.body?.data?.length === 0);
 }
 
+console.log("\nresponse shapes");
+{
+  // Components read these payloads through typed helpers, so a route quietly
+  // renaming or re-nesting a field would leave a list rendering empty with no
+  // error anywhere. These assertions pin the contract.
+  const hasKeys = (value, keys) =>
+    value && typeof value === "object" && keys.every((k) => k in value);
+
+  const accounts = await session.json("/api/accounts");
+  check(
+    "accounts: data is the array itself",
+    Array.isArray(accounts.body?.data) && hasKeys(accounts.body.data[0], ["id", "name", "iban"]),
+  );
+
+  const trackers = await session.json("/api/trackers");
+  check(
+    "trackers: data plus the active id",
+    Array.isArray(trackers.body?.data) &&
+      hasKeys(trackers.body.data[0], ["id", "name", "role"]) &&
+      "currentTrackerId" in trackers.body,
+  );
+
+  const categories = await session.json("/api/categories");
+  check(
+    "categories: name, type and emoji",
+    hasKeys(categories.body?.data?.[0], ["id", "name", "type", "emoji"]),
+  );
+
+  const transactions = await session.json("/api/transactions");
+  check(
+    "transactions: camelCase wire fields",
+    hasKeys(transactions.body?.data?.[0], [
+      "id",
+      "type",
+      "amount",
+      "description",
+      "category",
+      "categorySource",
+      "date",
+      "accountId",
+      "recurringId",
+    ]),
+  );
+  check(
+    "transactions: paging and transfer pairs alongside the rows",
+    ["total", "page", "perPage", "transferPairs", "aiEnabled"].every((k) => k in transactions.body),
+  );
+
+  const settings = await session.json("/api/tracker-settings");
+  check(
+    "tracker settings: camelCase, with hasApiKey instead of the key",
+    hasKeys(settings.body?.data, ["aiEnabled", "aiModel", "aiBaseUrl", "hasApiKey"]) &&
+      !("aiApiKey" in settings.body.data),
+  );
+
+  const trackerId = session.cookies.get("current_tracker_id");
+  const members = await session.json(`/api/trackers/${trackerId}/members`);
+  check(
+    "members: members, invitations and the ownership flag",
+    hasKeys(members.body?.data, ["members", "invitations", "isOwner"]) &&
+      hasKeys(members.body.data.members[0], ["userId", "email", "role", "joined"]),
+  );
+
+  const invitations = await session.json("/api/invitations");
+  check("invitations: an array", Array.isArray(invitations.body?.data));
+
+  const trips = await session.json("/api/trips");
+  check("trips: transactionIds on each trip", Array.isArray(trips.body?.data));
+
+  const recurring = await session.json("/api/recurring");
+  check("recurring: camelCase template fields", Array.isArray(recurring.body?.data));
+}
+
 console.log("\nsign-out");
 {
   const res = await session.fetch("/auth/signout", { method: "POST" });

@@ -7,6 +7,7 @@ import type { DateRange } from "react-day-picker";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { emit } from "@/lib/events";
 import { cn } from "@/lib/utils";
 
 interface DateRangePickerProps {
@@ -74,12 +75,7 @@ export function DateRangePicker({ dateRange, onDateRangeChange, className }: Dat
       url.searchParams.delete("end_date");
     }
     window.history.replaceState({}, "", url);
-    // Dispatch event to notify content components
-    window.dispatchEvent(
-      new CustomEvent("filters-changed", {
-        detail: { dateRange: range },
-      }),
-    );
+    emit("filters-changed", { dateRange: range });
   };
 
   const handlePresetClick = (preset: (typeof presets)[0]) => {

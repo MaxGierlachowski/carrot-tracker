@@ -19,7 +19,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCategories } from "@/hooks/useCategories";
-import type { Transaction } from "@/shared/types";
+import { api } from "@/lib/api-client";
+import { emit } from "@/lib/events";
+import type { Account, Transaction } from "@/shared/types";
 
 interface EditTransactionModalProps {
   open: boolean;
@@ -54,10 +56,9 @@ export default function EditTransactionModal({
     const fetchAccounts = async () => {
       try {
         setIsLoadingAccounts(true);
-        const response = await fetch("/api/accounts");
-        if (response.ok) {
-          const data = await response.json();
-          setAccounts(data.accounts || []);
+        {
+          const data = await api.get<Account[]>("/api/accounts");
+          setAccounts(data || []);
         }
       } catch (err) {
         console.error("Failed to fetch accounts:", err);
@@ -111,9 +112,7 @@ export default function EditTransactionModal({
 
       setSuccess("Transaction updated successfully!");
 
-      // Dispatch event for other components
-      const eventType = transaction.type === "expense" ? "expense-updated" : "income-updated";
-      window.dispatchEvent(new CustomEvent(eventType));
+      emit("transactions-changed");
 
       if (onSuccess) {
         onSuccess();

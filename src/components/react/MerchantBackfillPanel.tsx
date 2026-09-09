@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 interface BackfillStatus {
@@ -49,14 +50,8 @@ export default function MerchantBackfillPanel({ className }: MerchantBackfillPan
   const fetchStatus = useCallback(async () => {
     try {
       setIsLoadingStatus(true);
-      const response = await fetch("/api/admin/backfill-merchants");
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch backfill status");
-      }
-
-      const data = await response.json();
-      setStatus(data.data);
+      const data = await api.get<never>("/api/admin/backfill-merchants");
+      setStatus(data);
     } catch (err) {
       console.error("Error fetching backfill status:", err);
     } finally {
