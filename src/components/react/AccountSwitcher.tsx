@@ -38,15 +38,15 @@ import {
 } from "@/components/ui/select";
 
 interface Account {
-  id: number;
+  id: string;
   name: string;
   iban: string | null;
-  tracker_id: number;
+  tracker_id: string;
 }
 
 interface AccountSwitcherProps {
-  currentAccountId?: number | null;
-  onAccountChange?: (accountId: number | null) => void;
+  currentAccountId?: string | null;
+  onAccountChange?: (accountId: string | null) => void;
 }
 
 export default function AccountSwitcher({
@@ -140,7 +140,7 @@ export default function AccountSwitcher({
   }, [fetchAccounts]);
 
   const handleAccountChange = (value: string) => {
-    const accountId = value === "all" ? null : parseInt(value, 10);
+    const accountId = value === "all" ? null : value;
     const account = accounts.find((a) => a.id === accountId) || null;
     setCurrentAccount(account);
 

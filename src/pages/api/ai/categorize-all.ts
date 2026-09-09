@@ -1,114 +1,55 @@
-import type { APIRoute } from "astro";
+import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
+import { getAdminPb } from "@/server/db/pb";
+import { handle, json } from "@/server/http";
+import { transferLinks } from "@/server/repositories/misc";
+import * as transactionsRepo from "@/server/repositories/transactions";
+import { categorizeTransactions } from "@/server/services/ai/categorize";
 
-import { categorizeTransactions } from "@/lib/ai/categorize";
-
+/** The model is asked about this many transactions per request. */
 const BATCH_SIZE = 100;
 
-export const POST: APIRoute = async ({ locals, cookies }) => {
-  const { supabase, user } = locals;
+/**
+ * Re-categorizes every transaction in the tracker.
+ *
+ * Transfer legs are skipped: money moved between the user's own accounts is not
+ * spending and has no meaningful category.
+ */
+export const POST = handle(async ({ locals, cookies }) => {
+  const user = requireUser(locals);
+  const trackerId = getTrackerId(cookies);
+  await requireMembership(locals.pb, trackerId, user.id);
 
-  if (!user) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
+  const adminPb = await getAdminPb();
 
-  const currentTrackerIdCookie = cookies.get("current_tracker_id");
-  const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : null;
+  const links = await transferLinks.listForTracker(locals.pb, trackerId);
+  const skip = new Set(links.flatMap((l) => [l.expenseId, l.incomeId]));
 
-  if (!trackerId || isNaN(trackerId)) {
-    return new Response(JSON.stringify({ error: "No tracker selected" }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
+  const all = await transactionsRepo.listAll(locals.pb, { trackerId }, { expand: false });
+  const targets = all.filter((t) => !skip.has(t.id) && t.categorySource !== "manual");
 
-  try {
-    const [{ data: expenseIds }, { data: incomeIds }, { data: transferLinks }] = await Promise.all([
-      supabase.from("expenses").select("id").eq("user_id", user.id).eq("tracker_id", trackerId),
-      supabase.from("incomes").select("id").eq("user_id", user.id).eq("tracker_id", trackerId),
-      supabase
-        .from("transfer_links")
-        .select("expense_transaction_id, income_transaction_id")
-        .eq("tracker_id", trackerId),
-    ]);
+  let processed = 0;
+  let updated = 0;
 
-    const transferIds = new Set<number>();
-    if (transferLinks) {
-      for (const link of transferLinks) {
-        if (link.expense_transaction_id) transferIds.add(link.expense_transaction_id);
-        if (link.income_transaction_id) transferIds.add(link.income_transaction_id);
-      }
-    }
-
-    const allIds: number[] = [
-      ...(expenseIds ?? []).map((e) => e.id),
-      ...(incomeIds ?? []).map((i) => i.id),
-    ].filter((id) => !transferIds.has(id));
-
-    if (allIds.length === 0) {
-      return new Response(
-        JSON.stringify({
-          data: [],
-          meta: {
-            total: 0,
-            batches: 0,
-            ai_categorized: 0,
-            fallback: 0,
-          },
-        }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    const batches: number[][] = [];
-    for (let i = 0; i < allIds.length; i += BATCH_SIZE) {
-      batches.push(allIds.slice(i, i + BATCH_SIZE));
-    }
-
-    const allResults: Awaited<ReturnType<typeof categorizeTransactions>> = [];
-    const errors: { batch: number; message: string }[] = [];
-
-    for (let i = 0; i < batches.length; i++) {
-      try {
-        const results = await categorizeTransactions(supabase, user.id, trackerId, batches[i]);
-        allResults.push(...results);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "Unknown error";
-        errors.push({ batch: i + 1, message });
-        console.error(`Batch ${i + 1}/${batches.length} failed:`, message);
-      }
-    }
-
-    const aiCount = allResults.filter((r) => r.source === "ai").length;
-    const fallbackCount = allResults.filter((r) => r.source === "fallback").length;
-
-    return new Response(
-      JSON.stringify({
-        data: allResults,
-        meta: {
-          total: allIds.length,
-          batches: batches.length,
-          batch_errors: errors.length > 0 ? errors : undefined,
-          ai_categorized: aiCount,
-          fallback: fallbackCount,
-        },
-      }),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      },
+  for (let i = 0; i < targets.length; i += BATCH_SIZE) {
+    const batch = targets.slice(i, i + BATCH_SIZE);
+    const results = await categorizeTransactions(
+      locals.pb,
+      adminPb,
+      user.id,
+      trackerId,
+      batch.map((t) => t.id),
     );
-  } catch (err) {
-    console.error("Error in categorize-all endpoint:", err);
-    const message = err instanceof Error ? err.message : "Unknown error";
-    return new Response(JSON.stringify({ error: message }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    processed += batch.length;
+
+    for (const r of results) {
+      if (r.error || r.categorySource === "manual") continue;
+      await transactionsRepo.update(locals.pb, r.id, {
+        category: r.category,
+        categorySource: r.categorySource,
+      });
+      updated += 1;
+    }
   }
-};
+
+  return json({ data: { processed, updated, skipped: all.length - targets.length } });
+});

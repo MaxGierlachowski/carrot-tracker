@@ -5,9 +5,7 @@
  * definition per concept instead of the same interface re-declared in each
  * component. Nothing here may import from `@/server`.
  *
- * Ids are PocketBase record ids (15-character strings), not the numbers the
- * Supabase schema used. That change is the reason most components need touching
- * during the migration.
+ * Ids are PocketBase record ids: 15-character strings, never numbers.
  */
 
 export type Id = string;
@@ -105,6 +103,11 @@ export interface TransferPair {
   toAccountName: string | null;
   confidence: number;
   matchedBy: "auto" | "manual";
+  expenseDate: DateString;
+  incomeDate: DateString;
+  expenseDescription: string;
+  incomeDescription: string;
+  category: string;
 }
 
 export interface Trip {

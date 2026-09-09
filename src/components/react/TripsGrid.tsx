@@ -14,14 +14,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { Tables } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
-
-type Trip = Tables<"trips">;
+import type { Trip } from "@/shared/types";
 
 interface TripCardProps {
   trip: Trip;
-  onDelete: (id: number) => void;
+  onDelete: (id: string) => void;
 }
 
 function TripCard({ trip, onDelete }: TripCardProps) {
@@ -36,8 +34,8 @@ function TripCard({ trip, onDelete }: TripCardProps) {
     });
   };
 
-  const startDate = formatDate(trip.start_date);
-  const endDate = formatDate(trip.end_date);
+  const startDate = formatDate(trip.startDate);
+  const endDate = formatDate(trip.endDate);
 
   return (
     <a
@@ -48,9 +46,9 @@ function TripCard({ trip, onDelete }: TripCardProps) {
     >
       <Card className="h-full overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
         <div className="relative h-40 overflow-hidden">
-          {trip.cover_photo_url ? (
+          {trip.coverPhotoUrl ? (
             <img
-              src={trip.cover_photo_url}
+              src={trip.coverPhotoUrl}
               alt={trip.title}
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
@@ -169,7 +167,7 @@ export function TripsGrid() {
     }
   };
 
-  const handleDeleteTrip = async (id: number) => {
+  const handleDeleteTrip = async (id: string) => {
     if (!confirm("Are you sure you want to delete this trip?")) return;
 
     try {

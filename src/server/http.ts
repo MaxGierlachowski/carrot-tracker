@@ -4,7 +4,7 @@
  * that were repeated in every route.
  */
 import type { APIContext, APIRoute } from "astro";
-import { ZodError, type ZodSchema } from "zod";
+import { type TypeOf, ZodError, type ZodTypeAny } from "zod";
 
 import { isNotFound, isPbError, isRuleDenial, isUniqueViolation } from "./db/errors";
 
@@ -39,8 +39,16 @@ export const notFound = (m = "Not found") => new HttpError(404, m);
 export const badRequest = (m: string, code?: string) => new HttpError(400, m, code);
 export const conflict = (m: string, code?: string) => new HttpError(409, m, code);
 
-/** Parses and validates a JSON request body, or throws a 400. */
-export async function readBody<T>(request: Request, schema: ZodSchema<T>): Promise<T> {
+/**
+ * Parses and validates a JSON request body, or throws a 400.
+ *
+ * Typed off the schema's *output*, so a schema that coerces or defaults hands
+ * back the resolved value rather than the raw request shape.
+ */
+export async function readBody<S extends ZodTypeAny>(
+  request: Request,
+  schema: S,
+): Promise<TypeOf<S>> {
   let raw: unknown;
   try {
     raw = await request.json();
@@ -51,7 +59,7 @@ export async function readBody<T>(request: Request, schema: ZodSchema<T>): Promi
 }
 
 /** Validates already-extracted input (query params, path params), or throws. */
-export function parse<T>(schema: ZodSchema<T>, value: unknown): T {
+export function parse<S extends ZodTypeAny>(schema: S, value: unknown): TypeOf<S> {
   const result = schema.safeParse(value);
   if (result.success) return result.data;
   const first = result.error.issues[0];

@@ -8,10 +8,7 @@ if (!id) {
   return Astro.redirect("/dashboard/trips");
 }
 
-const tripId = parseInt(id, 10);
-if (isNaN(tripId)) {
-  return Astro.redirect("/dashboard/trips");
-}
+const tripId = id;
 ---
 
 <BaseLayout

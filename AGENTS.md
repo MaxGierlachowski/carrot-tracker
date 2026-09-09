@@ -6,7 +6,7 @@
 
 ## Project Overview
 
-Carrot Tracker is a personal finance web app built with Astro 5 (SSR), React 19, Supabase (auth + Postgres), shadcn/ui (new-york style), and Tailwind CSS v4. TypeScript strict mode throughout.
+Carrot Tracker is a personal finance web app built with Astro 5 (SSR), React 19, self-hosted PocketBase (auth + SQLite), shadcn/ui (new-york style), and Tailwind CSS v4. TypeScript strict mode throughout.
 
 ## Build & Dev Commands
 
@@ -30,41 +30,43 @@ docker compose up -d pocketbase   # local instance on 127.0.0.1:8090
 npm run pb:sync                   # apply pocketbase/schema.json + settings
 npm run pb:build-schema           # re-export the schema after dashboard edits
 npm run pb:verify                 # assert the API rules isolate trackers
+npm run pb:clear <trackerId>      # wipe one tracker's transactions
+npm run e2e                       # drive the running app end to end
 ```
+
+`npm run e2e` needs both PocketBase and a dev server up; point it at the right
+port with `APP_URL=http://localhost:4321 npm run e2e`.
 
 The repository integration tests skip themselves unless `POCKETBASE_URL` is set,
 so `npm run ci` stays hermetic. Run `npm test` with the local instance up to
 exercise them.
-
-### Known type-error baseline
-
-`astro check` reports **58 pre-existing errors** (stale generated Supabase types --
-`database.types.ts` is missing the `categories` table -- plus number/string id
-mismatches). They predate the tooling setup, so `npm run ci` uses
-`scripts/typecheck-ratchet.mjs`: the count may fall, never rise. If you fix errors,
-lower `BASELINE` in that file. The PocketBase migration should reach 0, after which
-`ci` can call `astro check` directly and the ratchet can be deleted.
-
-Do not raise the baseline to get a PR through.
 
 ## Project Structure
 
 ```
 src/
   components/
-    react/          # Interactive React components (.tsx)
+    react/          # Interactive React islands (.tsx)
     ui/             # shadcn/ui primitives (do not edit manually)
     *.astro         # Astro components (static/layout)
-  layouts/          # Page layouts (BaseLayout.astro)
+  hooks/            # Custom React hooks
+  layouts/          # Page layouts
+  lib/              # Pure, client-safe helpers (no backend imports)
   pages/            # File-based routing
-    api/            # REST API routes (GET/POST/DELETE handlers)
-    auth/           # Auth callback and signout
-    dashboard/      # Protected dashboard pages
-  hooks/            # Custom React hooks (useCategories)
-  lib/              # Utilities, Supabase client, DB types, business logic
-  styles/           # global.css (Tailwind v4 config, CSS variables, themes)
-  middleware.ts     # Auth middleware (protects /dashboard and /api routes)
-supabase/           # Supabase local dev config (config.toml)
+    api/            # REST API routes
+    auth/           # Verification landing page and signout
+    dashboard/      # Protected pages
+  server/           # SERVER-ONLY. Never import from a component.
+    db/             # PocketBase client factories, filter builder, error shapes
+    repositories/   # One module per collection; the only place filters are built
+    services/       # Business logic: recurring, transfers, matching, ai/, merchants/
+    auth.ts         # requireUser, getTrackerId, requireMembership
+    http.ts         # json/fail helpers and the handle() error wrapper
+    env.ts          # Validated server environment
+  shared/           # Wire types and zod schemas, used by routes and components
+  middleware.ts     # Auth middleware
+pocketbase/         # Dockerfile + schema.json
+scripts/            # Schema sync, verification, e2e
 ```
 
 ## Code Style
@@ -95,12 +97,12 @@ Formatting is enforced by Prettier (`.prettierrc`) -- run `npm run format`, do n
 
 ### Naming Conventions
 
-- **Files**: PascalCase for components (`ExpenseForm.tsx`, `SEO.astro`), camelCase for utilities (`supabase.ts`, `recurring.ts`), kebab-case for pages (`add-expense.astro`).
+- **Files**: PascalCase for components (`ExpenseForm.tsx`, `SEO.astro`), camelCase for utilities (`recurring.ts`, `utils.ts`), kebab-case for pages (`add-expense.astro`).
 - **Components**: PascalCase, named exports preferred for sub-components, default exports for page-level components.
 - **Variables/functions**: camelCase. Prefix boolean state with `is`/`has` (`isSubmitting`, `hasEndDate`).
 - **Types/interfaces**: PascalCase (`ExpenseFormProps`, `Frequency`, `DateRange`).
 - **Constants**: camelCase for module-level constants (`protectedRoutes`, `validCategories`).
-- **Database columns**: snake_case (`expense_date`, `recurring_expense_id`), matching Supabase schema.
+- **PocketBase fields**: snake_case (`transaction_date`, `category_source`). Repositories map them to camelCase before the data leaves the server.
 
 ### React Components
 
@@ -126,20 +128,32 @@ Formatting is enforced by Prettier (`.prettierrc`) -- run `npm run format`, do n
 - Use `error instanceof Error ? error.message : "Unknown error"` pattern for catch blocks.
 - Log server errors with `console.error("Context:", error)`.
 - Client-side: show error/success feedback inline with styled alert divs. Clear success messages after timeout.
-- Validate all user input server-side before database operations.
+- Validate all user input server-side with a zod schema from `@/shared/schemas`.
 
-### Supabase Patterns
+### Backend Patterns
 
-- Server-side: use `createSupabaseServerClient(cookies, request)` from `@/lib/supabase`.
-- Client-side (React): use `createSupabaseBrowserClient()` from `@/lib/supabase`.
-- Access via middleware `locals`: `const { supabase, user } = locals;` in API routes and pages.
-- Always check auth (`if (!user)`) at the start of API handlers, even though middleware guards routes.
-- Database types are auto-generated in `src/lib/database.types.ts`. Use `Tables<"table_name">`, `TablesInsert<"table_name">`, `TablesUpdate<"table_name">` for typed DB operations.
-- Row Level Security (RLS) is enabled -- queries are scoped to the authenticated user.
-- **Migrations**: After creating or modifying migration files in `supabase/migrations/`, you MUST apply them using the Supabase CLI. Do NOT leave this for the user to do manually.
-  - For local development: `npx supabase migration up`
-  - For remote projects: `npx supabase db push` (after linking with `npx supabase link --project-ref <ref>`)
-  - Always verify migrations are applied before marking database tasks complete.
+The browser never talks to PocketBase. React islands call this app's `/api`
+routes; those routes use a server-side PocketBase client.
+
+- **Layering**: route -> repository -> PocketBase. A route parses and validates
+  input, checks membership, then calls a repository. Routes never build a
+  PocketBase filter and never see a raw record.
+- **Route shape**: wrap the handler in `handle()` from `@/server/http` so errors
+  become predictable JSON. Use `requireUser(locals)`, `getTrackerId(cookies)`
+  and `requireMembership(...)` from `@/server/auth` rather than re-checking by
+  hand.
+- **Validation**: every request body and query string goes through a zod schema
+  in `@/shared/schemas`, via `readBody()` or `parse()`.
+- **Two clients**: `locals.pb` acts as the signed-in user, so collection rules
+  apply. `getAdminPb()` bypasses them and is only for operations the rules
+  deliberately forbid: tracker bootstrap, invitation accept, reading the AI key,
+  writing `merchants` and `categorization_log`. Never put it in `locals`.
+- **Filters**: build them with `f()` from `@/server/db/filter`, which binds
+  values. Never interpolate request data into a filter string.
+- **Types**: `@/shared/types` is the single definition of every shape crossing
+  the API. Ids are 15-character strings.
+- **Schema changes**: edit in the dashboard, run `npm run pb:build-schema` to
+  re-export `pocketbase/schema.json`, commit it, then `npm run pb:verify`.
 
 ### Accessibility
 
@@ -148,39 +162,23 @@ Formatting is enforced by Prettier (`.prettierrc`) -- run `npm run format`, do n
 - Ensure keyboard navigation and visible focus states.
 - Use `.sr-only` class for screen-reader-only text.
 
-## Supabase Remote-Only Policy (CRITICAL)
-
-**This project connects to a remote Supabase instance. Local Supabase does NOT need to be running.**
-
-- **Supabase URL**: `https://rodsbfarllbrfyfsgarf.supabase.co`
-- **Project ref**: `rodsbfarllbrfyfsgarf`
-- **Migrations**: Use `npx supabase db push` to apply migrations to the remote database (after linking with `npx supabase link --project-ref rodsbfarllbrfyfsgarf`).
-- **Do NOT** run `npx supabase start` or attempt local Supabase Docker containers.
-- **Do NOT** modify `supabase/config.toml` project ID -- it is already set to the remote project.
-
 ## Environment Variables
 
-Defined in `.env` (not committed). See `.env.example` for the template. The actual `.env` is pre-configured for this workspace.
-
-Required variables:
+Defined in `.env`, which is not committed. See `.env.example` for the template
+and `docs/POCKETBASE.md` for how each is used.
 
 ```
-PUBLIC_SUPABASE_URL=https://rodsbfarllbrfyfsgarf.supabase.co
-PUBLIC_SUPABASE_ANON_KEY=<configured>
-RESEND_API_KEY=<configured for email>
+POCKETBASE_URL=http://127.0.0.1:8090
+POCKETBASE_ADMIN_EMAIL=<a PocketBase superuser>
+POCKETBASE_ADMIN_PASSWORD=<its password>
+PUBLIC_SITE_URL=http://localhost:4321
+RESEND_API_KEY=<invitation email>
 RESEND_FROM_EMAIL=noreply@carrot-tracker.app
-PUBLIC_SITE_URL=https://carrot-tracker.app
+LITELLM_BASE_URL / LITELLM_API_KEY / LITELLM_MODEL   # AI categorization
 ```
 
-Additionally, these are needed for Supabase CLI operations (set in environment, not `.env`):
-
-```
-SUPABASE_ACCESS_TOKEN=<your-supabase-personal-access-token>
-SUPABASE_PROJECT_ID=<your-supabase-project-id>
-SUPABASE_SERVICE_ROLE_KEY=<for-admin-scripts-only>
-```
-
-The `PUBLIC_` prefix exposes variables to client-side code in Astro.
+None carry a `PUBLIC_` prefix except `PUBLIC_SITE_URL`, so Astro keeps them
+server-side. Nothing sensitive reaches the client bundle.
 
 ## Git Workflow
 
@@ -261,43 +259,28 @@ Commit message format: `type: description` where type is one of:
 - `test:` - Adding tests
 - `chore:` - Maintenance tasks
 
-## OpenCode Rules (from .opencode/rules/)
+## Component and page conventions
 
-The project has three Cursor rule files that provide additional context:
+Folded in from the per-tool rule files, which now only point back here.
 
-### project.mdc (applies to all files)
+**Components**
 
-- Use MCP servers (shadcn, Astro, Context7, Supabase) for up-to-date docs.
-- Mobile-first responsive design with Tailwind v4 CSS variables.
-- Prefer smaller, focused packages; check bundle size before adding dependencies.
-- Document complex logic only; do not comment obvious code.
+- Astro for static and server-rendered content; React only where interaction is
+  needed.
+- Every component takes a typed props interface, with defaults for optional
+  props, and handles its loading and error states.
+- Compose classes with `cn()`; use design tokens, never hardcoded colours; keep
+  dark mode working.
+- Hydrate with the cheapest directive that works: `client:visible` or
+  `client:idle` before `client:load`.
 
-### components.mdc (applies to src/components/\*\*)
+**Pages and SEO**
 
-- Astro for static/server content; React only for interactive features.
-- Every component needs: TypeScript props interface, default values for optional props, responsive design, dark mode support, loading states, error states.
-- Use `cn()` for all dynamic class composition.
-- Client directives: `client:load` (above fold), `client:visible` (below fold), `client:idle` (low priority), `client:media` (breakpoint-specific).
+- Use the `SEO.astro` component on every page: unique title, meta description,
+  canonical URL, Open Graph and Twitter tags.
+- Core Web Vitals targets: LCP under 2.5s, INP under 200ms, CLS under 0.1.
 
-### seo.mdc (applies to pages/layouts/SEO component)
+**Dependencies**
 
-- Every page must have: unique title (50-60 chars), meta description (150-160 chars), canonical URL, Open Graph tags, Twitter Card tags, JSON-LD structured data.
-- Use the `SEO.astro` component on every page.
-- Core Web Vitals targets: LCP < 2.5s, INP < 200ms, CLS < 0.1.
-
-## AI Skills (from .opencode/skills/)
-
-The project has specialized AI skills for complex domains:
-
-### supabase-postgres-best-practices
-
-Postgres performance optimization guide with 31 rules across 8 categories:
-
-- Query Performance (indexes, composite indexes, covering indexes, partial indexes)
-- Connection Management (pooling, limits, timeouts)
-- Security & RLS (row-level security, privileges)
-- Schema Design (data types, foreign keys, partitioning, primary keys)
-- Concurrency & Locking (transactions, deadlocks, advisory locks)
-- Data Access Patterns (batch inserts, pagination, upsert)
-- Monitoring & Diagnostics (pg_stat_statements, EXPLAIN ANALYZE)
-- Advanced Features (JSONB indexing, full-text search)
+- Prefer smaller, focused packages, and check the bundle cost before adding one.
+- Comment the non-obvious only. Explain why, not what.

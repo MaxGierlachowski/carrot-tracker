@@ -1,20 +1,22 @@
 /// <reference types="astro/client" />
 
-type SupabaseClient = import("@supabase/supabase-js").SupabaseClient<
-  import("@/lib/database.types").Database
->;
-type User = import("@supabase/supabase-js").User;
-
 declare namespace App {
+  // Provided by src/middleware.ts on every request. Matches ServerLocals in
+  // src/server/auth.ts, which the server layer is written against.
   interface Locals {
-    user: User | null;
-    supabase: SupabaseClient;
+    /** PocketBase client acting as the signed-in user, or anonymous. */
+    pb: import("pocketbase").default;
+    user: import("@/shared/types").AuthUser | null;
   }
 }
 
 interface ImportMetaEnv {
-  readonly PUBLIC_SUPABASE_URL: string;
-  readonly PUBLIC_SUPABASE_ANON_KEY: string;
+  readonly POCKETBASE_URL: string;
+  readonly POCKETBASE_ADMIN_EMAIL: string;
+  readonly POCKETBASE_ADMIN_PASSWORD: string;
+  readonly PUBLIC_SITE_URL: string;
+  readonly RESEND_API_KEY?: string;
+  readonly RESEND_FROM_EMAIL?: string;
   readonly LITELLM_BASE_URL?: string;
   readonly LITELLM_API_KEY?: string;
   readonly LITELLM_MODEL?: string;

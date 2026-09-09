@@ -19,19 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useCategories } from "@/hooks/useCategories";
-
-interface Transaction {
-  id: number;
-  type: "expense" | "income";
-  amount: number;
-  description: string;
-  category: string;
-  transaction_date: string;
-  recurring_id: number | null;
-  account_id: number | null;
-  created_at: string;
-  updated_at: string;
-}
+import type { Transaction } from "@/shared/types";
 
 interface EditTransactionModalProps {
   open: boolean;
@@ -51,13 +39,13 @@ export default function EditTransactionModal({
   const [category, setCategory] = useState("");
   const [transactionDate, setTransactionDate] = useState("");
   const [accountId, setAccountId] = useState<string>("");
-  const [accounts, setAccounts] = useState<{ id: number; name: string }[]>([]);
+  const [accounts, setAccounts] = useState<{ id: string; name: string }[]>([]);
   const [isLoadingAccounts, setIsLoadingAccounts] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const isRecurring = transaction?.recurring_id !== null;
+  const isRecurring = transaction?.recurringId !== null;
   const transactionType = transaction?.type ?? "expense";
   const { categories } = useCategories(transactionType);
 
@@ -86,8 +74,8 @@ export default function EditTransactionModal({
       setDescription(transaction.description);
       setAmount(Math.abs(transaction.amount).toString());
       setCategory(transaction.category);
-      setTransactionDate(transaction.transaction_date);
-      setAccountId(transaction.account_id ? String(transaction.account_id) : "");
+      setTransactionDate(transaction.date);
+      setAccountId(transaction.accountId ? String(transaction.accountId) : "");
       setError(null);
       setSuccess(null);
     }
@@ -109,8 +97,8 @@ export default function EditTransactionModal({
           description: description.trim(),
           amount: parseFloat(amount),
           category,
-          transaction_date: transactionDate,
-          account_id: accountId ? parseInt(accountId, 10) : null,
+          date: transactionDate,
+          accountId: accountId || null,
         }),
       });
 

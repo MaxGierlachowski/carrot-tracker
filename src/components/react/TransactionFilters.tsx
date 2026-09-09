@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 export interface FilterState {
   search: string;
   categories: string[];
-  sortBy: "transaction_date" | "amount" | "description" | "created_at" | "confidence";
+  sortBy: "date" | "amount" | "description" | "created" | "confidence";
   sortOrder: "asc" | "desc";
   dateRange: DateRange | undefined;
   aiCategorized: boolean;

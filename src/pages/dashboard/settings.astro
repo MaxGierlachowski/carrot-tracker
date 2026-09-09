@@ -1,4 +1,6 @@
 ---
+import * as trackers from "@/server/repositories/trackers";
+
 import TrackerSettings from "../../components/react/TrackerSettings";
 import TrackerSwitcher from "../../components/react/TrackerSwitcher";
 import BaseLayout from "../../layouts/BaseLayout.astro";
@@ -6,43 +8,18 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 const user = Astro.locals.user;
 const userEmail = user?.email || "User";
 
-// Get current tracker from cookie
-const currentTrackerIdCookie = Astro.cookies.get("current_tracker_id");
-let currentTrackerId: number | null = currentTrackerIdCookie
-  ? parseInt(currentTrackerIdCookie.value, 10)
-  : null;
+// Active tracker, and whether this user owns it. Membership is confirmed here
+// so the page cannot render settings for a tracker the user has left.
+const trackerId = Astro.cookies.get("current_tracker_id")?.value ?? null;
+if (!trackerId || !user) return Astro.redirect("/dashboard");
 
-let currentTrackerName = "My Tracker";
-let isOwner = false;
+const membership = await trackers.getMembership(Astro.locals.pb, trackerId, user.id);
+if (!membership) return Astro.redirect("/dashboard");
 
-// Verify user has access to this tracker and get details
-if (currentTrackerId && user) {
-  const supabase = Astro.locals.supabase;
-  const { data: membership } = await supabase
-    .from("tracker_memberships")
-    .select(
-      `
-      role,
-      trackers:tracker_id (
-        name
-      )
-    `,
-    )
-    .eq("tracker_id", currentTrackerId)
-    .eq("user_id", user.id)
-    .single();
-
-  if (membership) {
-    currentTrackerName = membership.trackers?.name || "My Tracker";
-    isOwner = membership.role === "owner";
-  } else {
-    // User doesn't have access, redirect to dashboard
-    return Astro.redirect("/dashboard");
-  }
-} else {
-  // No tracker selected, redirect to dashboard
-  return Astro.redirect("/dashboard");
-}
+const tracker = await trackers.getById(Astro.locals.pb, trackerId);
+const currentTrackerName = tracker?.name ?? "My Tracker";
+const isOwner = membership.role === "owner";
+const currentTrackerId = trackerId;
 ---
 
 <BaseLayout

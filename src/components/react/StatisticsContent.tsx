@@ -41,7 +41,7 @@ interface StatisticsData {
 interface StatisticsContentProps {
   startDate?: string;
   endDate?: string;
-  accountId?: number | null;
+  accountId?: string | null;
 }
 
 function toDateString(date: Date): string {
@@ -97,7 +97,7 @@ export default function StatisticsContent({
     }
     return undefined;
   });
-  const [currentAccountId, setCurrentAccountId] = useState<number | null>(initialAccountId ?? null);
+  const [currentAccountId, setCurrentAccountId] = useState<string | null>(initialAccountId ?? null);
 
   // Listen for filter changes from header components
   useEffect(() => {
@@ -289,8 +289,11 @@ export default function StatisticsContent({
                       borderRadius: "6px",
                     }}
                     labelStyle={{ color: "hsl(var(--foreground))" }}
-                    formatter={(value: number, name: string) => [formatCurrency(value), name]}
-                    labelFormatter={(label: string) => formatDateLabel(label, granularity)}
+                    formatter={(value, name) => [
+                      formatCurrency(Number(value ?? 0)),
+                      String(name ?? ""),
+                    ]}
+                    labelFormatter={(label) => formatDateLabel(String(label ?? ""), granularity)}
                   />
                   <Legend />
                   <Line
@@ -379,8 +382,11 @@ export default function StatisticsContent({
                       borderRadius: "6px",
                     }}
                     labelStyle={{ color: "hsl(var(--foreground))" }}
-                    formatter={(value: number, name: string) => [formatCurrency(value), name]}
-                    labelFormatter={(label: string) => formatDateLabel(label, granularity)}
+                    formatter={(value, name) => [
+                      formatCurrency(Number(value ?? 0)),
+                      String(name ?? ""),
+                    ]}
+                    labelFormatter={(label) => formatDateLabel(String(label ?? ""), granularity)}
                   />
                   <Legend />
                   <Line

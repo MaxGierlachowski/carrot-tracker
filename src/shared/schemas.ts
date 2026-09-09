@@ -55,11 +55,26 @@ export const updateTransactionBody = createTransactionBody.partial().extend({
 export type UpdateTransactionBody = z.infer<typeof updateTransactionBody>;
 
 /** How an edit or delete applies to a recurring series. */
-export const seriesMode = z.enum(["single", "future", "all"]).default("single");
-export type SeriesMode = z.infer<typeof seriesMode>;
+export type SeriesMode = "single" | "future" | "all";
 
+export const seriesMode = z
+  .enum(["single", "future", "all"])
+  .optional()
+  .transform((v): SeriesMode => v ?? "single");
+
+/**
+ * A query-string integer that falls back rather than rejecting: a malformed
+ * `page` should show page one, not fail the request. Clamped into range.
+ */
 const numeric = (fallback: number, min: number, max: number) =>
-  z.coerce.number().int().min(min).max(max).catch(fallback);
+  z
+    .union([z.string(), z.number()])
+    .optional()
+    .transform((raw) => {
+      const n = typeof raw === "string" ? Number(raw) : raw;
+      if (n === undefined || !Number.isFinite(n)) return fallback;
+      return Math.min(max, Math.max(min, Math.trunc(n)));
+    });
 
 export const transactionQuery = z.object({
   page: numeric(1, 1, 100_000),

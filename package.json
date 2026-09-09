@@ -14,18 +14,17 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "ci": "npm run format:check && npm run lint && npm run typecheck:ratchet && npm run test && npm run build",
-    "typecheck:ratchet": "node scripts/typecheck-ratchet.mjs",
+    "ci": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run build",
     "pb:sync": "tsx scripts/pb-sync.ts",
     "pb:build-schema": "node scripts/pb-build-schema.mjs",
-    "pb:verify": "node scripts/pb-verify.mjs"
+    "pb:verify": "node scripts/pb-verify.mjs",
+    "pb:clear": "node scripts/pb-clear-data.mjs",
+    "e2e": "node scripts/e2e.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^9.5.5",
     "@astrojs/react": "^4.4.2",
     "@fontsource/inter": "^5.2.8",
-    "@supabase/ssr": "^0.8.0",
-    "@supabase/supabase-js": "^2.93.3",
     "@vite-pwa/astro": "^1.2.0",
     "astro": "^5.16.5",
     "class-variance-authority": "^0.7.1",

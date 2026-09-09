@@ -7,15 +7,15 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 
 interface Tracker {
-  id: number;
+  id: string;
   name: string;
   role: "owner" | "member";
   isDefault?: boolean;
 }
 
 interface TrackerSwitcherProps {
-  currentTrackerId?: number;
-  onTrackerChange?: (trackerId: number) => void;
+  currentTrackerId?: string;
+  onTrackerChange?: (trackerId: string) => void;
 }
 
 export default function TrackerSwitcher({
@@ -66,7 +66,7 @@ export default function TrackerSwitcher({
     fetchTrackers();
   }, [fetchTrackers]);
 
-  const handleSwitchTracker = async (trackerId: number) => {
+  const handleSwitchTracker = async (trackerId: string) => {
     if (trackerId === currentTracker?.id) {
       setOpen(false);
       return;

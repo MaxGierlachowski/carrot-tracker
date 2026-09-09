@@ -15,17 +15,15 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { Tables } from "@/lib/database.types";
 import type { EditMode } from "@/lib/edit-types";
+import type { Transaction } from "@/shared/types";
 
 import TypeConversionDialog from "./TypeConversionDialog";
-
-type Expense = Tables<"expenses">;
 
 export interface ExpenseFormProps {
   redirectOnSuccess?: string;
   // Edit mode props
-  expense?: Expense;
+  expense?: Transaction;
   mode?: "create" | "edit";
   editMode?: EditMode;
   onCancel?: () => void;
@@ -42,8 +40,8 @@ export default function ExpenseForm({
 }: ExpenseFormProps) {
   const isEditMode = mode === "edit";
   const expenseId = expense?.id;
-  const isOriginallyRecurring = !!expense?.recurring_expense_id;
-  const originalExpenseDate = expense?.expense_date;
+  const isOriginallyRecurring = !!expense?.recurringId;
+  const originalExpenseDate = expense?.date;
 
   const [hasEndDate, setHasEndDate] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -51,7 +49,7 @@ export default function ExpenseForm({
   const [success, setSuccess] = useState<string | null>(null);
 
   // Account selection
-  const [accounts, setAccounts] = useState<{ id: number; name: string }[]>([]);
+  const [accounts, setAccounts] = useState<{ id: string; name: string }[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState<string>("");
   const [isLoadingAccounts, setIsLoadingAccounts] = useState(true);
 
@@ -115,20 +113,20 @@ export default function ExpenseForm({
       setOtDescription(expense.description);
       setOtAmount(expense.amount.toString());
       setOtCategory(expense.category);
-      setOtDate(expense.expense_date);
+      setOtDate(expense.date);
 
       setRecDescription(expense.description);
       setRecAmount(expense.amount.toString());
       setRecCategory(expense.category);
-      setRecStartDate(expense.expense_date);
+      setRecStartDate(expense.date);
       // Note: frequency and end_date come from the template, which we'd need to fetch
       // For now, set defaults and let user adjust
       setRecFrequency("monthly");
       setHasEndDate(false);
       setRecEndDate("");
       // Set account if available
-      if (expense.account_id) {
-        setSelectedAccountId(String(expense.account_id));
+      if (expense.accountId) {
+        setSelectedAccountId(String(expense.accountId));
       }
     }
   }, [isEditMode, expense]);
@@ -250,7 +248,7 @@ export default function ExpenseForm({
       category: otCategory,
       is_recurring: false,
       expense_date: otDate,
-      account_id: selectedAccountId ? parseInt(selectedAccountId, 10) : null,
+      accountId: selectedAccountId || null,
     };
 
     if (checkTypeConversion(false)) {
@@ -274,7 +272,7 @@ export default function ExpenseForm({
       start_date: recStartDate,
       end_date: hasEndDate ? recEndDate : null,
       expense_date: isEditMode ? originalExpenseDate : recStartDate,
-      account_id: selectedAccountId ? parseInt(selectedAccountId, 10) : null,
+      accountId: selectedAccountId || null,
     };
 
     if (checkTypeConversion(true)) {

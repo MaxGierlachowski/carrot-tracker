@@ -432,7 +432,7 @@ export async function parseCSV(
           sampleRows,
         });
       },
-      error: (error) => {
+      error: (error: Error) => {
         reject(error);
       },
     });

@@ -1,85 +1,39 @@
-import type { APIRoute } from "astro";
+import { getTrackerId, requireUser } from "@/server/auth";
+import { getAdminPb } from "@/server/db/pb";
+import { handle, json } from "@/server/http";
+import * as trackers from "@/server/repositories/trackers";
+import { setTrackerCookie } from "@/server/session";
 
-export const GET: APIRoute = async ({ locals, cookies }) => {
-  const { supabase, user } = locals;
+export const GET = handle(async ({ locals, cookies }) => {
+  const user = requireUser(locals);
+  const list = await trackers.listForUser(locals.pb, user.id);
 
-  if (!user) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-
+  // Keep the active-tracker cookie pointing at something the user still belongs
+  // to: they may have been removed from the one it names.
+  let currentTrackerId: string | null = null;
   try {
-    // Get all trackers the user has access to via memberships
-    const { data: memberships, error: membershipsError } = await supabase
-      .from("tracker_memberships")
-      .select(
-        `
-        role,
-        trackers:tracker_id (
-          id,
-          name
-        )
-      `,
-      )
-      .eq("user_id", user.id);
-
-    if (membershipsError) {
-      console.error("Error fetching memberships:", membershipsError);
-      return new Response(JSON.stringify({ error: membershipsError.message }), {
-        status: 500,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    // Format trackers with role info
-    const trackers =
-      memberships?.map((m) => ({
-        id: m.trackers.id,
-        name: m.trackers.name,
-        role: m.role,
-      })) || [];
-
-    // Get current tracker from cookie
-    const currentTrackerIdCookie = cookies.get("current_tracker_id");
-    let currentTrackerId: number | null = currentTrackerIdCookie
-      ? parseInt(currentTrackerIdCookie.value, 10)
-      : null;
-
-    // Validate current tracker is in user's list
-    if (currentTrackerId && !trackers.some((t) => t.id === currentTrackerId)) {
-      currentTrackerId = null;
-    }
-
-    // Default to first tracker if none set
-    if (!currentTrackerId && trackers.length > 0) {
-      currentTrackerId = trackers[0].id;
-      cookies.set("current_tracker_id", String(currentTrackerId), {
-        path: "/",
-        httpOnly: true,
-        secure: import.meta.env.PROD,
-        sameSite: "strict",
-        maxAge: 60 * 60 * 24 * 30, // 30 days
-      });
-    }
-
-    return new Response(
-      JSON.stringify({
-        trackers,
-        currentTrackerId,
-      }),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      },
-    );
-  } catch (error) {
-    console.error("Error in trackers GET:", error);
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return new Response(JSON.stringify({ error: message }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
+    currentTrackerId = getTrackerId(cookies);
+  } catch {
+    currentTrackerId = null;
   }
-};
+  if (!currentTrackerId || !list.some((t) => t.id === currentTrackerId)) {
+    currentTrackerId = list[0]?.id ?? null;
+    if (currentTrackerId) setTrackerCookie(cookies, currentTrackerId);
+  }
+
+  return json({ data: list, currentTrackerId });
+});
+
+export const POST = handle(async ({ request, locals, cookies }) => {
+  const user = requireUser(locals);
+  const { createTrackerBody } = await import("@/shared/schemas");
+  const { readBody } = await import("@/server/http");
+  const { name } = await readBody(request, createTrackerBody);
+
+  // Creating a tracker also creates the owner membership and the starting
+  // categories, which the collection rules forbid to a user directly.
+  const adminPb = await getAdminPb();
+  const tracker = await trackers.createWithOwner(adminPb, user.id, name);
+  setTrackerCookie(cookies, tracker.id);
+  return json({ data: tracker }, 201);
+});

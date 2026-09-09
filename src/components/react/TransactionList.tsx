@@ -22,8 +22,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getCategoryEmoji } from "@/lib/category-types";
-import type { Tables } from "@/lib/database.types";
 import type { EditMode } from "@/lib/edit-types";
+import type { Transaction as WireTransaction, TransferPair } from "@/shared/types";
 
 import CategorySwitcher from "./CategorySwitcher";
 import DeleteConfirmationDialog from "./DeleteConfirmationDialog";
@@ -38,50 +38,15 @@ import TransferDetailDialog from "./TransferDetailDialog";
 
 type FilterType = "all" | "expenses" | "incomes";
 
-type Expense = Tables<"expenses">;
-type Income = Tables<"incomes">;
-
-interface TransferPair {
-  expenseId: number;
-  incomeId: number;
-  amount: number;
-  fromAccountId: number;
-  toAccountId: number;
-  fromAccountName: string;
-  toAccountName: string;
-  expenseDate: string;
-  incomeDate: string;
-  expenseDescription: string;
-  incomeDescription: string;
-  confidence: number;
-  category: string;
-  linkId: number | null;
-}
-
-interface Transaction {
-  id: number;
-  type: "expense" | "income" | "transfer";
-  amount: number;
-  description: string;
-  category: string;
-  category_source?: string;
-  transaction_date: string;
-  recurring_id: number | null;
-  account_id: number | null;
-  account_name?: string;
-  created_at: string;
-  updated_at: string;
-  merchant?: {
-    id: string;
-    name: string;
-    domain: string | null;
-    logo_url: string | null;
-  } | null;
-  aiConfidence?: number;
-  aiCategory?: string;
-  aiReason?: string;
+/**
+ * A row as displayed. Either a real transaction, or a synthesized "transfer"
+ * row standing in for a matched expense/income pair, which the API returns
+ * separately rather than as a transaction.
+ */
+type Transaction = Omit<WireTransaction, "type"> & {
+  type: WireTransaction["type"] | "transfer";
   transferPair?: TransferPair;
-}
+};
 
 interface TransactionsResponse {
   data: Transaction[];
@@ -117,8 +82,8 @@ const incomeCategoryLabels: Record<string, string> = {
 interface TransactionListProps {
   startDate?: string;
   endDate?: string;
-  accountId?: number | null;
-  trackerId?: number;
+  accountId?: string | null;
+  trackerId?: string;
 }
 
 export default function TransactionList({
@@ -130,9 +95,11 @@ export default function TransactionList({
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [_deletingType, setDeletingType] = useState<"expense" | "income" | null>(null);
-  const [deleteDialogTransaction, setDeleteDialogTransaction] = useState<Transaction | null>(null);
+  const [deleteDialogTransaction, setDeleteDialogTransaction] = useState<WireTransaction | null>(
+    null,
+  );
   const [isClearingAll, setIsClearingAll] = useState(false);
   const [filter, setFilter] = useState<FilterType>("all");
 
@@ -168,7 +135,7 @@ export default function TransactionList({
   const [filters, setFilters] = useState<FilterState>({
     search: "",
     categories: [],
-    sortBy: "transaction_date",
+    sortBy: "date" as FilterState["sortBy"],
     sortOrder: "desc",
     dateRange:
       startDate && endDate ? { from: new Date(startDate), to: new Date(endDate) } : undefined,
@@ -185,7 +152,7 @@ export default function TransactionList({
   }, [startDate, endDate]);
 
   // Edit state
-  const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
+  const [editingTransaction, setEditingTransaction] = useState<WireTransaction | null>(null);
   const [showEditRecurringDialog, setShowEditRecurringDialog] = useState(false);
   const [selectedEditMode, setSelectedEditMode] = useState<EditMode>("single");
   const [showEditModal, setShowEditModal] = useState(false);
@@ -193,17 +160,15 @@ export default function TransactionList({
   // New edit/delete modal state (for simple transactions)
   const [showEditTransactionModal, setShowEditTransactionModal] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [transactionToDelete, setTransactionToDelete] = useState<Transaction | null>(null);
-
-  // Convert to recurring state
-  const [convertingTransaction, setConvertingTransaction] = useState<Transaction | null>(null);
+  const [transactionToDelete, setTransactionToDelete] = useState<WireTransaction | null>(null);
+  const [convertingTransaction, setConvertingTransaction] = useState<WireTransaction | null>(null);
   const [showConversionModal, setShowConversionModal] = useState(false);
 
   const [selectedTransferPair, setSelectedTransferPair] = useState<TransferPair | null>(null);
   const [showTransferDialog, setShowTransferDialog] = useState(false);
 
   const [undoToast, setUndoToast] = useState<{
-    transactionId: number;
+    transactionId: string;
     previousCategory: string;
     newCategory: string;
     type: "expense" | "income";
@@ -229,7 +194,7 @@ export default function TransactionList({
     setTransactions((prev) =>
       prev.map((t) =>
         t.id === transaction.id && t.type === transaction.type
-          ? { ...t, category: newCategory, category_source: "manual" }
+          ? { ...t, category: newCategory, categorySource: "manual" }
           : t,
       ),
     );
@@ -369,7 +334,7 @@ export default function TransactionList({
   }, [filters]);
 
   const executeDelete = async (
-    id: number,
+    id: string,
     type: "expense" | "income",
     mode: DeleteMode = "single",
   ) => {
@@ -399,11 +364,13 @@ export default function TransactionList({
   };
 
   const handleDeleteClick = (transaction: Transaction) => {
-    if (transaction.recurring_id) {
-      setDeleteDialogTransaction(transaction);
+    // Transfer rows are synthesized for display and are unlinked, not deleted.
+    if (transaction.type === "transfer") return;
+    const target = transaction as WireTransaction;
+    if (target.recurringId) {
+      setDeleteDialogTransaction(target);
     } else {
-      // Use new delete confirmation dialog for non-recurring transactions
-      setTransactionToDelete(transaction);
+      setTransactionToDelete(target);
       setShowDeleteDialog(true);
     }
   };
@@ -416,9 +383,11 @@ export default function TransactionList({
 
   // Edit handlers
   const handleEditClick = (transaction: Transaction) => {
-    setEditingTransaction(transaction);
+    if (transaction.type === "transfer") return;
+    const target = transaction as WireTransaction;
+    setEditingTransaction(target);
 
-    if (transaction.recurring_id) {
+    if (target.recurringId) {
       setShowEditRecurringDialog(true);
     } else {
       // Use new simplified edit modal for non-recurring transactions
@@ -458,7 +427,9 @@ export default function TransactionList({
 
   // Convert to recurring handlers
   const handleConvertClick = (transaction: Transaction) => {
-    setConvertingTransaction(transaction);
+    // A transfer row is a display artefact, not something to convert.
+    if (transaction.type === "transfer") return;
+    setConvertingTransaction(transaction as WireTransaction);
     setShowConversionModal(true);
   };
 
@@ -555,51 +526,12 @@ export default function TransactionList({
     return incomeCategoryLabels[transaction.category] || transaction.category;
   };
 
-  // Transform Transaction back to database format for editing
-  const transformToDbEntry = (transaction: Transaction | null): Expense | Income | null => {
-    if (!transaction) return null;
-
-    if (transaction.type === "expense") {
-      return {
-        id: transaction.id,
-        amount: Math.abs(transaction.amount),
-        category: transaction.category,
-        category_source: transaction.category_source || "keyword",
-        description: transaction.description,
-        expense_date: transaction.transaction_date,
-        recurring_expense_id: transaction.recurring_id,
-        created_at: transaction.created_at,
-        updated_at: transaction.updated_at,
-        user_id: "", // Will be set by the API
-        reconciled: false,
-        tracker_id: trackerId || 0,
-        account_id: transaction.account_id,
-      } as Expense;
-    } else {
-      return {
-        id: transaction.id,
-        amount: transaction.amount,
-        category: transaction.category,
-        category_source: transaction.category_source || "keyword",
-        description: transaction.description,
-        income_date: transaction.transaction_date,
-        recurring_income_id: transaction.recurring_id,
-        created_at: transaction.created_at,
-        updated_at: transaction.updated_at,
-        user_id: "", // Will be set by the API
-        reconciled: false,
-        tracker_id: trackerId || 0,
-        account_id: transaction.account_id,
-      } as Income;
-    }
-  };
-
   // Group transactions by month/year for section headers
   const groupTransactionsByMonth = (transactions: Transaction[]) => {
     const groups: { [key: string]: Transaction[] } = {};
 
     transactions.forEach((transaction) => {
-      const date = new Date(transaction.transaction_date);
+      const date = new Date(transaction.date);
       const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
       if (!groups[key]) {
         groups[key] = [];
@@ -737,7 +669,10 @@ export default function TransactionList({
                 Category changed to{" "}
                 <span className="font-medium">
                   {getCategoryEmoji(undoToast.newCategory)}{" "}
-                  {getCategoryLabel({ category: undoToast.newCategory } as Transaction)}
+                  {getCategoryLabel({
+                    category: undoToast.newCategory,
+                    type: "expense",
+                  } as Transaction)}
                 </span>
               </span>
               <Button
@@ -855,7 +790,7 @@ export default function TransactionList({
                       <tbody>
                         {groupedTransactions[monthKey].map((transaction) => (
                           <tr
-                            key={`${transaction.type}-${transaction.recurring_id || "0"}-${transaction.id}`}
+                            key={`${transaction.type}-${transaction.recurringId || "0"}-${transaction.id}`}
                             className={`border-b last:border-0 ${transaction.type === "transfer" ? "hover:bg-accent/50 cursor-pointer" : ""}`}
                             onClick={
                               transaction.type === "transfer"
@@ -864,9 +799,7 @@ export default function TransactionList({
                             }
                           >
                             <td className="px-2 py-3">
-                              <span className="font-medium">
-                                {formatDate(transaction.transaction_date)}
-                              </span>
+                              <span className="font-medium">{formatDate(transaction.date)}</span>
                             </td>
                             {showAccountColumn && (
                               <td className="px-2 py-3">
@@ -874,7 +807,7 @@ export default function TransactionList({
                                   <div className="flex items-center gap-1">
                                     <Badge variant="outline" className="text-xs">
                                       {transaction.transferPair?.fromAccountName ||
-                                        transaction.account_name ||
+                                        transaction.accountName ||
                                         "-"}
                                     </Badge>
                                     <ArrowLeftRight className="text-muted-foreground h-3 w-3" />
@@ -884,7 +817,7 @@ export default function TransactionList({
                                   </div>
                                 ) : (
                                   <Badge variant="outline" className="text-xs">
-                                    {transaction.account_name || (
+                                    {transaction.accountName || (
                                       <span className="text-muted-foreground">-</span>
                                     )}
                                   </Badge>
@@ -909,7 +842,7 @@ export default function TransactionList({
                                 <div className="flex items-center gap-2">
                                   <MerchantIcon
                                     name={transaction.merchant.name}
-                                    logoUrl={transaction.merchant.logo_url}
+                                    logoUrl={transaction.merchant.logoUrl}
                                     size="sm"
                                   />
                                   <span className="text-sm">{transaction.merchant.name}</span>
@@ -940,27 +873,27 @@ export default function TransactionList({
                                 ) : (
                                   <Badge variant="outline">{getCategoryLabel(transaction)}</Badge>
                                 )}
-                                {transaction.category_source &&
-                                  transaction.category_source !== "keyword" && (
+                                {transaction.categorySource &&
+                                  transaction.categorySource !== "keyword" && (
                                     <span
                                       className={`text-[10px] font-medium tracking-wider uppercase ${
-                                        transaction.category_source === "manual"
+                                        transaction.categorySource === "manual"
                                           ? "text-blue-500 dark:text-blue-400"
-                                          : transaction.category_source === "ai"
+                                          : transaction.categorySource === "ai"
                                             ? "text-purple-500 dark:text-purple-400"
                                             : "text-orange-500 dark:text-orange-400"
                                       }`}
                                       title={
-                                        transaction.category_source === "manual"
+                                        transaction.categorySource === "manual"
                                           ? "Manually set — will never be overridden"
-                                          : transaction.category_source === "ai"
+                                          : transaction.categorySource === "ai"
                                             ? "Set by AI categorization"
                                             : "Inherited from merchant category"
                                       }
                                     >
-                                      {transaction.category_source === "manual"
+                                      {transaction.categorySource === "manual"
                                         ? "M"
-                                        : transaction.category_source === "ai"
+                                        : transaction.categorySource === "ai"
                                           ? "AI"
                                           : "MCH"}
                                     </span>
@@ -968,19 +901,19 @@ export default function TransactionList({
                               </div>
                             </td>
                             <td className="px-2 py-3">
-                              {transaction.aiConfidence != null ? (
+                              {transaction.ai?.confidence != null ? (
                                 <span
                                   className={`inline-flex cursor-help items-center gap-0.5 text-[11px] font-medium ${
-                                    transaction.aiConfidence >= 0.8
+                                    transaction.ai?.confidence >= 0.8
                                       ? "text-green-600 dark:text-green-400"
-                                      : transaction.aiConfidence >= 0.5
+                                      : transaction.ai?.confidence >= 0.5
                                         ? "text-yellow-600 dark:text-yellow-400"
                                         : "text-red-500 dark:text-red-400"
                                   }`}
-                                  title={transaction.aiReason || undefined}
+                                  title={transaction.ai?.reason || undefined}
                                 >
                                   <Sparkles className="h-3 w-3" />
-                                  {Math.round(transaction.aiConfidence * 100)}%
+                                  {Math.round(transaction.ai?.confidence * 100)}%
                                 </span>
                               ) : (
                                 <span className="text-muted-foreground text-sm">-</span>
@@ -992,7 +925,7 @@ export default function TransactionList({
                                   <ArrowLeftRight className="h-3 w-3" />
                                   Transfer
                                 </Badge>
-                              ) : transaction.recurring_id ? (
+                              ) : transaction.recurringId ? (
                                 <Badge variant="outline" className="gap-1">
                                   <Repeat className="h-3 w-3" />
                                   Recurring
@@ -1038,7 +971,7 @@ export default function TransactionList({
                                 </div>
                               ) : (
                                 <div className="flex items-center justify-end gap-1">
-                                  {!transaction.recurring_id && (
+                                  {!transaction.recurringId && (
                                     <Button
                                       variant="ghost"
                                       size="icon"
@@ -1086,7 +1019,7 @@ export default function TransactionList({
                   <div className="space-y-3 sm:hidden">
                     {groupedTransactions[monthKey].map((transaction) => (
                       <div
-                        key={`${transaction.type}-${transaction.recurring_id || "0"}-${transaction.id}`}
+                        key={`${transaction.type}-${transaction.recurringId || "0"}-${transaction.id}`}
                         className={`flex flex-col gap-2 rounded-lg border p-3 ${transaction.type === "transfer" ? "hover:bg-accent/50 cursor-pointer border-blue-300 dark:border-blue-700" : ""}`}
                         onClick={
                           transaction.type === "transfer"
@@ -1111,7 +1044,7 @@ export default function TransactionList({
                               <div className="mt-0.5 flex items-center gap-1.5">
                                 <MerchantIcon
                                   name={transaction.merchant.name}
-                                  logoUrl={transaction.merchant.logo_url}
+                                  logoUrl={transaction.merchant.logoUrl}
                                   size="sm"
                                 />
                                 <span className="text-muted-foreground text-xs">
@@ -1120,13 +1053,13 @@ export default function TransactionList({
                               </div>
                             ) : null}
                             <p className="text-muted-foreground mt-0.5 text-xs">
-                              {formatDate(transaction.transaction_date)}
+                              {formatDate(transaction.date)}
                             </p>
                             {showAccountColumn &&
                               transaction.type !== "transfer" &&
-                              transaction.account_name && (
+                              transaction.accountName && (
                                 <Badge variant="outline" className="mt-1 text-xs">
-                                  {transaction.account_name}
+                                  {transaction.accountName}
                                 </Badge>
                               )}
                           </div>
@@ -1173,44 +1106,44 @@ export default function TransactionList({
                                 {getCategoryLabel(transaction)}
                               </Badge>
                             )}
-                            {transaction.category_source &&
-                              transaction.category_source !== "keyword" && (
+                            {transaction.categorySource &&
+                              transaction.categorySource !== "keyword" && (
                                 <span
                                   className={`text-[10px] font-medium tracking-wider uppercase ${
-                                    transaction.category_source === "manual"
+                                    transaction.categorySource === "manual"
                                       ? "text-blue-500 dark:text-blue-400"
-                                      : transaction.category_source === "ai"
+                                      : transaction.categorySource === "ai"
                                         ? "text-purple-500 dark:text-purple-400"
                                         : "text-orange-500 dark:text-orange-400"
                                   }`}
                                   title={
-                                    transaction.category_source === "manual"
+                                    transaction.categorySource === "manual"
                                       ? "Manually set — will never be overridden"
-                                      : transaction.category_source === "ai"
+                                      : transaction.categorySource === "ai"
                                         ? "Set by AI categorization"
                                         : "Inherited from merchant category"
                                   }
                                 >
-                                  {transaction.category_source === "manual"
+                                  {transaction.categorySource === "manual"
                                     ? "M"
-                                    : transaction.category_source === "ai"
+                                    : transaction.categorySource === "ai"
                                       ? "AI"
                                       : "MCH"}
                                 </span>
                               )}
-                            {transaction.aiConfidence != null && (
+                            {transaction.ai?.confidence != null && (
                               <span
                                 className={`inline-flex cursor-help items-center gap-0.5 text-[11px] font-medium ${
-                                  transaction.aiConfidence >= 0.8
+                                  transaction.ai?.confidence >= 0.8
                                     ? "text-green-600 dark:text-green-400"
-                                    : transaction.aiConfidence >= 0.5
+                                    : transaction.ai?.confidence >= 0.5
                                       ? "text-yellow-600 dark:text-yellow-400"
                                       : "text-red-500 dark:text-red-400"
                                 }`}
-                                title={transaction.aiReason || undefined}
+                                title={transaction.ai?.reason || undefined}
                               >
                                 <Sparkles className="h-3 w-3" />
-                                {Math.round(transaction.aiConfidence * 100)}%
+                                {Math.round(transaction.ai?.confidence * 100)}%
                               </span>
                             )}
                             {transaction.type === "transfer" ? (
@@ -1218,7 +1151,7 @@ export default function TransactionList({
                                 <ArrowLeftRight className="h-3 w-3" />
                                 Transfer
                               </Badge>
-                            ) : transaction.recurring_id ? (
+                            ) : transaction.recurringId ? (
                               <Badge variant="outline" className="gap-1 text-xs">
                                 <Repeat className="h-3 w-3" />
                                 Recurring
@@ -1231,7 +1164,7 @@ export default function TransactionList({
                           </div>
                           {transaction.type !== "transfer" && (
                             <div className="flex shrink-0 items-center gap-1">
-                              {!transaction.recurring_id && (
+                              {!transaction.recurringId && (
                                 <Button
                                   variant="ghost"
                                   size="icon"
@@ -1337,7 +1270,7 @@ export default function TransactionList({
             setEditingTransaction(null);
           }
         }}
-        entry={transformToDbEntry(editingTransaction)}
+        entry={editingTransaction}
         type={editingTransaction?.type || "expense"}
         editMode={selectedEditMode}
         onSuccess={handleEditSuccess}

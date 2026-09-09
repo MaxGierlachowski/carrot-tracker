@@ -13,13 +13,10 @@ export default defineConfig({
   // 'server' mode renders pages on-demand, required for middleware and cookies
   output: "server",
 
-  // Security configuration - allow same-origin DELETE/PUT/PATCH requests
-  // checkOrigin is disabled because:
-  // 1. The app uses Supabase JWT-based authentication (secure)
-  // 2. All API routes require authentication via middleware
-  // 3. The app runs on a single domain with no cross-origin requirements
+  // Cross-site request protection for form-encoded and multipart mutations.
+  // JSON fetches from the app's own islands are unaffected.
   security: {
-    checkOrigin: false,
+    checkOrigin: true,
   },
 
   // Node adapter for Docker deployment
@@ -126,17 +123,10 @@ export default defineConfig({
         // Cache runtime routes
         runtimeCaching: [
           {
-            // Cache API responses with network-first strategy
+            // Never cache API responses: they are per-user, and a cached copy
+            // could be served to whoever signs in next on a shared device.
             urlPattern: /^\/api\//,
-            handler: "NetworkFirst",
-            options: {
-              cacheName: "api-cache",
-              expiration: {
-                maxEntries: 50,
-                maxAgeSeconds: 5 * 60, // 5 minutes
-              },
-              networkTimeoutSeconds: 10,
-            },
+            handler: "NetworkOnly",
           },
           {
             // Cache fonts with cache-first strategy

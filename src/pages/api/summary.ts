@@ -1,159 +1,48 @@
-import type { APIRoute } from "astro";
+import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
+import { handle, json } from "@/server/http";
+import * as accountsRepo from "@/server/repositories/accounts";
+import * as transactionsRepo from "@/server/repositories/transactions";
+import { materialize } from "@/server/services/recurring";
+import { detectTransfers } from "@/server/services/transfers";
 
-import { materializeExpenses, materializeIncomes } from "@/lib/recurring";
-import { detectTransfers } from "@/lib/transfer-detection";
+/** Sums in integer cents, so repeated addition cannot drift. */
+const sumCents = (values: number[]): number =>
+  values.reduce((total, n) => total + Math.round(n * 100), 0) / 100;
 
-export const GET: APIRoute = async ({ locals, url, cookies }) => {
-  const { supabase, user } = locals;
+export const GET = handle(async ({ locals, cookies, url }) => {
+  const user = requireUser(locals);
+  const trackerId = getTrackerId(cookies);
+  await requireMembership(locals.pb, trackerId, user.id);
 
-  if (!user) {
-    return new Response(JSON.stringify({ error: "Unauthorized" }), {
-      status: 401,
-      headers: { "Content-Type": "application/json" },
-    });
+  const startDate = url.searchParams.get("startDate") ?? undefined;
+  const endDate = url.searchParams.get("endDate") ?? undefined;
+  const accountParam = url.searchParams.get("accountId");
+  const accountId = accountParam && accountParam !== "null" ? accountParam : undefined;
+
+  if (startDate && endDate) {
+    await materialize(locals.pb, trackerId, user.id, startDate, endDate);
   }
 
-  const startDateParam = url.searchParams.get("startDate");
-  const endDateParam = url.searchParams.get("endDate");
-  const accountIdParam = url.searchParams.get("accountId");
+  const accounts = await accountsRepo.listForTracker(locals.pb, trackerId);
+  const rows = await transactionsRepo.listAll(
+    locals.pb,
+    { trackerId, startDate, endDate, accountId },
+    { expand: false },
+  );
 
-  const hasDateFilter = startDateParam && endDateParam;
-  const hasAccountFilter = accountIdParam && accountIdParam !== "null";
+  // Transfers between the user's own accounts are not income or spending.
+  const { hiddenIds } = await detectTransfers(locals.pb, trackerId, rows, accounts);
+  const counted = rows.filter((t) => !hiddenIds.has(t.id));
 
-  try {
-    const currentTrackerIdCookie = cookies.get("current_tracker_id");
-    const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : null;
+  const totalExpenses = sumCents(counted.filter((t) => t.type === "expense").map((t) => t.amount));
+  const totalIncome = sumCents(counted.filter((t) => t.type === "income").map((t) => t.amount));
 
-    if (!trackerId) {
-      return new Response(JSON.stringify({ error: "No tracker selected" }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    if (hasDateFilter) {
-      await Promise.all([
-        materializeExpenses(supabase, user.id, startDateParam!, endDateParam!),
-        materializeIncomes(supabase, user.id, startDateParam!, endDateParam!),
-      ]);
-    }
-
-    let expenseQuery = supabase
-      .from("expenses")
-      .select("amount, expense_date, description, account_id, category, id")
-      .eq("user_id", user.id)
-      .eq("tracker_id", trackerId);
-
-    let incomeQuery = supabase
-      .from("incomes")
-      .select("amount, income_date, description, account_id, category, id")
-      .eq("user_id", user.id)
-      .eq("tracker_id", trackerId);
-
-    if (hasDateFilter) {
-      expenseQuery = expenseQuery
-        .gte("expense_date", startDateParam!)
-        .lte("expense_date", endDateParam!);
-      incomeQuery = incomeQuery
-        .gte("income_date", startDateParam!)
-        .lte("income_date", endDateParam!);
-    }
-
-    if (hasAccountFilter) {
-      expenseQuery = expenseQuery.eq("account_id", parseInt(accountIdParam!, 10));
-      incomeQuery = incomeQuery.eq("account_id", parseInt(accountIdParam!, 10));
-    }
-
-    const [expenseResult, incomeResult] = await Promise.all([expenseQuery, incomeQuery]);
-
-    if (expenseResult.error) throw expenseResult.error;
-    if (incomeResult.error) throw incomeResult.error;
-
-    let totalSpent = (expenseResult.data ?? []).reduce((sum, row) => sum + Number(row.amount), 0);
-
-    let totalIncome = (incomeResult.data ?? []).reduce((sum, row) => sum + Number(row.amount), 0);
-
-    let transferAmount = 0;
-
-    if (!hasAccountFilter) {
-      const { data: accounts } = await supabase
-        .from("accounts")
-        .select("id, name")
-        .eq("tracker_id", trackerId);
-
-      if (accounts && accounts.length > 1) {
-        const leanExpenses = (expenseResult.data ?? []).map((e) => ({
-          id: e.id,
-          amount: e.amount,
-          date: e.expense_date,
-          description: e.description,
-          account_id: e.account_id,
-          category: e.category,
-        }));
-
-        const leanIncomes = (incomeResult.data ?? []).map((i) => ({
-          id: i.id,
-          amount: i.amount,
-          date: i.income_date,
-          description: i.description,
-          account_id: i.account_id,
-          category: i.category,
-        }));
-
-        const result = await detectTransfers(
-          supabase,
-          trackerId,
-          leanExpenses,
-          leanIncomes,
-          accounts as { id: number; name: string }[],
-        );
-
-        const removedExpenseIds = result.removedExpenseIds;
-        const removedIncomeIds = result.removedIncomeIds;
-
-        const removedExpenseAmount = (expenseResult.data ?? [])
-          .filter((e) => removedExpenseIds.has(e.id))
-          .reduce((sum, row) => sum + Number(row.amount), 0);
-
-        const removedIncomeAmount = (incomeResult.data ?? [])
-          .filter((i) => removedIncomeIds.has(i.id))
-          .reduce((sum, row) => sum + Number(row.amount), 0);
-
-        totalSpent -= removedExpenseAmount;
-        totalIncome -= removedIncomeAmount;
-        transferAmount = removedExpenseAmount;
-      }
-    }
-
-    const remaining = totalIncome - totalSpent;
-
-    const formatDate = (d: string) => {
-      const date = new Date(d + "T00:00:00");
-      return date.toLocaleDateString("de-DE", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      });
-    };
-    const label = hasDateFilter
-      ? `${formatDate(startDateParam!)} – ${formatDate(endDateParam!)}`
-      : "All time";
-
-    return new Response(
-      JSON.stringify({
-        data: { totalSpent, totalIncome, remaining, label, transferAmount },
-      }),
-      {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      },
-    );
-  } catch (error) {
-    console.error("Error fetching summary:", error);
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return new Response(JSON.stringify({ error: message }), {
-      status: 500,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-};
+  return json({
+    data: {
+      totalIncome,
+      totalExpenses,
+      balance: Math.round((totalIncome - totalExpenses) * 100) / 100,
+      transactionCount: counted.length,
+    },
+  });
+});

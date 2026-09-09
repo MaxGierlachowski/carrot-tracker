@@ -2,7 +2,7 @@
 import IncomeForm from "../../components/react/IncomeForm";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 
-// Get verified user from middleware (authenticated via supabase.auth.getUser())
+// Verified user, set by the auth middleware.
 const user = Astro.locals.user;
 const userEmail = user?.email || "User";
 ---

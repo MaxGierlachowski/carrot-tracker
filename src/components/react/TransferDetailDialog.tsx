@@ -10,29 +10,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-
-interface TransferPair {
-  expenseId: number;
-  incomeId: number;
-  amount: number;
-  fromAccountId: number;
-  toAccountId: number;
-  fromAccountName: string;
-  toAccountName: string;
-  expenseDate: string;
-  incomeDate: string;
-  expenseDescription: string;
-  incomeDescription: string;
-  confidence: number;
-  category: string;
-  linkId: number | null;
-}
+import type { TransferPair } from "@/shared/types";
 
 interface TransferDetailDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   pair: TransferPair | null;
-  onUnlink: (linkId: number) => void;
+  onUnlink: (linkId: string) => void;
 }
 
 function formatCurrency(value: number): string {

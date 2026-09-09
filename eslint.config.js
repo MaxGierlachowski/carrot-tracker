@@ -67,7 +67,7 @@ export default tseslint.config(
   {
     files: ["scripts/**/*.{ts,js,mjs}", "*.config.{js,mjs,ts}"],
     languageOptions: {
-      globals: { console: "readonly", process: "readonly" },
+      globals: { console: "readonly", process: "readonly", fetch: "readonly" },
     },
     rules: {
       "no-console": "off",

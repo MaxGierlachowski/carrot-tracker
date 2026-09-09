@@ -15,17 +15,15 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { Tables } from "@/lib/database.types";
 import type { EditMode } from "@/lib/edit-types";
+import type { Transaction } from "@/shared/types";
 
 import TypeConversionDialog from "./TypeConversionDialog";
-
-type Income = Tables<"incomes">;
 
 export interface IncomeFormProps {
   redirectOnSuccess?: string;
   // Edit mode props
-  income?: Income;
+  income?: Transaction;
   mode?: "create" | "edit";
   editMode?: EditMode;
   onCancel?: () => void;
@@ -42,8 +40,8 @@ export default function IncomeForm({
 }: IncomeFormProps) {
   const isEditMode = mode === "edit";
   const incomeId = income?.id;
-  const isOriginallyRecurring = !!income?.recurring_income_id;
-  const originalIncomeDate = income?.income_date;
+  const isOriginallyRecurring = !!income?.recurringId;
+  const originalIncomeDate = income?.date;
 
   const [hasEndDate, setHasEndDate] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -51,7 +49,7 @@ export default function IncomeForm({
   const [success, setSuccess] = useState<string | null>(null);
 
   // Account selection
-  const [accounts, setAccounts] = useState<{ id: number; name: string }[]>([]);
+  const [accounts, setAccounts] = useState<{ id: string; name: string }[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState<string>("");
   const [isLoadingAccounts, setIsLoadingAccounts] = useState(true);
 
@@ -115,20 +113,20 @@ export default function IncomeForm({
       setOtDescription(income.description);
       setOtAmount(income.amount.toString());
       setOtCategory(income.category);
-      setOtDate(income.income_date);
+      setOtDate(income.date);
 
       setRecDescription(income.description);
       setRecAmount(income.amount.toString());
       setRecCategory(income.category);
-      setRecStartDate(income.income_date);
+      setRecStartDate(income.date);
       // Note: frequency and end_date come from the template, which we'd need to fetch
       // For now, set defaults and let user adjust
       setRecFrequency("monthly");
       setHasEndDate(false);
       setRecEndDate("");
       // Set account if available
-      if (income.account_id) {
-        setSelectedAccountId(String(income.account_id));
+      if (income.accountId) {
+        setSelectedAccountId(String(income.accountId));
       }
     }
   }, [isEditMode, income]);
@@ -250,7 +248,7 @@ export default function IncomeForm({
       category: otCategory,
       is_recurring: false,
       income_date: otDate,
-      account_id: selectedAccountId ? parseInt(selectedAccountId, 10) : null,
+      accountId: selectedAccountId || null,
     };
 
     if (checkTypeConversion(false)) {
@@ -274,7 +272,7 @@ export default function IncomeForm({
       start_date: recStartDate,
       end_date: hasEndDate ? recEndDate : null,
       income_date: isEditMode ? originalIncomeDate : recStartDate,
-      account_id: selectedAccountId ? parseInt(selectedAccountId, 10) : null,
+      accountId: selectedAccountId || null,
     };
 
     if (checkTypeConversion(true)) {
