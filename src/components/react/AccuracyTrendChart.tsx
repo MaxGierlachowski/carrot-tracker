@@ -14,6 +14,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LOCALE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 interface DailyPoint {
@@ -44,9 +45,9 @@ interface AccuracyTrendChartProps {
 
 function formatChartDate(isoDate: string, days: number): string {
   const d = new Date(isoDate);
-  if (days <= 7) return d.toLocaleDateString("en-US", { weekday: "short" });
-  if (days <= 30) return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (days <= 7) return d.toLocaleDateString(LOCALE, { weekday: "short" });
+  if (days <= 30) return d.toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
+  return d.toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
 }
 
 const PERIOD_OPTIONS = [

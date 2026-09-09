@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { formatCurrency, formatDate } from "@/lib/format";
 import type { TransferPair } from "@/shared/types";
 
 interface TransferDetailDialogProps {
@@ -17,21 +18,6 @@ interface TransferDetailDialogProps {
   onOpenChange: (open: boolean) => void;
   pair: TransferPair | null;
   onUnlink: (linkId: string) => void;
-}
-
-function formatCurrency(value: number): string {
-  return new Intl.NumberFormat("de-DE", {
-    style: "currency",
-    currency: "EUR",
-  }).format(Math.abs(value));
-}
-
-function formatDate(dateStr: string): string {
-  return new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
 }
 
 const expenseCategoryLabels: Record<string, string> = {

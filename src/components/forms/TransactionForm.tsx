@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, errorMessage } from "@/lib/api-client";
 import type { EditMode } from "@/lib/edit-types";
 import { emit } from "@/lib/events";
+import { formatDate } from "@/lib/format";
 import type { Account, Transaction, TransactionType } from "@/shared/types";
 
 export interface TransactionFormProps {
@@ -334,10 +335,7 @@ export default function TransactionForm({
                   <RadioGroupItem value="future" id="scope-future" />
                   <Label htmlFor="scope-future" className="cursor-pointer text-sm font-normal">
                     Future events only (from{" "}
-                    {originalExpenseDate
-                      ? new Date(originalExpenseDate + "T00:00:00").toLocaleDateString()
-                      : "today"}{" "}
-                    onwards)
+                    {originalExpenseDate ? formatDate(originalExpenseDate) : "today"} onwards)
                   </Label>
                 </div>
               </RadioGroup>

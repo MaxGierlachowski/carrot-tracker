@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { onAppEvent } from "@/lib/events";
+import { formatCurrency } from "@/lib/format";
 
 interface SummaryData {
   totalSpent: number;
@@ -16,13 +17,6 @@ interface SummaryCardsProps {
   startDate?: string;
   endDate?: string;
   accountId?: string | null;
-}
-
-function formatCurrency(value: number): string {
-  return new Intl.NumberFormat("de-DE", {
-    style: "currency",
-    currency: "EUR",
-  }).format(value);
 }
 
 export default function SummaryCards({ startDate, endDate, accountId }: SummaryCardsProps) {
