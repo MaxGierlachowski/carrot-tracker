@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database, Tables, TablesInsert } from "./database.types";
+
+import type { Database, TablesInsert } from "./database.types";
 
 type Frequency = "daily" | "weekly" | "monthly" | "yearly";
 
@@ -118,9 +119,7 @@ export async function materializeExpenses(
   const toInsert: TablesInsert<"expenses">[] = [];
 
   for (const tmpl of templates) {
-    const excluded = (Array.isArray(tmpl.excluded_dates)
-      ? tmpl.excluded_dates
-      : []) as string[];
+    const excluded = (Array.isArray(tmpl.excluded_dates) ? tmpl.excluded_dates : []) as string[];
 
     const dates = computeOccurrences(
       startDate,
@@ -189,9 +188,7 @@ export async function materializeIncomes(
   const toInsert: TablesInsert<"incomes">[] = [];
 
   for (const tmpl of templates) {
-    const excluded = (Array.isArray(tmpl.excluded_dates)
-      ? tmpl.excluded_dates
-      : []) as string[];
+    const excluded = (Array.isArray(tmpl.excluded_dates) ? tmpl.excluded_dates : []) as string[];
 
     const dates = computeOccurrences(
       startDate,

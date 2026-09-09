@@ -31,13 +31,10 @@ export const POST: APIRoute = async ({ params, locals }) => {
       .single();
 
     if (invitationError || !invitation) {
-      return new Response(
-        JSON.stringify({ error: "Invitation not found or already processed" }),
-        {
-          status: 404,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      return new Response(JSON.stringify({ error: "Invitation not found or already processed" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     // Update invitation status to declined
@@ -48,13 +45,10 @@ export const POST: APIRoute = async ({ params, locals }) => {
 
     if (updateError) {
       console.error("Error updating invitation:", updateError);
-      return new Response(
-        JSON.stringify({ error: "Failed to decline invitation" }),
-        {
-          status: 500,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      return new Response(JSON.stringify({ error: "Failed to decline invitation" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     return new Response(
@@ -65,7 +59,7 @@ export const POST: APIRoute = async ({ params, locals }) => {
       {
         status: 200,
         headers: { "Content-Type": "application/json" },
-      }
+      },
     );
   } catch (error) {
     console.error("Error declining invitation:", error);

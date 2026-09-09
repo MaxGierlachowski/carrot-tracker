@@ -1,6 +1,6 @@
 ---
-import BaseLayout from "../../../layouts/BaseLayout.astro";
 import { TripDetail } from "../../../components/react/TripDetail";
+import BaseLayout from "../../../layouts/BaseLayout.astro";
 
 const { id } = Astro.params;
 
@@ -15,8 +15,8 @@ if (isNaN(tripId)) {
 ---
 
 <BaseLayout
-	title="Trip Details"
-	description="View and manage trip details, track expenses and income, and visualize spending patterns."
+  title="Trip Details"
+  description="View and manage trip details, track expenses and income, and visualize spending patterns."
 >
-	<TripDetail client:load tripId={tripId} />
+  <TripDetail client:load tripId={tripId} />
 </BaseLayout>

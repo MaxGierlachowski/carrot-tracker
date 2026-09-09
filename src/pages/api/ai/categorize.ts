@@ -1,10 +1,23 @@
 import type { APIRoute } from "astro";
 
 const EXPENSE_CATEGORIES = [
-  "food", "transport", "shopping", "bills", "entertainment", "health", "other",
+  "food",
+  "transport",
+  "shopping",
+  "bills",
+  "entertainment",
+  "health",
+  "other",
 ];
 const INCOME_CATEGORIES = [
-  "salary", "freelance", "investment", "rental", "business", "gift", "refund", "other",
+  "salary",
+  "freelance",
+  "investment",
+  "rental",
+  "business",
+  "gift",
+  "refund",
+  "other",
 ];
 
 interface TransactionInput {
@@ -68,7 +81,7 @@ Category:`;
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${apiKey}`,
+        Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
         model,
@@ -123,15 +136,19 @@ export const POST: APIRoute = async ({ request, locals }) => {
     });
   }
 
-  const baseUrl = (import.meta.env.LITELLM_BASE_URL as string) || "https://router.ai.hosting.home.mxgi.io/v1";
+  const baseUrl =
+    (import.meta.env.LITELLM_BASE_URL as string) || "https://router.ai.hosting.home.mxgi.io/v1";
   const apiKey = (import.meta.env.LITELLM_API_KEY as string) || "";
   const model = (import.meta.env.AI_CATEGORIZATION_MODEL as string) || "claude-sonnet-4-6";
 
   if (!apiKey) {
-    return new Response(JSON.stringify({ error: "AI categorization not configured. Set LITELLM_API_KEY." }), {
-      status: 400,
-      headers: { "Content-Type": "application/json" },
-    });
+    return new Response(
+      JSON.stringify({ error: "AI categorization not configured. Set LITELLM_API_KEY." }),
+      {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      },
+    );
   }
 
   let body: { transactionIds: TransactionInput[] };
@@ -156,7 +173,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   for (const tx of transactionIds) {
     if (!tx.id || !tx.type) {
-      results.push({ id: tx.id ?? 0, type: tx.type ?? "expense", category: "other", failure: "Missing id or type" });
+      results.push({
+        id: tx.id ?? 0,
+        type: tx.type ?? "expense",
+        category: "other",
+        failure: "Missing id or type",
+      });
       continue;
     }
 
@@ -178,7 +200,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
         .single();
 
       if (fetchError || !rows) {
-        results.push({ id: tx.id, type: tx.type, category: "other", failure: "Transaction not found" });
+        results.push({
+          id: tx.id,
+          type: tx.type,
+          category: "other",
+          failure: "Transaction not found",
+        });
         continue;
       }
 

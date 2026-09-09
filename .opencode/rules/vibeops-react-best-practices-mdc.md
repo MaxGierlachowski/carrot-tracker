@@ -84,7 +84,7 @@ GOOD (lift state):
 
 ```tsx
 function Parent() {
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState("");
   return <ChildA value={value} onChange={setValue} />;
 }
 ```
@@ -93,7 +93,9 @@ GOOD (useReducer for complex state):
 
 ```tsx
 type State = { items: string[]; loading: boolean };
-function reducer(state: State, action: any): State { /* ... */ }
+function reducer(state: State, action: any): State {
+  /* ... */
+}
 
 function ComplexComponent() {
   const [state, dispatch] = useReducer(reducer, { items: [], loading: false });
@@ -122,7 +124,7 @@ GOOD (only when beneficial):
 // GOOD - memoize expensive derived data
 const expensive = useMemo(() => expensiveComputation(data), [data]);
 
-const onClick = useCallback(() => setCount(c => c + 1), []);
+const onClick = useCallback(() => setCount((c) => c + 1), []);
 ```
 
 - When using React.memo, ensure props equality matters; pass primitives or stable references.
@@ -138,7 +140,7 @@ BAD:
 
 ```tsx
 useEffect(() => {
-  window.addEventListener('resize', handleResize);
+  window.addEventListener("resize", handleResize);
   // ❌ missing cleanup => memory leak
 }, []);
 ```
@@ -147,8 +149,8 @@ GOOD:
 
 ```tsx
 useEffect(() => {
-  window.addEventListener('resize', handleResize);
-  return () => window.removeEventListener('resize', handleResize);
+  window.addEventListener("resize", handleResize);
+  return () => window.removeEventListener("resize", handleResize);
 }, [handleResize]);
 ```
 
@@ -176,17 +178,19 @@ export function Button({ label, onClick }: ButtonProps) {
 BAD:
 
 ```tsx
-{items.map((item, idx) => (
-  <Item key={idx} item={item} /> // ❌ unstable key if items reorder
-))}
+{
+  items.map((item, idx) => (
+    <Item key={idx} item={item} /> // ❌ unstable key if items reorder
+  ));
+}
 ```
 
 GOOD:
 
 ```tsx
-{items.map(item => (
-  <Item key={item.id} item={item} />
-))}
+{
+  items.map((item) => <Item key={item.id} item={item} />);
+}
 ```
 
 ## 8. Accessibility (A11y)
@@ -198,7 +202,9 @@ GOOD:
 GOOD:
 
 ```tsx
-<button aria-label="Close modal" onClick={close}>×</button>
+<button aria-label="Close modal" onClick={close}>
+  ×
+</button>
 ```
 
 Reference: @components/AccessibleButton.tsx
@@ -212,8 +218,8 @@ GOOD:
 
 ```tsx
 function TextInput() {
-  const [value, setValue] = useState('');
-  return <input value={value} onChange={e => setValue(e.target.value)} />;
+  const [value, setValue] = useState("");
+  return <input value={value} onChange={(e) => setValue(e.target.value)} />;
 }
 ```
 
@@ -245,7 +251,7 @@ useEffect(() => {
 
 ## 13. Code Examples: Common Mistakes and Fixes
 
-1) Stale closure fixing
+1. Stale closure fixing
 
 BAD:
 
@@ -265,13 +271,13 @@ GOOD:
 function Timer() {
   const [count, setCount] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => setCount(c => c + 1), 1000); // functional update avoids stale closure
+    const id = setInterval(() => setCount((c) => c + 1), 1000); // functional update avoids stale closure
     return () => clearInterval(id);
   }, []);
 }
 ```
 
-2) Avoid unnecessary prop creation each render
+2. Avoid unnecessary prop creation each render
 
 BAD:
 

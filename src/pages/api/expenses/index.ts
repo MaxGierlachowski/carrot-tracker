@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+
 import type { TablesInsert } from "@/lib/database.types";
 import { materializeExpenses } from "@/lib/recurring";
 
@@ -66,9 +67,7 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 
   // Get current tracker from cookie
   const currentTrackerIdCookie = cookies.get("current_tracker_id");
-  const trackerId = currentTrackerIdCookie
-    ? parseInt(currentTrackerIdCookie.value, 10)
-    : null;
+  const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : null;
 
   if (!trackerId) {
     return new Response(JSON.stringify({ error: "No tracker selected" }), {
@@ -90,18 +89,18 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
   const { description, amount, category, is_recurring, account_id } = body;
 
   if (!description || typeof description !== "string" || description.trim() === "") {
-    return new Response(
-      JSON.stringify({ error: "Description is required" }),
-      { status: 400, headers: { "Content-Type": "application/json" } },
-    );
+    return new Response(JSON.stringify({ error: "Description is required" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
   }
 
   const parsedAmount = Number(amount);
   if (isNaN(parsedAmount) || parsedAmount <= 0) {
-    return new Response(
-      JSON.stringify({ error: "Amount must be a positive number" }),
-      { status: 400, headers: { "Content-Type": "application/json" } },
-    );
+    return new Response(JSON.stringify({ error: "Amount must be a positive number" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
   }
 
   try {
@@ -158,10 +157,10 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
     const { expense_date } = body;
 
     if (!expense_date || typeof expense_date !== "string") {
-      return new Response(
-        JSON.stringify({ error: "Date is required for one-time expenses" }),
-        { status: 400, headers: { "Content-Type": "application/json" } },
-      );
+      return new Response(JSON.stringify({ error: "Date is required for one-time expenses" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     const expense: TablesInsert<"expenses"> = {
@@ -174,11 +173,7 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
       account_id: account_id ? (account_id as number) : null,
     };
 
-    const { data, error } = await supabase
-      .from("expenses")
-      .insert(expense)
-      .select()
-      .single();
+    const { data, error } = await supabase.from("expenses").insert(expense).select().single();
 
     if (error) {
       console.error("Error creating expense:", error);

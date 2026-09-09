@@ -1,23 +1,8 @@
 # AGENTS.md
 
-## ⚠️ MANDATORY: Central Rule Store
-
-**ALL agents MUST load and follow the central rule store located at `.opencode/rules/` before starting any work.**
-
-The rule store contains critical requirements that affect how you perform work on this codebase. Failure to follow these rules may result in incomplete or lost work.
-
-### Required Rules to Review:
-
-1. **git-workflow.mdc** - MANDATORY Git workflow rules including the "always push" requirement
-2. **project.mdc** - Project-wide guidelines and MCP server usage
-3. **components.mdc** - Component development guidelines
-4. **seo.mdc** - SEO requirements for pages and layouts
-
-### Before Starting Work:
-
-1. Read all `.mdc` files in `.opencode/rules/`
-2. Apply the rules to all subsequent work
-3. Follow the "always push" rule when completing tasks
+> **This file is the canonical instruction set for this repository.** Tool-specific
+> directories (`.claude/`, `.cursor/`, `.opencode/`) only point back here. If you find
+> guidance elsewhere that contradicts this file, this file wins.
 
 ## Project Overview
 
@@ -26,13 +11,28 @@ Carrot Tracker is a personal finance web app built with Astro 5 (SSR), React 19,
 ## Build & Dev Commands
 
 ```bash
-npm run dev        # Start dev server at localhost:4321
-npm run build      # Production build to ./dist/
-npm run preview    # Preview production build locally
-npm run astro ...  # Run Astro CLI commands (e.g., astro check, astro add)
+npm run dev          # Start dev server at localhost:4321
+npm run build        # Production build to ./dist/
+npm run preview      # Preview production build locally
+npm run typecheck    # astro check (TypeScript diagnostics)
+npm run lint         # ESLint (flat config in eslint.config.js)
+npm run format       # Prettier write; format:check verifies
+npm run test         # Vitest (src/**/*.test.ts)
+npm run ci           # format:check + lint + typecheck + test + build
 ```
 
-There is **no linter, formatter, or test runner configured**. No ESLint, Prettier, Biome, Vitest, Jest, or Playwright. No CI/CD pipeline exists. If you add tests, use Vitest (recommended by Astro/the component rules). Run `npx astro check` for TypeScript diagnostics.
+`npm run ci` is what GitHub Actions runs (`.github/workflows/ci.yml`); run it before opening a PR.
+
+### Known type-error baseline
+
+`astro check` reports **58 pre-existing errors** (stale generated Supabase types --
+`database.types.ts` is missing the `categories` table -- plus number/string id
+mismatches). They predate the tooling setup, so `npm run ci` uses
+`scripts/typecheck-ratchet.mjs`: the count may fall, never rise. If you fix errors,
+lower `BASELINE` in that file. The PocketBase migration should reach 0, after which
+`ci` can call `astro check` directly and the ratchet can be deleted.
+
+Do not raise the baseline to get a PR through.
 
 ## Project Structure
 
@@ -47,6 +47,7 @@ src/
     api/            # REST API routes (GET/POST/DELETE handlers)
     auth/           # Auth callback and signout
     dashboard/      # Protected dashboard pages
+  hooks/            # Custom React hooks (useCategories)
   lib/              # Utilities, Supabase client, DB types, business logic
   styles/           # global.css (Tailwind v4 config, CSS variables, themes)
   middleware.ts     # Auth middleware (protects /dashboard and /api routes)
@@ -72,11 +73,12 @@ supabase/           # Supabase local dev config (config.toml)
 
 ### Formatting
 
-- Double quotes for strings in TypeScript/TSX files.
-- Tabs for indentation in React components; 2-space indentation in Astro/config files.
-- Trailing commas in multi-line arrays, objects, and parameter lists.
-- Semicolons at end of statements.
-- No unused imports or variables.
+Formatting is enforced by Prettier (`.prettierrc`) -- run `npm run format`, do not hand-format.
+
+- Double quotes, semicolons, trailing commas, 100-char lines.
+- **2-space indentation everywhere** (TS, TSX, Astro, config). Tabs are no longer used.
+- Import order is enforced by `simple-import-sort`: framework, then `@/`, then relative.
+- No unused imports or variables (ESLint error).
 
 ### Naming Conventions
 
@@ -89,8 +91,8 @@ supabase/           # Supabase local dev config (config.toml)
 
 ### React Components
 
-- Place in `src/components/react/`.
-- Use `"use client"` directive at top of files with client-side-only features.
+- Place components in `src/components/react/`; custom hooks go in `src/hooks/`.
+- Do **not** add `"use client"` -- it is a Next.js RSC directive and a no-op in Astro. Hydration is controlled by `client:*` directives in `.astro` templates.
 - Use `cn()` from `@/lib/utils` for all dynamic className merging.
 - Use shadcn/ui primitives from `@/components/ui/` -- install via `npx shadcn@latest add [component]`.
 - Use design token classes (`bg-background`, `text-foreground`, `border-border`), never hardcoded colors.
@@ -148,6 +150,7 @@ supabase/           # Supabase local dev config (config.toml)
 Defined in `.env` (not committed). See `.env.example` for the template. The actual `.env` is pre-configured for this workspace.
 
 Required variables:
+
 ```
 PUBLIC_SUPABASE_URL=https://rodsbfarllbrfyfsgarf.supabase.co
 PUBLIC_SUPABASE_ANON_KEY=<configured>
@@ -157,6 +160,7 @@ PUBLIC_SITE_URL=https://carrot-tracker.app
 ```
 
 Additionally, these are needed for Supabase CLI operations (set in environment, not `.env`):
+
 ```
 SUPABASE_ACCESS_TOKEN=<your-supabase-personal-access-token>
 SUPABASE_PROJECT_ID=<your-supabase-project-id>
@@ -194,39 +198,48 @@ git pull origin main
 **Failure to do this will result in branches based on stale code, broken merges, and wasted work.** This is the #1 cause of invalid PRs. Never skip this step. If you are not on main or your local main is behind origin, STOP and pull before branching.
 
 1. **Create a feature branch** from the freshly pulled main:
+
    ```bash
    git checkout -b feature/descriptive-branch-name
    ```
 
 2. **Make changes and commit** with descriptive messages:
+
    ```bash
    git add <files>
    git commit -m "type: description of changes"
    ```
+
    Co-authored-by requirement: `Co-Authored-By: Paperclip <noreply@paperclip.ing>`
 
 3. **Rebase onto main before creating PR** (mandatory):
+
    ```bash
    git fetch origin main
    git rebase origin/main
    ```
+
    Resolve any conflicts, then force-push if needed: `git push --force-with-lease`.
 
 4. **Push branch to origin**:
+
    ```bash
    git push -u origin feature/descriptive-branch-name
    ```
 
 5. **Create a Pull Request via GitHub CLI** (mandatory — not optional):
+
    ```bash
    gh pr create --title "type: description" --body "Description" --base main --head <branch-name>
    ```
+
    - Every completed task on a branch **must** end with a PR.
    - Do not mark a task as complete until the PR is created and the URL is confirmed.
 
 6. **Wait for review** before merging to main.
 
 Commit message format: `type: description` where type is one of:
+
 - `feat:` - New feature
 - `fix:` - Bug fix
 - `docs:` - Documentation changes
@@ -240,18 +253,21 @@ Commit message format: `type: description` where type is one of:
 The project has three Cursor rule files that provide additional context:
 
 ### project.mdc (applies to all files)
+
 - Use MCP servers (shadcn, Astro, Context7, Supabase) for up-to-date docs.
 - Mobile-first responsive design with Tailwind v4 CSS variables.
 - Prefer smaller, focused packages; check bundle size before adding dependencies.
 - Document complex logic only; do not comment obvious code.
 
-### components.mdc (applies to src/components/**)
+### components.mdc (applies to src/components/\*\*)
+
 - Astro for static/server content; React only for interactive features.
 - Every component needs: TypeScript props interface, default values for optional props, responsive design, dark mode support, loading states, error states.
 - Use `cn()` for all dynamic class composition.
 - Client directives: `client:load` (above fold), `client:visible` (below fold), `client:idle` (low priority), `client:media` (breakpoint-specific).
 
 ### seo.mdc (applies to pages/layouts/SEO component)
+
 - Every page must have: unique title (50-60 chars), meta description (150-160 chars), canonical URL, Open Graph tags, Twitter Card tags, JSON-LD structured data.
 - Use the `SEO.astro` component on every page.
 - Core Web Vitals targets: LCP < 2.5s, INP < 200ms, CLS < 0.1.
@@ -261,7 +277,9 @@ The project has three Cursor rule files that provide additional context:
 The project has specialized AI skills for complex domains:
 
 ### supabase-postgres-best-practices
+
 Postgres performance optimization guide with 31 rules across 8 categories:
+
 - Query Performance (indexes, composite indexes, covering indexes, partial indexes)
 - Connection Management (pooling, limits, timeouts)
 - Security & RLS (row-level security, privileges)

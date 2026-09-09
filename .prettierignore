@@ -1,0 +1,7 @@
+dist
+.astro
+node_modules
+package-lock.json
+pocketbase/pb_data
+public
+docs/archive

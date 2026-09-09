@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+
 import { sendTrackerInvitationEmail } from "@/lib/email";
 
 /**
@@ -13,7 +14,8 @@ const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour
  * Validates email format using RFC 5322 compliant regex.
  */
 function isValidEmail(email: string): boolean {
-  const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+  const emailRegex =
+    /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
   return emailRegex.test(email);
 }
 
@@ -23,7 +25,7 @@ function isValidEmail(email: string): boolean {
 async function sendWithRetry(
   sendFn: () => Promise<void>,
   retries = 1,
-  delayMs = 1000
+  delayMs = 1000,
 ): Promise<void> {
   try {
     await sendFn();
@@ -86,7 +88,7 @@ export const POST: APIRoute = async ({ params, request, locals }) => {
       JSON.stringify({
         error: "Rate limit exceeded. Maximum 10 invitations per hour.",
       }),
-      { status: 429, headers: { "Content-Type": "application/json" } }
+      { status: 429, headers: { "Content-Type": "application/json" } },
     );
   }
 
@@ -104,20 +106,20 @@ export const POST: APIRoute = async ({ params, request, locals }) => {
 
   // Validate email format with regex
   if (!email || typeof email !== "string" || !isValidEmail(email)) {
-    return new Response(
-      JSON.stringify({ error: "Valid email address is required" }),
-      { status: 400, headers: { "Content-Type": "application/json" } }
-    );
+    return new Response(JSON.stringify({ error: "Valid email address is required" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
   }
 
   const normalizedEmail = email.toLowerCase().trim();
 
   // Prevent self-invitation
   if (normalizedEmail === user.email?.toLowerCase()) {
-    return new Response(
-      JSON.stringify({ error: "Cannot invite yourself" }),
-      { status: 400, headers: { "Content-Type": "application/json" } }
-    );
+    return new Response(JSON.stringify({ error: "Cannot invite yourself" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
   }
 
   try {
@@ -131,16 +133,11 @@ export const POST: APIRoute = async ({ params, request, locals }) => {
       .single();
 
     if (membershipError || !membership) {
-      return new Response(
-        JSON.stringify({ error: "Only owners can invite members" }),
-        {
-          status: 403,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      return new Response(JSON.stringify({ error: "Only owners can invite members" }), {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+      });
     }
-
-
 
     // Get tracker name for the email
     const { data: tracker, error: trackerError } = await supabase
@@ -151,10 +148,10 @@ export const POST: APIRoute = async ({ params, request, locals }) => {
 
     if (trackerError || !tracker) {
       console.error("Error fetching tracker:", trackerError);
-      return new Response(
-        JSON.stringify({ error: "Tracker not found" }),
-        { status: 404, headers: { "Content-Type": "application/json" } }
-      );
+      return new Response(JSON.stringify({ error: "Tracker not found" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     // Create invitation
@@ -173,33 +170,34 @@ export const POST: APIRoute = async ({ params, request, locals }) => {
       if (invitationError.message.includes("unique_pending_invitation")) {
         return new Response(
           JSON.stringify({ error: "An invitation is already pending for this email" }),
-          { status: 409, headers: { "Content-Type": "application/json" } }
+          { status: 409, headers: { "Content-Type": "application/json" } },
         );
       }
 
       console.error("Error creating invitation:", invitationError);
-      return new Response(
-        JSON.stringify({ error: "Failed to create invitation" }),
-        {
-          status: 500,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      return new Response(JSON.stringify({ error: "Failed to create invitation" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     // Send invitation email with retry logic
     // Non-blocking - log errors but don't fail the invitation creation
     try {
-      await sendWithRetry(async () => {
-        await sendTrackerInvitationEmail({
-          to: invitation.invited_email,
-          trackerName: tracker.name,
-          inviterName: user.user_metadata?.name || user.email?.split("@")[0] || "Someone",
-          inviterEmail: user.email || "",
-          token: invitation.token,
-          expiresAt: invitation.expires_at,
-        });
-      }, 1, 1000); // 1 retry with 1 second delay
+      await sendWithRetry(
+        async () => {
+          await sendTrackerInvitationEmail({
+            to: invitation.invited_email,
+            trackerName: tracker.name,
+            inviterName: user.user_metadata?.name || user.email?.split("@")[0] || "Someone",
+            inviterEmail: user.email || "",
+            token: invitation.token,
+            expiresAt: invitation.expires_at,
+          });
+        },
+        1,
+        1000,
+      ); // 1 retry with 1 second delay
     } catch (emailError) {
       // Log email error but don't fail the invitation creation
       console.error("Failed to send invitation email after retry:", {
@@ -222,7 +220,7 @@ export const POST: APIRoute = async ({ params, request, locals }) => {
       {
         status: 201,
         headers: { "Content-Type": "application/json" },
-      }
+      },
     );
   } catch (error) {
     console.error("Error creating invitation:", error);

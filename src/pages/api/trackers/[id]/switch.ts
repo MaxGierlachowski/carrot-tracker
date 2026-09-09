@@ -30,13 +30,10 @@ export const POST: APIRoute = async ({ params, locals, cookies }) => {
       .single();
 
     if (membershipError || !membership) {
-      return new Response(
-        JSON.stringify({ error: "Access denied to this tracker" }),
-        {
-          status: 403,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      return new Response(JSON.stringify({ error: "Access denied to this tracker" }), {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     // Set the current tracker cookie
@@ -56,7 +53,7 @@ export const POST: APIRoute = async ({ params, locals, cookies }) => {
       {
         status: 200,
         headers: { "Content-Type": "application/json" },
-      }
+      },
     );
   } catch (error) {
     console.error("Error switching tracker:", error);

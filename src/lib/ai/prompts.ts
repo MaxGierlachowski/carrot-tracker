@@ -26,7 +26,8 @@ export const EXPENSE_CATEGORY_RULES: Record<ExpenseCategory, string> = {
   food: "restaurants, cafes, bars, takeout, food delivery, groceries and supermarkets",
   transport: "fuel, gas, public transit, ride shares (Uber, Lyft), parking, tolls, car maintenance",
   shopping: "retail purchases, clothing, electronics, home goods, online shopping (Amazon, etc.)",
-  bills: "electricity, gas, water, internet, phone, insurance, rent, mortgage, utilities, subscriptions (Netflix, Spotify, etc.)",
+  bills:
+    "electricity, gas, water, internet, phone, insurance, rent, mortgage, utilities, subscriptions (Netflix, Spotify, etc.)",
   entertainment: "movies, concerts, games, streaming content purchases, hobbies, recreation",
   health: "pharmacy, doctor visits, hospital, medical, dental, gym, fitness, health insurance",
   other: "anything that does not clearly fit another category",
@@ -192,6 +193,7 @@ const INJECTION_PATTERNS = [
 
 export function sanitizeDescription(description: string): string {
   let sanitized = description
+    // eslint-disable-next-line no-control-regex -- stripping control characters is the point
     .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -218,17 +220,18 @@ export interface TransactionForPrompt {
 
 export function buildUserPromptWithPatterns(
   transactions: TransactionForPrompt[],
-  userPatterns: { description: string; category: string; transactionType: "expense" | "income" }[]
+  userPatterns: { description: string; category: string; transactionType: "expense" | "income" }[],
 ): string {
-  const patternSection = userPatterns.length > 0
-    ? [
-        "The user has previously categorized these transactions (use as pattern reference):",
-        ...userPatterns.map(
-          (p) => `  [${p.transactionType}] "${p.description}" → "${p.category}"`
-        ),
-        "",
-      ]
-    : [];
+  const patternSection =
+    userPatterns.length > 0
+      ? [
+          "The user has previously categorized these transactions (use as pattern reference):",
+          ...userPatterns.map(
+            (p) => `  [${p.transactionType}] "${p.description}" → "${p.category}"`,
+          ),
+          "",
+        ]
+      : [];
 
   const transactionLines = transactions.map((t) => {
     const parts = [
@@ -249,13 +252,11 @@ export function buildUserPromptWithPatterns(
     "",
     ...transactionLines,
     "",
-    "Respond with a JSON object containing a \"results\" array.",
+    'Respond with a JSON object containing a "results" array.',
   ].join("\n");
 }
 
-export function buildUserPromptWithExamples(
-  transactions: TransactionForPrompt[]
-): string {
+export function buildUserPromptWithExamples(transactions: TransactionForPrompt[]): string {
   const exampleLines = FEW_SHOT_EXAMPLES.map((ex) => {
     const inputStr = `ID: ${ex.input.id} | Type: ${ex.input.transactionType} | Description: "${ex.input.description}" | Amount: ${ex.input.amount.toFixed(2)}`;
     const outputStr = JSON.stringify({ results: [ex.output] });
@@ -284,6 +285,6 @@ export function buildUserPromptWithExamples(
     "",
     ...transactionLines,
     "",
-    "Respond with a JSON object containing a \"results\" array.",
+    'Respond with a JSON object containing a "results" array.',
   ].join("\n");
 }

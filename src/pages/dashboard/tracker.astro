@@ -1,6 +1,6 @@
 ---
-import DashboardLayout from "../../layouts/DashboardLayout.astro";
 import TrackerContent from "../../components/react/TrackerContent";
+import DashboardLayout from "../../layouts/DashboardLayout.astro";
 
 // Get filter params from URL
 const startDate = Astro.url.searchParams.get("start_date") || undefined;
@@ -17,19 +17,26 @@ const aiEnabled = Boolean(import.meta.env.LITELLM_API_KEY);
 ---
 
 <DashboardLayout
-	title="Spending Tracker"
-	description="Track and manage your personal finances with ease. Monitor your spending and income, categorize transactions, and upload bank statements for automatic expense matching."
-	keywords={["expense tracker", "spending tracker", "income tracker", "personal finance", "budget management", "expense categories"]}
-	activeTab="tracker"
+  title="Spending Tracker"
+  description="Track and manage your personal finances with ease. Monitor your spending and income, categorize transactions, and upload bank statements for automatic expense matching."
+  keywords={[
+    "expense tracker",
+    "spending tracker",
+    "income tracker",
+    "personal finance",
+    "budget management",
+    "expense categories",
+  ]}
+  activeTab="tracker"
 >
-	<div transition:animate="slide">
-		<TrackerContent
-			client:load
-			initialStartDate={startDate}
-			initialEndDate={endDate}
-			initialAccountId={accountId}
-			initialTrackerId={trackerId}
-			aiEnabled={aiEnabled}
-		/>
-	</div>
+  <div transition:animate="slide">
+    <TrackerContent
+      client:load
+      initialStartDate={startDate}
+      initialEndDate={endDate}
+      initialAccountId={accountId}
+      initialTrackerId={trackerId}
+      aiEnabled={aiEnabled}
+    />
+  </div>
 </DashboardLayout>

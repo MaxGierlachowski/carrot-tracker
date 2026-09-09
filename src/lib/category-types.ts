@@ -36,9 +36,7 @@ export function addCategoryTypeIfNeeded(
 ): Category[] {
   const result = [...categories];
   if (filterType === "expense" || filterType === "income") {
-    const hasOther = result.some(
-      (c) => c.type === filterType && c.name.toLowerCase() === "other"
-    );
+    const hasOther = result.some((c) => c.type === filterType && c.name.toLowerCase() === "other");
     if (!hasOther) {
       result.push({
         id: 0,

@@ -1,15 +1,15 @@
 ---
-import DashboardLayout from "../../layouts/DashboardLayout.astro";
 import { TripsGrid } from "../../components/react/TripsGrid";
+import DashboardLayout from "../../layouts/DashboardLayout.astro";
 ---
 
 <DashboardLayout
-	title="Trips"
-	description="Create and manage your trips. Track expenses and income for each trip with visualizations and spending insights."
-	keywords={["trips", "travel", "vacation", "trip tracking", "travel expenses", "trip budget"]}
-	activeTab="trips"
+  title="Trips"
+  description="Create and manage your trips. Track expenses and income for each trip with visualizations and spending insights."
+  keywords={["trips", "travel", "vacation", "trip tracking", "travel expenses", "trip budget"]}
+  activeTab="trips"
 >
-	<div transition:animate="slide">
-		<TripsGrid client:load />
-	</div>
+  <div transition:animate="slide">
+    <TripsGrid client:load />
+  </div>
 </DashboardLayout>

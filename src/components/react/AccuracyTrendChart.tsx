@@ -1,20 +1,19 @@
-"use client";
-
-import { useState, useEffect, useCallback } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { AlertCircle, BarChart3, Loader2, Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import {
-  LineChart,
+  CartesianGrid,
+  Legend,
   Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
 } from "recharts";
-import { Loader2, TrendingUp, TrendingDown, Minus, AlertCircle, BarChart3 } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 interface DailyPoint {
@@ -67,7 +66,7 @@ function AccuracyBadge({ accuracy }: { accuracy: number | null }) {
           ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
           : accuracy >= 60
             ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400"
-            : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400"
+            : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
       )}
     >
       {accuracy.toFixed(1)}%
@@ -158,7 +157,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
       <CardContent className="space-y-6">
         {loading && (
           <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
           </div>
         )}
 
@@ -170,12 +169,10 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
         )}
 
         {!loading && !error && !hasData && (
-          <div className="flex flex-col items-center gap-2 py-12 text-muted-foreground">
+          <div className="text-muted-foreground flex flex-col items-center gap-2 py-12">
             <BarChart3 className="h-10 w-10 opacity-30" />
             <p className="text-sm">No AI categorization data yet.</p>
-            <p className="text-xs">
-              Data will appear after transactions are categorized with AI.
-            </p>
+            <p className="text-xs">Data will appear after transactions are categorized with AI.</p>
           </div>
         )}
 
@@ -183,23 +180,23 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
           <>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <div className="rounded-lg border p-3">
-                <p className="text-xs text-muted-foreground">Categorized</p>
+                <p className="text-muted-foreground text-xs">Categorized</p>
                 <p className="text-xl font-semibold">{data!.overall.total_categorized}</p>
               </div>
               <div className="rounded-lg border p-3">
-                <p className="text-xs text-muted-foreground">Reviewed</p>
+                <p className="text-muted-foreground text-xs">Reviewed</p>
                 <p className="text-xl font-semibold">{data!.overall.total_corrected}</p>
               </div>
               <div className="rounded-lg border p-3">
-                <p className="text-xs text-muted-foreground">AI Correct</p>
+                <p className="text-muted-foreground text-xs">AI Correct</p>
                 <p className="text-xl font-semibold text-green-600 dark:text-green-400">
                   {data!.overall.total_correct}
                 </p>
               </div>
               <div className="rounded-lg border p-3">
                 <div className="flex items-center gap-1.5">
-                  <p className="text-xs text-muted-foreground">Accuracy</p>
-                  <TrendIcon className="h-3 w-3 text-muted-foreground" />
+                  <p className="text-muted-foreground text-xs">Accuracy</p>
+                  <TrendIcon className="text-muted-foreground h-3 w-3" />
                 </div>
                 <p
                   className={cn(
@@ -208,7 +205,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                       ? "text-green-600 dark:text-green-400"
                       : (data!.overall.accuracy ?? 0) >= 60
                         ? "text-yellow-600 dark:text-yellow-400"
-                        : "text-destructive"
+                        : "text-destructive",
                   )}
                 >
                   {data!.overall.accuracy !== null ? `${data!.overall.accuracy}%` : "—"}
@@ -223,9 +220,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                     Avg confidence: {(data!.overall.avg_confidence * 100).toFixed(0)}%
                   </Badge>
                 )}
-                {hasAccuracyData && (
-                  <AccuracyBadge accuracy={data!.overall.accuracy} />
-                )}
+                {hasAccuracyData && <AccuracyBadge accuracy={data!.overall.accuracy} />}
               </div>
 
               <div className="h-[250px]">
@@ -254,7 +249,8 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                         labelStyle={{ color: "hsl(var(--foreground))" }}
                         formatter={(value, name) => {
                           const n = Number(value);
-                          if (name === "accuracy" && !isNaN(n)) return [`${n.toFixed(1)}%`, "Accuracy"];
+                          if (name === "accuracy" && !isNaN(n))
+                            return [`${n.toFixed(1)}%`, "Accuracy"];
                           return [value, name];
                         }}
                       />
@@ -272,7 +268,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                     </LineChart>
                   </ResponsiveContainer>
                 ) : (
-                  <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                  <div className="text-muted-foreground flex h-full items-center justify-center text-sm">
                     No corrections yet — accuracy data will appear after users review categories.
                   </div>
                 )}

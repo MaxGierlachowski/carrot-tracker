@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+
 import type { Database } from "./database.types";
 
 export interface TransferPair {
@@ -55,12 +56,7 @@ function levenshteinDistance(str1: string, str2: string): number {
       if (str1[i - 1] === str2[j - 1]) {
         dp[i]![j] = dp[i - 1]![j - 1]!;
       } else {
-        dp[i]![j] =
-          Math.min(
-            dp[i - 1]![j]! + 1,
-            dp[i]![j - 1]! + 1,
-            dp[i - 1]![j - 1]! + 1,
-          )!;
+        dp[i]![j] = Math.min(dp[i - 1]![j]! + 1, dp[i]![j - 1]! + 1, dp[i - 1]![j - 1]! + 1)!;
       }
     }
   }
@@ -95,11 +91,7 @@ function dateDifference(date1: string, date2: string): number {
   return Math.abs((d1.getTime() - d2.getTime()) / (1000 * 60 * 60 * 24));
 }
 
-function computeConfidence(
-  sameDay: boolean,
-  dayDiff: number,
-  similarity: number,
-): number {
+function computeConfidence(sameDay: boolean, dayDiff: number, similarity: number): number {
   let score = 50;
 
   if (sameDay) {
@@ -168,17 +160,11 @@ export async function detectTransfers(
   }
 
   const availableExpenses = expenses.filter(
-    (e) =>
-      e.account_id != null &&
-      !linkedExpenseIds.has(e.id) &&
-      !linkedIncomeIds.has(e.id),
+    (e) => e.account_id != null && !linkedExpenseIds.has(e.id) && !linkedIncomeIds.has(e.id),
   );
 
   const availableIncomes = incomes.filter(
-    (i) =>
-      i.account_id != null &&
-      !linkedIncomeIds.has(i.id) &&
-      !linkedExpenseIds.has(i.id),
+    (i) => i.account_id != null && !linkedIncomeIds.has(i.id) && !linkedExpenseIds.has(i.id),
   );
 
   const newPairs: TransferPair[] = [];
@@ -195,10 +181,7 @@ export async function detectTransfers(
       const dayDiff = dateDifference(expense.date, income.date);
       if (dayDiff > 2) continue;
 
-      const similarity = descriptionSimilarity(
-        expense.description,
-        income.description,
-      );
+      const similarity = descriptionSimilarity(expense.description, income.description);
 
       const score = computeConfidence(dayDiff === 0, dayDiff, similarity);
 

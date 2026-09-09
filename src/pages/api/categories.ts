@@ -1,8 +1,26 @@
 import type { APIRoute } from "astro";
+
 import { addCategoryTypeIfNeeded, defaultCategoryEmojis } from "../../lib/category-types";
 
-const defaultExpenseCategories = ["food", "transport", "shopping", "bills", "entertainment", "health", "other"];
-const defaultIncomeCategories = ["salary", "freelance", "investment", "rental", "business", "gift", "refund", "other"];
+const defaultExpenseCategories = [
+  "food",
+  "transport",
+  "shopping",
+  "bills",
+  "entertainment",
+  "health",
+  "other",
+];
+const defaultIncomeCategories = [
+  "salary",
+  "freelance",
+  "investment",
+  "rental",
+  "business",
+  "gift",
+  "refund",
+  "other",
+];
 
 function getDefaultCategories(trackerId: number, type?: string | null) {
   const now = new Date().toISOString();
@@ -43,9 +61,7 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
   }
 
   const currentTrackerIdCookie = cookies.get("current_tracker_id");
-  const trackerId = currentTrackerIdCookie
-    ? parseInt(currentTrackerIdCookie.value, 10)
-    : null;
+  const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : null;
 
   if (!trackerId) {
     return new Response(JSON.stringify({ error: "No tracker selected" }), {
@@ -57,11 +73,7 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
   const type = url.searchParams.get("type");
 
   try {
-    let query = supabase
-      .from("categories")
-      .select("*")
-      .eq("tracker_id", trackerId)
-      .order("name");
+    let query = supabase.from("categories").select("*").eq("tracker_id", trackerId).order("name");
 
     if (type && (type === "expense" || type === "income")) {
       query = query.eq("type", type);
@@ -71,7 +83,11 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
 
     if (error) {
       console.warn("Error fetching categories, using defaults:", error.message);
-      const defaults = addCategoryTypeIfNeeded(getDefaultCategories(trackerId, type), type, trackerId);
+      const defaults = addCategoryTypeIfNeeded(
+        getDefaultCategories(trackerId, type),
+        type,
+        trackerId,
+      );
       return new Response(JSON.stringify({ data: defaults }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
@@ -90,7 +106,11 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
     });
   } catch (error) {
     console.warn("Exception fetching categories, using defaults:", error);
-    const defaults = addCategoryTypeIfNeeded(getDefaultCategories(trackerId, type), type, trackerId);
+    const defaults = addCategoryTypeIfNeeded(
+      getDefaultCategories(trackerId, type),
+      type,
+      trackerId,
+    );
     return new Response(JSON.stringify({ data: defaults }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
@@ -109,9 +129,7 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
   }
 
   const currentTrackerIdCookie = cookies.get("current_tracker_id");
-  const trackerId = currentTrackerIdCookie
-    ? parseInt(currentTrackerIdCookie.value, 10)
-    : null;
+  const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : null;
 
   if (!trackerId) {
     return new Response(JSON.stringify({ error: "No tracker selected" }), {

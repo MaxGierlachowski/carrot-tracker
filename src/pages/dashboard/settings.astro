@@ -1,15 +1,15 @@
 ---
-import BaseLayout from "../../layouts/BaseLayout.astro";
 import TrackerSettings from "../../components/react/TrackerSettings";
 import TrackerSwitcher from "../../components/react/TrackerSwitcher";
+import BaseLayout from "../../layouts/BaseLayout.astro";
 // Get verified user from middleware
 const user = Astro.locals.user;
 const userEmail = user?.email || "User";
 
 // Get current tracker from cookie
 const currentTrackerIdCookie = Astro.cookies.get("current_tracker_id");
-let currentTrackerId: number | null = currentTrackerIdCookie 
-  ? parseInt(currentTrackerIdCookie.value, 10) 
+let currentTrackerId: number | null = currentTrackerIdCookie
+  ? parseInt(currentTrackerIdCookie.value, 10)
   : null;
 
 let currentTrackerName = "My Tracker";
@@ -20,16 +20,18 @@ if (currentTrackerId && user) {
   const supabase = Astro.locals.supabase;
   const { data: membership } = await supabase
     .from("tracker_memberships")
-    .select(`
+    .select(
+      `
       role,
       trackers:tracker_id (
         name
       )
-    `)
+    `,
+    )
     .eq("tracker_id", currentTrackerId)
     .eq("user_id", user.id)
     .single();
-  
+
   if (membership) {
     currentTrackerName = membership.trackers?.name || "My Tracker";
     isOwner = membership.role === "owner";
@@ -41,66 +43,69 @@ if (currentTrackerId && user) {
   // No tracker selected, redirect to dashboard
   return Astro.redirect("/dashboard");
 }
-
 ---
 
 <BaseLayout
-	title="Tracker Settings - Carrot Tracker"
-	description="Manage your tracker settings, members, and invitations."
-	keywords={["tracker settings", "members", "invitations", "sharing"]}
+  title="Tracker Settings - Carrot Tracker"
+  description="Manage your tracker settings, members, and invitations."
+  keywords={["tracker settings", "members", "invitations", "sharing"]}
 >
-	<main class="min-h-screen bg-background">
-		<div class="container mx-auto px-4 py-6 sm:py-8 max-w-4xl">
-			<!-- Header -->
-			<header class="mb-6 sm:mb-8">
-				<div class="flex items-start justify-between gap-3 mb-4">
-					<div>
-						<div class="flex items-center gap-2 mb-1">
-							<a 
-								href="/dashboard" 
-								class="text-sm text-muted-foreground hover:text-foreground transition-colors"
-							>
-								← Back to Dashboard
-							</a>
-						</div>
-						<h1 class="text-2xl sm:text-3xl font-bold tracking-tight">Tracker Settings</h1>
-						<p class="text-sm text-muted-foreground">
-							{currentTrackerName}
-						</p>
-					</div>
-					<div class="flex flex-col items-end gap-2 shrink-0">
-						<div class="flex items-center gap-2">
-							<span class="text-sm text-muted-foreground hidden sm:inline">
-								{userEmail}
-							</span>
-							<form action="/auth/signout" method="POST">
-								<button 
-									type="submit"
-									class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-9 px-3 sm:px-4 py-2"
-									aria-label="Sign Out"
-								>
-									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-log-out">
-										<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-										<polyline points="16 17 21 12 16 7"/>
-										<line x1="21" x2="9" y1="12" y2="12"/>
-									</svg>
-									<span class="hidden sm:inline">Sign Out</span>
-								</button>
-							</form>
-						</div>
-						<TrackerSwitcher 
-							client:load 
-							currentTrackerId={currentTrackerId || undefined} 
-						/>
-					</div>
-				</div>
-			</header>
+  <main class="bg-background min-h-screen">
+    <div class="container mx-auto max-w-4xl px-4 py-6 sm:py-8">
+      <!-- Header -->
+      <header class="mb-6 sm:mb-8">
+        <div class="mb-4 flex items-start justify-between gap-3">
+          <div>
+            <div class="mb-1 flex items-center gap-2">
+              <a
+                href="/dashboard"
+                class="text-muted-foreground hover:text-foreground text-sm transition-colors"
+              >
+                ← Back to Dashboard
+              </a>
+            </div>
+            <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Tracker Settings</h1>
+            <p class="text-muted-foreground text-sm">
+              {currentTrackerName}
+            </p>
+          </div>
+          <div class="flex shrink-0 flex-col items-end gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-muted-foreground hidden text-sm sm:inline">
+                {userEmail}
+              </span>
+              <form action="/auth/signout" method="POST">
+                <button
+                  type="submit"
+                  class="focus-visible:ring-ring border-input bg-background hover:bg-accent hover:text-accent-foreground inline-flex h-9 items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium whitespace-nowrap shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 sm:px-4"
+                  aria-label="Sign Out"
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    class="lucide lucide-log-out"
+                  >
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" x2="9" y1="12" y2="12"></line>
+                  </svg>
+                  <span class="hidden sm:inline">Sign Out</span>
+                </button>
+              </form>
+            </div>
+            <TrackerSwitcher client:load currentTrackerId={currentTrackerId || undefined} />
+          </div>
+        </div>
+      </header>
 
-			<TrackerSettings 
-				client:load 
-				trackerId={currentTrackerId} 
-				isOwner={isOwner} 
-			/>
-		</div>
-	</main>
+      <TrackerSettings client:load trackerId={currentTrackerId} isOwner={isOwner} />
+    </div>
+  </main>
 </BaseLayout>

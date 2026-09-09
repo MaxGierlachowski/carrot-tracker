@@ -1,7 +1,7 @@
 ---
 /**
  * Auth Callback Handler
- * 
+ *
  * This page handles the OAuth and email confirmation callbacks from Supabase.
  * The code exchange happens on the client side because the PKCE code verifier
  * is stored in the browser's storage during the initial auth request.
@@ -25,13 +25,10 @@ if (!code) {
 }
 ---
 
-<BaseLayout
-  title="Verifying..."
-  description="Verifying your email address"
->
-  <div class="flex min-h-screen items-center justify-center bg-background px-4">
-    <div class="text-center space-y-4">
-      <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
+<BaseLayout title="Verifying..." description="Verifying your email address">
+  <div class="bg-background flex min-h-screen items-center justify-center px-4">
+    <div class="space-y-4 text-center">
+      <div class="border-primary mx-auto h-12 w-12 animate-spin rounded-full border-b-2"></div>
       <p class="text-muted-foreground">Verifying your email...</p>
       <noscript>
         <p class="text-destructive">JavaScript is required to complete verification.</p>
@@ -44,11 +41,11 @@ if (!code) {
 
     async function handleCallback() {
       const supabase = createSupabaseBrowserClient();
-      
+
       // Get the code from the URL
       const urlParams = new URLSearchParams(window.location.search);
       const code = urlParams.get("code");
-      
+
       if (!code) {
         window.location.href = "/";
         return;
@@ -58,10 +55,10 @@ if (!code) {
         // Exchange the code for a session
         // This uses the PKCE verifier stored in browser storage
         const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-        
+
         if (error) {
           console.error("Code exchange error:", error.message);
-          
+
           // If PKCE verifier not found, suggest signing in again
           if (error.message.includes("PKCE") || error.message.includes("verifier")) {
             window.location.href = `/?error=${encodeURIComponent("Verification link expired or was opened in a different browser. Please sign in again.")}`;
@@ -74,10 +71,11 @@ if (!code) {
         if (data.session) {
           // Successfully authenticated, redirect to dashboard
           // Small delay to ensure cookies are properly set
-          await new Promise(resolve => setTimeout(resolve, 100));
+          await new Promise((resolve) => setTimeout(resolve, 100));
           window.location.href = "/dashboard";
         } else {
-          window.location.href = "/?error=" + encodeURIComponent("No session returned. Please try signing in.");
+          window.location.href =
+            "/?error=" + encodeURIComponent("No session returned. Please try signing in.");
         }
       } catch (err) {
         console.error("Callback error:", err);

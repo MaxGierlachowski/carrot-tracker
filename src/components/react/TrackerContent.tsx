@@ -1,9 +1,8 @@
-"use client";
+import { useEffect, useState } from "react";
+import type { DateRange } from "react-day-picker";
 
 import SummaryCards from "./SummaryCards";
 import TransactionList from "./TransactionList";
-import type { DateRange } from "react-day-picker";
-import { useState, useEffect, useCallback } from "react";
 
 function toDateString(date: Date): string {
   // Use local timezone to avoid off-by-one-day issues
@@ -38,7 +37,7 @@ export default function TrackerContent({
     }
     return undefined;
   });
-  
+
   const [currentAccountId, setCurrentAccountId] = useState<number | null>(initialAccountId ?? null);
 
   // Listen for filter changes from header components
@@ -62,41 +61,6 @@ export default function TrackerContent({
   const startDate = dateRange?.from ? toDateString(dateRange.from) : undefined;
   const endDate = dateRange?.to ? toDateString(dateRange.to) : undefined;
 
-  // Update URL when filters change (without full navigation)
-  const updateUrlParams = useCallback((
-    newDateRange: DateRange | undefined,
-    newAccountId: number | null
-  ) => {
-    const url = new URL(window.location.href);
-    
-    if (newDateRange?.from && newDateRange?.to) {
-      url.searchParams.set("start_date", toDateString(newDateRange.from));
-      url.searchParams.set("end_date", toDateString(newDateRange.to));
-    } else {
-      url.searchParams.delete("start_date");
-      url.searchParams.delete("end_date");
-    }
-    
-    if (newAccountId !== null) {
-      url.searchParams.set("account_id", String(newAccountId));
-    } else {
-      url.searchParams.delete("account_id");
-    }
-    
-    // Use replaceState to avoid adding to history stack
-    window.history.replaceState({}, "", url);
-  }, []);
-
-  const handleDateRangeChange = (range: DateRange | undefined) => {
-    setDateRange(range);
-    updateUrlParams(range, currentAccountId);
-  };
-
-  const handleAccountChange = (accountId: number | null) => {
-    setCurrentAccountId(accountId);
-    updateUrlParams(dateRange, accountId);
-  };
-
   return (
     <>
       {/* Tracker Content */}
@@ -104,7 +68,13 @@ export default function TrackerContent({
         <SummaryCards startDate={startDate} endDate={endDate} accountId={currentAccountId} />
 
         <section aria-label="Transaction history">
-          <TransactionList startDate={startDate} endDate={endDate} accountId={currentAccountId} trackerId={initialTrackerId} aiEnabled={aiEnabled} />
+          <TransactionList
+            startDate={startDate}
+            endDate={endDate}
+            accountId={currentAccountId}
+            trackerId={initialTrackerId}
+            aiEnabled={aiEnabled}
+          />
         </section>
       </div>
     </>

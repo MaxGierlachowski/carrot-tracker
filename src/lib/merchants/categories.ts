@@ -1,6 +1,17 @@
 export const MERCHANT_CATEGORIES = [
-  "food", "transport", "shopping", "bills", "entertainment", "health",
-  "salary", "freelance", "investment", "rental", "business", "gift", "refund",
+  "food",
+  "transport",
+  "shopping",
+  "bills",
+  "entertainment",
+  "health",
+  "salary",
+  "freelance",
+  "investment",
+  "rental",
+  "business",
+  "gift",
+  "refund",
   "other",
 ] as const;
 

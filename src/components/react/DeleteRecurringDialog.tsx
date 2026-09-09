@@ -1,4 +1,5 @@
-"use client";
+import { Loader2 } from "lucide-react";
+import { useState } from "react";
 
 import {
   AlertDialog,
@@ -10,8 +11,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
-import { useState } from "react";
 
 export type DeleteMode = "single" | "all" | "future";
 

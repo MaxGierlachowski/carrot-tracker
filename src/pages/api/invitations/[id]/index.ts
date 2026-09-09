@@ -29,13 +29,10 @@ export const DELETE: APIRoute = async ({ params, locals }) => {
       .single();
 
     if (invitationError || !invitation) {
-      return new Response(
-        JSON.stringify({ error: "Invitation not found" }),
-        {
-          status: 404,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      return new Response(JSON.stringify({ error: "Invitation not found" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     // Verify user is owner of the tracker
@@ -48,13 +45,10 @@ export const DELETE: APIRoute = async ({ params, locals }) => {
       .single();
 
     if (membershipError || !membership) {
-      return new Response(
-        JSON.stringify({ error: "Only owners can revoke invitations" }),
-        {
-          status: 403,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      return new Response(JSON.stringify({ error: "Only owners can revoke invitations" }), {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     // Delete the invitation
@@ -65,13 +59,10 @@ export const DELETE: APIRoute = async ({ params, locals }) => {
 
     if (deleteError) {
       console.error("Error revoking invitation:", deleteError);
-      return new Response(
-        JSON.stringify({ error: "Failed to revoke invitation" }),
-        {
-          status: 500,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      return new Response(JSON.stringify({ error: "Failed to revoke invitation" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     return new Response(
@@ -82,7 +73,7 @@ export const DELETE: APIRoute = async ({ params, locals }) => {
       {
         status: 200,
         headers: { "Content-Type": "application/json" },
-      }
+      },
     );
   } catch (error) {
     console.error("Error revoking invitation:", error);

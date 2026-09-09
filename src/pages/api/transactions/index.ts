@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+
 import { detectTransfers, type TransferPair } from "@/lib/transfer-detection";
 
 interface Transaction {
@@ -63,15 +64,20 @@ export const GET: APIRoute = async ({ request, locals, cookies }) => {
   const sortBy = url.searchParams.get("sortBy") ?? "transaction_date";
   const sortOrder = url.searchParams.get("sortOrder") ?? "desc";
 
-  const validSortFields = ["transaction_date", "amount", "description", "category", "created_at", "confidence"];
+  const validSortFields = [
+    "transaction_date",
+    "amount",
+    "description",
+    "category",
+    "created_at",
+    "confidence",
+  ];
   const orderField = validSortFields.includes(sortBy) ? sortBy : "transaction_date";
   const ascending = sortOrder.toLowerCase() === "asc";
 
   try {
     const currentTrackerIdCookie = cookies.get("current_tracker_id");
-    const trackerId = currentTrackerIdCookie
-      ? parseInt(currentTrackerIdCookie.value, 10)
-      : null;
+    const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : null;
 
     if (!trackerId) {
       return new Response(JSON.stringify({ error: "No tracker selected" }), {
@@ -102,8 +108,14 @@ export const GET: APIRoute = async ({ request, locals, cookies }) => {
 
     const aiEnabled = settings?.ai_enabled ?? false;
 
-    const aiLogByExpenseId = new Map<number, { confidence: number; ai_category: string; reason: string | null }>();
-    const aiLogByIncomeId = new Map<number, { confidence: number; ai_category: string; reason: string | null }>();
+    const aiLogByExpenseId = new Map<
+      number,
+      { confidence: number; ai_category: string; reason: string | null }
+    >();
+    const aiLogByIncomeId = new Map<
+      number,
+      { confidence: number; ai_category: string; reason: string | null }
+    >();
 
     if (aiEnabled) {
       const { data: logs } = await supabase
@@ -113,7 +125,11 @@ export const GET: APIRoute = async ({ request, locals, cookies }) => {
 
       if (logs) {
         for (const log of logs) {
-          const entry = { confidence: log.ai_confidence, ai_category: log.ai_category, reason: log.ai_reason };
+          const entry = {
+            confidence: log.ai_confidence,
+            ai_category: log.ai_category,
+            reason: log.ai_reason,
+          };
           if (log.transaction_type === "expense") {
             aiLogByExpenseId.set(log.transaction_id, entry);
           } else {
@@ -212,7 +228,7 @@ export const GET: APIRoute = async ({ request, locals, cookies }) => {
     const removedExpenseIds = new Set<number>();
     const removedIncomeIds = new Set<number>();
 
-    let accountNameMap = new Map<number, string>();
+    const accountNameMap = new Map<number, string>();
 
     if (!hasAccountFilter) {
       const { data: accounts } = await supabase
@@ -278,7 +294,8 @@ export const GET: APIRoute = async ({ request, locals, cookies }) => {
           transaction_date: expense.expense_date,
           recurring_id: expense.recurring_expense_id,
           account_id: expense.account_id,
-          account_name: expense.account_id != null ? accountNameMap.get(expense.account_id) : undefined,
+          account_name:
+            expense.account_id != null ? accountNameMap.get(expense.account_id) : undefined,
           created_at: expense.created_at,
           updated_at: expense.updated_at,
           merchant: expense.merchant,
@@ -302,7 +319,8 @@ export const GET: APIRoute = async ({ request, locals, cookies }) => {
           transaction_date: income.income_date,
           recurring_id: income.recurring_income_id,
           account_id: income.account_id,
-          account_name: income.account_id != null ? accountNameMap.get(income.account_id) : undefined,
+          account_name:
+            income.account_id != null ? accountNameMap.get(income.account_id) : undefined,
           created_at: income.created_at,
           updated_at: income.updated_at,
           merchant: income.merchant,
@@ -327,7 +345,7 @@ export const GET: APIRoute = async ({ request, locals, cookies }) => {
       transferPair: pair,
     }));
 
-    let allTransactions: Transaction[] = [
+    const allTransactions: Transaction[] = [
       ...expenseTransactions,
       ...incomeTransactions,
       ...transferTransactions,
@@ -364,7 +382,7 @@ export const GET: APIRoute = async ({ request, locals, cookies }) => {
     }
 
     const transferCount = transferPairs?.length ?? 0;
-    const total = (expensesCount ?? 0) + (incomesCount ?? 0) - (transferCount * 2) + transferCount;
+    const total = (expensesCount ?? 0) + (incomesCount ?? 0) - transferCount * 2 + transferCount;
 
     const paginatedTransactions = allTransactions.slice(offset, offset + limit);
 
@@ -391,7 +409,7 @@ export const GET: APIRoute = async ({ request, locals, cookies }) => {
       {
         status: 500,
         headers: { "Content-Type": "application/json" },
-      }
+      },
     );
   }
 };

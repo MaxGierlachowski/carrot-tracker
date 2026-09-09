@@ -7,7 +7,11 @@ const defaultTimeout = 180000;
 
 let defaultClient: OpenAI | null = null;
 
-export function getAIClient(overrides?: { baseURL?: string; apiKey?: string; timeout?: number }): OpenAI {
+export function getAIClient(overrides?: {
+  baseURL?: string;
+  apiKey?: string;
+  timeout?: number;
+}): OpenAI {
   if (overrides?.baseURL || overrides?.apiKey) {
     return new OpenAI({
       baseURL: overrides.baseURL,
@@ -19,7 +23,7 @@ export function getAIClient(overrides?: { baseURL?: string; apiKey?: string; tim
 
   if (!baseURL || !apiKey) {
     throw new Error(
-      "LiteLLM client not configured. Set LITELLM_BASE_URL and LITELLM_API_KEY environment variables."
+      "LiteLLM client not configured. Set LITELLM_BASE_URL and LITELLM_API_KEY environment variables.",
     );
   }
 
