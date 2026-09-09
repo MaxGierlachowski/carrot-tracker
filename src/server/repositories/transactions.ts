@@ -1,0 +1,403 @@
+/**
+ * Transactions repository.
+ *
+ * The reference implementation for this layer: routes never build a PocketBase
+ * filter, never see a raw record, and never learn that `merchant` arrives under
+ * `expand`. Every other repository follows the same shape.
+ *
+ * Expenses and incomes share one collection, discriminated by `type`. Under
+ * Supabase they were two tables with two near-identical 555-line route files.
+ */
+import type PocketBase from "pocketbase";
+
+import type {
+  CategorySource,
+  DateString,
+  Id,
+  Page,
+  Transaction,
+  TransactionType,
+} from "@/shared/types";
+
+import { isUniqueViolation } from "../db/errors";
+import { and, chunkIds, contains, dateRange, f, inList, isEmpty } from "../db/filter";
+
+const COLLECTION = "transactions";
+
+/** Guard against an unbounded read: a tracker-wide query with no date filter
+ *  should fail loudly rather than pull an unbounded result set into memory. */
+const MAX_FULL_LIST = 5000;
+
+/** Raw PocketBase record, as returned by the API. */
+interface TransactionRecord {
+  id: string;
+  tracker: string;
+  user: string;
+  account: string;
+  type: TransactionType;
+  description: string;
+  amount: number;
+  category: string;
+  category_source: CategorySource;
+  transaction_date: string;
+  reconciled: boolean;
+  recurring: string;
+  merchant: string;
+  created: string;
+  updated: string;
+  expand?: {
+    merchant?: { id: string; name: string; domain: string; logo_url: string };
+    account?: { id: string; name: string };
+  };
+}
+
+export interface TransactionInsert {
+  trackerId: Id;
+  userId: Id;
+  type: TransactionType;
+  description: string;
+  amount: number;
+  category: string;
+  date: DateString;
+  categorySource?: CategorySource;
+  accountId?: Id | null;
+  recurringId?: Id | null;
+  merchantId?: Id | null;
+  reconciled?: boolean;
+}
+
+export type TransactionPatch = Partial<Omit<TransactionInsert, "trackerId" | "userId">>;
+
+export interface TransactionFilter {
+  trackerId: Id;
+  type?: TransactionType;
+  startDate?: DateString;
+  endDate?: DateString;
+  category?: string;
+  search?: string;
+  /** `null` matches rows with no account. */
+  accountId?: Id | null;
+  ids?: Id[];
+  recurringId?: Id;
+  /** `null` matches rows with no merchant, used by the backfill job. */
+  merchantId?: Id | null;
+  userId?: Id;
+}
+
+export interface ListOptions {
+  page?: number;
+  perPage?: number;
+  /** PocketBase sort expression, e.g. `-transaction_date,-created`. */
+  sort?: string;
+  expand?: boolean;
+}
+
+/** Money is a float64 in SQLite; round at the boundary so 2-decimal values
+ *  stay exact rather than drifting through repeated arithmetic. */
+const money = (n: number): number => Math.round(n * 100) / 100;
+
+const SORT_FIELDS = {
+  date: "transaction_date",
+  amount: "amount",
+  description: "description",
+  category: "category",
+  created: "created",
+} as const;
+
+export function sortExpression(
+  by: keyof typeof SORT_FIELDS,
+  order: "asc" | "desc" = "desc",
+): string {
+  const field = SORT_FIELDS[by] ?? SORT_FIELDS.date;
+  const sign = order === "asc" ? "" : "-";
+  // `created` breaks ties so pagination is stable across identical dates.
+  return field === "created" ? `${sign}created` : `${sign}${field},-created`;
+}
+
+function toTransaction(r: TransactionRecord): Transaction {
+  return {
+    id: r.id,
+    type: r.type,
+    description: r.description,
+    amount: money(r.amount),
+    category: r.category,
+    categorySource: r.category_source,
+    date: r.transaction_date,
+    reconciled: Boolean(r.reconciled),
+    accountId: r.account || null,
+    accountName: r.expand?.account?.name ?? null,
+    recurringId: r.recurring || null,
+    merchant: r.expand?.merchant
+      ? {
+          id: r.expand.merchant.id,
+          name: r.expand.merchant.name,
+          domain: r.expand.merchant.domain || null,
+          logoUrl: r.expand.merchant.logo_url || null,
+        }
+      : null,
+    created: r.created,
+    updated: r.updated,
+  };
+}
+
+/**
+ * PocketBase has no column defaults, so anything the old Postgres schema
+ * defaulted has to be supplied here. `isCreate` distinguishes an insert (which
+ * must carry every required field) from a patch (which must only carry the
+ * fields being changed).
+ */
+function toRecord(
+  data: TransactionInsert | TransactionPatch,
+  isCreate = false,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (isCreate) {
+    out.category_source = data.categorySource ?? "manual";
+    out.reconciled = data.reconciled ?? false;
+  }
+  if ("trackerId" in data && data.trackerId) out.tracker = data.trackerId;
+  if ("userId" in data && data.userId) out.user = data.userId;
+  if (data.type !== undefined) out.type = data.type;
+  if (data.description !== undefined) out.description = data.description.trim();
+  if (data.amount !== undefined) out.amount = money(data.amount);
+  if (data.category !== undefined) out.category = data.category;
+  if (data.date !== undefined) out.transaction_date = data.date;
+  if (data.categorySource !== undefined) out.category_source = data.categorySource;
+  if (data.reconciled !== undefined) out.reconciled = data.reconciled;
+  // PocketBase represents "no relation" as empty string, not null.
+  if (data.accountId !== undefined) out.account = data.accountId ?? "";
+  if (data.recurringId !== undefined) out.recurring = data.recurringId ?? "";
+  if (data.merchantId !== undefined) out.merchant = data.merchantId ?? "";
+  return out;
+}
+
+function buildFilter(filter: TransactionFilter): string {
+  return and(
+    f("tracker = {:tracker}", { tracker: filter.trackerId }),
+    filter.type ? f("type = {:type}", { type: filter.type }) : null,
+    dateRange("transaction_date", filter.startDate, filter.endDate),
+    filter.category ? f("category = {:category}", { category: filter.category }) : null,
+    filter.search ? contains("description", filter.search) : null,
+    filter.accountId === null
+      ? isEmpty("account")
+      : filter.accountId
+        ? f("account = {:account}", { account: filter.accountId })
+        : null,
+    filter.merchantId === null
+      ? isEmpty("merchant")
+      : filter.merchantId
+        ? f("merchant = {:merchant}", { merchant: filter.merchantId })
+        : null,
+    filter.recurringId ? f("recurring = {:recurring}", { recurring: filter.recurringId }) : null,
+    filter.userId ? f("user = {:user}", { user: filter.userId }) : null,
+    filter.ids ? inList("id", filter.ids) : null,
+  );
+}
+
+const expandOpts = (expand?: boolean) => (expand === false ? {} : { expand: "merchant,account" });
+
+export async function list(
+  pb: PocketBase,
+  filter: TransactionFilter,
+  opts: ListOptions = {},
+): Promise<Page<Transaction>> {
+  const res = await pb
+    .collection(COLLECTION)
+    .getList<TransactionRecord>(opts.page ?? 1, opts.perPage ?? 50, {
+      filter: buildFilter(filter),
+      sort: opts.sort ?? sortExpression("date"),
+      ...expandOpts(opts.expand),
+    });
+  return {
+    items: res.items.map(toTransaction),
+    total: res.totalItems,
+    page: res.page,
+    perPage: res.perPage,
+  };
+}
+
+/** Every row matching the filter. Throws past `MAX_FULL_LIST` rather than
+ *  quietly truncating, so an unbounded query surfaces as a bug. */
+export async function listAll(
+  pb: PocketBase,
+  filter: TransactionFilter,
+  opts: { sort?: string; expand?: boolean; limit?: number } = {},
+): Promise<Transaction[]> {
+  const limit = opts.limit ?? MAX_FULL_LIST;
+  const total = await count(pb, filter);
+  if (total > limit) {
+    throw new Error(`transactions.listAll: ${total} rows exceeds the ${limit} row cap`);
+  }
+  const rows = await pb.collection(COLLECTION).getFullList<TransactionRecord>({
+    filter: buildFilter(filter),
+    sort: opts.sort ?? sortExpression("date"),
+    batch: 500,
+    ...expandOpts(opts.expand),
+  });
+  return rows.map(toTransaction);
+}
+
+export async function count(pb: PocketBase, filter: TransactionFilter): Promise<number> {
+  const res = await pb
+    .collection(COLLECTION)
+    .getList(1, 1, { filter: buildFilter(filter), fields: "id" });
+  return res.totalItems;
+}
+
+export async function getById(pb: PocketBase, id: Id): Promise<Transaction | null> {
+  try {
+    const rec = await pb
+      .collection(COLLECTION)
+      .getOne<TransactionRecord>(id, { expand: "merchant,account" });
+    return toTransaction(rec);
+  } catch {
+    return null;
+  }
+}
+
+export async function getManyByIds(pb: PocketBase, ids: readonly Id[]): Promise<Transaction[]> {
+  if (!ids.length) return [];
+  const out: Transaction[] = [];
+  for (const batch of chunkIds(ids)) {
+    const rows = await pb.collection(COLLECTION).getFullList<TransactionRecord>({
+      filter: inList("id", batch),
+      expand: "merchant,account",
+      batch: 500,
+    });
+    out.push(...rows.map(toTransaction));
+  }
+  return out;
+}
+
+export async function create(pb: PocketBase, data: TransactionInsert): Promise<Transaction> {
+  const rec = await pb
+    .collection(COLLECTION)
+    .create<TransactionRecord>(toRecord(data, true), { expand: "merchant,account" });
+  return toTransaction(rec);
+}
+
+export interface BulkCreateResult {
+  created: number;
+  skippedDuplicates: number;
+}
+
+/**
+ * Creates many rows, tolerating collisions with the
+ * `(recurring, transaction_date)` unique index.
+ *
+ * The batch endpoint is a single transaction, so one duplicate would roll back
+ * the whole set. Recurring materialization runs concurrently whenever two tabs
+ * request the same unseen date range, and a duplicate there means "another
+ * request already created it", which is success, not failure. So a failed batch
+ * is retried row by row and unique violations are counted rather than thrown.
+ */
+export async function createMany(
+  pb: PocketBase,
+  rows: readonly TransactionInsert[],
+): Promise<BulkCreateResult> {
+  if (!rows.length) return { created: 0, skippedDuplicates: 0 };
+
+  let created = 0;
+  let skippedDuplicates = 0;
+
+  // Stay under the server's batch.maxRequests (500).
+  for (const chunk of chunkIds(rows, 200)) {
+    try {
+      const batch = pb.createBatch();
+      for (const row of chunk) batch.collection(COLLECTION).create(toRecord(row, true));
+      await batch.send();
+      created += chunk.length;
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+      for (const row of chunk) {
+        try {
+          await pb.collection(COLLECTION).create(toRecord(row, true));
+          created++;
+        } catch (rowErr) {
+          if (isUniqueViolation(rowErr)) skippedDuplicates++;
+          else throw rowErr;
+        }
+      }
+    }
+  }
+
+  return { created, skippedDuplicates };
+}
+
+export async function update(
+  pb: PocketBase,
+  id: Id,
+  patch: TransactionPatch,
+): Promise<Transaction> {
+  const rec = await pb
+    .collection(COLLECTION)
+    .update<TransactionRecord>(id, toRecord(patch), { expand: "merchant,account" });
+  return toTransaction(rec);
+}
+
+/** Applies the same patch to every row matching the filter. Returns the count. */
+export async function updateWhere(
+  pb: PocketBase,
+  filter: TransactionFilter,
+  patch: TransactionPatch,
+): Promise<number> {
+  const ids = await listIds(pb, filter);
+  if (!ids.length) return 0;
+  const body = toRecord(patch);
+  for (const chunk of chunkIds(ids, 200)) {
+    const batch = pb.createBatch();
+    for (const id of chunk) batch.collection(COLLECTION).update(id, body);
+    await batch.send();
+  }
+  return ids.length;
+}
+
+export async function remove(pb: PocketBase, id: Id): Promise<void> {
+  await pb.collection(COLLECTION).delete(id);
+}
+
+export async function removeWhere(pb: PocketBase, filter: TransactionFilter): Promise<number> {
+  const ids = await listIds(pb, filter);
+  if (!ids.length) return 0;
+  for (const chunk of chunkIds(ids, 200)) {
+    const batch = pb.createBatch();
+    for (const id of chunk) batch.collection(COLLECTION).delete(id);
+    await batch.send();
+  }
+  return ids.length;
+}
+
+async function listIds(pb: PocketBase, filter: TransactionFilter): Promise<Id[]> {
+  const rows = await pb.collection(COLLECTION).getFullList<{ id: string }>({
+    filter: buildFilter(filter),
+    fields: "id",
+    batch: 500,
+  });
+  return rows.map((r) => r.id);
+}
+
+/**
+ * Which `templateId:date` occurrences already exist, so materialization only
+ * inserts the missing ones. Cheap membership test used on every dashboard load.
+ */
+export async function findExistingOccurrences(
+  pb: PocketBase,
+  recurringIds: readonly Id[],
+  startDate: DateString,
+  endDate: DateString,
+): Promise<Set<string>> {
+  const seen = new Set<string>();
+  if (!recurringIds.length) return seen;
+
+  for (const batch of chunkIds(recurringIds)) {
+    const rows = await pb
+      .collection(COLLECTION)
+      .getFullList<{ recurring: string; transaction_date: string }>({
+        filter: and(inList("recurring", batch), dateRange("transaction_date", startDate, endDate)),
+        fields: "recurring,transaction_date",
+        batch: 500,
+      });
+    for (const r of rows) seen.add(`${r.recurring}:${r.transaction_date}`);
+  }
+  return seen;
+}

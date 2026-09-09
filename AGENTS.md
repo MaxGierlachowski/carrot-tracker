@@ -23,6 +23,19 @@ npm run ci           # format:check + lint + typecheck + test + build
 
 `npm run ci` is what GitHub Actions runs (`.github/workflows/ci.yml`); run it before opening a PR.
 
+PocketBase-related commands (see `docs/POCKETBASE.md`):
+
+```bash
+docker compose up -d pocketbase   # local instance on 127.0.0.1:8090
+npm run pb:sync                   # apply pocketbase/schema.json + settings
+npm run pb:build-schema           # re-export the schema after dashboard edits
+npm run pb:verify                 # assert the API rules isolate trackers
+```
+
+The repository integration tests skip themselves unless `POCKETBASE_URL` is set,
+so `npm run ci` stays hermetic. Run `npm test` with the local instance up to
+exercise them.
+
 ### Known type-error baseline
 
 `astro check` reports **58 pre-existing errors** (stale generated Supabase types --
