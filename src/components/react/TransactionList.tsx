@@ -16,11 +16,14 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useConfirm } from "@/hooks/useConfirm";
 import { getCategoryEmoji } from "@/lib/category-types";
 import type { EditMode } from "@/lib/edit-types";
 import { emit, onAppEvent } from "@/lib/events";
@@ -95,6 +98,7 @@ export default function TransactionList({
   trackerId,
 }: TransactionListProps) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const { confirm, dialogProps } = useConfirm();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -437,9 +441,12 @@ export default function TransactionList({
 
   const handleClearAllData = async () => {
     if (
-      !confirm(
-        "WARNING: This will delete ALL your expenses and incomes. This action cannot be undone. Are you sure?",
-      )
+      !(await confirm({
+        title: "Delete every transaction?",
+        description: "This removes all expenses and incomes in this tracker, and cannot be undone.",
+        confirmLabel: "Delete everything",
+        destructive: true,
+      }))
     ) {
       return;
     }
@@ -458,7 +465,7 @@ export default function TransactionList({
 
       await fetchTransactions();
       emit("transactions-changed");
-      alert("All expenses and incomes have been deleted!");
+      toast.success("All expenses and incomes have been deleted!");
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -1295,6 +1302,8 @@ export default function TransactionList({
         pair={selectedTransferPair}
         onUnlink={handleTransferUnlink}
       />
+
+      <ConfirmDialog {...dialogProps} />
     </>
   );
 }

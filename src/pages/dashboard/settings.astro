@@ -1,9 +1,8 @@
 ---
+import TrackerSettings from "@/components/react/TrackerSettings";
+import TrackerSwitcher from "@/components/react/TrackerSwitcher";
+import DashboardLayout from "@/layouts/DashboardLayout.astro";
 import * as trackers from "@/server/repositories/trackers";
-
-import TrackerSettings from "../../components/react/TrackerSettings";
-import TrackerSwitcher from "../../components/react/TrackerSwitcher";
-import BaseLayout from "../../layouts/BaseLayout.astro";
 // Get verified user from middleware
 const user = Astro.locals.user;
 const userEmail = user?.email || "User";
@@ -22,7 +21,8 @@ const isOwner = membership.role === "owner";
 const currentTrackerId = trackerId;
 ---
 
-<BaseLayout
+<DashboardLayout
+  variant="focused"
   title="Tracker Settings - Carrot Tracker"
   description="Manage your tracker settings, members, and invitations."
   keywords={["tracker settings", "members", "invitations", "sharing"]}
@@ -77,7 +77,7 @@ const currentTrackerId = trackerId;
                 </button>
               </form>
             </div>
-            <TrackerSwitcher client:load currentTrackerId={currentTrackerId || undefined} />
+            <TrackerSwitcher client:idle currentTrackerId={currentTrackerId || undefined} />
           </div>
         </div>
       </header>
@@ -85,4 +85,4 @@ const currentTrackerId = trackerId;
       <TrackerSettings client:load trackerId={currentTrackerId} isOwner={isOwner} />
     </div>
   </main>
-</BaseLayout>
+</DashboardLayout>

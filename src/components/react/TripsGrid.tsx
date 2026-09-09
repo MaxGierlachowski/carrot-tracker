@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useConfirm } from "@/hooks/useConfirm";
 import { api } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -88,7 +90,7 @@ function TripCard({ trip, onDelete }: TripCardProps) {
 
 export function TripsGrid() {
   const [trips, setTrips] = useState<Trip[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -102,14 +104,14 @@ export function TripsGrid() {
 
   const fetchTrips = useCallback(async () => {
     try {
-      setLoading(true);
+      setIsLoading(true);
       setError(null);
       const data = await api.get<Trip[]>("/api/trips");
       setTrips(data || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown error");
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   }, []);
 
@@ -156,8 +158,16 @@ export function TripsGrid() {
     }
   };
 
+  const { confirm, dialogProps } = useConfirm();
+
   const handleDeleteTrip = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this trip?")) return;
+    const ok = await confirm({
+      title: "Delete this trip?",
+      description: "The transactions on it are kept; only the trip is removed.",
+      confirmLabel: "Delete trip",
+      destructive: true,
+    });
+    if (!ok) return;
 
     try {
       const response = await fetch(`/api/trips/${id}`, {
@@ -175,7 +185,7 @@ export function TripsGrid() {
     }
   };
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
         <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />
@@ -184,121 +194,125 @@ export function TripsGrid() {
   }
 
   return (
-    <div className="space-y-6">
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700">
-          {error}
+    <>
+      <div className="space-y-6">
+        {error && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-700">
+            {error}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between">
+          <h2 className="text-2xl font-bold">Your Trips</h2>
+          <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="mr-2 h-4 w-4" />
+                Create Trip
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[500px]">
+              <DialogHeader>
+                <DialogTitle>Create New Trip</DialogTitle>
+                <DialogDescription>
+                  Add a new trip to track your travel expenses and income.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleCreateTrip} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="title">Trip Title *</Label>
+                  <Input
+                    id="title"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g., Summer Vacation in Japan"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="description">Description</Label>
+                  <Textarea
+                    id="description"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Brief description of your trip..."
+                    rows={3}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="coverPhotoUrl">Cover Photo URL</Label>
+                  <Input
+                    id="coverPhotoUrl"
+                    value={coverPhotoUrl}
+                    onChange={(e) => setCoverPhotoUrl(e.target.value)}
+                    placeholder="https://example.com/photo.jpg"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="startDate">Start Date</Label>
+                    <Input
+                      id="startDate"
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="endDate">End Date</Label>
+                    <Input
+                      id="endDate"
+                      type="date"
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setIsCreateDialogOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? "Creating..." : "Create Trip"}
+                  </Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
-      )}
 
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Your Trips</h2>
-        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="mr-2 h-4 w-4" />
-              Create Trip
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[500px]">
-            <DialogHeader>
-              <DialogTitle>Create New Trip</DialogTitle>
-              <DialogDescription>
-                Add a new trip to track your travel expenses and income.
-              </DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleCreateTrip} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="title">Trip Title *</Label>
-                <Input
-                  id="title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Summer Vacation in Japan"
-                  required
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="description">Description</Label>
-                <Textarea
-                  id="description"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Brief description of your trip..."
-                  rows={3}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="coverPhotoUrl">Cover Photo URL</Label>
-                <Input
-                  id="coverPhotoUrl"
-                  value={coverPhotoUrl}
-                  onChange={(e) => setCoverPhotoUrl(e.target.value)}
-                  placeholder="https://example.com/photo.jpg"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="startDate">Start Date</Label>
-                  <Input
-                    id="startDate"
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="endDate">End Date</Label>
-                  <Input
-                    id="endDate"
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsCreateDialogOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? "Creating..." : "Create Trip"}
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
+        {trips.length === 0 ? (
+          <Card className="py-12">
+            <CardContent className="text-center">
+              <Plane className="text-muted-foreground/50 mx-auto mb-4 h-16 w-16" />
+              <h3 className="mb-2 text-lg font-medium">No trips yet</h3>
+              <p className="text-muted-foreground mb-4">
+                Create your first trip to start tracking travel expenses.
+              </p>
+              <Button onClick={() => setIsCreateDialogOpen(true)}>
+                <Plus className="mr-2 h-4 w-4" />
+                Create Your First Trip
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {trips.map((trip) => (
+              <TripCard key={trip.id} trip={trip} onDelete={handleDeleteTrip} />
+            ))}
+          </div>
+        )}
       </div>
 
-      {trips.length === 0 ? (
-        <Card className="py-12">
-          <CardContent className="text-center">
-            <Plane className="text-muted-foreground/50 mx-auto mb-4 h-16 w-16" />
-            <h3 className="mb-2 text-lg font-medium">No trips yet</h3>
-            <p className="text-muted-foreground mb-4">
-              Create your first trip to start tracking travel expenses.
-            </p>
-            <Button onClick={() => setIsCreateDialogOpen(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Create Your First Trip
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {trips.map((trip) => (
-            <TripCard key={trip.id} trip={trip} onDelete={handleDeleteTrip} />
-          ))}
-        </div>
-      )}
-    </div>
+      <ConfirmDialog {...dialogProps} />
+    </>
   );
 }

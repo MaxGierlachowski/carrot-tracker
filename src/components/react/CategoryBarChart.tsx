@@ -52,13 +52,13 @@ function formatCurrency(value: number): string {
 
 export default function CategoryBarChart({ startDate, endDate, accountId }: CategoryBarChartProps) {
   const [data, setData] = useState<CategoryBreakdownResponse["data"] | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        setLoading(true);
+        setIsLoading(true);
         const params = new URLSearchParams();
         if (startDate) params.set("startDate", startDate);
         if (endDate) params.set("endDate", endDate);
@@ -77,14 +77,14 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
         console.error("Error fetching category breakdown:", err);
         setError("Failed to load category breakdown");
       } finally {
-        setLoading(false);
+        setIsLoading(false);
       }
     };
 
     fetchData();
   }, [startDate, endDate, accountId]);
 
-  if (loading) {
+  if (isLoading) {
     return (
       <Card>
         <CardHeader>

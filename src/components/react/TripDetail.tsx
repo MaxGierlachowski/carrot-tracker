@@ -182,7 +182,7 @@ function LinkDialog({
 
 export function TripDetail({ tripId }: TripDetailProps) {
   const [data, setData] = useState<TripData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [linkDialogMode, setLinkDialogMode] = useState<LinkDialogMode>(null);
   const [availableTransactions, setAvailableTransactions] = useState<{
@@ -195,7 +195,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
 
   const fetchTripData = useCallback(async () => {
     try {
-      setLoading(true);
+      setIsLoading(true);
       setError(null);
       const response = await fetch(`/api/trips/${tripId}`);
       if (!response.ok) {
@@ -209,7 +209,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown error");
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   }, [tripId]);
 
@@ -375,7 +375,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
     };
   }, [data]);
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />

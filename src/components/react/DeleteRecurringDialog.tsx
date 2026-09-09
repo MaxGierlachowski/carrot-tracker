@@ -27,19 +27,19 @@ export default function DeleteRecurringDialog({
   onConfirm,
   itemType,
 }: DeleteRecurringDialogProps) {
-  const [loading, setLoading] = useState<DeleteMode | null>(null);
+  const [isLoading, setIsLoading] = useState<DeleteMode | null>(null);
 
   const handleConfirm = async (mode: DeleteMode) => {
-    setLoading(mode);
+    setIsLoading(mode);
     try {
       await onConfirm(mode);
     } finally {
-      setLoading(null);
+      setIsLoading(null);
       onOpenChange(false);
     }
   };
 
-  const disabled = loading !== null;
+  const disabled = isLoading !== null;
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -57,7 +57,7 @@ export default function DeleteRecurringDialog({
             disabled={disabled}
             onClick={() => handleConfirm("single")}
           >
-            {loading === "single" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isLoading === "single" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Delete this entry only
           </Button>
           <Button
@@ -66,7 +66,7 @@ export default function DeleteRecurringDialog({
             disabled={disabled}
             onClick={() => handleConfirm("future")}
           >
-            {loading === "future" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isLoading === "future" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Delete this and all future entries
           </Button>
           <Button
@@ -75,7 +75,7 @@ export default function DeleteRecurringDialog({
             disabled={disabled}
             onClick={() => handleConfirm("all")}
           >
-            {loading === "all" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isLoading === "all" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Delete all entries in this series
           </Button>
         </div>

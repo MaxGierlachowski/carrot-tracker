@@ -3,7 +3,8 @@ import "../styles/global.css";
 
 import { ViewTransitions } from "astro:transitions";
 
-import SEO from "../components/SEO.astro";
+import Toaster from "@/components/react/Toaster";
+import SEO from "@/components/SEO.astro";
 
 interface Props {
   title: string;
@@ -108,5 +109,8 @@ const { title, description, image, type, keywords, class: className } = Astro.pr
     <div id="safe-area-top" aria-hidden="true"></div>
     <div id="safe-area-bottom" aria-hidden="true"></div>
     <slot />
+
+    <!-- One toast surface for every island on the page. -->
+    <Toaster client:idle />
   </body>
 </html>
