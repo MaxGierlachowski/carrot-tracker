@@ -9,13 +9,9 @@ import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 interface BackfillStatus {
-  totalExpenses: number;
-  totalIncomes: number;
-  expensesWithoutMerchant: number;
-  incomesWithoutMerchant: number;
-  processedCount: number;
-  newMerchantsCreated: number;
-  isComplete: boolean;
+  total: number;
+  remaining: number;
+  done: number;
 }
 
 interface BackfillResult {
@@ -24,7 +20,7 @@ interface BackfillResult {
   failed: number;
   newMerchants: number;
   logosFetched: number;
-  nextOffset: number;
+  remaining: number;
   isComplete: boolean;
   errors: string[];
 }
@@ -37,7 +33,6 @@ export default function MerchantBackfillPanel({ className }: MerchantBackfillPan
   const [status, setStatus] = useState<BackfillStatus | null>(null);
   const [isLoadingStatus, setIsLoadingStatus] = useState(true);
   const [isRunning, setIsRunning] = useState(false);
-  const [currentOffset, setCurrentOffset] = useState(0);
   const [batchResult, setBatchResult] = useState<BackfillResult | null>(null);
   const [totalStats, setTotalStats] = useState({
     totalProcessed: 0,
@@ -67,21 +62,9 @@ export default function MerchantBackfillPanel({ className }: MerchantBackfillPan
     try {
       setIsRunning(true);
 
-      const response = await fetch(
-        `/api/admin/backfill-merchants?batchSize=50&offset=${currentOffset}&fetchLogos=true`,
-        { method: "POST" },
-      );
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to run backfill");
-      }
-
-      const data = await response.json();
-      const result: BackfillResult = data.data;
+      const result = await api.post<BackfillResult>("/api/admin/backfill-merchants");
 
       setBatchResult(result);
-      setCurrentOffset(result.nextOffset);
       setTotalStats((prev) => ({
         totalProcessed: prev.totalProcessed + result.processed,
         totalUpdated: prev.totalUpdated + result.updated,
@@ -110,7 +93,6 @@ export default function MerchantBackfillPanel({ className }: MerchantBackfillPan
   };
 
   const handleStartBackfill = () => {
-    setCurrentOffset(0);
     setTotalStats({
       totalProcessed: 0,
       totalUpdated: 0,
@@ -122,18 +104,10 @@ export default function MerchantBackfillPanel({ className }: MerchantBackfillPan
     runBackfillBatch();
   };
 
-  const totalTransactionsNeedingMerchants =
-    (status?.expensesWithoutMerchant || 0) + (status?.incomesWithoutMerchant || 0);
+  const totalTransactionsNeedingMerchants = status?.remaining ?? 0;
 
   const progressPercentage =
-    totalTransactionsNeedingMerchants === 0
-      ? 100
-      : Math.round(
-          ((totalTransactionsNeedingMerchants -
-            Math.max(0, totalTransactionsNeedingMerchants - totalStats.totalProcessed)) /
-            totalTransactionsNeedingMerchants) *
-            100,
-        );
+    !status || status.total === 0 ? 100 : Math.round((status.done / status.total) * 100);
 
   return (
     <Card className={cn(className)}>
@@ -147,52 +121,23 @@ export default function MerchantBackfillPanel({ className }: MerchantBackfillPan
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
-        {/* Status Overview */}
-        <div className="grid grid-cols-2 gap-4">
-          <div className="bg-muted rounded-lg p-3">
-            <div className="text-muted-foreground mb-1 flex items-center gap-2 text-sm">
-              <Database className="h-4 w-4" />
-              <span>Expenses</span>
-            </div>
-            <div className="text-2xl font-semibold">
-              {isLoadingStatus ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <span
-                  className={cn(
-                    status?.expensesWithoutMerchant ? "text-amber-600" : "text-green-600",
-                  )}
-                >
-                  {status?.expensesWithoutMerchant || 0}
-                </span>
-              )}
-              <span className="text-muted-foreground text-sm font-normal">
-                /{status?.totalExpenses || 0} need merchants
-              </span>
-            </div>
+        {/* Expenses and incomes are one collection, so this is a single count. */}
+        <div className="bg-muted rounded-lg p-3">
+          <div className="text-muted-foreground mb-1 flex items-center gap-2 text-sm">
+            <Database className="h-4 w-4" />
+            <span>Transactions</span>
           </div>
-
-          <div className="bg-muted rounded-lg p-3">
-            <div className="text-muted-foreground mb-1 flex items-center gap-2 text-sm">
-              <Database className="h-4 w-4" />
-              <span>Incomes</span>
-            </div>
-            <div className="text-2xl font-semibold">
-              {isLoadingStatus ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <span
-                  className={cn(
-                    status?.incomesWithoutMerchant ? "text-amber-600" : "text-green-600",
-                  )}
-                >
-                  {status?.incomesWithoutMerchant || 0}
-                </span>
-              )}
-              <span className="text-muted-foreground text-sm font-normal">
-                /{status?.totalIncomes || 0} need merchants
+          <div className="text-2xl font-semibold">
+            {isLoadingStatus ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <span className={cn(status?.remaining ? "text-amber-600" : "text-green-600")}>
+                {status?.remaining ?? 0}
               </span>
-            </div>
+            )}
+            <span className="text-muted-foreground text-sm font-normal">
+              /{status?.total ?? 0} still need a merchant
+            </span>
           </div>
         </div>
 
@@ -234,7 +179,7 @@ export default function MerchantBackfillPanel({ className }: MerchantBackfillPan
         )}
 
         {/* Completion State */}
-        {status?.isComplete && totalTransactionsNeedingMerchants === 0 && (
+        {status?.remaining === 0 && (
           <div className="flex items-start gap-3 rounded-lg bg-green-50 p-4 dark:bg-green-950">
             <Check className="mt-0.5 h-5 w-5 text-green-600" />
             <div>

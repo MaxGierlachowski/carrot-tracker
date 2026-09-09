@@ -123,7 +123,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
       }
 
       const data = await response.json();
-      setModels(data.models || []);
+      setModels(data ?? []);
     } catch {
       setModels([]);
     } finally {
@@ -216,22 +216,16 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
         body: JSON.stringify(body),
       });
 
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || "Failed to save AI settings");
-      }
-
-      const data = await response.json();
-      if (data.settings) {
-        setAiSettings((prev) => ({
-          ...prev,
-          ai_enabled: data.settings.ai_enabled ?? prev.ai_enabled,
-          ai_base_url: data.settings.ai_base_url ?? prev.ai_base_url,
-          ai_api_key: "",
-          ai_model: data.settings.ai_model ?? prev.ai_model,
-        }));
-        setHasExistingApiKey(true);
-      }
+      const saved = await response.json().then((r) => r.data as TrackerSettingsData);
+      setAiSettings((prev) => ({
+        ...prev,
+        ai_enabled: saved.aiEnabled,
+        ai_base_url: saved.aiBaseUrl ?? "",
+        // The key is never echoed back; clear the field once it is stored.
+        ai_api_key: "",
+        ai_model: saved.aiModel ?? "",
+      }));
+      setHasExistingApiKey(saved.hasApiKey);
       setShowApiKey(false);
       setAiSaveSuccess("AI settings saved successfully");
     } catch (err) {

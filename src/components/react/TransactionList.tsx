@@ -29,7 +29,7 @@ import { getCategoryEmoji } from "@/lib/category-types";
 import type { EditMode } from "@/lib/edit-types";
 import { emit } from "@/lib/events";
 import { formatCurrency, formatDate } from "@/lib/format";
-import type { Transaction as WireTransaction, TransferPair } from "@/shared/types";
+import type { TrackerSettings, Transaction as WireTransaction, TransferPair } from "@/shared/types";
 
 import CategorySwitcher from "./CategorySwitcher";
 import DeleteConfirmationDialog from "./DeleteConfirmationDialog";
@@ -102,18 +102,17 @@ export default function TransactionList({
   const [isRecategorizing, setIsRecategorizing] = useState(false);
   const [recategorizeMessage, setRecategorizeMessage] = useState<string | null>(null);
 
-  // Fetch AI configuration status
+  // Offer to set AI categorization up when the tracker has not enabled it.
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/tracker-settings")
-      .then((res) => res.json().catch(() => ({})))
-      .then((data) => {
-        if (!cancelled) {
-          const configured = data.settings?.ai_enabled === true;
-          setShowAiNudge(!configured);
-        }
+    api
+      .get<TrackerSettings>("/api/tracker-settings")
+      .then((settings) => {
+        if (!cancelled) setShowAiNudge(!settings.aiEnabled);
       })
-      .catch(() => {});
+      .catch(() => {
+        // The nudge is optional; failing to read settings just hides it.
+      });
     return () => {
       cancelled = true;
     };
