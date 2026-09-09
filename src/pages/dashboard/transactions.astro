@@ -1,13 +1,13 @@
 ---
-import DashboardLayout from "../../layouts/DashboardLayout.astro";
 import TransactionList from "../../components/react/TransactionList";
+import DashboardLayout from "../../layouts/DashboardLayout.astro";
 
 // Get filter params from URL
 const startDate = Astro.url.searchParams.get("start_date") || undefined;
 const endDate = Astro.url.searchParams.get("end_date") || undefined;
 const accountId = Astro.url.searchParams.get("account_id")
-	? parseInt(Astro.url.searchParams.get("account_id")!, 10)
-	: null;
+  ? parseInt(Astro.url.searchParams.get("account_id")!, 10)
+  : null;
 
 // Get tracker ID from cookie
 const currentTrackerIdCookie = Astro.cookies.get("current_tracker_id");
@@ -17,19 +17,19 @@ const aiEnabled = Boolean(import.meta.env.LITELLM_API_KEY);
 ---
 
 <DashboardLayout
-	title="Transactions"
-	description="View and manage all your transactions. Convert similar transactions to recurring series for better expense tracking."
-	keywords={["transactions", "expenses", "income", "recurring", "financial history"]}
-	activeTab="tracker"
+  title="Transactions"
+  description="View and manage all your transactions. Convert similar transactions to recurring series for better expense tracking."
+  keywords={["transactions", "expenses", "income", "recurring", "financial history"]}
+  activeTab="tracker"
 >
-	<div transition:animate="slide">
-		<TransactionList
-			client:load
-			startDate={startDate}
-			endDate={endDate}
-			accountId={accountId}
-			trackerId={trackerId}
-			aiEnabled={aiEnabled}
-		/>
-	</div>
+  <div transition:animate="slide">
+    <TransactionList
+      client:load
+      startDate={startDate}
+      endDate={endDate}
+      accountId={accountId}
+      trackerId={trackerId}
+      aiEnabled={aiEnabled}
+    />
+  </div>
 </DashboardLayout>

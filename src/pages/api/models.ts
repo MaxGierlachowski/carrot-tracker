@@ -65,7 +65,7 @@ export const GET: APIRoute = async ({ locals, cookies }) => {
 
     const response = await client.models.list();
     const models = (response.data ?? [])
-      .filter((m): m is { id: string } & (typeof m) => !!m.id)
+      .filter((m): m is { id: string } & typeof m => !!m.id)
       .map((m) => ({ id: m.id }))
       .sort((a, b) => a.id.localeCompare(b.id));
 

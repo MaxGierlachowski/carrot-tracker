@@ -1,15 +1,10 @@
 import * as React from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 
 interface AuthFormProps {
@@ -38,7 +33,9 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
   // Supabase Auth server, whereas getSession() reads unverified data from cookies.
   React.useEffect(() => {
     const checkUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       if (user) {
         // User is already logged in, redirect to returnTo or dashboard
         window.location.href = returnTo || "/dashboard";
@@ -63,7 +60,9 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
         if (error.message.includes("Invalid login credentials")) {
           setLoginError("Invalid email or password. Please try again.");
         } else if (error.message.includes("Email not confirmed")) {
-          setLoginError("Please confirm your email before signing in. Check your inbox for the confirmation link.");
+          setLoginError(
+            "Please confirm your email before signing in. Check your inbox for the confirmation link.",
+          );
         } else {
           setLoginError(error.message);
         }
@@ -74,7 +73,7 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
         // Successfully logged in, redirect to returnTo or dashboard
         window.location.href = returnTo || "/dashboard";
       }
-    } catch (error) {
+    } catch {
       setLoginError("An unexpected error occurred. Please try again.");
     } finally {
       setIsLoading(false);
@@ -132,7 +131,9 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
         // Check if email confirmation is required
         if (data.user.identities?.length === 0) {
           // User already exists but hasn't confirmed their email
-          setSignupError("An account with this email already exists. Please check your email for the confirmation link.");
+          setSignupError(
+            "An account with this email already exists. Please check your email for the confirmation link.",
+          );
         } else if (!data.session) {
           // Email confirmation required
           setSignupSuccess(true);
@@ -141,7 +142,7 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
           window.location.href = "/dashboard";
         }
       }
-    } catch (error) {
+    } catch {
       setSignupError("An unexpected error occurred. Please try again.");
     } finally {
       setIsLoading(false);
@@ -149,13 +150,11 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div className="bg-background flex min-h-screen items-center justify-center px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl font-bold">Spending Tracker</CardTitle>
-          <CardDescription>
-            Sign in to your account or create a new one
-          </CardDescription>
+          <CardDescription>Sign in to your account or create a new one</CardDescription>
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="login" className="w-full">
@@ -193,7 +192,7 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
                   />
                 </div>
                 {loginError && (
-                  <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+                  <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
                     {loginError}
                   </div>
                 )}
@@ -210,9 +209,9 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
                     <h3 className="font-semibold text-green-700 dark:text-green-400">
                       Check your email
                     </h3>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      We've sent a confirmation link to <strong>{signupEmail}</strong>.
-                      Please click the link in the email to activate your account.
+                    <p className="text-muted-foreground mt-2 text-sm">
+                      We've sent a confirmation link to <strong>{signupEmail}</strong>. Please click
+                      the link in the email to activate your account.
                     </p>
                   </div>
                   <Button
@@ -256,9 +255,7 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
                       minLength={8}
                       disabled={isLoading}
                     />
-                    <p className="text-xs text-muted-foreground">
-                      Must be at least 8 characters
-                    </p>
+                    <p className="text-muted-foreground text-xs">Must be at least 8 characters</p>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="signup-password-repeat">Repeat Password</Label>
@@ -274,7 +271,7 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
                     />
                   </div>
                   {signupError && (
-                    <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+                    <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
                       {signupError}
                     </div>
                   )}

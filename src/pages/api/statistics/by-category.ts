@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+
 import { materializeExpenses } from "@/lib/recurring";
 import { detectTransfers } from "@/lib/transfer-detection";
 
@@ -45,9 +46,7 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
 
   try {
     const currentTrackerIdCookie = cookies.get("current_tracker_id");
-    const trackerId = currentTrackerIdCookie
-      ? parseInt(currentTrackerIdCookie.value, 10)
-      : null;
+    const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : null;
 
     if (!trackerId) {
       return new Response(JSON.stringify({ error: "No tracker selected" }), {
@@ -67,9 +66,7 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
       .eq("tracker_id", trackerId);
 
     if (hasDateFilter) {
-      query = query
-        .gte("expense_date", startDateParam)
-        .lte("expense_date", endDateParam);
+      query = query.gte("expense_date", startDateParam).lte("expense_date", endDateParam);
     }
 
     if (hasAccountFilter) {
@@ -126,18 +123,14 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
       categoryTotals.set(row.category, current + Number(row.amount));
     }
 
-    const totalSpent = Array.from(categoryTotals.values()).reduce(
-      (sum, amount) => sum + amount, 0,
-    );
+    const totalSpent = Array.from(categoryTotals.values()).reduce((sum, amount) => sum + amount, 0);
 
     const items: CategoryBreakdownItem[] = Array.from(categoryTotals.entries())
       .map(([category, amount]) => ({
         category,
         label: CATEGORY_LABELS[category] ?? category,
         amount,
-        percentage: totalSpent > 0
-          ? Math.round((amount / totalSpent) * 1000) / 10
-          : 0,
+        percentage: totalSpent > 0 ? Math.round((amount / totalSpent) * 1000) / 10 : 0,
       }))
       .sort((a, b) => {
         if (a.category === "other") return 1;

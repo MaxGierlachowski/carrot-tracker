@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+
 import { materializeExpenses, materializeIncomes } from "@/lib/recurring";
 import { detectTransfers } from "@/lib/transfer-detection";
 
@@ -19,13 +20,9 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
   const hasDateFilter = startDateParam && endDateParam;
   const hasAccountFilter = accountIdParam && accountIdParam !== "null";
 
-  console.log(`Summary API called with range: ${startDateParam || 'ALL'} to ${endDateParam || 'ALL'}, account: ${accountIdParam || 'ALL'}`);
-
   try {
     const currentTrackerIdCookie = cookies.get("current_tracker_id");
-    const trackerId = currentTrackerIdCookie
-      ? parseInt(currentTrackerIdCookie.value, 10)
-      : null;
+    const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : null;
 
     if (!trackerId) {
       return new Response(JSON.stringify({ error: "No tracker selected" }), {
@@ -54,8 +51,12 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
       .eq("tracker_id", trackerId);
 
     if (hasDateFilter) {
-      expenseQuery = expenseQuery.gte("expense_date", startDateParam!).lte("expense_date", endDateParam!);
-      incomeQuery = incomeQuery.gte("income_date", startDateParam!).lte("income_date", endDateParam!);
+      expenseQuery = expenseQuery
+        .gte("expense_date", startDateParam!)
+        .lte("expense_date", endDateParam!);
+      incomeQuery = incomeQuery
+        .gte("income_date", startDateParam!)
+        .lte("income_date", endDateParam!);
     }
 
     if (hasAccountFilter) {
@@ -63,23 +64,14 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
       incomeQuery = incomeQuery.eq("account_id", parseInt(accountIdParam!, 10));
     }
 
-    const [expenseResult, incomeResult] = await Promise.all([
-      expenseQuery,
-      incomeQuery,
-    ]);
+    const [expenseResult, incomeResult] = await Promise.all([expenseQuery, incomeQuery]);
 
     if (expenseResult.error) throw expenseResult.error;
     if (incomeResult.error) throw incomeResult.error;
 
-    let totalSpent = (expenseResult.data ?? []).reduce(
-      (sum, row) => sum + Number(row.amount),
-      0,
-    );
+    let totalSpent = (expenseResult.data ?? []).reduce((sum, row) => sum + Number(row.amount), 0);
 
-    let totalIncome = (incomeResult.data ?? []).reduce(
-      (sum, row) => sum + Number(row.amount),
-      0,
-    );
+    let totalIncome = (incomeResult.data ?? []).reduce((sum, row) => sum + Number(row.amount), 0);
 
     let transferAmount = 0;
 

@@ -13,9 +13,7 @@ export const GET: APIRoute = async ({ locals, cookies }) => {
   try {
     // Get current tracker from cookie
     const currentTrackerIdCookie = cookies.get("current_tracker_id");
-    const trackerId = currentTrackerIdCookie 
-      ? parseInt(currentTrackerIdCookie.value, 10) 
-      : null;
+    const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : null;
 
     if (!trackerId) {
       return new Response(JSON.stringify({ error: "No tracker selected" }), {
@@ -61,7 +59,7 @@ export const GET: APIRoute = async ({ locals, cookies }) => {
       {
         status: 200,
         headers: { "Content-Type": "application/json" },
-      }
+      },
     );
   } catch (error) {
     console.error("Error in accounts GET:", error);
@@ -96,9 +94,7 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 
     // Get current tracker from cookie
     const currentTrackerIdCookie = cookies.get("current_tracker_id");
-    const trackerId = currentTrackerIdCookie 
-      ? parseInt(currentTrackerIdCookie.value, 10) 
-      : null;
+    const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : null;
 
     if (!trackerId) {
       return new Response(JSON.stringify({ error: "No tracker selected" }), {

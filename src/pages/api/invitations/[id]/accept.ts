@@ -31,13 +31,10 @@ export const POST: APIRoute = async ({ params, locals }) => {
       .single();
 
     if (invitationError || !invitation) {
-      return new Response(
-        JSON.stringify({ error: "Invitation not found or already processed" }),
-        {
-          status: 404,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      return new Response(JSON.stringify({ error: "Invitation not found or already processed" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     // Check if invitation is expired
@@ -48,34 +45,26 @@ export const POST: APIRoute = async ({ params, locals }) => {
         .update({ status: "expired" })
         .eq("id", invitationIdNum);
 
-      return new Response(
-        JSON.stringify({ error: "Invitation has expired" }),
-        {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      return new Response(JSON.stringify({ error: "Invitation has expired" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     // Create membership
-    const { error: membershipError } = await supabase
-      .from("tracker_memberships")
-      .insert({
-        tracker_id: invitation.tracker_id,
-        user_id: user.id,
-        role: "member",
-        invited_by_user_id: invitation.invited_by_user_id,
-      });
+    const { error: membershipError } = await supabase.from("tracker_memberships").insert({
+      tracker_id: invitation.tracker_id,
+      user_id: user.id,
+      role: "member",
+      invited_by_user_id: invitation.invited_by_user_id,
+    });
 
     if (membershipError) {
       console.error("Error creating membership:", membershipError);
-      return new Response(
-        JSON.stringify({ error: "Failed to join tracker" }),
-        {
-          status: 500,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      return new Response(JSON.stringify({ error: "Failed to join tracker" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     // Update invitation status
@@ -103,7 +92,7 @@ export const POST: APIRoute = async ({ params, locals }) => {
       {
         status: 200,
         headers: { "Content-Type": "application/json" },
-      }
+      },
     );
   } catch (error) {
     console.error("Error accepting invitation:", error);

@@ -14,7 +14,8 @@ export const GET: APIRoute = async ({ locals }) => {
     // Get pending invitations for the user's email
     const { data: invitations, error: invitationsError } = await supabase
       .from("tracker_invitations")
-      .select(`
+      .select(
+        `
         id,
         tracker_id,
         invited_email,
@@ -25,7 +26,8 @@ export const GET: APIRoute = async ({ locals }) => {
         trackers:tracker_id (
           name
         )
-      `)
+      `,
+      )
       .eq("invited_email", user.email)
       .eq("status", "pending")
       .gt("expires_at", new Date().toISOString());
@@ -39,15 +41,16 @@ export const GET: APIRoute = async ({ locals }) => {
     }
 
     // Format invitations
-    const formattedInvitations = invitations?.map((inv) => ({
-      id: inv.id,
-      trackerId: inv.tracker_id,
-      trackerName: inv.trackers?.name || "Unknown Tracker",
-      invitedBy: inv.invited_by_user_id,
-      status: inv.status,
-      createdAt: inv.created_at,
-      expiresAt: inv.expires_at,
-    })) || [];
+    const formattedInvitations =
+      invitations?.map((inv) => ({
+        id: inv.id,
+        trackerId: inv.tracker_id,
+        trackerName: inv.trackers?.name || "Unknown Tracker",
+        invitedBy: inv.invited_by_user_id,
+        status: inv.status,
+        createdAt: inv.created_at,
+        expiresAt: inv.expires_at,
+      })) || [];
 
     return new Response(
       JSON.stringify({
@@ -57,7 +60,7 @@ export const GET: APIRoute = async ({ locals }) => {
       {
         status: 200,
         headers: { "Content-Type": "application/json" },
-      }
+      },
     );
   } catch (error) {
     console.error("Error in invitations GET:", error);

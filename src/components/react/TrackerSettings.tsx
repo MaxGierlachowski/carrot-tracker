@@ -1,36 +1,36 @@
-"use client";
-
-import { useState, useEffect, useCallback } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Switch } from "@/components/ui/switch";
 import {
-  Users,
-  Mail,
-  Loader2,
-  Check,
-  X,
-  Trash2,
-  Crown,
-  User,
   AlertCircle,
-  Clock,
-  Settings,
   Bot,
+  Check,
+  ChevronsUpDown,
+  Clock,
+  Crown,
   Eye,
   EyeOff,
-  Search,
-  ChevronsUpDown,
+  Loader2,
+  Mail,
   RefreshCw,
+  Search,
+  Settings,
   Sparkles,
+  Trash2,
+  User,
+  Users,
+  X,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useCallback, useEffect, useState } from "react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import MerchantBackfillPanel from "./MerchantBackfillPanel";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
+
 import AccuracyTrendChart from "./AccuracyTrendChart";
+import MerchantBackfillPanel from "./MerchantBackfillPanel";
 
 interface Member {
   user_id: string;
@@ -348,7 +348,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
       <TabsList
         className={cn(
           "grid w-full",
-          isOwner ? "grid-cols-4 lg:w-[600px]" : "grid-cols-2 lg:w-[400px]"
+          isOwner ? "grid-cols-4 lg:w-[600px]" : "grid-cols-2 lg:w-[400px]",
         )}
       >
         <TabsTrigger value="general">General</TabsTrigger>
@@ -362,13 +362,13 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
         </TabsTrigger>
         {isOwner && (
           <TabsTrigger value="ai">
-            <Bot className="h-4 w-4 mr-1" />
+            <Bot className="mr-1 h-4 w-4" />
             AI
           </TabsTrigger>
         )}
         {isOwner && (
           <TabsTrigger value="admin">
-            <Settings className="h-4 w-4 mr-1" />
+            <Settings className="mr-1 h-4 w-4" />
             Admin
           </TabsTrigger>
         )}
@@ -382,11 +382,11 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+              <div className="bg-primary/10 flex h-10 w-10 items-center justify-center rounded-full">
                 {isOwner ? (
-                  <Crown className="h-5 w-5 text-primary" />
+                  <Crown className="text-primary h-5 w-5" />
                 ) : (
-                  <User className="h-5 w-5 text-primary" />
+                  <User className="text-primary h-5 w-5" />
                 )}
               </div>
               <div>
@@ -397,8 +397,8 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
               </div>
             </div>
 
-            <div className="rounded-lg bg-muted p-4">
-              <p className="text-sm text-muted-foreground">
+            <div className="bg-muted rounded-lg p-4">
+              <p className="text-muted-foreground text-sm">
                 {isOwner
                   ? "As the owner, you can invite members, manage access, configure AI, and delete this tracker."
                   : "As a member, you can view and add expenses and incomes to this tracker."}
@@ -435,7 +435,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <>
-                      <Mail className="h-4 w-4 mr-2" />
+                      <Mail className="mr-2 h-4 w-4" />
                       Invite
                     </>
                   )}
@@ -443,14 +443,14 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
               </form>
 
               {inviteError && (
-                <div className="flex items-center gap-2 mt-3 text-sm text-destructive">
+                <div className="text-destructive mt-3 flex items-center gap-2 text-sm">
                   <AlertCircle className="h-4 w-4" />
                   {inviteError}
                 </div>
               )}
 
               {inviteSuccess && (
-                <div className="flex items-center gap-2 mt-3 text-sm text-green-600">
+                <div className="mt-3 flex items-center gap-2 text-sm text-green-600">
                   <Check className="h-4 w-4" />
                   {inviteSuccess}
                 </div>
@@ -470,27 +470,30 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
           <CardContent>
             {isLoadingMembers ? (
               <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
               </div>
             ) : members.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">No members yet.</p>
+              <p className="text-muted-foreground py-8 text-center text-sm">No members yet.</p>
             ) : (
               <div className="space-y-3">
                 {members.map((member) => (
-                  <div key={member.user_id} className="flex items-center justify-between p-3 rounded-lg border">
+                  <div
+                    key={member.user_id}
+                    className="flex items-center justify-between rounded-lg border p-3"
+                  >
                     <div className="flex items-center gap-3">
-                      <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center">
+                      <div className="bg-primary/10 flex h-9 w-9 items-center justify-center rounded-full">
                         {member.role === "owner" ? (
-                          <Crown className="h-4 w-4 text-primary" />
+                          <Crown className="text-primary h-4 w-4" />
                         ) : (
-                          <User className="h-4 w-4 text-muted-foreground" />
+                          <User className="text-muted-foreground h-4 w-4" />
                         )}
                       </div>
                       <div>
-                        <p className="font-medium text-sm">
+                        <p className="text-sm font-medium">
                           {member.user_id === "current-user" ? "You" : "Member"}
                         </p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-muted-foreground text-xs">
                           Joined {formatDate(member.joined_at)}
                         </p>
                       </div>
@@ -503,7 +506,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-destructive"
+                          className="text-destructive h-8 w-8"
                           onClick={() => handleRemoveMember(member.user_id)}
                         >
                           <Trash2 className="h-4 w-4" />
@@ -532,17 +535,17 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                   <div
                     key={invitation.id}
                     className={cn(
-                      "flex items-center justify-between p-3 rounded-lg border",
-                      isExpired(invitation.expires_at) && "opacity-50"
+                      "flex items-center justify-between rounded-lg border p-3",
+                      isExpired(invitation.expires_at) && "opacity-50",
                     )}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center">
-                        <Mail className="h-4 w-4 text-muted-foreground" />
+                      <div className="bg-muted flex h-9 w-9 items-center justify-center rounded-full">
+                        <Mail className="text-muted-foreground h-4 w-4" />
                       </div>
                       <div>
-                        <p className="font-medium text-sm">{invitation.invited_email}</p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-sm font-medium">{invitation.invited_email}</p>
+                        <p className="text-muted-foreground text-xs">
                           Sent {formatDate(invitation.created_at)}
                           {isExpired(invitation.expires_at) && " • Expired"}
                         </p>
@@ -551,7 +554,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8 text-destructive"
+                      className="text-destructive h-8 w-8"
                       onClick={() => handleRevokeInvitation(invitation.id)}
                     >
                       <X className="h-4 w-4" />
@@ -579,7 +582,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
             </CardHeader>
             <CardContent className="space-y-6">
               {aiSaveError && (
-                <div className="flex items-center gap-2 text-sm text-destructive">
+                <div className="text-destructive flex items-center gap-2 text-sm">
                   <AlertCircle className="h-4 w-4" />
                   {aiSaveError}
                 </div>
@@ -595,7 +598,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-1.5">
                   <h3 className="text-sm font-semibold">Enable AI Categorization</h3>
-                  <p className="max-w-2xl text-sm text-muted-foreground">
+                  <p className="text-muted-foreground max-w-2xl text-sm">
                     When enabled, newly uploaded transactions will be automatically categorized
                     using AI. You must configure a LiteLLM connection below.
                   </p>
@@ -617,9 +620,9 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                   <label htmlFor="ai-base-url" className="text-sm font-semibold">
                     LiteLLM Base URL
                   </label>
-                  <p className="text-sm text-muted-foreground">
-                    The base URL of your LiteLLM proxy (e.g. http://localhost:4000/v1).
-                    Leave empty to use the server default.
+                  <p className="text-muted-foreground text-sm">
+                    The base URL of your LiteLLM proxy (e.g. http://localhost:4000/v1). Leave empty
+                    to use the server default.
                   </p>
                   <Input
                     id="ai-base-url"
@@ -639,15 +642,17 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                   <label htmlFor="ai-api-key" className="text-sm font-semibold">
                     LiteLLM API Key
                   </label>
-                  <p className="text-sm text-muted-foreground">
-                    The API key for your LiteLLM proxy. This value is stored securely. Leave
-                    empty to use the server default.
+                  <p className="text-muted-foreground text-sm">
+                    The API key for your LiteLLM proxy. This value is stored securely. Leave empty
+                    to use the server default.
                   </p>
                   <div className="relative">
                     <Input
                       id="ai-api-key"
                       type={showApiKey ? "text" : "password"}
-                      placeholder={hasExistingApiKey ? "•••••••• (unchanged)" : "sk-your-lite-llm-key"}
+                      placeholder={
+                        hasExistingApiKey ? "•••••••• (unchanged)" : "sk-your-lite-llm-key"
+                      }
                       value={aiSettings.ai_api_key}
                       onChange={(e) => {
                         setAiSettings((prev) => ({ ...prev, ai_api_key: e.target.value }));
@@ -660,34 +665,26 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                     <button
                       type="button"
                       onClick={() => setShowApiKey(!showApiKey)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2"
                       tabIndex={-1}
                       aria-label={showApiKey ? "Hide API key" : "Show API key"}
                     >
-                      {showApiKey ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
+                      {showApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <p className="text-sm font-semibold">
-                  AI Model
-                </p>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm font-semibold">AI Model</p>
+                <p className="text-muted-foreground text-sm">
                   Select the model used for AI categorization.
                 </p>
 
                 {!hasExistingApiKey ? (
-                  <div className="flex items-center gap-2 rounded-md border bg-muted/50 px-3 py-2">
-                    <Search className="h-4 w-4 text-muted-foreground shrink-0" />
-                    <p className="text-sm text-muted-foreground">
-                      Save settings to fetch models
-                    </p>
+                  <div className="bg-muted/50 flex items-center gap-2 rounded-md border px-3 py-2">
+                    <Search className="text-muted-foreground h-4 w-4 shrink-0" />
+                    <p className="text-muted-foreground text-sm">Save settings to fetch models</p>
                   </div>
                 ) : (
                   <Popover
@@ -697,31 +694,29 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                       if (open) {
                         setModelQuery(aiSettings.ai_model);
                       }
-                    }}>
+                    }}
+                  >
                     <PopoverTrigger asChild>
                       <button
                         type="button"
                         role="combobox"
                         aria-expanded={modelsPopoverOpen}
-                        className="flex w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex w-full items-center justify-between rounded-md border px-3 py-2 text-sm focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                         disabled={isLoadingModels}
                       >
                         <span className={aiSettings.ai_model ? "" : "text-muted-foreground"}>
                           {aiSettings.ai_model || "Select a model..."}
                         </span>
                         {isLoadingModels ? (
-                          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground shrink-0" />
+                          <Loader2 className="text-muted-foreground h-4 w-4 shrink-0 animate-spin" />
                         ) : (
-                          <ChevronsUpDown className="h-4 w-4 text-muted-foreground shrink-0" />
+                          <ChevronsUpDown className="text-muted-foreground h-4 w-4 shrink-0" />
                         )}
                       </button>
                     </PopoverTrigger>
-                    <PopoverContent
-                      className="w-[--radix-popover-trigger-width] p-0"
-                      align="start"
-                    >
+                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
                       <div className="flex items-center border-b px-3">
-                        <Search className="h-4 w-4 text-muted-foreground shrink-0" />
+                        <Search className="text-muted-foreground h-4 w-4 shrink-0" />
                         <Input
                           placeholder="Type to search or create model..."
                           value={modelQuery}
@@ -729,33 +724,33 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                           className="h-9 border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
                         />
                         {isLoadingModels && (
-                          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground shrink-0" />
+                          <Loader2 className="text-muted-foreground h-4 w-4 shrink-0 animate-spin" />
                         )}
                       </div>
                       <div className="max-h-60 overflow-y-auto p-1">
                         {isLoadingModels ? (
                           <div className="flex items-center justify-center py-6">
-                            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                            <Loader2 className="text-muted-foreground h-5 w-5 animate-spin" />
                           </div>
                         ) : models.length === 0 ? (
-                          <p className="py-6 text-center text-sm text-muted-foreground">
+                          <p className="text-muted-foreground py-6 text-center text-sm">
                             No models available
                           </p>
                         ) : (
                           (() => {
                             const filtered = models.filter((m) =>
-                              m.id.toLowerCase().includes(modelQuery.toLowerCase())
+                              m.id.toLowerCase().includes(modelQuery.toLowerCase()),
                             );
                             if (filtered.length === 0) {
                               return (
                                 <div className="py-2">
-                                  <p className="px-2 py-1 text-sm text-muted-foreground">
+                                  <p className="text-muted-foreground px-2 py-1 text-sm">
                                     No matching models
                                   </p>
                                   {modelQuery.trim() && (
                                     <button
                                       type="button"
-                                      className="flex w-full items-center rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
+                                      className="hover:bg-accent hover:text-accent-foreground flex w-full items-center rounded-sm px-2 py-1.5 text-sm"
                                       onClick={() => {
                                         setAiSettings((prev) => ({
                                           ...prev,
@@ -772,7 +767,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                                           "mr-2 h-4 w-4",
                                           aiSettings.ai_model === modelQuery.trim()
                                             ? "opacity-100"
-                                            : "opacity-0"
+                                            : "opacity-0",
                                         )}
                                       />
                                       Use custom model: {modelQuery.trim()}
@@ -786,8 +781,9 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                                 key={m.id}
                                 type="button"
                                 className={cn(
-                                  "flex w-full items-center rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground",
-                                  aiSettings.ai_model === m.id && "bg-accent text-accent-foreground"
+                                  "hover:bg-accent hover:text-accent-foreground flex w-full items-center rounded-sm px-2 py-1.5 text-sm",
+                                  aiSettings.ai_model === m.id &&
+                                    "bg-accent text-accent-foreground",
                                 )}
                                 onClick={() => {
                                   setAiSettings((prev) => ({ ...prev, ai_model: m.id }));
@@ -800,7 +796,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                                 <Check
                                   className={cn(
                                     "mr-2 h-4 w-4",
-                                    aiSettings.ai_model === m.id ? "opacity-100" : "opacity-0"
+                                    aiSettings.ai_model === m.id ? "opacity-100" : "opacity-0",
                                   )}
                                 />
                                 {m.id}
@@ -812,7 +808,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                       <div className="border-t p-2">
                         <button
                           type="button"
-                          className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                          className="text-muted-foreground hover:bg-accent hover:text-accent-foreground flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-xs"
                           onClick={() => {
                             setModelsPopoverOpen(false);
                             fetchModels();
@@ -849,31 +845,28 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                 Re-categorize All
               </CardTitle>
               <CardDescription>
-                Run AI categorization on all transactions in this tracker. Transfer
-                transactions are excluded. This may take a few moments depending on
-                the number of transactions.
+                Run AI categorization on all transactions in this tracker. Transfer transactions are
+                excluded. This may take a few moments depending on the number of transactions.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {recategorizeAllResult && (
                 <div
                   className={`flex items-start gap-2 text-sm ${
-                    recategorizeAllResult.type === "success"
-                      ? "text-green-600"
-                      : "text-destructive"
+                    recategorizeAllResult.type === "success" ? "text-green-600" : "text-destructive"
                   }`}
                 >
                   {recategorizeAllResult.type === "success" ? (
-                    <Check className="h-4 w-4 mt-0.5 shrink-0" />
+                    <Check className="mt-0.5 h-4 w-4 shrink-0" />
                   ) : (
-                    <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   )}
                   <span>{recategorizeAllResult.message}</span>
                 </div>
               )}
 
               {isRecategorizingAll && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <div className="text-muted-foreground flex items-center gap-2 text-sm">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span>
                     {recategorizeAllProgress

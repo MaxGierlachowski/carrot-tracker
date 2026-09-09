@@ -1,9 +1,10 @@
 import type { APIRoute } from "astro";
+
 import { categorizeTransactions } from "@/lib/ai/categorize";
 
 const BATCH_SIZE = 100;
 
-export const POST: APIRoute = async ({ request, locals, cookies }) => {
+export const POST: APIRoute = async ({ locals, cookies }) => {
   const { supabase, user } = locals;
 
   if (!user) {
@@ -14,9 +15,7 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
   }
 
   const currentTrackerIdCookie = cookies.get("current_tracker_id");
-  const trackerId = currentTrackerIdCookie
-    ? parseInt(currentTrackerIdCookie.value, 10)
-    : null;
+  const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : null;
 
   if (!trackerId || isNaN(trackerId)) {
     return new Response(JSON.stringify({ error: "No tracker selected" }), {
@@ -26,31 +25,20 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
   }
 
   try {
-    const [{ data: expenseIds }, { data: incomeIds }, { data: transferLinks }] =
-      await Promise.all([
-        supabase
-          .from("expenses")
-          .select("id")
-          .eq("user_id", user.id)
-          .eq("tracker_id", trackerId),
-        supabase
-          .from("incomes")
-          .select("id")
-          .eq("user_id", user.id)
-          .eq("tracker_id", trackerId),
-        supabase
-          .from("transfer_links")
-          .select("expense_transaction_id, income_transaction_id")
-          .eq("tracker_id", trackerId),
-      ]);
+    const [{ data: expenseIds }, { data: incomeIds }, { data: transferLinks }] = await Promise.all([
+      supabase.from("expenses").select("id").eq("user_id", user.id).eq("tracker_id", trackerId),
+      supabase.from("incomes").select("id").eq("user_id", user.id).eq("tracker_id", trackerId),
+      supabase
+        .from("transfer_links")
+        .select("expense_transaction_id, income_transaction_id")
+        .eq("tracker_id", trackerId),
+    ]);
 
     const transferIds = new Set<number>();
     if (transferLinks) {
       for (const link of transferLinks) {
-        if (link.expense_transaction_id)
-          transferIds.add(link.expense_transaction_id);
-        if (link.income_transaction_id)
-          transferIds.add(link.income_transaction_id);
+        if (link.expense_transaction_id) transferIds.add(link.expense_transaction_id);
+        if (link.income_transaction_id) transferIds.add(link.income_transaction_id);
       }
     }
 
@@ -73,7 +61,7 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
         {
           status: 200,
           headers: { "Content-Type": "application/json" },
-        }
+        },
       );
     }
 
@@ -87,27 +75,17 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
 
     for (let i = 0; i < batches.length; i++) {
       try {
-        const results = await categorizeTransactions(
-          supabase,
-          user.id,
-          trackerId,
-          batches[i]
-        );
+        const results = await categorizeTransactions(supabase, user.id, trackerId, batches[i]);
         allResults.push(...results);
       } catch (err) {
         const message = err instanceof Error ? err.message : "Unknown error";
         errors.push({ batch: i + 1, message });
-        console.error(
-          `Batch ${i + 1}/${batches.length} failed:`,
-          message
-        );
+        console.error(`Batch ${i + 1}/${batches.length} failed:`, message);
       }
     }
 
     const aiCount = allResults.filter((r) => r.source === "ai").length;
-    const fallbackCount = allResults.filter(
-      (r) => r.source === "fallback"
-    ).length;
+    const fallbackCount = allResults.filter((r) => r.source === "fallback").length;
 
     return new Response(
       JSON.stringify({
@@ -123,7 +101,7 @@ export const POST: APIRoute = async ({ request, locals, cookies }) => {
       {
         status: 200,
         headers: { "Content-Type": "application/json" },
-      }
+      },
     );
   } catch (err) {
     console.error("Error in categorize-all endpoint:", err);

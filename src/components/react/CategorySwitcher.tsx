@@ -1,13 +1,11 @@
-"use client";
+import { Loader2, PlusCircle, Search } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { useState, useRef, useEffect, useCallback } from "react";
-import { Search, Loader2, PlusCircle } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { useCategories } from "./useCategories";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useCategories } from "@/hooks/useCategories";
 import type { Category } from "@/lib/category-types";
+import { cn } from "@/lib/utils";
 
 interface CategorySwitcherProps {
   currentCategory: string;
@@ -43,13 +41,9 @@ export default function CategorySwitcher({
     }
   }, [open]);
 
-  const filtered = categories.filter((c) =>
-    c.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = categories.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()));
 
-  const exactMatch = filtered.some(
-    (c) => c.name.toLowerCase() === search.toLowerCase()
-  );
+  const exactMatch = filtered.some((c) => c.name.toLowerCase() === search.toLowerCase());
 
   const showCreateOption = search.trim() !== "" && !exactMatch;
 
@@ -83,7 +77,7 @@ export default function CategorySwitcher({
 
   useEffect(() => {
     if (!open || !listRef.current) return;
-    const items = listRef.current.querySelectorAll('[data-category-item]');
+    const items = listRef.current.querySelectorAll("[data-category-item]");
     if (items[selectedIndex]) {
       items[selectedIndex].scrollIntoView({ block: "nearest" });
     }
@@ -155,27 +149,23 @@ export default function CategorySwitcher({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent
-        className="w-[260px] p-0"
-        align="start"
-        onKeyDown={handleKeyDown}
-      >
-        <div className="p-2 border-b">
+      <PopoverContent className="w-[260px] p-0" align="start" onKeyDown={handleKeyDown}>
+        <div className="border-b p-2">
           <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="text-muted-foreground absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2" />
             <Input
               ref={searchInputRef}
               placeholder="Search categories..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-8 h-8 text-sm"
+              className="h-8 pl-8 text-sm"
               disabled={isSaving}
             />
           </div>
         </div>
 
         {saveError && (
-          <div className="px-3 py-2 text-xs text-destructive border-b bg-destructive/5">
+          <div className="text-destructive bg-destructive/5 border-b px-3 py-2 text-xs">
             {saveError}
           </div>
         )}
@@ -183,10 +173,10 @@ export default function CategorySwitcher({
         <div ref={listRef} className="max-h-[240px] overflow-y-auto py-1">
           {isLoading ? (
             <div className="flex items-center justify-center py-6">
-              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+              <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
             </div>
           ) : filtered.length === 0 && !showCreateOption ? (
-            <div className="px-3 py-6 text-center text-sm text-muted-foreground">
+            <div className="text-muted-foreground px-3 py-6 text-center text-sm">
               No categories found
             </div>
           ) : (
@@ -196,7 +186,7 @@ export default function CategorySwitcher({
                   key={category.id}
                   data-category-item
                   className={cn(
-                    "w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left transition-colors",
+                    "flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors",
                     idx === selectedIndex
                       ? "bg-accent text-accent-foreground"
                       : "hover:bg-accent/50",
@@ -217,7 +207,7 @@ export default function CategorySwitcher({
                 <button
                   data-category-item
                   className={cn(
-                    "w-full flex items-center gap-2 px-3 py-1.5 text-sm text-left transition-colors border-t",
+                    "flex w-full items-center gap-2 border-t px-3 py-1.5 text-left text-sm transition-colors",
                     selectedIndex === filtered.length
                       ? "bg-accent text-accent-foreground"
                       : "hover:bg-accent/50 text-primary",
@@ -235,10 +225,16 @@ export default function CategorySwitcher({
           )}
         </div>
 
-        <div className="border-t px-2 py-1 text-[10px] text-muted-foreground flex gap-3">
-          <span><kbd className="px-1 rounded border text-[10px]">↑↓</kbd> Navigate</span>
-          <span><kbd className="px-1 rounded border text-[10px]">↵</kbd> Select</span>
-          <span><kbd className="px-1 rounded border text-[10px]">Esc</kbd> Close</span>
+        <div className="text-muted-foreground flex gap-3 border-t px-2 py-1 text-[10px]">
+          <span>
+            <kbd className="rounded border px-1 text-[10px]">↑↓</kbd> Navigate
+          </span>
+          <span>
+            <kbd className="rounded border px-1 text-[10px]">↵</kbd> Select
+          </span>
+          <span>
+            <kbd className="rounded border px-1 text-[10px]">Esc</kbd> Close
+          </span>
         </div>
       </PopoverContent>
     </Popover>

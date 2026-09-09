@@ -10,20 +10,21 @@ Carrot Tracker helps singles and couples manage their finances by tracking expen
 
 ## Tech Stack
 
-| Category | Technology |
-|----------|------------|
-| Framework | [Astro 5](https://astro.build/) with SSR (Node.js adapter) |
-| UI Library | [React 19](https://react.dev/) |
-| Styling | [Tailwind CSS v4](https://tailwindcss.com/) |
-| Components | [shadcn/ui](https://ui.shadcn.com/) (New York style) |
-| Database | [Supabase](https://supabase.com/) (PostgreSQL + Auth) |
-| Language | TypeScript (Strict mode) |
-| Icons | [Lucide React](https://lucide.dev/) |
-| Date Handling | [date-fns](https://date-fns.org/) |
+| Category      | Technology                                                 |
+| ------------- | ---------------------------------------------------------- |
+| Framework     | [Astro 5](https://astro.build/) with SSR (Node.js adapter) |
+| UI Library    | [React 19](https://react.dev/)                             |
+| Styling       | [Tailwind CSS v4](https://tailwindcss.com/)                |
+| Components    | [shadcn/ui](https://ui.shadcn.com/) (New York style)       |
+| Database      | [Supabase](https://supabase.com/) (PostgreSQL + Auth)      |
+| Language      | TypeScript (Strict mode)                                   |
+| Icons         | [Lucide React](https://lucide.dev/)                        |
+| Date Handling | [date-fns](https://date-fns.org/)                          |
 
 ## Features
 
 ### Core Features
+
 - **Expense Tracking** - Log and categorize expenses with dates, amounts, and descriptions
 - **Income Tracking** - Record income sources with recurring support
 - **Dashboard Overview** - Visual summary with cards and transaction tables
@@ -31,12 +32,14 @@ Carrot Tracker helps singles and couples manage their finances by tracking expen
 - **Recurring Transactions** - Set up recurring expenses and income with frequency options
 
 ### Advanced Features
+
 - **Bank Statement Upload** - Import CSV/Excel bank statements
 - **Smart Matching** - Automatically match statement entries to existing transactions
 - **Column Mapping** - Flexible CSV column mapping during import
 - **Bulk Operations** - Accept multiple matches at once
 
 ### Technical Features
+
 - **Authentication** - Secure login via Supabase Auth
 - **Row-Level Security** - Data isolation at the database level
 - **Responsive Design** - Mobile-first approach with Tailwind CSS
@@ -46,6 +49,7 @@ Carrot Tracker helps singles and couples manage their finances by tracking expen
 ## Quick Start
 
 ### Prerequisites
+
 - Node.js 18+
 - npm or pnpm
 - Supabase account (for database and auth)
@@ -197,6 +201,7 @@ carrot-tracker/
 The application uses the following main tables:
 
 ### expenses
+
 - `id` (bigint, PK)
 - `user_id` (uuid, FK to auth.users)
 - `expense_date` (date)
@@ -207,6 +212,7 @@ The application uses the following main tables:
 - `created_at` (timestamptz)
 
 ### incomes
+
 - `id` (bigint, PK)
 - `user_id` (uuid, FK to auth.users)
 - `income_date` (date)
@@ -217,6 +223,7 @@ The application uses the following main tables:
 - `created_at` (timestamptz)
 
 ### recurring_expenses / recurring_incomes
+
 - `id` (bigint, PK)
 - `user_id` (uuid, FK)
 - `category/source` (text)
@@ -229,6 +236,7 @@ The application uses the following main tables:
 - `created_at` (timestamptz)
 
 ### bank_statement_entries
+
 - `id` (bigint, PK)
 - `user_id` (uuid, FK)
 - `statement_id` (text)
@@ -247,6 +255,7 @@ This project is optimized for AI-assisted development with OpenCode.
 ### AI Rules
 
 Located in `.opencode/rules/`:
+
 - **project.mdc** - Project-wide guidelines and MCP server usage
 - **components.mdc** - Component development patterns
 - **seo.mdc** - SEO and performance optimization
@@ -254,11 +263,13 @@ Located in `.opencode/rules/`:
 ### AI Skills
 
 Located in `.opencode/skills/`:
+
 - **supabase-postgres-best-practices/** - PostgreSQL optimization guide
 
 ### MCP Servers
 
 The project uses MCP servers for enhanced AI capabilities:
+
 - **shadcn MCP** - Component registry search and examples
 - **Astro MCP** - Framework documentation
 - **Context7 MCP** - Library documentation queries
@@ -267,6 +278,7 @@ The project uses MCP servers for enhanced AI capabilities:
 ## Code Style
 
 ### TypeScript
+
 - Strict mode enabled
 - Use `interface` for component props
 - Use `type` for unions and utilities
@@ -274,24 +286,28 @@ The project uses MCP servers for enhanced AI capabilities:
 - Path alias: `@/*` maps to `./src/*`
 
 ### Imports (Order)
+
 1. Framework/library imports
 2. Type-only imports
 3. Internal `@/` imports
 4. Relative imports (siblings only)
 
 ### Formatting
+
 - Double quotes for strings
 - Tabs in React components; 2-space in Astro/config
 - Trailing commas in multi-line
 - Semicolons at end of statements
 
 ### Naming
+
 - Files: PascalCase for components, camelCase for utilities
 - Components: PascalCase
 - Variables/functions: camelCase with `is`/`has` prefixes for booleans
 - Database columns: snake_case
 
 ### Component Patterns
+
 - Astro for static/server content
 - React (`.tsx`) for interactive features only
 - Use `cn()` from `@/lib/utils` for className merging
@@ -327,6 +343,7 @@ Authentication is handled via Supabase Auth with middleware protection:
 ## Roadmap
 
 See `.opencode/plans/` for detailed development plans:
+
 - **edit-expenses-income.md** - Edit functionality for transactions
 - **statement-upload.md** - Bank statement upload improvements
 

@@ -57,9 +57,7 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
 
   const url = new URL(request.url);
   const daysParam = url.searchParams.get("days") || "30";
-  const days = [7, 30, 90].includes(parseInt(daysParam, 10))
-    ? parseInt(daysParam, 10)
-    : 30;
+  const days = [7, 30, 90].includes(parseInt(daysParam, 10)) ? parseInt(daysParam, 10) : 30;
 
   try {
     const { data: membership, error: membershipError } = await supabase
@@ -95,10 +93,25 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
     }
 
     const dateRange = generateDateRange(days);
-    const dayMap = new Map<string, { categorized: number; corrected: number; correct: number; confidenceSum: number; confidenceCount: number }>();
+    const dayMap = new Map<
+      string,
+      {
+        categorized: number;
+        corrected: number;
+        correct: number;
+        confidenceSum: number;
+        confidenceCount: number;
+      }
+    >();
 
     for (const date of dateRange) {
-      dayMap.set(date, { categorized: 0, corrected: 0, correct: 0, confidenceSum: 0, confidenceCount: 0 });
+      dayMap.set(date, {
+        categorized: 0,
+        corrected: 0,
+        correct: 0,
+        confidenceSum: 0,
+        confidenceCount: 0,
+      });
     }
 
     let totalCategorized = 0;
@@ -152,16 +165,19 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
         : null;
 
     const daily: DailyPoint[] = dateRange.map((date) => {
-      const d = dayMap.get(date) ?? { categorized: 0, corrected: 0, correct: 0, confidenceSum: 0, confidenceCount: 0 };
+      const d = dayMap.get(date) ?? {
+        categorized: 0,
+        corrected: 0,
+        correct: 0,
+        confidenceSum: 0,
+        confidenceCount: 0,
+      };
       return {
         date,
         categorized: d.categorized,
         corrected: d.corrected,
         correct: d.correct,
-        accuracy:
-          d.corrected > 0
-            ? Math.round((d.correct / d.corrected) * 10000) / 100
-            : null,
+        accuracy: d.corrected > 0 ? Math.round((d.correct / d.corrected) * 10000) / 100 : null,
         avgConfidence:
           d.confidenceCount > 0
             ? Math.round((d.confidenceSum / d.confidenceCount) * 10000) / 100

@@ -1,16 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
+
 import type { Database } from "@/lib/database.types";
+import { suggestCategory } from "@/lib/transaction-matcher";
+
 import { getAIClient, getDefaultModel, isAIConfigured } from "./client";
 import {
+  buildUserPromptWithExamples,
+  buildUserPromptWithPatterns,
   CATEGORIZATION_SYSTEM_PROMPT,
   CATEGORIZATION_SYSTEM_PROMPT_COMPACT,
   EXPENSE_CATEGORIES,
   INCOME_CATEGORIES,
-  buildUserPromptWithExamples,
-  buildUserPromptWithPatterns,
 } from "./prompts";
-import { suggestCategory } from "@/lib/transaction-matcher";
-import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 
 export interface CategorizationInput {
   id: number;
@@ -57,16 +59,13 @@ export async function categorizeTransactions(
   userId: string,
   trackerId: number,
   transactionIds: number[],
-  options: CategorizeOptions = {}
+  options: CategorizeOptions = {},
 ): Promise<CategorizationOutput[]> {
-  console.log(`[categorize] categorizeTransactions called: ${transactionIds.length} ids, tracker=${trackerId}`);
-
   if (transactionIds.length === 0) {
     return [];
   }
 
   const clampedIds = transactionIds.slice(0, MAX_TRANSACTIONS);
-  console.log(`[categorize] clamped to ${clampedIds.length} transactions (max ${MAX_TRANSACTIONS})`);
 
   const [expensesResult, incomesResult] = await Promise.all([
     fetchExpenses(supabase, userId, trackerId, clampedIds),
@@ -106,12 +105,17 @@ export async function categorizeTransactions(
 
   let aiResults: Map<number, CategorizationOutput> | null = null;
 
-  const nonManualTransactions = allTransactions.filter(
-    (tx) => tx.categorySource !== "manual"
-  );
+  const nonManualTransactions = allTransactions.filter((tx) => tx.categorySource !== "manual");
 
   if (nonManualTransactions.length > 0) {
-    aiResults = await callAICategorization(supabase, userId, trackerId, nonManualTransactions, trackerSettings, options);
+    aiResults = await callAICategorization(
+      supabase,
+      userId,
+      trackerId,
+      nonManualTransactions,
+      trackerSettings,
+      options,
+    );
   }
 
   const results: CategorizationOutput[] = [];
@@ -183,11 +187,6 @@ export async function categorizeTransactions(
     }
   }
 
-  const aiCount = results.filter((r) => r.source === "ai").length;
-  const fallbackCount = results.filter((r) => r.source === "fallback").length;
-  const manualCount = results.filter((r) => r.categorySource === "manual").length;
-  console.log(`[categorize] results summary: ${aiCount} ai, ${fallbackCount} fallback, ${manualCount} manual, ${results.length} total`);
-
   const effectiveModel = trackerSettings?.ai_model || getDefaultModel();
 
   await storeCategorizationLogs(supabase, userId, trackerId, results, effectiveModel);
@@ -200,8 +199,16 @@ export async function categorizeRawTransactions(
   userId: string,
   trackerId: number,
   transactions: { description: string; amount: number; date: string; type: "expense" | "income" }[],
-  options: CategorizeOptions = {}
-): Promise<{ index: number; category: string; confidence: number; reason: string; merchantSuggestion: string | null }[]> {
+  options: CategorizeOptions = {},
+): Promise<
+  {
+    index: number;
+    category: string;
+    confidence: number;
+    reason: string;
+    merchantSuggestion: string | null;
+  }[]
+> {
   if (transactions.length === 0) return [];
 
   const clamped = transactions.slice(0, MAX_TRANSACTIONS);
@@ -216,9 +223,22 @@ export async function categorizeRawTransactions(
 
   const trackerSettings = await fetchTrackerSettings(supabase, trackerId);
 
-  const aiResults = await callAICategorization(supabase, userId, trackerId, inputs, trackerSettings, options);
+  const aiResults = await callAICategorization(
+    supabase,
+    userId,
+    trackerId,
+    inputs,
+    trackerSettings,
+    options,
+  );
 
-  const results: { index: number; category: string; confidence: number; reason: string; merchantSuggestion: string | null }[] = [];
+  const results: {
+    index: number;
+    category: string;
+    confidence: number;
+    reason: string;
+    merchantSuggestion: string | null;
+  }[] = [];
 
   for (let i = 0; i < clamped.length; i++) {
     const tx = clamped[i];
@@ -261,24 +281,29 @@ async function callAICategorization(
   userId: string,
   trackerId: number,
   allTransactions: CategorizationInput[],
-  trackerSettings: { ai_enabled: boolean; ai_model: string | null; ai_custom_prompt: string | null; ai_base_url: string | null; ai_api_key: string | null } | null,
-  options: CategorizeOptions = {}
+  trackerSettings: {
+    ai_enabled: boolean;
+    ai_model: string | null;
+    ai_custom_prompt: string | null;
+    ai_base_url: string | null;
+    ai_api_key: string | null;
+  } | null,
+  options: CategorizeOptions = {},
 ): Promise<Map<number, CategorizationOutput> | null> {
-  const overrides = trackerSettings?.ai_base_url || trackerSettings?.ai_api_key
-    ? {
-        baseURL: trackerSettings.ai_base_url || undefined,
-        apiKey: trackerSettings.ai_api_key || undefined,
-      }
-    : undefined;
+  const overrides =
+    trackerSettings?.ai_base_url || trackerSettings?.ai_api_key
+      ? {
+          baseURL: trackerSettings.ai_base_url || undefined,
+          apiKey: trackerSettings.ai_api_key || undefined,
+        }
+      : undefined;
 
   if (!isAIConfigured(overrides) || trackerSettings?.ai_enabled === false) {
-    console.log("[categorize] AI not configured or disabled, skipping");
     return null;
   }
 
   try {
     const patternTransactions = await fetchPatternTransactions(supabase, userId, trackerId);
-    console.log(`[categorize] patterns loaded: ${patternTransactions.length} patterns, ${allTransactions.length} transactions to categorize`);
 
     const effectiveSystemPrompt =
       options.systemPrompt ||
@@ -287,21 +312,20 @@ async function callAICategorization(
         ? CATEGORIZATION_SYSTEM_PROMPT_COMPACT
         : CATEGORIZATION_SYSTEM_PROMPT);
 
-    const aiClient = getAIClient(overrides ? { baseURL: overrides.baseURL, apiKey: overrides.apiKey } : undefined);
+    const aiClient = getAIClient(
+      overrides ? { baseURL: overrides.baseURL, apiKey: overrides.apiKey } : undefined,
+    );
     const model = trackerSettings?.ai_model || getDefaultModel();
     const maxTokens = Math.min(16384, Math.max(4000, allTransactions.length * 200));
-
-    console.log(`[categorize] calling AI: model=${model}, txCount=${allTransactions.length}, maxTokens=${maxTokens}, timeoutMs=${LITELLM_TIMEOUT_MS} (abort) + 5000 (race)`);
 
     const messages: ChatCompletionMessageParam[] = [
       { role: "system", content: effectiveSystemPrompt },
     ];
 
-    const userPrompt = patternTransactions.length > 0
-      ? buildUserPromptWithPatterns(allTransactions, patternTransactions)
-      : buildUserPromptWithExamples(allTransactions);
-
-    console.log(`[categorize] prompt size: system=${effectiveSystemPrompt.length} chars, user=${userPrompt.length} chars`);
+    const userPrompt =
+      patternTransactions.length > 0
+        ? buildUserPromptWithPatterns(allTransactions, patternTransactions)
+        : buildUserPromptWithExamples(allTransactions);
 
     messages.push({ role: "user", content: userPrompt });
 
@@ -320,7 +344,6 @@ async function callAICategorization(
     });
 
     let responseContent: string | null = null;
-    const aiStartTime = Date.now();
     try {
       const response = await Promise.race([
         aiClient.chat.completions.create(
@@ -331,19 +354,14 @@ async function callAICategorization(
             temperature: 0.1,
             max_tokens: maxTokens,
           },
-          { signal: controller.signal }
+          { signal: controller.signal },
         ),
         racePromise,
       ]);
 
-      const duration = Date.now() - aiStartTime;
       responseContent = response.choices[0]?.message?.content ?? null;
-      const usage = response.usage;
-      console.log(`[categorize] AI response received: duration=${duration}ms, content_length=${responseContent?.length ?? 0}, prompt_tokens=${usage?.prompt_tokens ?? '?'}, completion_tokens=${usage?.completion_tokens ?? '?'}, finish_reason=${response.choices[0]?.finish_reason ?? '?'}`);
 
-      if (responseContent) {
-        console.log(`[categorize] raw response (first 500 chars): ${responseContent.slice(0, 500)}`);
-      } else {
+      if (!responseContent) {
         console.warn("[categorize] AI response had no content");
       }
     } finally {
@@ -353,19 +371,25 @@ async function callAICategorization(
 
     if (responseContent) {
       const parsed = parseCategorizationResponse(responseContent, allTransactions);
-      console.log(`[categorize] parsed ${parsed.length}/${allTransactions.length} transactions from AI response`);
       if (parsed.length < allTransactions.length && parsed.length > 0) {
-        console.warn(`[categorize] incomplete parse: ${parsed.length}/${allTransactions.length} — likely truncated or malformed JSON, response end: ${responseContent.slice(-200)}`);
+        console.warn(
+          `[categorize] incomplete parse: ${parsed.length}/${allTransactions.length} — likely truncated or malformed JSON, response end: ${responseContent.slice(-200)}`,
+        );
       }
       if (parsed.length === 0) {
-        console.error(`[categorize] zero entries parsed! Full response (${responseContent.length} chars): ${responseContent.slice(0, 1000)}`);
+        console.error(
+          `[categorize] zero entries parsed! Full response (${responseContent.length} chars): ${responseContent.slice(0, 1000)}`,
+        );
       }
       return new Map(parsed.map((r) => [r.id, r]));
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     const stack = err instanceof Error ? err.stack : undefined;
-    console.warn("[categorize] AI categorization failed, falling back to keyword matching:", message);
+    console.warn(
+      "[categorize] AI categorization failed, falling back to keyword matching:",
+      message,
+    );
     if (stack) console.warn(`[categorize] error stack: ${stack}`);
   }
 
@@ -381,7 +405,7 @@ async function fetchExpenses(
   supabase: SupabaseClient<Database>,
   userId: string,
   trackerId: number,
-  ids: number[]
+  ids: number[],
 ) {
   const { data, error } = await supabase
     .from("expenses")
@@ -402,7 +426,7 @@ async function fetchIncomes(
   supabase: SupabaseClient<Database>,
   userId: string,
   trackerId: number,
-  ids: number[]
+  ids: number[],
 ) {
   const { data, error } = await supabase
     .from("incomes")
@@ -422,7 +446,7 @@ async function fetchIncomes(
 async function fetchPatternTransactions(
   supabase: SupabaseClient<Database>,
   userId: string,
-  trackerId: number
+  trackerId: number,
 ): Promise<{ description: string; category: string; transactionType: "expense" | "income" }[]> {
   const [expensesResult, incomesResult, correctionsResult] = await Promise.all([
     supabase
@@ -452,15 +476,19 @@ async function fetchPatternTransactions(
   ]);
 
   const correctionsByKey = new Map<string, string>();
-  for (const c of (correctionsResult.data ?? [])) {
+  for (const c of correctionsResult.data ?? []) {
     if (c.user_corrected_category) {
       correctionsByKey.set(`${c.transaction_type}:${c.transaction_id}`, c.user_corrected_category);
     }
   }
 
-  const patterns: { description: string; category: string; transactionType: "expense" | "income" }[] = [];
+  const patterns: {
+    description: string;
+    category: string;
+    transactionType: "expense" | "income";
+  }[] = [];
 
-  for (const e of (expensesResult.data ?? [])) {
+  for (const e of expensesResult.data ?? []) {
     if (e.description && e.category) {
       const corrected = correctionsByKey.get(`expense:${e.id}`);
       patterns.push({
@@ -471,7 +499,7 @@ async function fetchPatternTransactions(
     }
   }
 
-  for (const i of (incomesResult.data ?? [])) {
+  for (const i of incomesResult.data ?? []) {
     if (i.description && i.category) {
       const corrected = correctionsByKey.get(`income:${i.id}`);
       patterns.push({
@@ -490,7 +518,7 @@ export async function recordUserCorrection(
   trackerId: number,
   transactionType: "expense" | "income",
   transactionId: number,
-  correctedCategory: string
+  correctedCategory: string,
 ): Promise<{ recorded: boolean }> {
   // NOTE: select-then-update is not atomic here, but concurrent writes to the same
   // transaction produce the same value (idempotent). Two simultaneous corrections for
@@ -518,8 +546,14 @@ export async function recordUserCorrection(
 
 async function fetchTrackerSettings(
   supabase: SupabaseClient<Database>,
-  trackerId: number
-): Promise<{ ai_enabled: boolean; ai_model: string | null; ai_custom_prompt: string | null; ai_base_url: string | null; ai_api_key: string | null } | null> {
+  trackerId: number,
+): Promise<{
+  ai_enabled: boolean;
+  ai_model: string | null;
+  ai_custom_prompt: string | null;
+  ai_base_url: string | null;
+  ai_api_key: string | null;
+} | null> {
   const { data, error } = await supabase
     .from("tracker_settings")
     .select("ai_enabled, ai_model, ai_custom_prompt, ai_base_url, ai_api_key")
@@ -547,9 +581,14 @@ function parseCategorizationEntry(raw: unknown): ParsedCategorizationEntry | nul
   const obj = raw as Record<string, unknown>;
   if (typeof obj.id !== "number" || obj.id < 1) return null;
   if (typeof obj.category !== "string" || obj.category.length === 0) return null;
-  if (obj.confidence !== undefined && (typeof obj.confidence !== "number" || !isFinite(obj.confidence))) return null;
+  if (
+    obj.confidence !== undefined &&
+    (typeof obj.confidence !== "number" || !isFinite(obj.confidence))
+  )
+    return null;
   if (obj.reason !== undefined && typeof obj.reason !== "string") return null;
-  if (obj.merchantSuggestion !== undefined && typeof obj.merchantSuggestion !== "string") return null;
+  if (obj.merchantSuggestion !== undefined && typeof obj.merchantSuggestion !== "string")
+    return null;
 
   return {
     id: obj.id,
@@ -562,7 +601,7 @@ function parseCategorizationEntry(raw: unknown): ParsedCategorizationEntry | nul
 
 function parseCategorizationResponse(
   content: string,
-  transactions: CategorizationInput[]
+  transactions: CategorizationInput[],
 ): CategorizationOutput[] {
   const results: CategorizationOutput[] = [];
   const validIds = new Set(transactions.map((t) => t.id));
@@ -573,14 +612,16 @@ function parseCategorizationResponse(
     parsed = JSON.parse(content);
   } catch (parseErr) {
     console.error(
-      `[categorize] JSON parse failed: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}. Content length: ${content.length}, first 200: "${content.slice(0, 200)}", last 200: "${content.slice(-200)}"`
+      `[categorize] JSON parse failed: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}. Content length: ${content.length}, first 200: "${content.slice(0, 200)}", last 200: "${content.slice(-200)}"`,
     );
     return results;
   }
 
   const entries: unknown[] =
-    typeof parsed === "object" && parsed !== null && Array.isArray((parsed as Record<string, unknown>).results)
-      ? (parsed as Record<string, unknown>).results as unknown[]
+    typeof parsed === "object" &&
+    parsed !== null &&
+    Array.isArray((parsed as Record<string, unknown>).results)
+      ? ((parsed as Record<string, unknown>).results as unknown[])
       : Array.isArray(parsed)
         ? parsed
         : [];
@@ -615,10 +656,9 @@ async function storeCategorizationLogs(
   userId: string,
   trackerId: number,
   results: CategorizationOutput[],
-  model: string
+  model: string,
 ): Promise<void> {
   const validResults = results.filter((r) => !r.error);
-  console.log(`[categorize] storeCategorizationLogs: ${validResults.length} valid results, ${results.length - validResults.length} with errors`);
 
   const rows = validResults.map((r) => ({
     tracker_id: trackerId,
@@ -643,6 +683,4 @@ async function storeCategorizationLogs(
     console.error(`[categorize] upsert failed: ${error.message}`, error);
     throw new Error(`Failed to store categorization logs: ${error.message}`);
   }
-
-  console.log(`[categorize] stored ${rows.length} categorization logs`);
 }

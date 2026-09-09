@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+
 import { materializeExpenses } from "@/lib/recurring";
 import { detectTransfers } from "@/lib/transfer-detection";
 
@@ -51,9 +52,7 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
 
   try {
     const currentTrackerIdCookie = cookies.get("current_tracker_id");
-    const trackerId = currentTrackerIdCookie
-      ? parseInt(currentTrackerIdCookie.value, 10)
-      : null;
+    const trackerId = currentTrackerIdCookie ? parseInt(currentTrackerIdCookie.value, 10) : null;
 
     if (!trackerId) {
       return new Response(JSON.stringify({ error: "No tracker selected" }), {
@@ -117,17 +116,13 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
       dynamicIncomeQuery = dynamicIncomeQuery.eq("account_id", accountId);
     }
 
-    const [
-      staticExpensesResult,
-      dynamicExpensesResult,
-      staticIncomeResult,
-      dynamicIncomeResult,
-    ] = await Promise.all([
-      staticExpensesQuery,
-      dynamicExpensesQuery,
-      staticIncomeQuery,
-      dynamicIncomeQuery,
-    ]);
+    const [staticExpensesResult, dynamicExpensesResult, staticIncomeResult, dynamicIncomeResult] =
+      await Promise.all([
+        staticExpensesQuery,
+        dynamicExpensesQuery,
+        staticIncomeQuery,
+        dynamicIncomeQuery,
+      ]);
 
     if (staticExpensesResult.error) throw staticExpensesResult.error;
     if (dynamicExpensesResult.error) throw dynamicExpensesResult.error;
@@ -190,9 +185,7 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
         if (removedExpenseIds.has(item.id)) continue;
 
         const dateKey =
-          granularity === "months"
-            ? item.expense_date.slice(0, 7)
-            : item.expense_date;
+          granularity === "months" ? item.expense_date.slice(0, 7) : item.expense_date;
 
         const current = grouped.get(dateKey) ?? 0;
         grouped.set(dateKey, current + Number(item.amount));
@@ -211,10 +204,7 @@ export const GET: APIRoute = async ({ locals, url, cookies }) => {
       for (const item of data) {
         if (removedIncomeIds.has(item.id)) continue;
 
-        const dateKey =
-          granularity === "months"
-            ? item.income_date.slice(0, 7)
-            : item.income_date;
+        const dateKey = granularity === "months" ? item.income_date.slice(0, 7) : item.income_date;
 
         const current = grouped.get(dateKey) ?? 0;
         grouped.set(dateKey, current + Number(item.amount));

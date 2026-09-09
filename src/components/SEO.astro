@@ -3,7 +3,7 @@ interface Props {
   title: string;
   description: string;
   image?: string;
-  type?: 'website' | 'article' | 'product';
+  type?: "website" | "article" | "product";
   keywords?: string[];
   publishedTime?: string;
   modifiedTime?: string;
@@ -16,8 +16,8 @@ interface Props {
 const {
   title,
   description,
-  image = '/og-image.png',
-  type = 'website',
+  image = "/og-image.png",
+  type = "website",
   keywords = [],
   publishedTime,
   modifiedTime,
@@ -27,18 +27,18 @@ const {
   structuredData,
 } = Astro.props;
 
-const siteName = 'Carrot Tracker';
+const siteName = "Carrot Tracker";
 const fullTitle = title.includes(siteName) ? title : `${title} | ${siteName}`;
 const absoluteImageUrl = new URL(image, Astro.site || Astro.url.origin).href;
 
 // Default structured data for the website
 const defaultStructuredData = {
-  '@context': 'https://schema.org',
-  '@type': type === 'article' ? 'Article' : 'WebPage',
+  "@context": "https://schema.org",
+  "@type": type === "article" ? "Article" : "WebPage",
   name: title,
   description,
   url: canonical,
-  ...(author && { author: { '@type': 'Person', name: author } }),
+  ...(author && { author: { "@type": "Person", name: author } }),
   ...(publishedTime && { datePublished: publishedTime }),
   ...(modifiedTime && { dateModified: modifiedTime }),
 };
@@ -50,7 +50,7 @@ const jsonLd = structuredData || defaultStructuredData;
 <title>{fullTitle}</title>
 <meta name="title" content={fullTitle} />
 <meta name="description" content={description} />
-{keywords.length > 0 && <meta name="keywords" content={keywords.join(', ')} />}
+{keywords.length > 0 && <meta name="keywords" content={keywords.join(", ")} />}
 {noindex && <meta name="robots" content="noindex, nofollow" />}
 
 <!-- Canonical URL -->

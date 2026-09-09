@@ -30,24 +30,23 @@ export const GET: APIRoute = async ({ params, locals }) => {
       .single();
 
     if (membershipError || !membership) {
-      return new Response(
-        JSON.stringify({ error: "Access denied to this tracker" }),
-        {
-          status: 403,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      return new Response(JSON.stringify({ error: "Access denied to this tracker" }), {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     // Get all members
     const { data: members, error: membersError } = await supabase
       .from("tracker_memberships")
-      .select(`
+      .select(
+        `
         user_id,
         role,
         joined_at,
         invited_by_user_id
-      `)
+      `,
+      )
       .eq("tracker_id", trackerIdNum);
 
     if (membersError) {
@@ -63,13 +62,15 @@ export const GET: APIRoute = async ({ params, locals }) => {
     if (membership.role === "owner") {
       const { data: pendingInvitations, error: invitationsError } = await supabase
         .from("tracker_invitations")
-        .select(`
+        .select(
+          `
           id,
           invited_email,
           status,
           created_at,
           expires_at
-        `)
+        `,
+        )
         .eq("tracker_id", trackerIdNum)
         .eq("status", "pending")
         .gt("expires_at", new Date().toISOString());
@@ -88,7 +89,7 @@ export const GET: APIRoute = async ({ params, locals }) => {
       {
         status: 200,
         headers: { "Content-Type": "application/json" },
-      }
+      },
     );
   } catch (error) {
     console.error("Error fetching members:", error);
@@ -133,17 +134,17 @@ export const DELETE: APIRoute = async ({ params, request, locals }) => {
   const { userId } = body;
 
   if (!userId || typeof userId !== "string") {
-    return new Response(
-      JSON.stringify({ error: "User ID is required" }),
-      { status: 400, headers: { "Content-Type": "application/json" } }
-    );
+    return new Response(JSON.stringify({ error: "User ID is required" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
   }
 
   // Prevent removing yourself
   if (userId === user.id) {
     return new Response(
       JSON.stringify({ error: "Cannot remove yourself. Delete the tracker instead." }),
-      { status: 400, headers: { "Content-Type": "application/json" } }
+      { status: 400, headers: { "Content-Type": "application/json" } },
     );
   }
 
@@ -158,13 +159,10 @@ export const DELETE: APIRoute = async ({ params, request, locals }) => {
       .single();
 
     if (membershipError || !membership) {
-      return new Response(
-        JSON.stringify({ error: "Only owners can remove members" }),
-        {
-          status: 403,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      return new Response(JSON.stringify({ error: "Only owners can remove members" }), {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     // Remove member
@@ -176,13 +174,10 @@ export const DELETE: APIRoute = async ({ params, request, locals }) => {
 
     if (deleteError) {
       console.error("Error removing member:", deleteError);
-      return new Response(
-        JSON.stringify({ error: "Failed to remove member" }),
-        {
-          status: 500,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
+      return new Response(JSON.stringify({ error: "Failed to remove member" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      });
     }
 
     return new Response(
@@ -193,7 +188,7 @@ export const DELETE: APIRoute = async ({ params, request, locals }) => {
       {
         status: 200,
         headers: { "Content-Type": "application/json" },
-      }
+      },
     );
   } catch (error) {
     console.error("Error removing member:", error);

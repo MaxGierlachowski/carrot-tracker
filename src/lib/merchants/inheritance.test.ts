@@ -1,51 +1,13 @@
-// Run: npx tsx src/lib/merchants/inheritance.test.ts
+import { expect, test } from "vitest";
 
+import type { InheritInput } from "./inheritance";
 import {
-  shouldInheritFromMerchant,
   inheritCategoryFromMerchant,
   isValidCategoryForType,
+  shouldInheritFromMerchant,
 } from "./inheritance";
-import type { InheritInput } from "./inheritance";
-
-let passed = 0;
-let failed = 0;
-
-function test(name: string, fn: () => void) {
-  try {
-    fn();
-    passed++;
-    console.log(`  PASS: ${name}`);
-  } catch (e) {
-    failed++;
-    console.log(`  FAIL: ${name} — ${(e as Error).message}`);
-  }
-}
-
-function expect(actual: unknown) {
-  return {
-    toBe(expected: unknown) {
-      if (actual !== expected)
-        throw new Error(`expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
-    },
-    toBeNull() {
-      if (actual !== null)
-        throw new Error(`expected null, got ${JSON.stringify(actual)}`);
-    },
-    toEqual(expected: unknown) {
-      if (JSON.stringify(actual) !== JSON.stringify(expected))
-        throw new Error(`expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
-    },
-    toBeTruthy() {
-      if (!actual) throw new Error(`expected truthy, got ${JSON.stringify(actual)}`);
-    },
-    toBeFalsy() {
-      if (actual) throw new Error(`expected falsy, got ${JSON.stringify(actual)}`);
-    },
-  };
-}
 
 // --- isValidCategoryForType ---
-console.log("\nisValidCategoryForType");
 test("validates expense categories", () => {
   expect(isValidCategoryForType("food", "expense")).toBe(true);
   expect(isValidCategoryForType("transport", "expense")).toBe(true);
@@ -84,8 +46,6 @@ test("is case-insensitive", () => {
 });
 
 // --- shouldInheritFromMerchant ---
-console.log("\nshouldInheritFromMerchant");
-
 function makeInheritInput(overrides: Partial<InheritInput> = {}): InheritInput {
   return {
     id: 1,
@@ -138,8 +98,6 @@ test("returns false when categorySource is merchant (no double-inheritance) — 
 });
 
 // --- inheritCategoryFromMerchant ---
-console.log("\ninheritCategoryFromMerchant");
-
 function makeResult(overrides: Record<string, unknown> = {}) {
   return {
     id: 1,
@@ -246,8 +204,6 @@ test("overrides category regardless of previous value", () => {
 });
 
 // --- Edge cases: empty strings ---
-console.log("\nEdge cases");
-
 test("shouldInherit returns false for empty string merchant category", () => {
   const tx = makeInheritInput();
   expect(shouldInheritFromMerchant(tx, "")).toBe(false);
@@ -267,6 +223,3 @@ test("inheritCategory works with empty merchantId (treated as no merchant)", () 
   const tx = makeInheritInput({ merchantId: "", categorySource: "keyword" });
   expect(shouldInheritFromMerchant(tx, "food")).toBe(false);
 });
-
-console.log(`\n${passed} passed, ${failed} failed (${passed + failed} total)`);
-process.exit(failed ? 1 : 0);

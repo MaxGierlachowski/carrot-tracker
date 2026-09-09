@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+
 import { env } from "./env";
 
 /**
@@ -13,33 +14,34 @@ const resend = new Resend(env.resend.apiKey);
  * Site URL for constructing confirmation links.
  * Uses PUBLIC_SITE_URL env var or falls back to localhost in development.
  */
-const siteUrl = import.meta.env.PUBLIC_SITE_URL || process.env.PUBLIC_SITE_URL || "http://localhost:4321";
+const siteUrl =
+  import.meta.env.PUBLIC_SITE_URL || process.env.PUBLIC_SITE_URL || "http://localhost:4321";
 
 /**
  * Options for sending an email.
  */
 export interface EmailOptions {
-	/** Recipient email address */
-	to: string;
-	/** Email subject line */
-	subject: string;
-	/** HTML content of the email */
-	html: string;
-	/** Sender email address (defaults to RESEND_FROM_EMAIL env var or noreply@carrot-tracker.app) */
-	from?: string;
+  /** Recipient email address */
+  to: string;
+  /** Email subject line */
+  subject: string;
+  /** HTML content of the email */
+  html: string;
+  /** Sender email address (defaults to RESEND_FROM_EMAIL env var or noreply@carrot-tracker.app) */
+  from?: string;
 }
 
 /**
  * Custom error class for email-related failures.
  */
 export class EmailError extends Error {
-	constructor(
-		message: string,
-		public readonly cause?: unknown
-	) {
-		super(message);
-		this.name = "EmailError";
-	}
+  constructor(
+    message: string,
+    public readonly cause?: unknown,
+  ) {
+    super(message);
+    this.name = "EmailError";
+  }
 }
 
 /**
@@ -49,55 +51,50 @@ export class EmailError extends Error {
  * @throws {EmailError} If the email fails to send
  */
 export async function sendEmail(options: EmailOptions): Promise<void> {
-	const { to, subject, html, from = env.resend.fromEmail } = options;
+  const { to, subject, html, from = env.resend.fromEmail } = options;
 
-	try {
-		const { data, error } = await resend.emails.send({
-			from,
-			to,
-			subject,
-			html,
-		});
+  try {
+    const { error } = await resend.emails.send({
+      from,
+      to,
+      subject,
+      html,
+    });
 
-		if (error) {
-			console.error("Resend API error:", error);
-			throw new EmailError(
-				`Failed to send email to ${to}: ${error.message}`,
-				error
-			);
-		}
+    if (error) {
+      console.error("Resend API error:", error);
+      throw new EmailError(`Failed to send email to ${to}: ${error.message}`, error);
+    }
+  } catch (error) {
+    console.error("Email send error:", { to, subject, error });
 
-		console.log(`Email sent successfully to ${to}, message ID: ${data?.id}`);
-	} catch (error) {
-		console.error("Email send error:", { to, subject, error });
+    if (error instanceof EmailError) {
+      throw error;
+    }
 
-		if (error instanceof EmailError) {
-			throw error;
-		}
-
-		throw new EmailError(
-			`Unexpected error sending email to ${to}: ${error instanceof Error ? error.message : "Unknown error"}`,
-			error
-		);
-	}
+    throw new EmailError(
+      `Unexpected error sending email to ${to}: ${error instanceof Error ? error.message : "Unknown error"}`,
+      error,
+    );
+  }
 }
 
 /**
  * Options for sending a tracker invitation email.
  */
 export interface TrackerInvitationEmailOptions {
-	/** Recipient email address */
-	to: string;
-	/** Name of the tracker being invited to */
-	trackerName: string;
-	/** Name of the user sending the invitation */
-	inviterName: string;
-	/** Email of the user sending the invitation */
-	inviterEmail: string;
-	/** Invitation token for the confirmation link */
-	token: string;
-	/** Expiration date of the invitation */
-	expiresAt: string;
+  /** Recipient email address */
+  to: string;
+  /** Name of the tracker being invited to */
+  trackerName: string;
+  /** Name of the user sending the invitation */
+  inviterName: string;
+  /** Email of the user sending the invitation */
+  inviterEmail: string;
+  /** Invitation token for the confirmation link */
+  token: string;
+  /** Expiration date of the invitation */
+  expiresAt: string;
 }
 
 /**
@@ -107,15 +104,15 @@ export interface TrackerInvitationEmailOptions {
  * @returns HTML string for the email body
  */
 function generateInvitationEmailTemplate(options: TrackerInvitationEmailOptions): string {
-	const { trackerName, inviterName, inviterEmail, token, expiresAt } = options;
-	const confirmationUrl = `${siteUrl}/api/invitations/confirm?token=${token}`;
-	const expirationDate = new Date(expiresAt).toLocaleDateString("en-US", {
-		month: "long",
-		day: "numeric",
-		year: "numeric",
-	});
+  const { trackerName, inviterName, inviterEmail, token, expiresAt } = options;
+  const confirmationUrl = `${siteUrl}/api/invitations/confirm?token=${token}`;
+  const expirationDate = new Date(expiresAt).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
 
-	return `
+  return `
 <!DOCTYPE html>
 <html>
 <head>
@@ -171,13 +168,12 @@ function generateInvitationEmailTemplate(options: TrackerInvitationEmailOptions)
  * @throws {EmailError} If the email fails to send
  */
 export async function sendTrackerInvitationEmail(
-	options: TrackerInvitationEmailOptions
+  options: TrackerInvitationEmailOptions,
 ): Promise<void> {
-	const { to, trackerName, inviterName } = options;
+  const { to, trackerName } = options;
 
-	const subject = `You've been invited to join ${trackerName} on Carrot Tracker`;
-	const html = generateInvitationEmailTemplate(options);
+  const subject = `You've been invited to join ${trackerName} on Carrot Tracker`;
+  const html = generateInvitationEmailTemplate(options);
 
-	await sendEmail({ to, subject, html });
-	console.log(`Tracker invitation email sent to ${to} for tracker "${trackerName}" by ${inviterName}`);
+  await sendEmail({ to, subject, html });
 }

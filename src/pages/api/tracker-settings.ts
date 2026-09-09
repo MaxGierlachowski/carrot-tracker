@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+
 import type { Database } from "@/lib/database.types";
 
 interface PatchTrackerSettingsBody {
@@ -45,7 +46,9 @@ export const GET: APIRoute = async ({ locals, cookies }) => {
 
     const { data: settings, error: settingsError } = await supabase
       .from("tracker_settings")
-      .select("id, tracker_id, ai_enabled, ai_model, ai_custom_prompt, ai_base_url, ai_api_key, created_at, updated_at")
+      .select(
+        "id, tracker_id, ai_enabled, ai_model, ai_custom_prompt, ai_base_url, ai_api_key, created_at, updated_at",
+      )
       .eq("tracker_id", trackerId)
       .maybeSingle();
 
@@ -122,8 +125,10 @@ export const PATCH: APIRoute = async ({ request, locals, cookies }) => {
     body.ai_api_key === undefined
   ) {
     return new Response(
-      JSON.stringify({ error: "At least one field (ai_enabled, ai_model, ai_base_url, ai_api_key) is required" }),
-      { status: 400, headers: { "Content-Type": "application/json" } }
+      JSON.stringify({
+        error: "At least one field (ai_enabled, ai_model, ai_base_url, ai_api_key) is required",
+      }),
+      { status: 400, headers: { "Content-Type": "application/json" } },
     );
   }
 

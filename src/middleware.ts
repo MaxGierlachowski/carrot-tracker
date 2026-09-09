@@ -1,4 +1,5 @@
 import { defineMiddleware } from "astro:middleware";
+
 import { createSupabaseServerClient } from "@/lib/supabase";
 
 // Routes that require authentication
@@ -36,14 +37,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   // Check if the current route is protected
   const isProtectedRoute = protectedRoutes.some(
-    (route) => pathname === route || pathname.startsWith(`${route}/`)
+    (route) => pathname === route || pathname.startsWith(`${route}/`),
   );
 
   // Redirect unauthenticated users away from protected routes
   if (isProtectedRoute && !user) {
     // For API routes, return 401 JSON response instead of redirect
     // (except for specific routes that should redirect to login)
-    if (pathname.startsWith("/api") && !redirectApiRoutes.some((route) => pathname.startsWith(route))) {
+    if (
+      pathname.startsWith("/api") &&
+      !redirectApiRoutes.some((route) => pathname.startsWith(route))
+    ) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
         headers: { "Content-Type": "application/json" },

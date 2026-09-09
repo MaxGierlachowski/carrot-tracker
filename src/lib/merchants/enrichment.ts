@@ -1,9 +1,10 @@
-import { isAIConfigured, getAIClient, getDefaultModel } from "@/lib/ai/client";
+import { getAIClient, getDefaultModel, isAIConfigured } from "@/lib/ai/client";
 import { sanitizeDescription } from "@/lib/ai/prompts";
 import { suggestCategory } from "@/lib/transaction-matcher";
-import { MERCHANT_CATEGORIES, isValidMerchantCategory } from "./categories";
 
-export { MERCHANT_CATEGORIES, isValidMerchantCategory };
+import { isValidMerchantCategory, MERCHANT_CATEGORIES } from "./categories";
+
+export { isValidMerchantCategory, MERCHANT_CATEGORIES };
 
 export const MERCHANT_CATEGORIZATION_PROMPT = `Categorize the given merchant into exactly one of these categories.
 
@@ -46,7 +47,8 @@ export async function enrichMerchantCategory(
     return category;
   }
 
-  const keywordCategory = suggestCategory(merchantName, false) || suggestCategory(merchantName, true);
+  const keywordCategory =
+    suggestCategory(merchantName, false) || suggestCategory(merchantName, true);
   if (keywordCategory && isValidMerchantCategory(keywordCategory)) {
     return keywordCategory;
   }
