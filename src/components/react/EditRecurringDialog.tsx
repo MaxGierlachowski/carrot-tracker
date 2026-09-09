@@ -25,18 +25,18 @@ export default function EditRecurringDialog({
   onSelectMode,
   itemType,
 }: EditRecurringDialogProps) {
-  const [loading, setLoading] = useState<"single" | "series" | null>(null);
+  const [isLoading, setIsLoading] = useState<"single" | "series" | null>(null);
 
   const handleSelect = async (mode: "single" | "series") => {
-    setLoading(mode);
+    setIsLoading(mode);
     try {
       onSelectMode(mode);
     } finally {
-      setLoading(null);
+      setIsLoading(null);
     }
   };
 
-  const disabled = loading !== null;
+  const disabled = isLoading !== null;
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -54,7 +54,7 @@ export default function EditRecurringDialog({
             disabled={disabled}
             onClick={() => handleSelect("single")}
           >
-            {loading === "single" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isLoading === "single" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Edit this entry only
           </Button>
           <Button
@@ -63,7 +63,7 @@ export default function EditRecurringDialog({
             disabled={disabled}
             onClick={() => handleSelect("series")}
           >
-            {loading === "series" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isLoading === "series" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Edit the series
           </Button>
         </div>

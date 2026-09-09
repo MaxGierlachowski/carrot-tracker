@@ -77,12 +77,12 @@ function AccuracyBadge({ accuracy }: { accuracy: number | null }) {
 export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProps) {
   const [days, setDays] = useState<number>(30);
   const [data, setData] = useState<AIStatsResponse | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchStats = useCallback(async () => {
     try {
-      setLoading(true);
+      setIsLoading(true);
       setError(null);
 
       const response = await fetch(`/api/tracker-settings/${trackerId}/ai-stats?days=${days}`);
@@ -98,7 +98,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
       setError(err instanceof Error ? err.message : "Failed to load stats");
       setData(null);
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   }, [trackerId, days]);
 
@@ -146,7 +146,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                 variant={days === opt.value ? "default" : "outline"}
                 size="sm"
                 onClick={() => setDays(opt.value)}
-                disabled={loading}
+                disabled={isLoading}
               >
                 {opt.label}
               </Button>
@@ -155,20 +155,20 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
-        {loading && (
+        {isLoading && (
           <div className="flex items-center justify-center py-12">
             <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
           </div>
         )}
 
-        {error && !loading && (
+        {error && !isLoading && (
           <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-400">
             <AlertCircle className="h-4 w-4 shrink-0" />
             {error}
           </div>
         )}
 
-        {!loading && !error && !hasData && (
+        {!isLoading && !error && !hasData && (
           <div className="text-muted-foreground flex flex-col items-center gap-2 py-12">
             <BarChart3 className="h-10 w-10 opacity-30" />
             <p className="text-sm">No AI categorization data yet.</p>
@@ -176,7 +176,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
           </div>
         )}
 
-        {!loading && !error && hasData && (
+        {!isLoading && !error && hasData && (
           <>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <div className="rounded-lg border p-3">

@@ -27,7 +27,7 @@ function formatCurrency(value: number): string {
 
 export default function SummaryCards({ startDate, endDate, accountId }: SummaryCardsProps) {
   const [summary, setSummary] = useState<SummaryData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchSummary = useCallback(async () => {
@@ -48,7 +48,7 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
       console.error("Error fetching summary:", err);
       setError("Failed to load summary");
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   }, [startDate, endDate, accountId]);
 
@@ -71,7 +71,7 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
           <DollarSign className="text-muted-foreground h-4 w-4" />
         </CardHeader>
         <CardContent>
-          {loading ? (
+          {isLoading ? (
             <div className="flex items-center gap-2">
               <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
               <span className="text-muted-foreground text-sm">Loading...</span>
@@ -95,7 +95,7 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
           <TrendingUp className="text-muted-foreground h-4 w-4" />
         </CardHeader>
         <CardContent>
-          {loading ? (
+          {isLoading ? (
             <div className="flex items-center gap-2">
               <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
               <span className="text-muted-foreground text-sm">Loading...</span>
@@ -119,7 +119,7 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
           <ArrowLeftRight className="text-muted-foreground h-4 w-4" />
         </CardHeader>
         <CardContent>
-          {loading ? (
+          {isLoading ? (
             <div className="flex items-center gap-2">
               <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
               <span className="text-muted-foreground text-sm">Loading...</span>
@@ -147,7 +147,7 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
           )}
         </CardHeader>
         <CardContent>
-          {loading ? (
+          {isLoading ? (
             <div className="flex items-center gap-2">
               <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
               <span className="text-muted-foreground text-sm">Loading...</span>

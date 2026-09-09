@@ -1,5 +1,6 @@
 import { Bell, Building2, Check, Loader2, Mail, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -74,7 +75,7 @@ export default function InvitationNotifications() {
       window.location.reload();
     } catch (err) {
       console.error("Error accepting invitation:", err);
-      alert(err instanceof Error ? err.message : "Failed to accept invitation");
+      toast.error(err instanceof Error ? err.message : "Failed to accept invitation");
     } finally {
       setIsProcessing(null);
       setProcessingAction(null);
@@ -109,7 +110,7 @@ export default function InvitationNotifications() {
       });
     } catch (err) {
       console.error("Error declining invitation:", err);
-      alert(err instanceof Error ? err.message : "Failed to decline invitation");
+      toast.error(err instanceof Error ? err.message : "Failed to decline invitation");
     } finally {
       setIsProcessing(null);
       setProcessingAction(null);

@@ -1,13 +1,14 @@
 ---
-import IncomeForm from "../../components/react/IncomeForm";
-import BaseLayout from "../../layouts/BaseLayout.astro";
+import IncomeForm from "@/components/react/IncomeForm";
+import DashboardLayout from "@/layouts/DashboardLayout.astro";
 
 // Verified user, set by the auth middleware.
 const user = Astro.locals.user;
 const userEmail = user?.email || "User";
 ---
 
-<BaseLayout
+<DashboardLayout
+  variant="focused"
   title="Add Income - Spending Tracker"
   description="Add a new one-time or recurring income to your spending tracker."
   keywords={["add income", "new income", "income tracker"]}
@@ -58,4 +59,4 @@ const userEmail = user?.email || "User";
       </div>
     </div>
   </main>
-</BaseLayout>
+</DashboardLayout>

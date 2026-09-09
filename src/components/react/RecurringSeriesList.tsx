@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -33,6 +34,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useConfirm } from "@/hooks/useConfirm";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Transaction } from "@/shared/types";
@@ -83,6 +85,7 @@ const incomeCategoryLabels: Record<string, string> = {
 
 export default function RecurringSeriesList() {
   const [series, setSeries] = useState<RecurringSeries[]>([]);
+  const { confirm, dialogProps } = useConfirm();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterType>("all");
@@ -214,9 +217,13 @@ export default function RecurringSeriesList() {
 
   const handleDelete = async (id: string, _type: "expense" | "income") => {
     if (
-      !confirm(
-        "Are you sure you want to delete this recurring series? Linked transactions will be unlinked but not deleted.",
-      )
+      !(await confirm({
+        title: "Delete this recurring series?",
+        description:
+          "Transactions already created from it are kept, but no new ones will be generated.",
+        confirmLabel: "Delete series",
+        destructive: true,
+      }))
     ) {
       return;
     }
@@ -552,6 +559,8 @@ export default function RecurringSeriesList() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog {...dialogProps} />
     </>
   );
 }

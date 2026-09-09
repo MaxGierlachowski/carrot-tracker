@@ -1,6 +1,6 @@
 ---
-import AuthForm from "../components/react/AuthForm";
-import BaseLayout from "../layouts/BaseLayout.astro";
+import AuthForm from "@/components/react/AuthForm";
+import BaseLayout from "@/layouts/BaseLayout.astro";
 
 // Get error message and return URL from query params
 const errorMessage = Astro.url.searchParams.get("error") || undefined;

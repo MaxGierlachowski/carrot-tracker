@@ -85,7 +85,7 @@ export default function StatisticsContent({
   accountId: initialAccountId,
 }: StatisticsContentProps) {
   const [data, setData] = useState<StatisticsData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [granularity, setGranularity] = useState<Granularity>("months");
 
@@ -120,7 +120,7 @@ export default function StatisticsContent({
 
   const fetchStatistics = useCallback(async () => {
     try {
-      setLoading(true);
+      setIsLoading(true);
       const params = new URLSearchParams();
       params.set("granularity", granularity);
       if (startDate) params.set("startDate", startDate);
@@ -136,7 +136,7 @@ export default function StatisticsContent({
       console.error("Error fetching statistics:", err);
       setError("Failed to load statistics");
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   }, [startDate, endDate, effectiveAccountId, granularity]);
 
@@ -175,7 +175,7 @@ export default function StatisticsContent({
     data?.dynamic.expenses.reduce((sum, item) => sum + item.amount, 0) ?? 0;
   const dynamicTotalIncome = data?.dynamic.income.reduce((sum, item) => sum + item.amount, 0) ?? 0;
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
         <div className="flex items-center gap-2">
