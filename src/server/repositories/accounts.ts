@@ -37,7 +37,7 @@ export async function getById(pb: PocketBase, id: Id): Promise<Account | null> {
 export async function create(
   pb: PocketBase,
   trackerId: Id,
-  data: { name: string; iban?: string },
+  data: { name: string; iban?: string | null },
 ): Promise<Account> {
   const rec = await pb.collection("accounts").create<AccountRecord>({
     tracker: trackerId,
@@ -50,11 +50,11 @@ export async function create(
 export async function update(
   pb: PocketBase,
   id: Id,
-  data: { name?: string; iban?: string },
+  data: { name?: string; iban?: string | null },
 ): Promise<Account> {
   const body: Record<string, unknown> = {};
   if (data.name !== undefined) body.name = data.name.trim();
-  if (data.iban !== undefined) body.iban = data.iban.trim();
+  if (data.iban !== undefined) body.iban = data.iban?.trim() ?? "";
   return toAccount(await pb.collection("accounts").update<AccountRecord>(id, body));
 }
 
