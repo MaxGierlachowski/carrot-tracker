@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { api, errorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Transaction, Trip } from "@/shared/types";
@@ -251,30 +252,11 @@ export function TripDetail({ tripId }: TripDetailProps) {
   const handleLinkTransactions = async () => {
     setIsLinking(true);
     try {
-      if (linkDialogMode === "expenses") {
-        // Link selected expenses
-        for (const expenseId of selectedExpenses) {
-          await fetch(`/api/trips/${tripId}/transactions`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              transaction_type: "expense",
-              transaction_id: expenseId,
-            }),
-          });
-        }
-      } else if (linkDialogMode === "income") {
-        // Link selected incomes
-        for (const incomeId of selectedIncomes) {
-          await fetch(`/api/trips/${tripId}/transactions`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              transaction_type: "income",
-              transaction_id: incomeId,
-            }),
-          });
-        }
+      const transactionIds = linkDialogMode === "expenses" ? selectedExpenses : selectedIncomes;
+      if (transactionIds.length) {
+        // One request for the whole selection: the route takes an array, and
+        // re-attaching something already on the trip is a no-op.
+        await api.post(`/api/trips/${tripId}/transactions`, { transactionIds });
       }
 
       setSelectedExpenses([]);
@@ -282,7 +264,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
       setLinkDialogMode(null);
       fetchTripData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
+      setError(errorMessage(err, "Could not add those to the trip"));
     } finally {
       setIsLinking(false);
     }
@@ -300,27 +282,14 @@ export function TripDetail({ tripId }: TripDetailProps) {
     );
   };
 
-  const handleUnlinkTransaction = async (
-    transactionType: "expense" | "income",
-    transactionId: string,
-  ) => {
+  const handleUnlinkTransaction = async (transactionId: string) => {
     try {
-      const response = await fetch(`/api/trips/${tripId}/transactions`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          transaction_type: transactionType,
-          transaction_id: transactionId,
-        }),
+      await api.delete(`/api/trips/${tripId}/transactions`, {
+        transactionIds: [transactionId],
       });
-
-      if (!response.ok) {
-        throw new Error("Failed to unlink transaction");
-      }
-
       fetchTripData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
+      setError(errorMessage(err, "Could not remove that from the trip"));
     }
   };
 
@@ -627,7 +596,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => handleUnlinkTransaction("expense", expense.id)}
+                          onClick={() => handleUnlinkTransaction(expense.id)}
                         >
                           <Unlink className="h-4 w-4" />
                         </Button>
@@ -682,7 +651,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => handleUnlinkTransaction("income", income.id)}
+                          onClick={() => handleUnlinkTransaction(income.id)}
                         >
                           <Unlink className="h-4 w-4" />
                         </Button>

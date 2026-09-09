@@ -357,21 +357,14 @@ export default function TransactionList({
       .filter((t: Transaction) => t.type !== "transfer")
       .map((t) => t.id);
     try {
-      const response = await fetch("/api/ai/categorize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ transaction_ids: transactionIds }),
+      const results = await api.post<Array<{ source: "ai" | "fallback" }>>("/api/ai/categorize", {
+        transactionIds,
       });
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.error || "Re-categorization failed");
-      }
-      setRecategorizeMessage(
-        `Categorized ${result.meta?.ai_categorized ?? 0} with AI, ${result.meta?.fallback ?? 0} by keyword`,
-      );
+      const byAi = results.filter((r) => r.source === "ai").length;
+      setRecategorizeMessage(`Categorized ${byAi} with AI, ${results.length - byAi} by keyword.`);
       await fetchTransactions();
     } catch (err) {
-      setRecategorizeMessage(err instanceof Error ? err.message : "Re-categorization failed");
+      setRecategorizeMessage(errorMessage(err, "Re-categorization failed"));
     } finally {
       setIsRecategorizing(false);
     }
