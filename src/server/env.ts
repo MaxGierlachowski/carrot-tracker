@@ -7,11 +7,18 @@
  */
 import { z } from "zod";
 
-/** Astro exposes build-time values on import.meta.env and runtime values on
- *  process.env; under the Node adapter the latter is what Dokploy sets. */
+/**
+ * Astro exposes build-time values on import.meta.env and runtime values on
+ * process.env; under the Node adapter the latter is what the host sets.
+ *
+ * An empty string counts as absent. Deployment UIs commonly pass a variable
+ * that was left blank through as "", and treating that as a real value would
+ * fail validation and crash the app at boot rather than falling back.
+ */
 function read(key: string): string | undefined {
   const fromMeta = (import.meta.env as Record<string, string | undefined>)[key];
-  return fromMeta ?? process.env[key];
+  const value = fromMeta ?? process.env[key];
+  return value && value.trim() ? value.trim() : undefined;
 }
 
 const schema = z.object({
