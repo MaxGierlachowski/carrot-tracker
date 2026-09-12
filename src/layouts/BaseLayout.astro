@@ -1,25 +1,21 @@
 ---
-import '../styles/global.css';
-import SEO from '../components/SEO.astro';
-import { ViewTransitions } from 'astro:transitions';
+import "../styles/global.css";
+
+import { ViewTransitions } from "astro:transitions";
+
+import Toaster from "@/components/react/Toaster";
+import SEO from "@/components/SEO.astro";
 
 interface Props {
   title: string;
   description: string;
   image?: string;
-  type?: 'website' | 'article' | 'product';
+  type?: "website" | "article" | "product";
   keywords?: string[];
   class?: string;
 }
 
-const { 
-  title, 
-  description, 
-  image,
-  type,
-  keywords,
-  class: className 
-} = Astro.props;
+const { title, description, image, type, keywords, class: className } = Astro.props;
 ---
 
 <!doctype html>
@@ -66,15 +62,15 @@ const {
     <script is:inline>
       (function () {
         function applyTheme() {
-          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
           if (prefersDark) {
-            document.documentElement.classList.add('dark');
-            var meta = document.getElementById('theme-color-meta');
-            if (meta) meta.setAttribute('content', '#27251e');
+            document.documentElement.classList.add("dark");
+            const meta = document.getElementById("theme-color-meta");
+            if (meta) meta.setAttribute("content", "#27251e");
           } else {
-            document.documentElement.classList.remove('dark');
-            var meta = document.getElementById('theme-color-meta');
-            if (meta) meta.setAttribute('content', '#fafafa');
+            document.documentElement.classList.remove("dark");
+            const meta = document.getElementById("theme-color-meta");
+            if (meta) meta.setAttribute("content", "#fafafa");
           }
         }
 
@@ -82,30 +78,24 @@ const {
         applyTheme();
 
         // Re-apply theme after Astro view transitions (client-side navigation)
-        document.addEventListener('astro:page-load', applyTheme);
+        document.addEventListener("astro:page-load", applyTheme);
 
         // Keep theme-color in sync if user changes OS theme while app is open
-        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+        window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function (e) {
           if (e.matches) {
-            document.documentElement.classList.add('dark');
-            var meta = document.getElementById('theme-color-meta');
-            if (meta) meta.setAttribute('content', '#27251e');
+            document.documentElement.classList.add("dark");
+            const meta = document.getElementById("theme-color-meta");
+            if (meta) meta.setAttribute("content", "#27251e");
           } else {
-            document.documentElement.classList.remove('dark');
-            var meta = document.getElementById('theme-color-meta');
-            if (meta) meta.setAttribute('content', '#fafafa');
+            document.documentElement.classList.remove("dark");
+            const meta = document.getElementById("theme-color-meta");
+            if (meta) meta.setAttribute("content", "#fafafa");
           }
         });
       })();
     </script>
 
-    <SEO
-      title={title}
-      description={description}
-      image={image}
-      type={type}
-      keywords={keywords}
-    />
+    <SEO title={title} description={description} image={image} type={type} keywords={keywords} />
     <ViewTransitions />
   </head>
   <body class={className}>
@@ -119,5 +109,8 @@ const {
     <div id="safe-area-top" aria-hidden="true"></div>
     <div id="safe-area-bottom" aria-hidden="true"></div>
     <slot />
+
+    <!-- One toast surface for every island on the page. -->
+    <Toaster client:idle />
   </body>
 </html>

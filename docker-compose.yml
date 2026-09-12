@@ -1,0 +1,51 @@
+# Local development stack.
+#
+# Production runs on Dokploy: it builds ./Dockerfile from the repo and talks to a
+# PocketBase service already configured in the same project, so only the
+# `pocketbase` service below is needed day to day:
+#
+#   docker compose up -d pocketbase && npm run pb:sync && npm run dev
+#
+# The `app` service exists to test the production image locally and is behind the
+# `full-stack` profile so it does not start by default.
+
+services:
+  pocketbase:
+    build:
+      context: ./pocketbase
+      args:
+        PB_VERSION: "0.40.3"
+    environment:
+      POCKETBASE_ADMIN_EMAIL: ${POCKETBASE_ADMIN_EMAIL:?set POCKETBASE_ADMIN_EMAIL in .env}
+      POCKETBASE_ADMIN_PASSWORD: ${POCKETBASE_ADMIN_PASSWORD:?set POCKETBASE_ADMIN_PASSWORD in .env}
+    volumes:
+      - pb_data:/pb/pb_data
+    ports:
+      # Loopback only: the dashboard at /_/ must never be publicly reachable.
+      - "127.0.0.1:8090:8090"
+    restart: unless-stopped
+
+  app:
+    profiles: ["full-stack"]
+    build:
+      context: .
+    environment:
+      POCKETBASE_URL: http://pocketbase:8090
+      POCKETBASE_ADMIN_EMAIL: ${POCKETBASE_ADMIN_EMAIL}
+      POCKETBASE_ADMIN_PASSWORD: ${POCKETBASE_ADMIN_PASSWORD}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:4321}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
+      LITELLM_BASE_URL: ${LITELLM_BASE_URL:-}
+      LITELLM_API_KEY: ${LITELLM_API_KEY:-}
+      LITELLM_MODEL: ${LITELLM_MODEL:-}
+      PB_SYNC_ON_BOOT: "true"
+    ports:
+      - "4321:4321"
+    depends_on:
+      pocketbase:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pb_data:

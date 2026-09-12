@@ -1,59 +1,23 @@
-import type { APIRoute } from "astro";
+import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
+import { handle, json } from "@/server/http";
+import * as recurringRepo from "@/server/repositories/recurring";
+import * as transactionsRepo from "@/server/repositories/transactions";
 
-export const POST: APIRoute = async ({ locals }) => {
-	const { supabase, user } = locals;
+/**
+ * Deletes every transaction and recurring series in the active tracker.
+ *
+ * Owner-only, and scoped to the active tracker.
+ */
+export const POST = handle(async ({ locals, cookies }) => {
+  const user = requireUser(locals);
+  const trackerId = getTrackerId(cookies);
+  await requireMembership(locals.pb, trackerId, user.id, { owner: true });
 
-	if (!user) {
-		return new Response(JSON.stringify({ error: "Unauthorized" }), {
-			status: 401,
-			headers: { "Content-Type": "application/json" },
-		});
-	}
+  const templates = await recurringRepo.listForTracker(locals.pb, trackerId);
+  // Templates cascade to their occurrences, so remove them first.
+  for (const t of templates) await recurringRepo.remove(locals.pb, t.id);
 
-	try {
-		// Delete all expenses for this user
-		const { error: expensesError } = await supabase
-			.from("expenses")
-			.delete()
-			.eq("user_id", user.id);
+  const removed = await transactionsRepo.removeWhere(locals.pb, { trackerId });
 
-		if (expensesError) {
-			console.error("Error deleting expenses:", expensesError);
-			return new Response(
-				JSON.stringify({ error: `Failed to delete expenses: ${expensesError.message}` }),
-				{ status: 500, headers: { "Content-Type": "application/json" } },
-			);
-		}
-
-		// Delete all incomes for this user
-		const { error: incomesError } = await supabase
-			.from("incomes")
-			.delete()
-			.eq("user_id", user.id);
-
-		if (incomesError) {
-			console.error("Error deleting incomes:", incomesError);
-			return new Response(
-				JSON.stringify({ error: `Failed to delete incomes: ${incomesError.message}` }),
-				{ status: 500, headers: { "Content-Type": "application/json" } },
-			);
-		}
-
-		// Dispatch events to refresh the UI
-		return new Response(
-			JSON.stringify({
-				data: {
-					message: "All expenses and incomes deleted successfully",
-				},
-			}),
-			{ status: 200, headers: { "Content-Type": "application/json" } },
-		);
-	} catch (error) {
-		console.error("Error clearing data:", error);
-		const message = error instanceof Error ? error.message : "Unknown error";
-		return new Response(JSON.stringify({ error: message }), {
-			status: 500,
-			headers: { "Content-Type": "application/json" },
-		});
-	}
-};
+  return json({ data: { transactionsDeleted: removed, seriesDeleted: templates.length } });
+});

@@ -1,0 +1,21 @@
+---
+// Target of the verification link in the sign-up email. PocketBase's default
+// template points at its own dashboard, so the template is overridden to come
+// here instead (see scripts/pb-build-schema.mjs).
+import { createUserPb } from "@/server/db/pb";
+
+const token = Astro.url.searchParams.get("token");
+
+let redirectTo = `/?error=${encodeURIComponent("That verification link is invalid or expired.")}`;
+
+if (token) {
+  try {
+    await createUserPb().collection("users").confirmVerification(token);
+    redirectTo = "/?verified=1";
+  } catch {
+    // Falls through to the error redirect above.
+  }
+}
+
+return Astro.redirect(redirectTo);
+---

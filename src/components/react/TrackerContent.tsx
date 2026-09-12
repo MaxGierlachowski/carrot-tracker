@@ -1,9 +1,10 @@
-"use client";
+import { useEffect, useState } from "react";
+import type { DateRange } from "react-day-picker";
+
+import { onAppEvent } from "@/lib/events";
 
 import SummaryCards from "./SummaryCards";
 import TransactionList from "./TransactionList";
-import type { DateRange } from "react-day-picker";
-import { useState, useEffect, useCallback } from "react";
 
 function toDateString(date: Date): string {
   // Use local timezone to avoid off-by-one-day issues
@@ -16,9 +17,8 @@ function toDateString(date: Date): string {
 interface TrackerContentProps {
   initialStartDate?: string;
   initialEndDate?: string;
-  initialAccountId?: number | null;
-  initialTrackerId?: number;
-  aiEnabled?: boolean;
+  initialAccountId?: string | null;
+  initialTrackerId?: string;
 }
 
 export default function TrackerContent({
@@ -26,7 +26,6 @@ export default function TrackerContent({
   initialEndDate,
   initialAccountId,
   initialTrackerId,
-  aiEnabled = false,
 }: TrackerContentProps) {
   // Initialize state from URL params
   const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
@@ -38,64 +37,24 @@ export default function TrackerContent({
     }
     return undefined;
   });
-  
-  const [currentAccountId, setCurrentAccountId] = useState<number | null>(initialAccountId ?? null);
 
-  // Listen for filter changes from header components
-  useEffect(() => {
-    const handleFiltersChanged = (e: CustomEvent) => {
-      if (e.detail?.accountId !== undefined) {
-        setCurrentAccountId(e.detail.accountId);
-      }
-      if ("dateRange" in e.detail) {
-        setDateRange(e.detail.dateRange);
-      }
-    };
+  const [currentAccountId, setCurrentAccountId] = useState<string | null>(initialAccountId ?? null);
 
-    window.addEventListener("filters-changed", handleFiltersChanged as EventListener);
-    return () => {
-      window.removeEventListener("filters-changed", handleFiltersChanged as EventListener);
-    };
-  }, []);
+  // The date range and account pickers live in the layout header, in a separate
+  // island, so they announce their changes rather than passing props down.
+  useEffect(
+    () =>
+      onAppEvent(["filters-changed"], (detail) => {
+        const filters = detail as { accountId?: string | null; dateRange?: DateRange };
+        if (filters.accountId !== undefined) setCurrentAccountId(filters.accountId);
+        if ("dateRange" in filters) setDateRange(filters.dateRange);
+      }),
+    [],
+  );
 
   // Only pass dates if a range is selected, otherwise undefined = all data
   const startDate = dateRange?.from ? toDateString(dateRange.from) : undefined;
   const endDate = dateRange?.to ? toDateString(dateRange.to) : undefined;
-
-  // Update URL when filters change (without full navigation)
-  const updateUrlParams = useCallback((
-    newDateRange: DateRange | undefined,
-    newAccountId: number | null
-  ) => {
-    const url = new URL(window.location.href);
-    
-    if (newDateRange?.from && newDateRange?.to) {
-      url.searchParams.set("start_date", toDateString(newDateRange.from));
-      url.searchParams.set("end_date", toDateString(newDateRange.to));
-    } else {
-      url.searchParams.delete("start_date");
-      url.searchParams.delete("end_date");
-    }
-    
-    if (newAccountId !== null) {
-      url.searchParams.set("account_id", String(newAccountId));
-    } else {
-      url.searchParams.delete("account_id");
-    }
-    
-    // Use replaceState to avoid adding to history stack
-    window.history.replaceState({}, "", url);
-  }, []);
-
-  const handleDateRangeChange = (range: DateRange | undefined) => {
-    setDateRange(range);
-    updateUrlParams(range, currentAccountId);
-  };
-
-  const handleAccountChange = (accountId: number | null) => {
-    setCurrentAccountId(accountId);
-    updateUrlParams(dateRange, accountId);
-  };
 
   return (
     <>
@@ -104,7 +63,12 @@ export default function TrackerContent({
         <SummaryCards startDate={startDate} endDate={endDate} accountId={currentAccountId} />
 
         <section aria-label="Transaction history">
-          <TransactionList startDate={startDate} endDate={endDate} accountId={currentAccountId} trackerId={initialTrackerId} aiEnabled={aiEnabled} />
+          <TransactionList
+            startDate={startDate}
+            endDate={endDate}
+            accountId={currentAccountId}
+            trackerId={initialTrackerId}
+          />
         </section>
       </div>
     </>

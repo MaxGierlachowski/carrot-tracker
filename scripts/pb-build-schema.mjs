@@ -1,0 +1,520 @@
+/**
+ * Authors the PocketBase schema against a running instance, then exports it to
+ * `pocketbase/schema.json`.
+ *
+ * This is the *authoring* tool, run by hand against a scratch instance when the
+ * schema changes. `scripts/pb-sync.ts` is the *applying* tool that ships in the
+ * image and runs on deploy. Keeping them separate means production never
+ * executes collection-construction logic, only a vetted JSON import.
+ *
+ *   node scripts/pb-build-schema.mjs
+ */
+import { writeFileSync } from "node:fs";
+
+import PocketBase from "pocketbase";
+
+const URL = process.env.POCKETBASE_URL ?? "http://127.0.0.1:8090";
+const EMAIL = process.env.POCKETBASE_ADMIN_EMAIL;
+const PASSWORD = process.env.POCKETBASE_ADMIN_PASSWORD;
+
+const pb = new PocketBase(URL);
+pb.autoCancellation(false);
+await pb.collection("_superusers").authWithPassword(EMAIL, PASSWORD);
+
+const id = {};
+
+/** Membership predicates. `field` is the path to the tracker relation. */
+const MEMBER = (field) =>
+  `@collection.tracker_memberships:m.tracker ?= ${field} && @collection.tracker_memberships:m.user ?= @request.auth.id`;
+const OWNER = (field) =>
+  `@collection.tracker_memberships:o.tracker ?= ${field} && @collection.tracker_memberships:o.user ?= @request.auth.id && @collection.tracker_memberships:o.role ?= "owner"`;
+
+const AUTH = '@request.auth.id != ""';
+const body = (f) => `@request.body.${f}`;
+
+const autodates = [
+  { name: "created", type: "autodate", onCreate: true, onUpdate: false },
+  { name: "updated", type: "autodate", onCreate: true, onUpdate: true },
+];
+
+/** ISO date-only string. PocketBase `date` is a UTC datetime, which forces
+ *  slicing everywhere and invites off-by-one bugs; the app works in local
+ *  YYYY-MM-DD throughout and these sort/compare correctly in SQLite. */
+const dateOnly = (name, required = false) => ({
+  name,
+  type: "text",
+  required,
+  pattern: "^\\d{4}-\\d{2}-\\d{2}$",
+  max: 10,
+});
+
+/** maxSelect 1 is a single relation. Anything >1 makes it multi-valued, with
+ *  array semantics and the `field+` / `field-` modifiers; 0 is NOT "unlimited",
+ *  it collapses back to a single relation, so multi uses an explicit ceiling. */
+const MANY = 999;
+
+const rel = (name, target, opts = {}) => ({
+  name,
+  type: "relation",
+  required: opts.required ?? false,
+  collectionId: id[target],
+  cascadeDelete: opts.cascade ?? false,
+  minSelect: 0,
+  maxSelect: opts.many ? MANY : 1,
+});
+
+const RULE_KEYS = ["listRule", "viewRule", "createRule", "updateRule", "deleteRule"];
+
+/** Deferred rule assignments, applied in a second pass. Rules reference other
+ *  collections (`@collection.tracker_memberships`), and `trackers` is created
+ *  before `tracker_memberships` exists, so they cannot be set on create. */
+const pendingRules = [];
+
+async function upsert(spec) {
+  const rules = {};
+  for (const k of RULE_KEYS) {
+    if (k in spec) {
+      rules[k] = spec[k];
+      delete spec[k];
+    }
+  }
+  let existing = null;
+  try {
+    existing = await pb.collections.getOne(spec.name);
+  } catch {
+    // not created yet
+  }
+  const saved = existing
+    ? await pb.collections.update(existing.id, spec)
+    : await pb.collections.create(spec);
+  id[spec.name] = saved.id;
+  pendingRules.push([saved.id, spec.name, rules]);
+  console.log(`  ${existing ? "updated" : "created"} ${spec.name}`);
+  return saved;
+}
+
+// ---------------------------------------------------------------- users
+const users = await pb.collections.getOne("users");
+id.users = users.id;
+await pb.collections.update(users.id, {
+  // Invitations are matched by email address, so an unverified account must not
+  // be able to obtain a token and accept someone else's invitation.
+  authRule: "verified = true",
+  listRule: "id = @request.auth.id",
+  viewRule: "id = @request.auth.id",
+  createRule: "", // public sign-up; the server proxies it
+  updateRule: "id = @request.auth.id",
+  deleteRule: null,
+  oauth2: { enabled: false },
+  mfa: { enabled: false },
+  otp: { enabled: false },
+  passwordAuth: { enabled: true, identityFields: ["email"] },
+  authToken: { duration: 604800 }, // 7 days, renewed on each request
+  verificationTemplate: {
+    subject: "Verify your Carrot Tracker email",
+    body: '<p>Hello,</p><p>Click <a href="{APP_URL}/auth/verify?token={TOKEN}">here</a> to verify your Carrot Tracker email address.</p><p>If you did not sign up, you can ignore this message.</p>',
+  },
+});
+console.log("  updated users");
+
+// ------------------------------------------------------------- trackers
+await upsert({
+  name: "trackers",
+  type: "base",
+  fields: [
+    { name: "name", type: "text", required: true, max: 100 },
+    rel("created_by", "users", { required: true }),
+    ...autodates,
+  ],
+  indexes: ["CREATE INDEX `idx_trackers_created_by` ON `trackers` (`created_by`)"],
+  listRule: `${AUTH} && ${MEMBER("id")}`,
+  viewRule: `${AUTH} && ${MEMBER("id")}`,
+  createRule: `${AUTH} && ${body("created_by")} = @request.auth.id`,
+  updateRule: `${AUTH} && ${OWNER("id")}`,
+  deleteRule: `${AUTH} && ${OWNER("id")}`,
+});
+
+// -------------------------------------------------- tracker_memberships
+await upsert({
+  name: "tracker_memberships",
+  type: "base",
+  fields: [
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    rel("user", "users", { required: true, cascade: true }),
+    {
+      name: "role",
+      type: "select",
+      required: true,
+      values: ["owner", "member"],
+      maxSelect: 1,
+    },
+    rel("invited_by", "users"),
+    { name: "joined", type: "autodate", onCreate: true, onUpdate: false },
+  ],
+  indexes: [
+    "CREATE UNIQUE INDEX `idx_memberships_tracker_user` ON `tracker_memberships` (`tracker`, `user`)",
+    "CREATE INDEX `idx_memberships_user` ON `tracker_memberships` (`user`)",
+  ],
+  listRule: `${AUTH} && ${MEMBER("tracker")}`,
+  viewRule: `${AUTH} && ${MEMBER("tracker")}`,
+  // Writes go through the server's superuser client: creating a membership is
+  // always part of a larger atomic step (tracker bootstrap, invitation accept).
+  createRule: null,
+  updateRule: null,
+  deleteRule: `${AUTH} && ${OWNER("tracker")} && role != "owner"`,
+});
+
+// -------------------------------------------------- tracker_invitations
+await upsert({
+  name: "tracker_invitations",
+  type: "base",
+  fields: [
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    { name: "invited_email", type: "email", required: true },
+    rel("invited_by", "users", { required: true }),
+    {
+      name: "token",
+      type: "text",
+      required: true,
+      min: 40,
+      max: 40,
+      autogeneratePattern: "[a-z0-9]{40}",
+    },
+    { name: "expires_at", type: "date", required: true },
+    {
+      name: "status",
+      type: "select",
+      required: true,
+      values: ["pending", "accepted", "declined", "expired"],
+      maxSelect: 1,
+    },
+    { name: "accepted_at", type: "date" },
+    { name: "created", type: "autodate", onCreate: true, onUpdate: false },
+  ],
+  indexes: [
+    "CREATE UNIQUE INDEX `idx_invitations_token` ON `tracker_invitations` (`token`)",
+    // Partial: one *pending* invite per email per tracker, but any number of
+    // historical accepted/declined rows.
+    "CREATE UNIQUE INDEX `idx_invitations_pending` ON `tracker_invitations` (`tracker`, `invited_email`) WHERE `status` = 'pending'",
+    "CREATE INDEX `idx_invitations_email_status` ON `tracker_invitations` (`invited_email`, `status`)",
+  ],
+  listRule: `${AUTH} && (invited_email = @request.auth.email || ${OWNER("tracker")})`,
+  viewRule: `${AUTH} && (invited_email = @request.auth.email || ${OWNER("tracker")})`,
+  createRule: `${AUTH} && ${OWNER(body("tracker"))} && ${body("invited_by")} = @request.auth.id`,
+  // Invitee accepts/declines; owner revokes. Identity fields are frozen.
+  updateRule: `${AUTH} && (invited_email = @request.auth.email || ${OWNER("tracker")}) && ${body("tracker")}:isset = false && ${body("invited_email")}:isset = false && ${body("token")}:isset = false`,
+  deleteRule: `${AUTH} && ${OWNER("tracker")}`,
+});
+
+// ------------------------------------------------------------- accounts
+await upsert({
+  name: "accounts",
+  type: "base",
+  fields: [
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    { name: "name", type: "text", required: true, max: 255 },
+    { name: "iban", type: "text", max: 34 },
+    ...autodates,
+  ],
+  indexes: ["CREATE UNIQUE INDEX `idx_accounts_tracker_name` ON `accounts` (`tracker`, `name`)"],
+  listRule: `${AUTH} && ${MEMBER("tracker")}`,
+  viewRule: `${AUTH} && ${MEMBER("tracker")}`,
+  createRule: `${AUTH} && ${OWNER(body("tracker"))}`,
+  updateRule: `${AUTH} && ${OWNER("tracker")}`,
+  deleteRule: `${AUTH} && ${OWNER("tracker")}`,
+});
+
+// ----------------------------------------------------------- categories
+await upsert({
+  name: "categories",
+  type: "base",
+  fields: [
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    { name: "name", type: "text", required: true, max: 100 },
+    {
+      name: "type",
+      type: "select",
+      required: true,
+      values: ["expense", "income"],
+      maxSelect: 1,
+    },
+    { name: "emoji", type: "text", max: 16 },
+    ...autodates,
+  ],
+  indexes: [
+    "CREATE UNIQUE INDEX `idx_categories_tracker_type_name` ON `categories` (`tracker`, `type`, `name`)",
+  ],
+  listRule: `${AUTH} && ${MEMBER("tracker")}`,
+  viewRule: `${AUTH} && ${MEMBER("tracker")}`,
+  createRule: `${AUTH} && ${MEMBER(body("tracker"))}`,
+  // Members may rename and remove categories, not only create them.
+  updateRule: `${AUTH} && ${MEMBER("tracker")} && ${body("tracker")}:isset = false`,
+  deleteRule: `${AUTH} && ${MEMBER("tracker")}`,
+});
+
+// ------------------------------------------------------------ merchants
+await upsert({
+  name: "merchants",
+  type: "base",
+  fields: [
+    { name: "name", type: "text", required: true, max: 255 },
+    { name: "domain", type: "text", max: 255 },
+    { name: "logo_url", type: "url" },
+    { name: "description", type: "text", max: 2000 },
+    { name: "website_url", type: "url" },
+    { name: "category", type: "text", max: 100 },
+    ...autodates,
+  ],
+  indexes: ["CREATE UNIQUE INDEX `idx_merchants_name` ON `merchants` (`name`)"],
+  // Globally readable reference data. Writes go through the server only, so one
+  // user cannot edit or delete entries every other user depends on.
+  listRule: AUTH,
+  viewRule: AUTH,
+  createRule: null,
+  updateRule: null,
+  deleteRule: null,
+});
+
+// -------------------------------------------------- recurring_templates
+await upsert({
+  name: "recurring_templates",
+  type: "base",
+  fields: [
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    rel("user", "users", { required: true, cascade: true }),
+    rel("account", "accounts"),
+    {
+      name: "type",
+      type: "select",
+      required: true,
+      values: ["expense", "income"],
+      maxSelect: 1,
+    },
+    { name: "description", type: "text", required: true, max: 500 },
+    { name: "amount", type: "number", required: true, min: 0.01, max: 99999999.99 },
+    { name: "category", type: "text", required: true, max: 100 },
+    {
+      name: "frequency",
+      type: "select",
+      required: true,
+      values: ["daily", "weekly", "monthly", "yearly"],
+      maxSelect: 1,
+    },
+    dateOnly("start_date", true),
+    dateOnly("end_date"),
+    { name: "excluded_dates", type: "json", maxSize: 200000 },
+    ...autodates,
+  ],
+  indexes: [
+    "CREATE INDEX `idx_recurring_tracker_type` ON `recurring_templates` (`tracker`, `type`)",
+    "CREATE INDEX `idx_recurring_tracker_start` ON `recurring_templates` (`tracker`, `start_date`)",
+  ],
+  listRule: `${AUTH} && ${MEMBER("tracker")}`,
+  viewRule: `${AUTH} && ${MEMBER("tracker")}`,
+  createRule: `${AUTH} && ${MEMBER(body("tracker"))} && ${body("user")} = @request.auth.id`,
+  updateRule: `${AUTH} && ${MEMBER("tracker")} && ${body("tracker")}:isset = false`,
+  deleteRule: `${AUTH} && ${MEMBER("tracker")}`,
+});
+
+// ---------------------------------------------------------- transactions
+// One collection for expenses and incomes. This is what lets trips, the
+// categorization log and transfer links reference a transaction with an
+// ordinary relation, with cascade and expand, rather than a bare id.
+await upsert({
+  name: "transactions",
+  type: "base",
+  fields: [
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    rel("user", "users", { required: true, cascade: true }),
+    rel("account", "accounts"),
+    {
+      name: "type",
+      type: "select",
+      required: true,
+      values: ["expense", "income"],
+      maxSelect: 1,
+    },
+    { name: "description", type: "text", required: true, max: 500 },
+    { name: "amount", type: "number", required: true, min: 0.01, max: 99999999.99 },
+    { name: "category", type: "text", required: true, max: 100 },
+    {
+      name: "category_source",
+      type: "select",
+      required: true,
+      values: ["ai", "keyword", "merchant", "manual"],
+      maxSelect: 1,
+    },
+    dateOnly("transaction_date", true),
+    { name: "reconciled", type: "bool" },
+    // Deleting a template removes the occurrences it generated.
+    rel("recurring", "recurring_templates", { cascade: true }),
+    rel("merchant", "merchants"),
+    ...autodates,
+  ],
+  indexes: [
+    // Makes recurring materialization idempotent: one row per template per date.
+    "CREATE UNIQUE INDEX `idx_tx_recurring_date` ON `transactions` (`recurring`, `transaction_date`) WHERE `recurring` != ''",
+    "CREATE INDEX `idx_tx_tracker_date` ON `transactions` (`tracker`, `transaction_date`)",
+    "CREATE INDEX `idx_tx_tracker_type_date` ON `transactions` (`tracker`, `type`, `transaction_date`)",
+    "CREATE INDEX `idx_tx_merchant` ON `transactions` (`merchant`)",
+  ],
+  listRule: `${AUTH} && ${MEMBER("tracker")}`,
+  viewRule: `${AUTH} && ${MEMBER("tracker")}`,
+  createRule: `${AUTH} && ${MEMBER(body("tracker"))} && ${body("user")} = @request.auth.id`,
+  updateRule: `${AUTH} && ${MEMBER("tracker")} && ${body("tracker")}:isset = false`,
+  deleteRule: `${AUTH} && ${MEMBER("tracker")}`,
+});
+
+// -------------------------------------------------------- transfer_links
+await upsert({
+  name: "transfer_links",
+  type: "base",
+  fields: [
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    rel("expense", "transactions", { required: true, cascade: true }),
+    rel("income", "transactions", { required: true, cascade: true }),
+    { name: "confidence", type: "number", onlyInt: true, min: 0, max: 100 },
+    {
+      name: "matched_by",
+      type: "select",
+      required: true,
+      values: ["auto", "manual"],
+      maxSelect: 1,
+    },
+    {
+      name: "status",
+      type: "select",
+      required: true,
+      values: ["active", "unlinked"],
+      maxSelect: 1,
+    },
+    rel("user", "users", { required: true }),
+    ...autodates,
+  ],
+  indexes: [
+    "CREATE UNIQUE INDEX `idx_transfer_expense` ON `transfer_links` (`expense`)",
+    "CREATE UNIQUE INDEX `idx_transfer_income` ON `transfer_links` (`income`)",
+    "CREATE INDEX `idx_transfer_tracker` ON `transfer_links` (`tracker`)",
+  ],
+  listRule: `${AUTH} && ${MEMBER("tracker")}`,
+  viewRule: `${AUTH} && ${MEMBER("tracker")}`,
+  createRule: `${AUTH} && ${MEMBER(body("tracker"))} && ${body("user")} = @request.auth.id`,
+  updateRule: `${AUTH} && ${MEMBER("tracker")} && ${body("tracker")}:isset = false`,
+  deleteRule: `${AUTH} && ${MEMBER("tracker")}`,
+});
+
+// ---------------------------------------------------------------- trips
+// `transactions` is a multi-relation, replacing the trip_transactions join
+// table. Link and unlink use the `transactions+` / `transactions-` modifiers,
+// and duplicates are impossible by construction.
+await upsert({
+  name: "trips",
+  type: "base",
+  fields: [
+    rel("user", "users", { required: true, cascade: true }),
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    { name: "title", type: "text", required: true, max: 200 },
+    { name: "description", type: "text", max: 2000 },
+    { name: "cover_photo_url", type: "url" },
+    dateOnly("start_date"),
+    dateOnly("end_date"),
+    rel("transactions", "transactions", { many: true }),
+    ...autodates,
+  ],
+  indexes: [
+    "CREATE INDEX `idx_trips_user` ON `trips` (`user`)",
+    "CREATE INDEX `idx_trips_tracker` ON `trips` (`tracker`)",
+  ],
+  // Trips are scoped to the user who created them, not to the whole tracker.
+  listRule: `${AUTH} && user = @request.auth.id`,
+  viewRule: `${AUTH} && user = @request.auth.id`,
+  createRule: `${AUTH} && ${body("user")} = @request.auth.id && ${MEMBER(body("tracker"))}`,
+  updateRule: `${AUTH} && user = @request.auth.id`,
+  deleteRule: `${AUTH} && user = @request.auth.id`,
+});
+
+// --------------------------------------------------- categorization_log
+await upsert({
+  name: "categorization_log",
+  type: "base",
+  fields: [
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    rel("transaction", "transactions", { required: true, cascade: true }),
+    { name: "ai_category", type: "text", required: true, max: 100 },
+    { name: "ai_confidence", type: "number", min: 0, max: 1 },
+    { name: "ai_reason", type: "text", max: 2000 },
+    { name: "ai_merchant_suggestion", type: "text", max: 255 },
+    { name: "ai_model", type: "text", max: 100 },
+    { name: "user_corrected_category", type: "text", max: 100 },
+    rel("user", "users", { required: true }),
+    { name: "created", type: "autodate", onCreate: true, onUpdate: false },
+  ],
+  indexes: [
+    "CREATE UNIQUE INDEX `idx_catlog_transaction` ON `categorization_log` (`transaction`)",
+    "CREATE INDEX `idx_catlog_tracker_created` ON `categorization_log` (`tracker`, `created`)",
+  ],
+  listRule: `${AUTH} && ${MEMBER("tracker")}`,
+  viewRule: `${AUTH} && ${MEMBER("tracker")}`,
+  // Written by the AI service via the superuser client only.
+  createRule: null,
+  updateRule: null,
+  deleteRule: null,
+});
+
+// ----------------------------------------------------- tracker_settings
+// Superuser-only: this row holds `ai_api_key`, which no tracker member should
+// be able to read through the API.
+await upsert({
+  name: "tracker_settings",
+  type: "base",
+  fields: [
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    { name: "ai_enabled", type: "bool" },
+    { name: "ai_model", type: "text", max: 100 },
+    { name: "ai_custom_prompt", type: "text", max: 5000 },
+    { name: "ai_base_url", type: "url" },
+    { name: "ai_api_key", type: "text", max: 255, hidden: true },
+    ...autodates,
+  ],
+  indexes: ["CREATE UNIQUE INDEX `idx_settings_tracker` ON `tracker_settings` (`tracker`)"],
+  listRule: null,
+  viewRule: null,
+  createRule: null,
+  updateRule: null,
+  deleteRule: null,
+});
+
+// --------------------------------------------------- apply rules (pass 2)
+console.log("\napplying API rules");
+for (const [collectionId, name, rules] of pendingRules) {
+  await pb.collections.update(collectionId, rules);
+  console.log(`  rules set on ${name}`);
+}
+
+// ------------------------------------------------------------- export
+const NAMES = [
+  "users",
+  "trackers",
+  "tracker_memberships",
+  "tracker_invitations",
+  "accounts",
+  "categories",
+  "merchants",
+  "recurring_templates",
+  "transactions",
+  "transfer_links",
+  "trips",
+  "categorization_log",
+  "tracker_settings",
+];
+
+const all = await pb.collections.getFullList({ sort: "created" });
+const ours = NAMES.map((n) => {
+  const c = all.find((x) => x.name === n);
+  if (!c) throw new Error(`missing collection after build: ${n}`);
+  return c;
+});
+
+// Prettier formats committed JSON, so match its output (2-space, trailing NL).
+writeFileSync("pocketbase/schema.json", `${JSON.stringify(ours, null, 2)}\n`);
+console.log(`\nexported ${ours.length} collections to pocketbase/schema.json`);

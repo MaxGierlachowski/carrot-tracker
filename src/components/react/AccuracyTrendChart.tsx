@@ -1,20 +1,20 @@
-"use client";
-
-import { useState, useEffect, useCallback } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { AlertCircle, BarChart3, Loader2, Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import {
-  LineChart,
+  CartesianGrid,
+  Legend,
   Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
 } from "recharts";
-import { Loader2, TrendingUp, TrendingDown, Minus, AlertCircle, BarChart3 } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LOCALE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 interface DailyPoint {
@@ -27,7 +27,7 @@ interface DailyPoint {
 }
 
 interface AIStatsResponse {
-  tracker_id: number;
+  tracker_id: string;
   period_days: number;
   overall: {
     total_categorized: number;
@@ -40,14 +40,14 @@ interface AIStatsResponse {
 }
 
 interface AccuracyTrendChartProps {
-  trackerId: number;
+  trackerId: string;
 }
 
 function formatChartDate(isoDate: string, days: number): string {
   const d = new Date(isoDate);
-  if (days <= 7) return d.toLocaleDateString("en-US", { weekday: "short" });
-  if (days <= 30) return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (days <= 7) return d.toLocaleDateString(LOCALE, { weekday: "short" });
+  if (days <= 30) return d.toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
+  return d.toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
 }
 
 const PERIOD_OPTIONS = [
@@ -67,7 +67,7 @@ function AccuracyBadge({ accuracy }: { accuracy: number | null }) {
           ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
           : accuracy >= 60
             ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400"
-            : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400"
+            : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
       )}
     >
       {accuracy.toFixed(1)}%
@@ -78,12 +78,12 @@ function AccuracyBadge({ accuracy }: { accuracy: number | null }) {
 export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProps) {
   const [days, setDays] = useState<number>(30);
   const [data, setData] = useState<AIStatsResponse | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchStats = useCallback(async () => {
     try {
-      setLoading(true);
+      setIsLoading(true);
       setError(null);
 
       const response = await fetch(`/api/tracker-settings/${trackerId}/ai-stats?days=${days}`);
@@ -99,7 +99,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
       setError(err instanceof Error ? err.message : "Failed to load stats");
       setData(null);
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   }, [trackerId, days]);
 
@@ -147,7 +147,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                 variant={days === opt.value ? "default" : "outline"}
                 size="sm"
                 onClick={() => setDays(opt.value)}
-                disabled={loading}
+                disabled={isLoading}
               >
                 {opt.label}
               </Button>
@@ -156,50 +156,48 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
-        {loading && (
+        {isLoading && (
           <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
           </div>
         )}
 
-        {error && !loading && (
+        {error && !isLoading && (
           <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-400">
             <AlertCircle className="h-4 w-4 shrink-0" />
             {error}
           </div>
         )}
 
-        {!loading && !error && !hasData && (
-          <div className="flex flex-col items-center gap-2 py-12 text-muted-foreground">
+        {!isLoading && !error && !hasData && (
+          <div className="text-muted-foreground flex flex-col items-center gap-2 py-12">
             <BarChart3 className="h-10 w-10 opacity-30" />
             <p className="text-sm">No AI categorization data yet.</p>
-            <p className="text-xs">
-              Data will appear after transactions are categorized with AI.
-            </p>
+            <p className="text-xs">Data will appear after transactions are categorized with AI.</p>
           </div>
         )}
 
-        {!loading && !error && hasData && (
+        {!isLoading && !error && hasData && (
           <>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <div className="rounded-lg border p-3">
-                <p className="text-xs text-muted-foreground">Categorized</p>
+                <p className="text-muted-foreground text-xs">Categorized</p>
                 <p className="text-xl font-semibold">{data!.overall.total_categorized}</p>
               </div>
               <div className="rounded-lg border p-3">
-                <p className="text-xs text-muted-foreground">Reviewed</p>
+                <p className="text-muted-foreground text-xs">Reviewed</p>
                 <p className="text-xl font-semibold">{data!.overall.total_corrected}</p>
               </div>
               <div className="rounded-lg border p-3">
-                <p className="text-xs text-muted-foreground">AI Correct</p>
+                <p className="text-muted-foreground text-xs">AI Correct</p>
                 <p className="text-xl font-semibold text-green-600 dark:text-green-400">
                   {data!.overall.total_correct}
                 </p>
               </div>
               <div className="rounded-lg border p-3">
                 <div className="flex items-center gap-1.5">
-                  <p className="text-xs text-muted-foreground">Accuracy</p>
-                  <TrendIcon className="h-3 w-3 text-muted-foreground" />
+                  <p className="text-muted-foreground text-xs">Accuracy</p>
+                  <TrendIcon className="text-muted-foreground h-3 w-3" />
                 </div>
                 <p
                   className={cn(
@@ -208,7 +206,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                       ? "text-green-600 dark:text-green-400"
                       : (data!.overall.accuracy ?? 0) >= 60
                         ? "text-yellow-600 dark:text-yellow-400"
-                        : "text-destructive"
+                        : "text-destructive",
                   )}
                 >
                   {data!.overall.accuracy !== null ? `${data!.overall.accuracy}%` : "—"}
@@ -223,9 +221,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                     Avg confidence: {(data!.overall.avg_confidence * 100).toFixed(0)}%
                   </Badge>
                 )}
-                {hasAccuracyData && (
-                  <AccuracyBadge accuracy={data!.overall.accuracy} />
-                )}
+                {hasAccuracyData && <AccuracyBadge accuracy={data!.overall.accuracy} />}
               </div>
 
               <div className="h-[250px]">
@@ -254,7 +250,8 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                         labelStyle={{ color: "hsl(var(--foreground))" }}
                         formatter={(value, name) => {
                           const n = Number(value);
-                          if (name === "accuracy" && !isNaN(n)) return [`${n.toFixed(1)}%`, "Accuracy"];
+                          if (name === "accuracy" && !isNaN(n))
+                            return [`${n.toFixed(1)}%`, "Accuracy"];
                           return [value, name];
                         }}
                       />
@@ -272,7 +269,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                     </LineChart>
                   </ResponsiveContainer>
                 ) : (
-                  <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                  <div className="text-muted-foreground flex h-full items-center justify-center text-sm">
                     No corrections yet — accuracy data will appear after users review categories.
                   </div>
                 )}

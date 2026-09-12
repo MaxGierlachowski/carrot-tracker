@@ -1,0 +1,113 @@
+/**
+ * The API-route kernel: JSON responses, typed errors, and one error-mapping
+ * wrapper. Replaces the hand-built `new Response(JSON.stringify(...))` blocks
+ * that were repeated in every route.
+ */
+import type { APIContext, APIRoute } from "astro";
+import { type TypeOf, ZodError, type ZodTypeAny } from "zod";
+
+import { isNotFound, isPbError, isRuleDenial, isUniqueViolation } from "./db/errors";
+
+const JSON_HEADERS = { "Content-Type": "application/json" } as const;
+
+export function json<T>(data: T, status = 200): Response {
+  return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
+}
+
+export function fail(status: number, message: string, code?: string): Response {
+  return new Response(JSON.stringify({ error: message, code }), {
+    status,
+    headers: JSON_HEADERS,
+  });
+}
+
+/** An error with an intended HTTP status. Anything else is a 500. */
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = "HttpError";
+  }
+}
+
+export const unauthorized = (m = "Unauthorized") => new HttpError(401, m);
+export const forbidden = (m = "Access denied") => new HttpError(403, m);
+export const notFound = (m = "Not found") => new HttpError(404, m);
+export const badRequest = (m: string, code?: string) => new HttpError(400, m, code);
+export const conflict = (m: string, code?: string) => new HttpError(409, m, code);
+
+/**
+ * Parses and validates a JSON request body, or throws a 400.
+ *
+ * Typed off the schema's *output*, so a schema that coerces or defaults hands
+ * back the resolved value rather than the raw request shape.
+ */
+export async function readBody<S extends ZodTypeAny>(
+  request: Request,
+  schema: S,
+): Promise<TypeOf<S>> {
+  let raw: unknown;
+  try {
+    raw = await request.json();
+  } catch {
+    throw badRequest("Invalid JSON body");
+  }
+  return parse(schema, raw);
+}
+
+/** Validates already-extracted input (query params, path params), or throws. */
+export function parse<S extends ZodTypeAny>(schema: S, value: unknown): TypeOf<S> {
+  const result = schema.safeParse(value);
+  if (result.success) return result.data;
+  const first = result.error.issues[0];
+  const where = first?.path.length ? `${first.path.join(".")}: ` : "";
+  throw badRequest(`${where}${first?.message ?? "Invalid input"}`, "validation_failed");
+}
+
+/**
+ * Wraps a route handler so every failure becomes a predictable JSON response.
+ *
+ * Errors raised deliberately keep their status. PocketBase errors are mapped by
+ * shape: a missing record is a 404, a unique-index collision is a 409, and a
+ * rule denial is a 403 -- a route should never leak a raw PocketBase payload,
+ * since it can name collections and fields. Anything else is logged server-side
+ * and answered with a bare 500.
+ */
+export function handle(fn: (ctx: APIContext) => Promise<Response>): APIRoute {
+  return async (ctx) => {
+    try {
+      return await fn(ctx);
+    } catch (err) {
+      if (err instanceof HttpError) {
+        return fail(err.status, err.message, err.code);
+      }
+      if (err instanceof ZodError) {
+        const first = err.issues[0];
+        return fail(400, first?.message ?? "Invalid input", "validation_failed");
+      }
+      if (isNotFound(err)) {
+        return fail(404, "Not found");
+      }
+      if (isUniqueViolation(err)) {
+        return fail(409, "That record already exists", "duplicate");
+      }
+      if (isRuleDenial(err)) {
+        return fail(403, "Access denied");
+      }
+
+      const route = `${ctx.request.method} ${new URL(ctx.request.url).pathname}`;
+      if (isPbError(err)) {
+        console.error(
+          `[api] ${route} PocketBase ${err.status}:`,
+          err.response?.data ?? err.message,
+        );
+      } else {
+        console.error(`[api] ${route}`, err);
+      }
+      return fail(500, "Something went wrong");
+    }
+  };
+}

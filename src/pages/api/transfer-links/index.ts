@@ -1,85 +1,50 @@
-import type { APIRoute } from "astro";
+import { z } from "zod";
 
-export const POST: APIRoute = async ({ request, locals, cookies }) => {
-	const { supabase, user } = locals;
+import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
+import { handle, json, notFound, readBody } from "@/server/http";
+import { badRequest } from "@/server/http";
+import { transferLinks } from "@/server/repositories/misc";
+import * as transactionsRepo from "@/server/repositories/transactions";
+import { recordId } from "@/shared/schemas";
 
-	if (!user) {
-		return new Response(JSON.stringify({ error: "Unauthorized" }), {
-			status: 401,
-			headers: { "Content-Type": "application/json" },
-		});
-	}
+const body = z.object({
+  expenseId: recordId,
+  incomeId: recordId,
+  confidence: z.number().int().min(0).max(100).default(100),
+});
 
-	try {
-		const body = await request.json();
-		const { trackerId, expenseTransactionId, incomeTransactionId, createdBy } = body;
+/** Manually links two transactions as one internal transfer. */
+export const POST = handle(async ({ request, locals, cookies }) => {
+  const user = requireUser(locals);
+  const trackerId = getTrackerId(cookies);
+  await requireMembership(locals.pb, trackerId, user.id);
 
-		if (!trackerId || !expenseTransactionId || !incomeTransactionId) {
-			return new Response(
-				JSON.stringify({ error: "trackerId, expenseTransactionId, and incomeTransactionId are required" }),
-				{
-					status: 400,
-					headers: { "Content-Type": "application/json" },
-				},
-			);
-		}
+  const { expenseId, incomeId, confidence } = await readBody(request, body);
+  const score = confidence ?? 100;
 
-		const currentTrackerIdCookie = cookies.get("current_tracker_id");
-		const cookieTrackerId = currentTrackerIdCookie
-			? parseInt(currentTrackerIdCookie.value, 10)
-			: null;
+  const [expense, income] = await Promise.all([
+    transactionsRepo.getById(locals.pb, expenseId),
+    transactionsRepo.getById(locals.pb, incomeId),
+  ]);
+  if (!expense || !income) throw notFound("Transaction not found");
+  if (expense.type !== "expense" || income.type !== "income") {
+    throw badRequest("A transfer links one expense to one income");
+  }
+  if (expense.accountId && expense.accountId === income.accountId) {
+    throw badRequest("A transfer must move between two different accounts");
+  }
 
-		if (!cookieTrackerId || cookieTrackerId !== trackerId) {
-			return new Response(JSON.stringify({ error: "Tracker mismatch" }), {
-				status: 403,
-				headers: { "Content-Type": "application/json" },
-			});
-		}
-
-		const { data: membership, error: membershipError } = await supabase
-			.from("tracker_memberships")
-			.select("role")
-			.eq("tracker_id", trackerId)
-			.eq("user_id", user.id)
-			.single();
-
-		if (membershipError || !membership) {
-			return new Response(JSON.stringify({ error: "Access denied" }), {
-				status: 403,
-				headers: { "Content-Type": "application/json" },
-			});
-		}
-
-		const { data: link, error: insertError } = await supabase
-			.from("transfer_links")
-			.insert({
-				tracker_id: trackerId,
-				expense_transaction_id: expenseTransactionId,
-				income_transaction_id: incomeTransactionId,
-				matched_by: createdBy ?? "manual",
-				user_id: user.id,
-			})
-			.select()
-			.single();
-
-		if (insertError) {
-			console.error("Error creating transfer link:", insertError);
-			return new Response(JSON.stringify({ error: insertError.message }), {
-				status: 500,
-				headers: { "Content-Type": "application/json" },
-			});
-		}
-
-		return new Response(JSON.stringify(link), {
-			status: 201,
-			headers: { "Content-Type": "application/json" },
-		});
-	} catch (error) {
-		console.error("Error in transfer-links POST:", error);
-		const message = error instanceof Error ? error.message : "Unknown error";
-		return new Response(JSON.stringify({ error: message }), {
-			status: 500,
-			headers: { "Content-Type": "application/json" },
-		});
-	}
-};
+  return json(
+    {
+      data: await transferLinks.create(locals.pb, {
+        trackerId,
+        userId: user.id,
+        expenseId,
+        incomeId,
+        confidence: score,
+        matchedBy: "manual",
+      }),
+    },
+    201,
+  );
+});
