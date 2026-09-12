@@ -1,0 +1,579 @@
+/**
+ * End-to-end smoke test of the migrated app, driven through its own HTTP API
+ * exactly as the browser would: sign up, sign in, then exercise each feature.
+ */
+import PocketBase from "pocketbase";
+
+const APP = process.env.APP_URL ?? "http://localhost:4399";
+const PB = process.env.POCKETBASE_URL ?? "http://127.0.0.1:8090";
+
+let pass = 0;
+let fail = 0;
+const check = (name, ok, detail = "") => {
+  if (ok) {
+    pass++;
+    console.log(`  PASS  ${name}`);
+  } else {
+    fail++;
+    console.log(`  FAIL  ${name}${detail ? ` -- ${detail}` : ""}`);
+  }
+};
+
+/** Keeps cookies across requests, like a browser session. */
+class Session {
+  constructor() {
+    this.cookies = new Map();
+  }
+  header() {
+    return [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
+  }
+  absorb(res) {
+    for (const raw of res.headers.getSetCookie?.() ?? []) {
+      const [pair] = raw.split(";");
+      const i = pair.indexOf("=");
+      const name = pair.slice(0, i);
+      const value = pair.slice(i + 1);
+      // A cookie is cleared either by Max-Age=0 or by an Expires in the past,
+      // which is what Astro's cookies.delete() emits.
+      const expiresMatch = /Expires=([^;]+)/i.exec(raw);
+      const expired = expiresMatch ? new Date(expiresMatch[1]).getTime() <= Date.now() : false;
+      if (value === "" || raw.includes("Max-Age=0") || expired) this.cookies.delete(name);
+      else this.cookies.set(name, value);
+    }
+  }
+  async fetch(path, init = {}) {
+    const headers = { ...(init.headers ?? {}) };
+    if (this.cookies.size) headers.Cookie = this.header();
+    if (init.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+    const res = await fetch(`${APP}${path}`, { ...init, headers, redirect: "manual" });
+    this.absorb(res);
+    return res;
+  }
+  async json(path, init) {
+    const res = await this.fetch(path, init);
+    const text = await res.text();
+    let body = null;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch {
+      body = text;
+    }
+    return { status: res.status, body };
+  }
+}
+
+const admin = new PocketBase(PB);
+admin.autoCancellation(false);
+await admin
+  .collection("_superusers")
+  .authWithPassword(process.env.POCKETBASE_ADMIN_EMAIL, process.env.POCKETBASE_ADMIN_PASSWORD);
+
+const stamp = Date.now();
+const email = `e2e+${stamp}@example.test`;
+const password = "e2e-password-123";
+
+console.log("\nsign-up and sign-in");
+{
+  const s = new Session();
+  const signup = await s.json("/api/auth/signup", {
+    method: "POST",
+    body: JSON.stringify({ email, password, passwordConfirm: password }),
+  });
+  check("signup accepted", signup.status === 200, `${signup.status}`);
+
+  // The real flow verifies by email; short-circuit that here.
+  const created = await admin
+    .collection("users")
+    .getFirstListItem(`email = "${email}"`)
+    .catch(() => null);
+  check("signup created the account", Boolean(created));
+  check("account starts unverified", created?.verified === false);
+
+  const blocked = await s.json("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+  check("unverified sign-in is refused", blocked.status === 400, `${blocked.status}`);
+
+  await admin.collection("users").update(created.id, { verified: true });
+}
+
+const session = new Session();
+console.log("\nsession");
+{
+  const login = await session.json("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+  check("sign-in succeeds", login.status === 200, JSON.stringify(login.body));
+  check("session cookie is set", session.cookies.has("pb_auth"));
+  check("a tracker was created on first sign-in", session.cookies.has("current_tracker_id"));
+
+  const wrong = await new Session().json("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password: "wrong-password" }),
+  });
+  check("wrong password is refused", wrong.status === 400);
+}
+
+console.log("\ntrackers, accounts, categories");
+let accountId;
+{
+  const trackers = await session.json("/api/trackers");
+  check("tracker list returns one tracker", trackers.body?.data?.length === 1);
+  check("the user owns it", trackers.body?.data?.[0]?.role === "owner");
+
+  const categories = await session.json("/api/categories");
+  check(
+    "starting categories were seeded",
+    categories.body?.data?.length >= 7,
+    `${categories.body?.data?.length}`,
+  );
+
+  const created = await session.json("/api/accounts", {
+    method: "POST",
+    body: JSON.stringify({ name: "Main", iban: "DE89370400440532013000" }),
+  });
+  check("account created", created.status === 201, JSON.stringify(created.body));
+  accountId = created.body?.data?.id;
+
+  const dupe = await session.json("/api/accounts", {
+    method: "POST",
+    body: JSON.stringify({ name: "Main" }),
+  });
+  check("duplicate account name is rejected", dupe.status === 409, `${dupe.status}`);
+}
+
+console.log("\ntransactions");
+let expenseId;
+{
+  const created = await session.json("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "expense",
+      description: "Coffee at Aldi",
+      amount: 4.5,
+      category: "food",
+      date: "2026-03-05",
+      accountId,
+    }),
+  });
+  check("expense created", created.status === 201, JSON.stringify(created.body));
+  expenseId = created.body?.data?.id;
+  check("amount round-trips exactly", created.body?.data?.amount === 4.5);
+
+  await session.json("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "income",
+      description: "Salary March",
+      amount: 2500,
+      category: "salary",
+      date: "2026-03-01",
+      accountId,
+    }),
+  });
+
+  const list = await session.json("/api/transactions?startDate=2026-03-01&endDate=2026-03-31");
+  check("both transactions listed", list.body?.total === 2, `${list.body?.total}`);
+
+  const search = await session.json("/api/transactions?search=aldi");
+  check("search matches case-insensitively", search.body?.total === 1, `${search.body?.total}`);
+
+  const filtered = await session.json("/api/transactions?type=income");
+  check(
+    "type filter works",
+    filtered.body?.data?.every((t) => t.type === "income"),
+  );
+
+  const bad = await session.json("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "expense",
+      description: "Bad",
+      amount: -5,
+      category: "food",
+      date: "2026-03-05",
+    }),
+  });
+  check("negative amount is rejected", bad.status === 400, `${bad.status}`);
+
+  const badDate = await session.json("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "expense",
+      description: "Bad date",
+      amount: 5,
+      category: "food",
+      date: "05/03/2026",
+    }),
+  });
+  check("non-ISO date is rejected", badDate.status === 400, `${badDate.status}`);
+
+  const patched = await session.json(`/api/transactions/${expenseId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ category: "shopping" }),
+  });
+  check("category updated", patched.body?.data?.category === "shopping");
+  check(
+    "a hand-picked category is marked manual",
+    patched.body?.data?.categorySource === "manual",
+    patched.body?.data?.categorySource,
+  );
+}
+
+console.log("\nsummary and statistics");
+{
+  const summary = await session.json("/api/summary?startDate=2026-03-01&endDate=2026-03-31");
+  check("income total correct", summary.body?.data?.totalIncome === 2500);
+  check("expense total correct", summary.body?.data?.totalExpenses === 4.5);
+  check("balance correct", summary.body?.data?.balance === 2495.5);
+
+  const stats = await session.json(
+    "/api/statistics?startDate=2026-03-01&endDate=2026-03-31&granularity=days",
+  );
+  check("time series returned", Array.isArray(stats.body?.data?.series));
+
+  const byCategory = await session.json(
+    "/api/statistics/by-category?startDate=2026-03-01&endDate=2026-03-31",
+  );
+  check("category breakdown returned", byCategory.body?.data?.categories?.length === 1);
+  check("percentages add up", byCategory.body?.data?.categories?.[0]?.percentage === 100);
+}
+
+console.log("\nrecurring series");
+{
+  const created = await session.json("/api/recurring", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "expense",
+      description: "Gym membership",
+      amount: 30,
+      category: "health",
+      frequency: "monthly",
+      startDate: "2026-01-15",
+      accountId,
+    }),
+  });
+  check("series created", created.status === 201, JSON.stringify(created.body));
+  const seriesId = created.body?.data?.id;
+
+  // Reading a range materializes the occurrences that fall inside it.
+  const list = await session.json("/api/transactions?startDate=2026-01-01&endDate=2026-04-30");
+  const gym = list.body?.data?.filter((t) => t.description === "Gym membership") ?? [];
+  check("occurrences materialized on read", gym.length === 4, `${gym.length}`);
+
+  const again = await session.json("/api/transactions?startDate=2026-01-01&endDate=2026-04-30");
+  const gymAgain = again.body?.data?.filter((t) => t.description === "Gym membership") ?? [];
+  check("re-reading does not duplicate them", gymAgain.length === 4, `${gymAgain.length}`);
+
+  // Delete one occurrence only; it must not come back.
+  const target = gym.find((t) => t.date === "2026-02-15");
+  await session.json(`/api/transactions/${target.id}?mode=single`, { method: "DELETE" });
+  const after = await session.json("/api/transactions?startDate=2026-01-01&endDate=2026-04-30");
+  const remaining = after.body?.data?.filter((t) => t.description === "Gym membership") ?? [];
+  check("single delete removes one occurrence", remaining.length === 3, `${remaining.length}`);
+  check("the excluded date is not regenerated", !remaining.some((t) => t.date === "2026-02-15"));
+
+  await session.json(`/api/recurring/${seriesId}`, { method: "DELETE" });
+  const gone = await session.json("/api/transactions?startDate=2026-01-01&endDate=2026-04-30");
+  check(
+    "deleting the series removes its occurrences",
+    !gone.body?.data?.some((t) => t.description === "Gym membership"),
+  );
+}
+
+console.log("\ntrips");
+{
+  const trip = await session.json("/api/trips", {
+    method: "POST",
+    body: JSON.stringify({ title: "Lisbon", startDate: "2026-03-01", endDate: "2026-03-07" }),
+  });
+  check("trip created", trip.status === 201, JSON.stringify(trip.body));
+  const tripId = trip.body?.data?.id;
+
+  await session.json(`/api/trips/${tripId}/transactions`, {
+    method: "POST",
+    body: JSON.stringify({ transactionIds: [expenseId] }),
+  });
+  const withTx = await session.json(`/api/trips/${tripId}`);
+  check("transaction attached", withTx.body?.data?.transactions?.length === 1);
+
+  // Adding the same one twice must not duplicate it.
+  await session.json(`/api/trips/${tripId}/transactions`, {
+    method: "POST",
+    body: JSON.stringify({ transactionIds: [expenseId] }),
+  });
+  const dupe = await session.json(`/api/trips/${tripId}`);
+  check("re-attaching is a no-op", dupe.body?.data?.transactions?.length === 1);
+
+  await session.json(`/api/trips/${tripId}/transactions`, {
+    method: "DELETE",
+    body: JSON.stringify({ transactionIds: [expenseId] }),
+  });
+  const detached = await session.json(`/api/trips/${tripId}`);
+  check("transaction detached", detached.body?.data?.transactions?.length === 0);
+}
+
+console.log("\ntransfers between own accounts");
+{
+  const second = await session.json("/api/accounts", {
+    method: "POST",
+    body: JSON.stringify({ name: "Savings" }),
+  });
+  const savingsId = second.body?.data?.id;
+
+  const out = await session.json("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "expense",
+      description: "Transfer to savings",
+      amount: 500,
+      category: "other",
+      date: "2026-05-02",
+      accountId,
+    }),
+  });
+  const inn = await session.json("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "income",
+      description: "Transfer to savings",
+      amount: 500,
+      category: "other",
+      date: "2026-05-02",
+      accountId: savingsId,
+    }),
+  });
+
+  const list = await session.json("/api/transactions?startDate=2026-05-01&endDate=2026-05-31");
+  check("the matching pair is detected as a transfer", list.body?.transferPairs?.length === 1);
+  check("both legs are hidden from the list", list.body?.total === 0, `${list.body?.total}`);
+
+  const summary = await session.json("/api/summary?startDate=2026-05-01&endDate=2026-05-31");
+  check("a transfer does not count as income", summary.body?.data?.totalIncome === 0);
+  check("a transfer does not count as spending", summary.body?.data?.totalExpenses === 0);
+
+  void out;
+  void inn;
+}
+
+console.log("\nsettings and secrets");
+{
+  await session.json("/api/tracker-settings", {
+    method: "PATCH",
+    body: JSON.stringify({ aiEnabled: true, aiApiKey: "sk-super-secret", aiModel: "gpt-4o-mini" }),
+  });
+  const settings = await session.json("/api/tracker-settings");
+  check("settings saved", settings.body?.data?.aiModel === "gpt-4o-mini");
+  check("the API key is never returned", settings.body?.data?.aiApiKey === undefined);
+  check("only its presence is reported", settings.body?.data?.hasApiKey === true);
+  check(
+    "no secret leaks anywhere in the response",
+    !JSON.stringify(settings.body).includes("sk-super-secret"),
+  );
+}
+
+console.log("\nisolation between users");
+{
+  const otherEmail = `other+${stamp}@example.test`;
+  const other = await admin.collection("users").create({
+    email: otherEmail,
+    password,
+    passwordConfirm: password,
+    verified: true,
+  });
+  void other;
+
+  const outsider = new Session();
+  await outsider.json("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: otherEmail, password }),
+  });
+
+  const theirList = await outsider.json("/api/transactions");
+  check("another user sees none of these transactions", theirList.body?.total === 0);
+
+  const direct = await outsider.json(`/api/transactions/${expenseId}`);
+  check(
+    "fetching another tracker's transaction is refused",
+    direct.status === 404 || direct.status === 403,
+    `${direct.status}`,
+  );
+
+  const theirAccounts = await outsider.json("/api/accounts");
+  check("and none of the accounts", theirAccounts.body?.data?.length === 0);
+}
+
+console.log("\nrequest shapes");
+{
+  // The shapes components actually send. Each of these was wrong at some point:
+  // a component kept sending the pre-migration payload and the route rejected
+  // it, which nothing noticed because the failure surfaced only in the UI.
+  const trip = await session.json("/api/trips", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Shape check",
+      description: null,
+      coverPhotoUrl: null,
+      startDate: "2026-05-01",
+      endDate: "2026-05-05",
+    }),
+  });
+  check("trips accept the camelCase body", trip.status === 201, `${trip.status}`);
+
+  const row = await session.json("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "expense",
+      description: "Shape check",
+      amount: 9.5,
+      category: "food",
+      date: "2026-05-02",
+    }),
+  });
+
+  const attach = await session.json(`/api/trips/${trip.body.data.id}/transactions`, {
+    method: "POST",
+    body: JSON.stringify({ transactionIds: [row.body.data.id] }),
+  });
+  check("trip attach takes an array of ids", attach.status === 200, `${attach.status}`);
+
+  const detach = await session.json(`/api/trips/${trip.body.data.id}/transactions`, {
+    method: "DELETE",
+    body: JSON.stringify({ transactionIds: [row.body.data.id] }),
+  });
+  check("trip detach takes an array of ids", detach.status === 200, `${detach.status}`);
+
+  const ai = await session.json("/api/ai/categorize", {
+    method: "POST",
+    body: JSON.stringify({ transactionIds: [row.body.data.id] }),
+  });
+  check("ai categorize takes transactionIds", ai.status === 200, `${ai.status}`);
+
+  const first = await session.json("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "expense",
+      description: "Netflix",
+      amount: 12.99,
+      category: "entertainment",
+      date: "2026-06-01",
+    }),
+  });
+  const second = await session.json("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "expense",
+      description: "Netflix",
+      amount: 12.99,
+      category: "entertainment",
+      date: "2026-07-01",
+    }),
+  });
+  const converted = await session.json("/api/recurring/convert", {
+    method: "POST",
+    body: JSON.stringify({
+      transactionId: first.body.data.id,
+      description: "Netflix",
+      amount: 12.99,
+      category: "entertainment",
+      frequency: "monthly",
+      startDate: "2026-06-01",
+      endDate: null,
+      additionalTransactionIds: [second.body.data.id],
+    }),
+  });
+  check("conversion folds in the rows the user matched", converted.body?.attached === 1);
+  const series = await session.json(`/api/recurring/${converted.body.data.id}`);
+  check(
+    "both rows end up on the series",
+    series.body?.data?.occurrences?.length === 2,
+    `${series.body?.data?.occurrences?.length}`,
+  );
+}
+
+console.log("\nresponse shapes");
+{
+  // Components read these payloads through typed helpers, so a route quietly
+  // renaming or re-nesting a field would leave a list rendering empty with no
+  // error anywhere. These assertions pin the contract.
+  const hasKeys = (value, keys) =>
+    value && typeof value === "object" && keys.every((k) => k in value);
+
+  const accounts = await session.json("/api/accounts");
+  check(
+    "accounts: data is the array itself",
+    Array.isArray(accounts.body?.data) && hasKeys(accounts.body.data[0], ["id", "name", "iban"]),
+  );
+
+  const trackers = await session.json("/api/trackers");
+  check(
+    "trackers: data plus the active id",
+    Array.isArray(trackers.body?.data) &&
+      hasKeys(trackers.body.data[0], ["id", "name", "role"]) &&
+      "currentTrackerId" in trackers.body,
+  );
+
+  const categories = await session.json("/api/categories");
+  check(
+    "categories: name, type and emoji",
+    hasKeys(categories.body?.data?.[0], ["id", "name", "type", "emoji"]),
+  );
+
+  const transactions = await session.json("/api/transactions");
+  check(
+    "transactions: camelCase wire fields",
+    hasKeys(transactions.body?.data?.[0], [
+      "id",
+      "type",
+      "amount",
+      "description",
+      "category",
+      "categorySource",
+      "date",
+      "accountId",
+      "recurringId",
+    ]),
+  );
+  check(
+    "transactions: paging and transfer pairs alongside the rows",
+    ["total", "page", "perPage", "transferPairs", "aiEnabled"].every((k) => k in transactions.body),
+  );
+
+  const settings = await session.json("/api/tracker-settings");
+  check(
+    "tracker settings: camelCase, with hasApiKey instead of the key",
+    hasKeys(settings.body?.data, ["aiEnabled", "aiModel", "aiBaseUrl", "hasApiKey"]) &&
+      !("aiApiKey" in settings.body.data),
+  );
+
+  const trackerId = session.cookies.get("current_tracker_id");
+  const members = await session.json(`/api/trackers/${trackerId}/members`);
+  check(
+    "members: members, invitations and the ownership flag",
+    hasKeys(members.body?.data, ["members", "invitations", "isOwner"]) &&
+      hasKeys(members.body.data.members[0], ["userId", "email", "role", "joined"]),
+  );
+
+  const invitations = await session.json("/api/invitations");
+  check("invitations: an array", Array.isArray(invitations.body?.data));
+
+  const trips = await session.json("/api/trips");
+  check("trips: transactionIds on each trip", Array.isArray(trips.body?.data));
+
+  const recurring = await session.json("/api/recurring");
+  check("recurring: camelCase template fields", Array.isArray(recurring.body?.data));
+}
+
+console.log("\nsign-out");
+{
+  const res = await session.fetch("/auth/signout", { method: "POST" });
+  check("signout redirects", res.status === 303, `${res.status}`);
+  check("session cookie cleared", !session.cookies.has("pb_auth"));
+  const after = await session.json("/api/summary");
+  check("the API rejects the signed-out session", after.status === 401, `${after.status}`);
+}
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

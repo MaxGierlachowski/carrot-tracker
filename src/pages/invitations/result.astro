@@ -1,5 +1,5 @@
 ---
-import BaseLayout from "../../layouts/BaseLayout.astro";
+import BaseLayout from "@/layouts/BaseLayout.astro";
 
 // Get status and message from query params
 const status = Astro.url.searchParams.get("status") || "error";
@@ -8,136 +8,140 @@ const trackerId = Astro.url.searchParams.get("trackerId");
 
 // Determine the display content based on status
 interface ResultContent {
-	title: string;
-	message: string;
-	icon: "success" | "error" | "warning" | "info";
-	primaryAction: {
-		label: string;
-		href: string;
-	};
-	secondaryAction?: {
-		label: string;
-		href: string;
-	};
+  title: string;
+  message: string;
+  icon: "success" | "error" | "warning" | "info";
+  primaryAction: {
+    label: string;
+    href: string;
+  };
+  secondaryAction?: {
+    label: string;
+    href: string;
+  };
 }
 
 let content: ResultContent;
 
 switch (status) {
-	case "success":
-		content = {
-			title: "Invitation Accepted!",
-			message: "You have successfully joined the tracker. You can now start tracking expenses together.",
-			icon: "success",
-			primaryAction: {
-				label: "Go to Tracker",
-				href: trackerId ? `/dashboard?tracker=${trackerId}` : "/dashboard",
-			},
-		};
-		break;
-	case "already-member":
-		content = {
-			title: "Already a Member",
-			message: "You are already a member of this tracker. No changes were made.",
-			icon: "info",
-			primaryAction: {
-				label: "Go to Dashboard",
-				href: "/dashboard",
-			},
-		};
-		break;
-	case "expired":
-		content = {
-			title: "Invitation Expired",
-			message: "This invitation has expired. Please ask the tracker owner to send a new invitation.",
-			icon: "warning",
-			primaryAction: {
-				label: "Go to Dashboard",
-				href: "/dashboard",
-			},
-		};
-		break;
-	case "wrong-email":
-		content = {
-			title: "Wrong Email Address",
-			message: "This invitation was sent to a different email address. Please sign in with the correct email or ask the tracker owner to invite your current email address.",
-			icon: "error",
-			primaryAction: {
-				label: "Go to Dashboard",
-				href: "/dashboard",
-			},
-			secondaryAction: {
-				label: "Sign Out",
-				href: "/auth/signout",
-			},
-		};
-		break;
-	case "error":
-	default:
-		content = {
-			title: "Something Went Wrong",
-			message: message || "We couldn't process your invitation. Please try again or contact support if the problem persists.",
-			icon: "error",
-			primaryAction: {
-				label: "Go to Dashboard",
-				href: "/dashboard",
-			},
-			secondaryAction: {
-				label: "Try Again",
-				href: "/",
-			},
-		};
-		break;
+  case "success":
+    content = {
+      title: "Invitation Accepted!",
+      message:
+        "You have successfully joined the tracker. You can now start tracking expenses together.",
+      icon: "success",
+      primaryAction: {
+        label: "Go to Tracker",
+        href: trackerId ? `/dashboard?tracker=${trackerId}` : "/dashboard",
+      },
+    };
+    break;
+  case "already-member":
+    content = {
+      title: "Already a Member",
+      message: "You are already a member of this tracker. No changes were made.",
+      icon: "info",
+      primaryAction: {
+        label: "Go to Dashboard",
+        href: "/dashboard",
+      },
+    };
+    break;
+  case "expired":
+    content = {
+      title: "Invitation Expired",
+      message:
+        "This invitation has expired. Please ask the tracker owner to send a new invitation.",
+      icon: "warning",
+      primaryAction: {
+        label: "Go to Dashboard",
+        href: "/dashboard",
+      },
+    };
+    break;
+  case "wrong-email":
+    content = {
+      title: "Wrong Email Address",
+      message:
+        "This invitation was sent to a different email address. Please sign in with the correct email or ask the tracker owner to invite your current email address.",
+      icon: "error",
+      primaryAction: {
+        label: "Go to Dashboard",
+        href: "/dashboard",
+      },
+      secondaryAction: {
+        label: "Sign Out",
+        href: "/auth/signout",
+      },
+    };
+    break;
+  case "error":
+  default:
+    content = {
+      title: "Something Went Wrong",
+      message:
+        message ||
+        "We couldn't process your invitation. Please try again or contact support if the problem persists.",
+      icon: "error",
+      primaryAction: {
+        label: "Go to Dashboard",
+        href: "/dashboard",
+      },
+      secondaryAction: {
+        label: "Try Again",
+        href: "/",
+      },
+    };
+    break;
 }
 
 // Icon SVGs
 const icons = {
-	success: `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-green-500"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
-	error: `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-destructive"><circle cx="12" cy="12" r="10"/><line x1="15" x2="9" y1="9" y2="15"/><line x1="9" x2="15" y1="9" y2="15"/></svg>`,
-	warning: `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-yellow-500"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>`,
-	info: `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-500"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg>`,
+  success: `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-green-500"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
+  error: `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-destructive"><circle cx="12" cy="12" r="10"/><line x1="15" x2="9" y1="9" y2="15"/><line x1="9" x2="15" y1="9" y2="15"/></svg>`,
+  warning: `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-yellow-500"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>`,
+  info: `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-500"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="16" y2="12"/><line x1="12" x2="12.01" y1="8" y2="8"/></svg>`,
 };
 ---
 
-<BaseLayout
-	title={content.title}
-	description="Invitation confirmation result for Carrot Tracker"
->
-	<main class="min-h-screen flex items-center justify-center bg-background px-4">
-		<div class="w-full max-w-md">
-			<div class="bg-card border border-border rounded-xl shadow-sm p-8 text-center">
-				<!-- Icon -->
-				<div class="mb-6 flex justify-center" set:html={icons[content.icon]} />
+<BaseLayout title={content.title} description="Invitation confirmation result for Carrot Tracker">
+  <main class="bg-background flex min-h-screen items-center justify-center px-4">
+    <div class="w-full max-w-md">
+      <div class="bg-card border-border rounded-xl border p-8 text-center shadow-sm">
+        <!-- Icon -->
+        <div class="mb-6 flex justify-center" set:html={icons[content.icon]} />
 
-				<!-- Title -->
-				<h1 class="text-2xl font-bold text-card-foreground mb-3">
-					{content.title}
-				</h1>
+        <!-- Title -->
+        <h1 class="text-card-foreground mb-3 text-2xl font-bold">
+          {content.title}
+        </h1>
 
-				<!-- Message -->
-				<p class="text-muted-foreground mb-8">
-					{content.message}
-				</p>
+        <!-- Message -->
+        <p class="text-muted-foreground mb-8">
+          {content.message}
+        </p>
 
-				<!-- Actions -->
-				<div class="flex flex-col gap-3">
-					<a
-						href={content.primaryAction.href}
-						class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground shadow hover:bg-primary/90 h-10 px-4 py-2"
-					>
-						{content.primaryAction.label}
-					</a>
+        <!-- Actions -->
+        <div class="flex flex-col gap-3">
+          <a
+            href={content.primaryAction.href}
+            class="focus-visible:ring-ring bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium whitespace-nowrap shadow transition-colors focus-visible:ring-1 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+          >
+            {content.primaryAction.label}
+          </a>
 
-					{content.secondaryAction && (
-						<a
-							href={content.secondaryAction.href}
-							class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2"
-						>
-							{content.secondaryAction.label}
-						</a>
-					)}
-				</div>
-			</div>
-		</div>
-	</main>
+          {
+            content.secondaryAction && (
+              <a
+                href={content.secondaryAction.href}
+                class="focus-visible:ring-ring border-input bg-background hover:bg-accent hover:text-accent-foreground inline-flex h-10 items-center justify-center gap-2 rounded-md border px-4 py-2 text-sm font-medium whitespace-nowrap shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+              >
+                {content.secondaryAction.label}
+              </a>
+            )
+          }
+        </div>
+      </div>
+    </div>
+  </main>
 </BaseLayout>

@@ -1,0 +1,355 @@
+/**
+ * End-to-end check that the PocketBase API rules actually enforce the
+ * authorization model, exercised as two real users against a live instance.
+ *
+ *   npm run pb:verify
+ *
+ * This is a development tool, not part of `npm run ci`: it needs a running
+ * PocketBase and it writes records. Run it after changing schema.json.
+ */
+import PocketBase from "pocketbase";
+
+const URL = process.env.POCKETBASE_URL ?? "http://127.0.0.1:8090";
+const admin = new PocketBase(URL);
+admin.autoCancellation(false);
+await admin
+  .collection("_superusers")
+  .authWithPassword(process.env.POCKETBASE_ADMIN_EMAIL, process.env.POCKETBASE_ADMIN_PASSWORD);
+
+let pass = 0;
+let fail = 0;
+
+function check(name, ok, detail = "") {
+  if (ok) {
+    pass++;
+    console.log(`  PASS  ${name}`);
+  } else {
+    fail++;
+    console.log(`  FAIL  ${name}${detail ? ` -- ${detail}` : ""}`);
+  }
+}
+
+/**
+ * Asserts the call is rejected by the API rules. PocketBase answers a rule
+ * denial with 403 or 404 on read/update/delete, but with a bare 400 (empty
+ * error body) on create -- as opposed to a field validation failure, which is
+ * a 400 carrying per-field error codes.
+ */
+async function denied(name, fn) {
+  try {
+    await fn();
+    check(name, false, "expected denial, call succeeded");
+  } catch (err) {
+    const status = err?.status ?? 0;
+    const fieldErrors = Object.keys(err?.response?.data ?? {});
+    const ruleDenial =
+      status === 403 || status === 404 || (status === 400 && fieldErrors.length === 0);
+    check(name, ruleDenial, `expected a rule denial, got ${status} ${JSON.stringify(fieldErrors)}`);
+  }
+}
+
+/** Asserts the call is rejected by field validation (400 naming the field). */
+async function invalid(name, field, fn) {
+  try {
+    await fn();
+    check(name, false, "expected validation failure, call succeeded");
+  } catch (err) {
+    const data = err?.response?.data ?? {};
+    check(name, err?.status === 400 && field in data, `got ${err?.status} ${JSON.stringify(data)}`);
+  }
+}
+
+async function allowed(name, fn) {
+  try {
+    const out = await fn();
+    check(name, true);
+    return out;
+  } catch (err) {
+    check(name, false, `${err?.status} ${JSON.stringify(err?.response?.data ?? {})}`);
+    return null;
+  }
+}
+
+const stamp = Date.now();
+const users = {};
+
+for (const who of ["alice", "bob"]) {
+  const email = `${who}+${stamp}@example.test`;
+  const rec = await admin.collection("users").create({
+    email,
+    password: "verify-password-123",
+    passwordConfirm: "verify-password-123",
+    name: who,
+    verified: true, // the real flow verifies by email; short-circuited here
+  });
+  const client = new PocketBase(URL);
+  client.autoCancellation(false);
+  await client.collection("users").authWithPassword(email, "verify-password-123");
+  users[who] = { id: rec.id, email, pb: client };
+}
+
+console.log("\nauth");
+{
+  const unverifiedEmail = `carol+${stamp}@example.test`;
+  await admin.collection("users").create({
+    email: unverifiedEmail,
+    password: "verify-password-123",
+    passwordConfirm: "verify-password-123",
+    verified: false,
+  });
+  const client = new PocketBase(URL);
+  client.autoCancellation(false);
+  await denied("unverified user cannot obtain a token", () =>
+    client.collection("users").authWithPassword(unverifiedEmail, "verify-password-123"),
+  );
+}
+
+// Tracker bootstrap is a server-side (superuser) operation: the owner
+// membership must exist, and only the superuser client may create it.
+const tracker = await admin.collection("trackers").create({
+  name: "Alice Tracker",
+  created_by: users.alice.id,
+});
+await admin.collection("tracker_memberships").create({
+  tracker: tracker.id,
+  user: users.alice.id,
+  role: "owner",
+});
+
+console.log("\ntracker isolation");
+await allowed("owner reads own tracker", () =>
+  users.alice.pb.collection("trackers").getOne(tracker.id),
+);
+await denied("non-member cannot read the tracker", () =>
+  users.bob.pb.collection("trackers").getOne(tracker.id),
+);
+await denied("non-member cannot create a membership for themselves", () =>
+  users.bob.pb.collection("tracker_memberships").create({
+    tracker: tracker.id,
+    user: users.bob.id,
+    role: "member",
+  }),
+);
+
+console.log("\ntransactions");
+const tx = await allowed("member creates a transaction", () =>
+  users.alice.pb.collection("transactions").create({
+    tracker: tracker.id,
+    user: users.alice.id,
+    type: "expense",
+    description: "Coffee",
+    amount: 3.5,
+    category: "food",
+    category_source: "manual",
+    transaction_date: "2026-09-09",
+  }),
+);
+await denied("non-member cannot read another tracker's transaction", () =>
+  users.bob.pb.collection("transactions").getOne(tx.id),
+);
+await denied("non-member cannot update it", () =>
+  users.bob.pb.collection("transactions").update(tx.id, { amount: 999 }),
+);
+await denied("non-member cannot delete it", () =>
+  users.bob.pb.collection("transactions").delete(tx.id),
+);
+{
+  const list = await users.bob.pb.collection("transactions").getList(1, 50);
+  check("non-member's list is empty", list.totalItems === 0, `got ${list.totalItems}`);
+}
+await denied("member cannot forge user_id on create", () =>
+  users.alice.pb.collection("transactions").create({
+    tracker: tracker.id,
+    user: users.bob.id,
+    type: "expense",
+    description: "Forged",
+    amount: 1,
+    category: "food",
+    category_source: "manual",
+    transaction_date: "2026-09-09",
+  }),
+);
+
+console.log("\ndate-only + amount validation");
+await invalid("rejects a non-ISO transaction_date", "transaction_date", () =>
+  users.alice.pb.collection("transactions").create({
+    tracker: tracker.id,
+    user: users.alice.id,
+    type: "expense",
+    description: "Bad date",
+    amount: 1,
+    category: "food",
+    category_source: "manual",
+    transaction_date: "09/09/2026",
+  }),
+);
+await invalid("rejects a non-positive amount", "amount", () =>
+  users.alice.pb.collection("transactions").create({
+    tracker: tracker.id,
+    user: users.alice.id,
+    type: "expense",
+    description: "Zero",
+    amount: 0,
+    category: "food",
+    category_source: "manual",
+    transaction_date: "2026-09-09",
+  }),
+);
+
+console.log("\nsecrets");
+await denied("member cannot read tracker_settings (holds ai_api_key)", () =>
+  users.alice.pb.collection("tracker_settings").getList(1, 1),
+);
+{
+  const settings = await admin.collection("tracker_settings").create({
+    tracker: tracker.id,
+    ai_enabled: true,
+    ai_api_key: "sk-secret-value",
+  });
+  const readBack = await admin.collection("tracker_settings").getOne(settings.id);
+  // The superuser client must still see it: that is how the AI service loads
+  // the per-tracker key. `hidden: true` only masks it from ordinary clients,
+  // and members cannot reach this collection at all (asserted above).
+  check("superuser client can read ai_api_key", readBack.ai_api_key === "sk-secret-value");
+  await denied("member cannot read the settings record directly", () =>
+    users.alice.pb.collection("tracker_settings").getOne(settings.id),
+  );
+}
+await denied("member cannot write the global merchants table", () =>
+  users.alice.pb.collection("merchants").create({ name: `Evil ${stamp}` }),
+);
+{
+  const m = await admin
+    .collection("merchants")
+    .create({ name: `Rewe ${stamp}`, domain: "rewe.de" });
+  const seen = await users.alice.pb.collection("merchants").getOne(m.id);
+  check("members can read merchants", seen.name === `Rewe ${stamp}`);
+}
+
+console.log("\nrecurring materialization idempotency");
+{
+  const tmpl = await users.alice.pb.collection("recurring_templates").create({
+    tracker: tracker.id,
+    user: users.alice.id,
+    type: "expense",
+    description: "Rent",
+    amount: 1200,
+    category: "bills",
+    frequency: "monthly",
+    start_date: "2026-01-01",
+    excluded_dates: [],
+  });
+  const occurrence = {
+    tracker: tracker.id,
+    user: users.alice.id,
+    type: "expense",
+    description: "Rent",
+    amount: 1200,
+    category: "bills",
+    category_source: "manual",
+    transaction_date: "2026-01-01",
+    recurring: tmpl.id,
+  };
+  await users.alice.pb.collection("transactions").create(occurrence);
+  let second = 0;
+  try {
+    await users.alice.pb.collection("transactions").create(occurrence);
+  } catch (e) {
+    second = e?.status ?? 0;
+  }
+  check(
+    "duplicate occurrence is rejected by the partial unique index",
+    second === 400,
+    `got ${second}`,
+  );
+
+  // Two transactions with no template must not collide on the same date.
+  await allowed("two non-recurring transactions may share a date", async () => {
+    await users.alice.pb.collection("transactions").create({
+      ...occurrence,
+      recurring: "",
+      description: "Ad-hoc A",
+    });
+    await users.alice.pb.collection("transactions").create({
+      ...occurrence,
+      recurring: "",
+      description: "Ad-hoc B",
+    });
+  });
+
+  // Deleting the template cascades to the rows it generated.
+  const beforeDelete = await admin
+    .collection("transactions")
+    .getList(1, 1, { filter: `recurring = "${tmpl.id}"` });
+  await users.alice.pb.collection("recurring_templates").delete(tmpl.id);
+  const afterDelete = await admin
+    .collection("transactions")
+    .getList(1, 1, { filter: `recurring = "${tmpl.id}"` });
+  check(
+    "deleting a template cascades to its occurrences",
+    beforeDelete.totalItems > 0 && afterDelete.totalItems === 0,
+    `before=${beforeDelete.totalItems} after=${afterDelete.totalItems}`,
+  );
+}
+
+console.log("\nbatch API");
+{
+  const batch = admin.createBatch();
+  for (let i = 0; i < 60; i++) {
+    batch.collection("transactions").create({
+      tracker: tracker.id,
+      user: users.alice.id,
+      type: "expense",
+      description: `Batch ${i}`,
+      amount: 1 + i,
+      category: "food",
+      category_source: "ai",
+      transaction_date: "2026-02-01",
+    });
+  }
+  await allowed("batch of 60 creates succeeds (maxRequests raised above 50)", () => batch.send());
+}
+
+console.log("\ntrips multi-relation");
+{
+  const t = await users.alice.pb.collection("trips").create({
+    user: users.alice.id,
+    tracker: tracker.id,
+    title: "Lisbon",
+    transactions: [tx.id],
+  });
+  const withExpand = await users.alice.pb
+    .collection("trips")
+    .getOne(t.id, { expand: "transactions" });
+  check(
+    "trip.transactions is an array (multi-relation)",
+    Array.isArray(t.transactions) && t.transactions.length === 1,
+    JSON.stringify(t.transactions),
+  );
+  check("trip expands its linked transactions", withExpand.expand?.transactions?.length === 1);
+
+  await users.alice.pb.collection("trips").update(t.id, { "transactions-": [tx.id] });
+  const afterUnlink = await users.alice.pb.collection("trips").getOne(t.id);
+  check("unlink via `transactions-` works", afterUnlink.transactions.length === 0);
+}
+
+console.log("\nmembership grants access");
+{
+  await admin.collection("tracker_memberships").create({
+    tracker: tracker.id,
+    user: users.bob.id,
+    role: "member",
+  });
+  await allowed("new member can now read the transaction", () =>
+    users.bob.pb.collection("transactions").getOne(tx.id),
+  );
+  await denied("plain member cannot create an account (owner-only)", () =>
+    users.bob.pb.collection("accounts").create({ tracker: tracker.id, name: "Bob Account" }),
+  );
+  await allowed("owner can create an account", () =>
+    users.alice.pb.collection("accounts").create({ tracker: tracker.id, name: "Main" }),
+  );
+}
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

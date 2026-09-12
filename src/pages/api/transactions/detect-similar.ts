@@ -1,154 +1,40 @@
-import type { APIRoute } from "astro";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/database.types";
+import { z } from "zod";
 
-interface Transaction {
-	id: number;
-	type: "expense" | "income";
-	amount: number;
-	description: string;
-	transaction_date: string;
-	category: string;
-}
+import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
+import { handle, json, notFound, readBody } from "@/server/http";
+import * as transactionsRepo from "@/server/repositories/transactions";
+import { recordId } from "@/shared/schemas";
+
+const body = z.object({ transactionId: recordId });
+
+/** Amounts within this fraction of each other count as the same recurring cost. */
+const AMOUNT_TOLERANCE = 0.15;
 
 /**
- * Find similar transactions by description and amount
- * Uses case-insensitive description matching and exact amount matching
+ * Finds earlier transactions that look like the same recurring charge, so the
+ * conversion dialog can offer to fold them into one series.
  */
-async function findSimilarTransactions(
-	supabase: SupabaseClient<Database>,
-	userId: string,
-	transactionId: number,
-	transactionType: "expense" | "income",
-): Promise<Transaction[]> {
-	// First, get the reference transaction
-	const table = transactionType === "expense" ? "expenses" : "incomes";
-	const { data: refTransaction, error: refError } = await supabase
-		.from(table)
-		.select("id, description, amount, category")
-		.eq("id", transactionId)
-		.eq("user_id", userId)
-		.single();
+export const POST = handle(async ({ request, locals, cookies }) => {
+  const user = requireUser(locals);
+  const trackerId = getTrackerId(cookies);
+  await requireMembership(locals.pb, trackerId, user.id);
 
-	if (refError || !refTransaction) {
-		throw new Error(`Failed to fetch reference transaction: ${refError?.message}`);
-	}
+  const { transactionId } = await readBody(request, body);
+  const source = await transactionsRepo.getById(locals.pb, transactionId);
+  if (!source) throw notFound("Transaction not found");
 
-	const normalizedDescription = refTransaction.description.toLowerCase().trim();
+  const candidates = await transactionsRepo.listAll(
+    locals.pb,
+    { trackerId, type: source.type, search: source.description },
+    { expand: false },
+  );
 
-	// Find all transactions with same description and amount
-	// Exclude the reference transaction itself
-	const { data: similarExpenses, error: expError } = await supabase
-		.from("expenses")
-		.select("id, description, amount, expense_date, category")
-		.eq("user_id", userId)
-		.eq("amount", transactionType === "expense" ? refTransaction.amount : 0)
-		.ilike("description", normalizedDescription)
-		.neq("id", transactionId)
-		.order("expense_date", { ascending: false });
+  const similar = candidates.filter(
+    (t) =>
+      t.id !== source.id &&
+      !t.recurringId &&
+      Math.abs(t.amount - source.amount) <= source.amount * AMOUNT_TOLERANCE,
+  );
 
-	const { data: similarIncomes, error: incError } = await supabase
-		.from("incomes")
-		.select("id, description, amount, income_date, category")
-		.eq("user_id", userId)
-		.eq("amount", transactionType === "income" ? refTransaction.amount : 0)
-		.ilike("description", normalizedDescription)
-		.neq("id", transactionId)
-		.order("income_date", { ascending: false });
-
-	if (expError) {
-		console.error("Error fetching similar expenses:", expError);
-	}
-	if (incError) {
-		console.error("Error fetching similar incomes:", incError);
-	}
-
-	const results: Transaction[] = [];
-
-	if (transactionType === "expense" && similarExpenses) {
-		results.push(
-			...similarExpenses.map((e) => ({
-				id: e.id,
-				type: "expense" as const,
-				amount: e.amount,
-				description: e.description,
-				transaction_date: e.expense_date,
-				category: e.category,
-			})),
-		);
-	}
-
-	if (transactionType === "income" && similarIncomes) {
-		results.push(
-			...similarIncomes.map((i) => ({
-				id: i.id,
-				type: "income" as const,
-				amount: i.amount,
-				description: i.description,
-				transaction_date: i.income_date,
-				category: i.category,
-			})),
-		);
-	}
-
-	// Sort by date descending
-	return results.sort((a, b) => new Date(b.transaction_date).getTime() - new Date(a.transaction_date).getTime());
-}
-
-export const POST: APIRoute = async ({ request, locals }) => {
-	const { supabase, user } = locals;
-
-	if (!user) {
-		return new Response(JSON.stringify({ error: "Unauthorized" }), {
-			status: 401,
-			headers: { "Content-Type": "application/json" },
-		});
-	}
-
-	let body: Record<string, unknown>;
-	try {
-		body = await request.json();
-	} catch {
-		return new Response(JSON.stringify({ error: "Invalid JSON body" }), {
-			status: 400,
-			headers: { "Content-Type": "application/json" },
-		});
-	}
-
-	const { transactionId, transactionType } = body;
-
-	if (!transactionId || typeof transactionId !== "number") {
-		return new Response(JSON.stringify({ error: "transactionId is required" }), {
-			status: 400,
-			headers: { "Content-Type": "application/json" },
-		});
-	}
-
-	if (!transactionType || (transactionType !== "expense" && transactionType !== "income")) {
-		return new Response(JSON.stringify({ error: "transactionType must be 'expense' or 'income'" }), {
-			status: 400,
-			headers: { "Content-Type": "application/json" },
-		});
-	}
-
-	try {
-		const similarTransactions = await findSimilarTransactions(
-			supabase,
-			user.id,
-			transactionId,
-			transactionType as "expense" | "income",
-		);
-
-		return new Response(JSON.stringify({ data: similarTransactions }), {
-			status: 200,
-			headers: { "Content-Type": "application/json" },
-		});
-	} catch (error) {
-		console.error("Error detecting similar transactions:", error);
-		const message = error instanceof Error ? error.message : "Unknown error";
-		return new Response(JSON.stringify({ error: message }), {
-			status: 500,
-			headers: { "Content-Type": "application/json" },
-		});
-	}
-};
+  return json({ data: { source, similar } });
+});

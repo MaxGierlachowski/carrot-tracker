@@ -1,0 +1,89 @@
+# PocketBase
+
+The app never talks to PocketBase from the browser. React islands call this
+app's `/api` routes, those routes use a server-side PocketBase client, and
+PocketBase's own collection rules act as a second line of defence behind the
+route checks.
+
+## Where the schema lives
+
+`pocketbase/schema.json` is the source of truth: 13 collections with their
+fields, indexes and API rules, exactly as PocketBase exports them.
+
+- **Apply it**: `npm run pb:sync` (`scripts/pb-sync.ts`). Idempotent, additive,
+  and safe to re-run. It also applies instance settings.
+- **Change it**: edit the collections in the dashboard at
+  <http://127.0.0.1:8090/_/>, then `npm run pb:build-schema` to re-export and
+  commit the result. The build script also re-applies the rules, so it doubles
+  as the definition of the authorization model in code.
+- **Check it**: `npm run pb:verify` drives a live instance as two real users and
+  asserts the rules actually isolate trackers. Run it after any schema change.
+
+The import is additive (`deleteMissing: false`), so a sync never drops a
+collection or a field and cannot destroy data on its own. Removing or retyping a
+field is a manual dashboard operation followed by a re-export.
+
+## Local development
+
+```bash
+docker compose up -d pocketbase
+npm run pb:sync
+npm run dev
+```
+
+Port 8090 is bound to loopback only; the dashboard must never be publicly
+reachable. Credentials come from `.env` (see `.env.example`), and the container
+runs `superuser upsert` on every boot, so changing the password in `.env` and
+restarting is enough to rotate it.
+
+`docker compose --profile full-stack up` additionally builds and runs the
+production image, which is how to check the container entrypoint end to end.
+
+## Production (Dokploy)
+
+Dokploy builds this repo's root `Dockerfile` and runs it alongside the existing
+PocketBase service in the same project. The container entrypoint runs the schema
+sync before starting the server, so **deploying a commit brings the database to
+that commit's schema**.
+
+Environment variables to set per Dokploy environment:
+
+| Variable                                               | Notes                                                                      |
+| ------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `POCKETBASE_URL`                                       | Internal URL of the PocketBase service                                     |
+| `POCKETBASE_ADMIN_EMAIL` / `POCKETBASE_ADMIN_PASSWORD` | A superuser on that instance                                               |
+| `PUBLIC_SITE_URL`                                      | Also becomes PocketBase's `appURL`, which the verification email link uses |
+| `PB_SYNC_ON_BOOT`                                      | `true` to sync on deploy; `false` to leave the instance untouched          |
+| `PB_SYNC_SMTP`                                         | Only set to `true` to have the sync configure SMTP from `RESEND_API_KEY`   |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`                  | Invitation email                                                           |
+| `LITELLM_BASE_URL`, `LITELLM_API_KEY`, `LITELLM_MODEL` | AI categorization defaults                                                 |
+
+**Preview branches must not point at the production PocketBase.** A preview
+deploy runs the same sync, so it would apply an in-progress schema to live data.
+Give previews their own PocketBase service, or set `PB_SYNC_ON_BOOT=false`.
+
+Check the deployed PocketBase is v0.23 or newer: the batch API, the `_superusers`
+collection and the current field schema all depend on it. Local development is
+pinned to the same version in `pocketbase/Dockerfile`.
+
+## Notes that cost time to discover
+
+- **Dates are text, not `date`.** PocketBase's `date` is a UTC datetime and
+  echoes `2026-01-15 00:00:00.000Z`, which invites off-by-one bugs in an app
+  that thinks in local calendar days. `transaction_date` and the template dates
+  are `YYYY-MM-DD` text with a pattern; they still sort and range-filter
+  correctly because ISO strings compare correctly in SQLite.
+- **There are no column defaults.** Anything Postgres used to default
+  (`category_source`, `reconciled`, `status`, `excluded_dates`) is supplied by
+  the repository on insert.
+- **An empty relation is `""`, not `null`.** Repositories normalize both ways.
+- **`maxSelect: 0` is not "unlimited".** It collapses a relation back to single
+  valued; a multi-relation needs an explicit ceiling above 1.
+- **A rule denial on create is a bare 400**, not a 403, and is only
+  distinguishable from a validation failure by its empty error body.
+- **The batch endpoint nests errors** under `requests.<i>.response.data`, so a
+  unique-index collision inside a batch does not look like one at the top level.
+- **The batch is one transaction**: a single duplicate rolls back the whole set,
+  which is why bulk insert retries row by row when it hits a collision.
+- **Rate limits are per IP**, so PocketBase's own limiter would throttle the
+  entire app behind one container. They are off; limits belong in the app.

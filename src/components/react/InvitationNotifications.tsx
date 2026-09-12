@@ -1,49 +1,34 @@
-"use client";
+import { Bell, Building2, Check, Loader2, Mail, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 
-import { useState, useEffect, useCallback } from "react";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { 
-  Bell, 
-  Mail, 
-  Loader2, 
-  Check, 
-  X,
-  Building2,
-  Users
-} from "lucide-react";
-import { cn } from "@/lib/utils";
-
-interface Invitation {
-  id: number;
-  trackerId: number;
-  trackerName: string;
-  invitedBy: string;
-  status: string;
-  createdAt: string;
-  expiresAt: string;
-}
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { api } from "@/lib/api-client";
+import { formatDate } from "@/lib/format";
+import type { Invitation } from "@/shared/types";
 
 export default function InvitationNotifications() {
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isProcessing, setIsProcessing] = useState<number | null>(null);
+  const [isProcessing, setIsProcessing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [processingAction, setProcessingAction] = useState<"accept" | "decline" | null>(null);
 
   const fetchInvitations = useCallback(async () => {
     try {
       setIsLoading(true);
-      const response = await fetch("/api/invitations");
-      
-      if (!response.ok) {
-        throw new Error("Failed to fetch invitations");
-      }
-      
-      const data = await response.json();
-      setInvitations(data.invitations || []);
+      const data = await api.get<Invitation[]>("/api/invitations");
+      setInvitations(data || []);
     } catch (err) {
       console.error("Error fetching invitations:", err);
     } finally {
@@ -53,17 +38,17 @@ export default function InvitationNotifications() {
 
   useEffect(() => {
     fetchInvitations();
-    
+
     // Poll for new invitations every 30 seconds
     const interval = setInterval(fetchInvitations, 30000);
     return () => clearInterval(interval);
   }, [fetchInvitations]);
 
-  const handleAccept = async (invitationId: number) => {
+  const handleAccept = async (invitationId: string) => {
     try {
       setIsProcessing(invitationId);
       setProcessingAction("accept");
-      
+
       const response = await fetch(`/api/invitations/${invitationId}/accept`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -76,7 +61,7 @@ export default function InvitationNotifications() {
 
       // Refresh invitations
       await fetchInvitations();
-      
+
       // Close dialog if no more invitations
       setInvitations((prev) => {
         const updated = prev.filter((inv) => inv.id !== invitationId);
@@ -85,23 +70,23 @@ export default function InvitationNotifications() {
         }
         return updated;
       });
-      
+
       // Reload page to show new tracker data
       window.location.reload();
     } catch (err) {
       console.error("Error accepting invitation:", err);
-      alert(err instanceof Error ? err.message : "Failed to accept invitation");
+      toast.error(err instanceof Error ? err.message : "Failed to accept invitation");
     } finally {
       setIsProcessing(null);
       setProcessingAction(null);
     }
   };
 
-  const handleDecline = async (invitationId: number) => {
+  const handleDecline = async (invitationId: string) => {
     try {
       setIsProcessing(invitationId);
       setProcessingAction("decline");
-      
+
       const response = await fetch(`/api/invitations/${invitationId}/decline`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -114,7 +99,7 @@ export default function InvitationNotifications() {
 
       // Refresh invitations
       await fetchInvitations();
-      
+
       // Close dialog if no more invitations
       setInvitations((prev) => {
         const updated = prev.filter((inv) => inv.id !== invitationId);
@@ -125,19 +110,11 @@ export default function InvitationNotifications() {
       });
     } catch (err) {
       console.error("Error declining invitation:", err);
-      alert(err instanceof Error ? err.message : "Failed to decline invitation");
+      toast.error(err instanceof Error ? err.message : "Failed to decline invitation");
     } finally {
       setIsProcessing(null);
       setProcessingAction(null);
     }
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
   };
 
   if (isLoading) {
@@ -157,15 +134,15 @@ export default function InvitationNotifications() {
       <DialogTrigger asChild>
         <Button variant="ghost" size="icon" className="relative h-9 w-9">
           <Bell className="h-5 w-5" />
-          <Badge 
-            className="absolute -top-1 -right-1 h-5 w-5 flex items-center justify-center p-0 text-xs"
+          <Badge
+            className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center p-0 text-xs"
             variant="destructive"
           >
             {invitations.length}
           </Badge>
         </Button>
       </DialogTrigger>
-      
+
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -173,20 +150,21 @@ export default function InvitationNotifications() {
             Pending Invitations
           </DialogTitle>
           <DialogDescription>
-            You have {invitations.length} pending invitation{invitations.length === 1 ? "" : "s"} to join tracker{invitations.length === 1 ? "" : "s"}.
+            You have {invitations.length} pending invitation{invitations.length === 1 ? "" : "s"} to
+            join tracker{invitations.length === 1 ? "" : "s"}.
           </DialogDescription>
         </DialogHeader>
-        
-        <div className="space-y-3 mt-4">
+
+        <div className="mt-4 space-y-3">
           {invitations.map((invitation) => (
             <Card key={invitation.id}>
               <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Building2 className="h-4 w-4 text-primary" />
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Building2 className="text-primary h-4 w-4" />
                   {invitation.trackerName}
                 </CardTitle>
                 <CardDescription>
-                  Invited by {invitation.invitedBy === "system" ? "system" : "a member"}
+                  Invited to {invitation.trackerName}
                   <br />
                   Expires {formatDate(invitation.expiresAt)}
                 </CardDescription>
@@ -204,7 +182,7 @@ export default function InvitationNotifications() {
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <>
-                        <Check className="h-4 w-4 mr-2" />
+                        <Check className="mr-2 h-4 w-4" />
                         Accept
                       </>
                     )}
@@ -220,7 +198,7 @@ export default function InvitationNotifications() {
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <>
-                        <X className="h-4 w-4 mr-2" />
+                        <X className="mr-2 h-4 w-4" />
                         Decline
                       </>
                     )}
