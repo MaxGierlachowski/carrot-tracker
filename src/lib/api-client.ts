@@ -31,6 +31,22 @@ interface Envelope<T> {
   data?: T;
 }
 
+/**
+ * True when the body is nothing but a `{ data }` wrapper.
+ *
+ * Only then is it safe to hand the caller the inner value. Several routes put
+ * context beside the payload -- pagination on the transaction list, the active
+ * tracker on the tracker list -- and unwrapping those would return the inner
+ * array and silently discard the rest. That failure is invisible: the request
+ * succeeds, and the component reads `undefined` from a field that is simply
+ * gone.
+ */
+function isPlainEnvelope(body: unknown): boolean {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return false;
+  const keys = Object.keys(body as Record<string, unknown>);
+  return keys.length === 1 && keys[0] === "data";
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
@@ -65,9 +81,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     );
   }
 
-  // Most routes wrap their payload in `data`; a few answer with a bare object.
-  const envelope = body as Envelope<T> | null;
-  return (envelope && "data" in envelope ? envelope.data : body) as T;
+  // Most routes wrap their payload in `data`; a few answer with a bare object,
+  // and a few add context beside it. Only the first kind is unwrapped.
+  return (isPlainEnvelope(body) ? (body as Envelope<T>).data : body) as T;
 }
 
 /** Appends defined query parameters, skipping null and undefined. */
