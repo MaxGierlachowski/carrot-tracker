@@ -91,6 +91,22 @@ export interface RecurringTemplate {
   accountId: Id | null;
 }
 
+/**
+ * The dashboard totals for a period.
+ *
+ * Defined here rather than shaped ad hoc in the route, because the summary
+ * cards read these field names directly: an unshared shape let the route and
+ * the component drift apart silently, every card reading `undefined`.
+ */
+export interface Summary {
+  totalIncome: number;
+  totalExpenses: number;
+  /** Money moved between the user's own accounts, excluded from the totals. */
+  transferAmount: number;
+  balance: number;
+  transactionCount: number;
+}
+
 /** A matched pair of transactions moving money between two own accounts. */
 export interface TransferPair {
   linkId: Id | null;

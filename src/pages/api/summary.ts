@@ -4,6 +4,7 @@ import * as accountsRepo from "@/server/repositories/accounts";
 import * as transactionsRepo from "@/server/repositories/transactions";
 import { materialize } from "@/server/services/recurring";
 import { detectTransfers } from "@/server/services/transfers";
+import type { Summary } from "@/shared/types";
 
 /** Sums in integer cents, so repeated addition cannot drift. */
 const sumCents = (values: number[]): number =>
@@ -19,9 +20,9 @@ export const GET = handle(async ({ locals, cookies, url }) => {
   const accountParam = url.searchParams.get("accountId");
   const accountId = accountParam && accountParam !== "null" ? accountParam : undefined;
 
-  if (startDate && endDate) {
-    await materialize(locals.pb, trackerId, user.id, startDate, endDate);
-  }
+  // With no range the view means "everything", so the series still has to be
+  // brought up to date; materialize falls back to a bounded default window.
+  await materialize(locals.pb, trackerId, user.id, startDate, endDate);
 
   const accounts = await accountsRepo.listForTracker(locals.pb, trackerId);
   const rows = await transactionsRepo.listAll(
@@ -31,18 +32,20 @@ export const GET = handle(async ({ locals, cookies, url }) => {
   );
 
   // Transfers between the user's own accounts are not income or spending.
-  const { hiddenIds } = await detectTransfers(locals.pb, trackerId, rows, accounts);
+  const { pairs, hiddenIds } = await detectTransfers(locals.pb, trackerId, rows, accounts);
   const counted = rows.filter((t) => !hiddenIds.has(t.id));
 
   const totalExpenses = sumCents(counted.filter((t) => t.type === "expense").map((t) => t.amount));
   const totalIncome = sumCents(counted.filter((t) => t.type === "income").map((t) => t.amount));
+  // Every pair is hidden from the totals, so this is the whole amount moved.
+  const transferAmount = sumCents(pairs.map((p) => p.amount));
 
-  return json({
-    data: {
-      totalIncome,
-      totalExpenses,
-      balance: Math.round((totalIncome - totalExpenses) * 100) / 100,
-      transactionCount: counted.length,
-    },
-  });
+  const summary: Summary = {
+    totalIncome,
+    totalExpenses,
+    transferAmount,
+    balance: Math.round((totalIncome - totalExpenses) * 100) / 100,
+    transactionCount: counted.length,
+  };
+  return json({ data: summary });
 });
