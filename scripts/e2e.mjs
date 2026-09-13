@@ -514,6 +514,14 @@ console.log("\nresponse shapes");
       hasKeys(trackers.body.data[0], ["id", "name", "role"]) &&
       "currentTrackerId" in trackers.body,
   );
+  // These two routes carry context beside the payload, so the client must hand
+  // the whole body to the caller rather than unwrapping `data`. Getting this
+  // wrong leaves the request at 200 while the component reads undefined.
+  check(
+    "trackers: body is not a bare data envelope",
+    Object.keys(trackers.body ?? {}).length > 1,
+    JSON.stringify(Object.keys(trackers.body ?? {})),
+  );
 
   const categories = await session.json("/api/categories");
   check(
@@ -539,6 +547,11 @@ console.log("\nresponse shapes");
   check(
     "transactions: paging and transfer pairs alongside the rows",
     ["total", "page", "perPage", "transferPairs", "aiEnabled"].every((k) => k in transactions.body),
+  );
+  check(
+    "transactions: body is not a bare data envelope",
+    Object.keys(transactions.body ?? {}).length > 1,
+    JSON.stringify(Object.keys(transactions.body ?? {})),
   );
 
   const settings = await session.json("/api/tracker-settings");
