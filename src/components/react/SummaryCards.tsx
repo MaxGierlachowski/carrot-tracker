@@ -2,16 +2,13 @@ import { ArrowLeftRight, DollarSign, Loader2, TrendingDown, TrendingUp } from "l
 import { useCallback, useEffect, useState } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { api, errorMessage } from "@/lib/api-client";
 import { onAppEvent } from "@/lib/events";
 import { formatCurrency } from "@/lib/format";
+import type { Summary } from "@/shared/types";
 
-interface SummaryData {
-  totalSpent: number;
-  totalIncome: number;
-  remaining: number;
-  label: string;
-  transferAmount?: number;
-}
+/** The cards describe whatever range the dashboard filter is on. */
+const periodLabel = "Selected period";
 
 interface SummaryCardsProps {
   startDate?: string;
@@ -20,27 +17,22 @@ interface SummaryCardsProps {
 }
 
 export default function SummaryCards({ startDate, endDate, accountId }: SummaryCardsProps) {
-  const [summary, setSummary] = useState<SummaryData | null>(null);
+  const [summary, setSummary] = useState<Summary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchSummary = useCallback(async () => {
     try {
-      const params = new URLSearchParams();
-      if (startDate) params.set("startDate", startDate);
-      if (endDate) params.set("endDate", endDate);
-      if (accountId) params.set("accountId", String(accountId));
-      const qs = params.toString();
-      const response = await fetch(`/api/summary${qs ? `?${qs}` : ""}`);
-      if (!response.ok) {
-        throw new Error("Failed to fetch summary");
-      }
-      const result = await response.json();
-      setSummary(result.data);
+      setSummary(
+        await api.get<Summary>("/api/summary", {
+          startDate,
+          endDate,
+          accountId: accountId ?? undefined,
+        }),
+      );
       setError(null);
     } catch (err) {
-      console.error("Error fetching summary:", err);
-      setError("Failed to load summary");
+      setError(errorMessage(err, "Failed to load summary"));
     } finally {
       setIsLoading(false);
     }
@@ -54,8 +46,7 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
     return onAppEvent(["transactions-changed"], handleRefresh);
   }, [fetchSummary]);
 
-  const periodLabel = summary?.label ?? "Selected period";
-  const isPositiveRemaining = (summary?.remaining ?? 0) >= 0;
+  const isPositiveRemaining = (summary?.balance ?? 0) >= 0;
 
   return (
     <div className="mb-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -75,7 +66,7 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
           ) : (
             <>
               <div className="text-2xl font-bold text-red-600 dark:text-red-400">
-                {formatCurrency(summary?.totalSpent ?? 0)}
+                {formatCurrency(summary?.totalExpenses ?? 0)}
               </div>
               <p className="text-muted-foreground mt-1 text-xs">{periodLabel}</p>
             </>
@@ -157,7 +148,7 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
                     : "text-red-600 dark:text-red-400"
                 }`}
               >
-                {formatCurrency(summary?.remaining ?? 0)}
+                {formatCurrency(summary?.balance ?? 0)}
               </div>
               <p className="text-muted-foreground mt-1 text-xs">
                 {isPositiveRemaining ? "Available" : "Over budget"}

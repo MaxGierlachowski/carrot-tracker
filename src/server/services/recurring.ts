@@ -18,20 +18,53 @@ import * as transactionsRepo from "../repositories/transactions";
 export type SeriesMode = "single" | "future" | "all";
 
 /**
+ * How far back a rangeless read materializes. A series started years ago would
+ * otherwise create one row per day since, on a view the user did not scope.
+ */
+const DEFAULT_WINDOW_MONTHS = 12;
+
+/**
+ * The window used when the caller asks for no particular range.
+ *
+ * The dashboard's default view has no date filter, and a read without one used
+ * to skip materialization entirely, so a series the user had just created
+ * produced no rows at all until they happened to pick a range. Ends at the end
+ * of the current month, because that is the period a subscription due later
+ * this month belongs to.
+ */
+export function defaultWindow(today = new Date()): { start: DateString; end: DateString } {
+  const start = new Date(
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - DEFAULT_WINDOW_MONTHS, 1),
+  );
+  // Day 0 of the next month is the last day of this one.
+  const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0));
+  return { start: toIsoDate(start), end: toIsoDate(end) };
+}
+
+const toIsoDate = (d: Date): DateString => d.toISOString().slice(0, 10) as DateString;
+
+/**
  * Creates any missing occurrences for the templates active in a date range.
  *
  * Called on read, so opening a date range the user has not visited before
  * brings its rows into existence. Idempotent through the
  * (recurring, transaction_date) unique index, so concurrent requests for the
  * same range converge instead of duplicating.
+ *
+ * Both dates are optional together: a caller with no range gets
+ * `defaultWindow()` rather than no materialization at all.
  */
 export async function materialize(
   pb: PocketBase,
   trackerId: Id,
   userId: Id,
-  startDate: DateString,
-  endDate: DateString,
+  from?: DateString,
+  to?: DateString,
 ): Promise<{ created: number }> {
+  const fallback = defaultWindow();
+  const startDate = from ?? fallback.start;
+  const endDate = to ?? fallback.end;
+
   const templates = await recurringRepo.listActiveInRange(pb, trackerId, startDate, endDate);
   if (!templates.length) return { created: 0 };
 
