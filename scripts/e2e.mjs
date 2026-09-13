@@ -228,6 +228,14 @@ console.log("\nsummary and statistics");
   check("income total correct", summary.body?.data?.totalIncome === 2500);
   check("expense total correct", summary.body?.data?.totalExpenses === 4.5);
   check("balance correct", summary.body?.data?.balance === 2495.5);
+  // The summary cards read these names directly; a rename here blanks a card.
+  check(
+    "the summary carries every field the cards render",
+    ["totalIncome", "totalExpenses", "transferAmount", "balance", "transactionCount"].every(
+      (key) => typeof summary.body?.data?.[key] === "number",
+    ),
+    JSON.stringify(summary.body?.data),
+  );
 
   const stats = await session.json(
     "/api/statistics?startDate=2026-03-01&endDate=2026-03-31&granularity=days",
@@ -281,6 +289,36 @@ console.log("\nrecurring series");
     "deleting the series removes its occurrences",
     !gone.body?.data?.some((t) => t.description === "Gym membership"),
   );
+}
+
+// The dashboard's default view sends no date range. A read without one used to
+// skip materialization, so a series just created stayed invisible.
+{
+  const today = new Date();
+  const startDate = `${today.getUTCFullYear()}-${String(today.getUTCMonth() + 1).padStart(2, "0")}-01`;
+
+  const created = await session.json("/api/recurring", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "expense",
+      description: "Rangeless streaming",
+      amount: 9.99,
+      category: "entertainment",
+      frequency: "monthly",
+      startDate,
+      accountId,
+    }),
+  });
+  check("series for the rangeless read created", created.status === 201);
+
+  const list = await session.json("/api/transactions");
+  const rows = list.body?.data?.filter((t) => t.description === "Rangeless streaming") ?? [];
+  check("a read with no date range still materializes", rows.length >= 1, `${rows.length}`);
+
+  const summary = await session.json("/api/summary");
+  check("the rangeless summary counts it", summary.body?.data?.totalExpenses >= 9.99);
+
+  await session.json(`/api/recurring/${created.body?.data?.id}`, { method: "DELETE" });
 }
 
 console.log("\ntrips");
@@ -353,6 +391,7 @@ console.log("\ntransfers between own accounts");
   const summary = await session.json("/api/summary?startDate=2026-05-01&endDate=2026-05-31");
   check("a transfer does not count as income", summary.body?.data?.totalIncome === 0);
   check("a transfer does not count as spending", summary.body?.data?.totalExpenses === 0);
+  check("the moved amount is reported separately", summary.body?.data?.transferAmount === 500);
 
   void out;
   void inn;
