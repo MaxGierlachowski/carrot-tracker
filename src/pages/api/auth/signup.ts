@@ -36,11 +36,22 @@ export const POST: APIRoute = handle(async ({ request, clientAddress }) => {
   const pb = createUserPb();
   try {
     await pb.collection("users").create({ email, password, passwordConfirm });
-    await pb.collection("users").requestVerification(email);
   } catch (err) {
     // An address that already exists must produce the same answer as a new one,
     // otherwise this endpoint enumerates accounts.
     if (!isUniqueViolation(err, "email")) throw err;
+  }
+
+  // Sent whether the account was just created or already existed. Someone whose
+  // first verification mail never arrived would otherwise be stuck forever:
+  // signing up again would hit the duplicate-email path and send nothing, with
+  // the same reassuring message either way.
+  try {
+    await pb.collection("users").requestVerification(email);
+  } catch (err) {
+    // Never surface this. Whether the address exists is exactly what the
+    // identical response above is hiding.
+    console.error("[signup] could not request verification:", err);
   }
 
   return json({ message });
