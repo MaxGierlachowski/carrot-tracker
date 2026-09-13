@@ -616,6 +616,44 @@ console.log("\nresponse shapes");
 
   const recurring = await session.json("/api/recurring");
   check("recurring: camelCase template fields", Array.isArray(recurring.body?.data));
+
+  // Every shape below is read field by field by a component. A rename here
+  // blanks or crashes that component without failing a type check, because the
+  // values arrive from an untyped `response.json()`.
+  if (recurring.body?.data?.[0]) {
+    const detail = await session.json(`/api/recurring/${recurring.body.data[0].id}`);
+    check(
+      "recurring detail: the series and its occurrences",
+      hasKeys(detail.body?.data, ["series", "occurrences"]) &&
+        Array.isArray(detail.body.data.occurrences),
+    );
+  }
+
+  if (trips.body?.data?.[0]) {
+    const trip = await session.json(`/api/trips/${trips.body.data[0].id}`);
+    check(
+      "trip detail: the trip and one list of transactions",
+      hasKeys(trip.body?.data, ["trip", "transactions"]) &&
+        Array.isArray(trip.body.data.transactions),
+    );
+  }
+
+  const byCategory = await session.json("/api/statistics/by-category");
+  check(
+    "category breakdown: categories and a total",
+    hasKeys(byCategory.body?.data, ["categories", "total"]) &&
+      Array.isArray(byCategory.body.data.categories),
+  );
+
+  const models = await session.json("/api/models");
+  check("models: a flat list of ids", Array.isArray(models.body?.data));
+
+  const aiStats = await session.json(`/api/tracker-settings/${trackerId}/ai-stats?days=30`);
+  check(
+    "ai stats: a series and the summary the panel renders",
+    Array.isArray(aiStats.body?.data?.series) &&
+      hasKeys(aiStats.body?.data?.summary, ["total", "correct", "accuracy", "averageConfidence"]),
+  );
 }
 
 console.log("\nsign-out");

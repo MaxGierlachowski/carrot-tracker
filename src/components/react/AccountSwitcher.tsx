@@ -165,7 +165,7 @@ export default function AccountSwitcher({
         throw new Error(data.error || "Failed to create account");
       }
 
-      const newAccount = await response.json();
+      const { data: newAccount } = await response.json();
 
       // Refresh accounts list
       await fetchAccounts();
@@ -220,7 +220,7 @@ export default function AccountSwitcher({
         throw new Error(data.error || "Failed to update account");
       }
 
-      const updatedAccount = await response.json();
+      const { data: updatedAccount } = await response.json();
 
       // Refresh accounts list
       await fetchAccounts();

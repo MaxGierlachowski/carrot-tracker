@@ -38,10 +38,10 @@ interface TripDetailProps {
   tripId: string;
 }
 
+/** What `GET /api/trips/:id` answers: one list, split by type for display. */
 interface TripData {
   trip: Trip;
-  expenses: Expense[];
-  incomes: Income[];
+  transactions: Transaction[];
 }
 
 type LinkDialogMode = "expenses" | "income" | null;
@@ -198,17 +198,9 @@ export function TripDetail({ tripId }: TripDetailProps) {
     try {
       setIsLoading(true);
       setError(null);
-      const response = await fetch(`/api/trips/${tripId}`);
-      if (!response.ok) {
-        if (response.status === 404) {
-          throw new Error("Trip not found");
-        }
-        throw new Error("Failed to fetch trip data");
-      }
-      const result = await response.json();
-      setData(result);
+      setData(await api.get<TripData>(`/api/trips/${tripId}`));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
+      setError(errorMessage(err, "Failed to fetch trip data"));
     } finally {
       setIsLoading(false);
     }
@@ -297,12 +289,14 @@ export function TripDetail({ tripId }: TripDetailProps) {
   const stats = useMemo(() => {
     if (!data) return null;
 
-    const totalExpenses = data.expenses.reduce((sum, e) => sum + e.amount, 0);
-    const totalIncome = data.incomes.reduce((sum, i) => sum + i.amount, 0);
+    const expenses = data.transactions.filter((t) => t.type === "expense");
+    const incomes = data.transactions.filter((t) => t.type === "income");
+    const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
+    const totalIncome = incomes.reduce((sum, i) => sum + i.amount, 0);
     const netAmount = totalIncome - totalExpenses;
 
     // Group expenses by category
-    const expensesByCategory = data.expenses.reduce(
+    const expensesByCategory = expenses.reduce(
       (acc, expense) => {
         acc[expense.category] = (acc[expense.category] || 0) + expense.amount;
         return acc;
@@ -316,7 +310,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
     }));
 
     // Group expenses by date for bar chart
-    const expensesByDate = data.expenses.reduce(
+    const expensesByDate = expenses.reduce(
       (acc, expense) => {
         const date = expense.date;
         acc[date] = (acc[date] || 0) + expense.amount;
@@ -371,7 +365,9 @@ export function TripDetail({ tripId }: TripDetailProps) {
     );
   }
 
-  const { trip, expenses, incomes } = data;
+  const { trip } = data;
+  const expenses = data.transactions.filter((t) => t.type === "expense");
+  const incomes = data.transactions.filter((t) => t.type === "income");
 
   return (
     <div className="bg-background min-h-screen">

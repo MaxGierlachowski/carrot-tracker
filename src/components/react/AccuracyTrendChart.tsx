@@ -14,29 +14,27 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { api, errorMessage } from "@/lib/api-client";
 import { LOCALE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+/** One day of AI categorizations, as `ai-stats` reports it. */
 interface DailyPoint {
   date: string;
-  categorized: number;
-  corrected: number;
+  total: number;
   correct: number;
-  accuracy: number | null;
-  avgConfidence: number | null;
+  accuracy: number;
+  averageConfidence: number;
 }
 
 interface AIStatsResponse {
-  tracker_id: string;
-  period_days: number;
-  overall: {
-    total_categorized: number;
-    total_corrected: number;
-    total_correct: number;
-    accuracy: number | null;
-    avg_confidence: number | null;
+  series: DailyPoint[];
+  summary: {
+    total: number;
+    correct: number;
+    accuracy: number;
+    averageConfidence: number;
   };
-  daily: DailyPoint[];
 }
 
 interface AccuracyTrendChartProps {
@@ -86,17 +84,11 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
       setIsLoading(true);
       setError(null);
 
-      const response = await fetch(`/api/tracker-settings/${trackerId}/ai-stats?days=${days}`);
-
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.error || "Failed to fetch AI stats");
-      }
-
-      const json = await response.json();
-      setData(json);
+      setData(
+        await api.get<AIStatsResponse>(`/api/tracker-settings/${trackerId}/ai-stats`, { days }),
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load stats");
+      setError(errorMessage(err, "Failed to load stats"));
       setData(null);
     } finally {
       setIsLoading(false);
@@ -107,23 +99,25 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
     fetchStats();
   }, [fetchStats]);
 
-  const chartData = (data?.daily ?? [])
-    .filter((d) => d.categorized > 0)
+  const chartData = (data?.series ?? [])
+    .filter((d) => d.total > 0)
     .map((d) => ({
       date: formatChartDate(d.date, days),
-      accuracy: d.accuracy ?? undefined,
-      categorized: d.categorized,
+      accuracy: d.accuracy,
+      categorized: d.total,
     }));
 
-  const hasData = data !== null && data.overall.total_categorized > 0;
-  const hasAccuracyData = data !== null && data.overall.total_corrected > 0;
+  const hasData = data !== null && data.summary.total > 0;
+  // Anything the user did not correct counts as an accepted suggestion, so a
+  // corrected one is the difference.
+  const hasAccuracyData = data !== null && data.summary.total - data.summary.correct > 0;
   const chartHasLines = chartData.some((d) => d.accuracy !== undefined);
 
   const TrendIcon = !hasAccuracyData
     ? Minus
-    : (data?.overall.accuracy ?? 0) >= 80
+    : (data?.summary.accuracy ?? 0) >= 80
       ? TrendingUp
-      : (data?.overall.accuracy ?? 0) >= 60
+      : (data?.summary.accuracy ?? 0) >= 60
         ? Minus
         : TrendingDown;
 
@@ -182,16 +176,18 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <div className="rounded-lg border p-3">
                 <p className="text-muted-foreground text-xs">Categorized</p>
-                <p className="text-xl font-semibold">{data!.overall.total_categorized}</p>
+                <p className="text-xl font-semibold">{data!.summary.total}</p>
               </div>
               <div className="rounded-lg border p-3">
-                <p className="text-muted-foreground text-xs">Reviewed</p>
-                <p className="text-xl font-semibold">{data!.overall.total_corrected}</p>
+                <p className="text-muted-foreground text-xs">Corrected</p>
+                <p className="text-xl font-semibold">
+                  {data!.summary.total - data!.summary.correct}
+                </p>
               </div>
               <div className="rounded-lg border p-3">
                 <p className="text-muted-foreground text-xs">AI Correct</p>
                 <p className="text-xl font-semibold text-green-600 dark:text-green-400">
-                  {data!.overall.total_correct}
+                  {data!.summary.correct}
                 </p>
               </div>
               <div className="rounded-lg border p-3">
@@ -202,26 +198,24 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                 <p
                   className={cn(
                     "text-xl font-semibold",
-                    (data!.overall.accuracy ?? 0) >= 80
+                    data!.summary.accuracy >= 80
                       ? "text-green-600 dark:text-green-400"
-                      : (data!.overall.accuracy ?? 0) >= 60
+                      : data!.summary.accuracy >= 60
                         ? "text-yellow-600 dark:text-yellow-400"
                         : "text-destructive",
                   )}
                 >
-                  {data!.overall.accuracy !== null ? `${data!.overall.accuracy}%` : "—"}
+                  {`${data!.summary.accuracy}%`}
                 </p>
               </div>
             </div>
 
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                {data!.overall.avg_confidence !== null && (
-                  <Badge variant="outline" className="text-xs">
-                    Avg confidence: {(data!.overall.avg_confidence * 100).toFixed(0)}%
-                  </Badge>
-                )}
-                {hasAccuracyData && <AccuracyBadge accuracy={data!.overall.accuracy} />}
+                <Badge variant="outline" className="text-xs">
+                  Avg confidence: {(data!.summary.averageConfidence * 100).toFixed(0)}%
+                </Badge>
+                {hasAccuracyData && <AccuracyBadge accuracy={data!.summary.accuracy} />}
               </div>
 
               <div className="h-[250px]">
