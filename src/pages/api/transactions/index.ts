@@ -25,10 +25,10 @@ export const GET = handle(async ({ locals, cookies, url }) => {
 
   const q: TransactionQuery = parse(transactionQuery, Object.fromEntries(url.searchParams));
 
-  // Bring recurring occurrences for the requested window into existence.
-  if (q.startDate && q.endDate) {
-    await materialize(locals.pb, trackerId, user.id, q.startDate, q.endDate);
-  }
+  // Bring recurring occurrences for the requested window into existence. With
+  // no range the list means "everything", and materialize falls back to a
+  // bounded default window rather than skipping the series entirely.
+  await materialize(locals.pb, trackerId, user.id, q.startDate, q.endDate);
 
   const filter = {
     trackerId,
