@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useConfirm } from "@/hooks/useConfirm";
+import { api, errorMessage } from "@/lib/api-client";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { RecurringTemplate, Transaction } from "@/shared/types";
@@ -92,32 +93,11 @@ export default function RecurringSeriesList() {
 
   const fetchSeries = useCallback(async () => {
     try {
-      const response = await fetch("/api/recurring");
-      const result = await response.json();
-
-      if (!response.ok) {
-        setError(result.error || "Failed to fetch recurring series");
-        return;
-      }
-
-      // Combine expenses and incomes with type labels
-      const allSeries: RecurringSeries[] = [
-        ...(result.data.expenses || []).map((s: RecurringSeries) => ({
-          ...s,
-          type: "expense" as const,
-        })),
-        ...(result.data.incomes || []).map((s: RecurringSeries) => ({
-          ...s,
-          type: "income" as const,
-        })),
-      ];
-
-      // Sort by created_at desc
-
-      setSeries(allSeries);
+      // One list for both types; each template carries its own `type`.
+      setSeries(await api.get<RecurringSeries[]>("/api/recurring"));
       setError(null);
-    } catch {
-      setError("Network error. Please try again.");
+    } catch (err) {
+      setError(errorMessage(err, "Failed to fetch recurring series"));
     } finally {
       setIsLoading(false);
     }
@@ -129,19 +109,14 @@ export default function RecurringSeriesList() {
 
   const fetchSeriesDetails = async (id: string, _type: "expense" | "income") => {
     try {
-      const response = await fetch(`/api/recurring/${id}`);
-      const result = await response.json();
+      const { occurrences } = await api.get<{
+        series: RecurringSeries;
+        occurrences: Transaction[];
+      }>(`/api/recurring/${id}`);
 
-      if (!response.ok) {
-        setError(result.error || "Failed to fetch series details");
-        return;
-      }
-
-      setSeries((prev) =>
-        prev.map((s) => (s.id === id ? { ...s, transactions: result.data.transactions || [] } : s)),
-      );
-    } catch {
-      setError("Network error. Please try again.");
+      setSeries((prev) => prev.map((s) => (s.id === id ? { ...s, transactions: occurrences } : s)));
+    } catch (err) {
+      setError(errorMessage(err, "Failed to fetch series details"));
     }
   };
 
