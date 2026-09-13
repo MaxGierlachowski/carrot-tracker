@@ -12,6 +12,8 @@ import {
 } from "recharts";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { api, errorMessage } from "@/lib/api-client";
+import { getCategoryLabel } from "@/lib/categories";
 import { formatCurrency } from "@/lib/format";
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -24,18 +26,17 @@ const CATEGORY_COLORS: Record<string, string> = {
   other: "#6b7280",
 };
 
+/** One category's share, as `statistics/by-category` reports it. */
 interface CategoryBreakdownItem {
   category: string;
-  label: string;
   amount: number;
+  count: number;
   percentage: number;
 }
 
-interface CategoryBreakdownResponse {
-  data: {
-    items: CategoryBreakdownItem[];
-    totalSpent: number;
-  };
+interface CategoryBreakdown {
+  categories: CategoryBreakdownItem[];
+  total: number;
 }
 
 interface CategoryBarChartProps {
@@ -45,7 +46,7 @@ interface CategoryBarChartProps {
 }
 
 export default function CategoryBarChart({ startDate, endDate, accountId }: CategoryBarChartProps) {
-  const [data, setData] = useState<CategoryBreakdownResponse["data"] | null>(null);
+  const [data, setData] = useState<CategoryBreakdown | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,23 +54,16 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
     const fetchData = async () => {
       try {
         setIsLoading(true);
-        const params = new URLSearchParams();
-        if (startDate) params.set("startDate", startDate);
-        if (endDate) params.set("endDate", endDate);
-        if (accountId !== null && accountId !== undefined) {
-          params.set("accountId", String(accountId));
-        }
-
-        const response = await fetch(`/api/statistics/by-category?${params.toString()}`);
-        if (!response.ok) {
-          throw new Error("Failed to fetch category breakdown");
-        }
-        const result: CategoryBreakdownResponse = await response.json();
-        setData(result.data);
+        setData(
+          await api.get<CategoryBreakdown>("/api/statistics/by-category", {
+            startDate,
+            endDate,
+            accountId: accountId ?? undefined,
+          }),
+        );
         setError(null);
       } catch (err) {
-        console.error("Error fetching category breakdown:", err);
-        setError("Failed to load category breakdown");
+        setError(errorMessage(err, "Failed to load category breakdown"));
       } finally {
         setIsLoading(false);
       }
@@ -111,7 +105,7 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
     );
   }
 
-  if (!data || data.items.length === 0) {
+  if (!data || data.categories.length === 0) {
     return (
       <Card>
         <CardHeader>
@@ -134,13 +128,13 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
     <Card>
       <CardHeader>
         <CardTitle className="text-lg">Spending by Category</CardTitle>
-        <p className="text-muted-foreground text-sm">Total: {formatCurrency(data.totalSpent)}</p>
+        <p className="text-muted-foreground text-sm">Total: {formatCurrency(data.total)}</p>
       </CardHeader>
       <CardContent>
         <div className="h-[300px]">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
-              data={data.items}
+              data={data.categories}
               layout="vertical"
               margin={{ top: 5, right: 30, left: 100, bottom: 5 }}
             >
@@ -169,7 +163,7 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
                 labelFormatter={(label) => String(label ?? "")}
               />
               <Bar dataKey="amount" name="Amount" radius={[0, 4, 4, 0]} barSize={24}>
-                {data.items.map((entry) => (
+                {data.categories.map((entry) => (
                   <Cell
                     key={entry.category}
                     fill={CATEGORY_COLORS[entry.category] ?? CATEGORY_COLORS.other}
@@ -180,7 +174,7 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
           </ResponsiveContainer>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-          {data.items.map((item) => (
+          {data.categories.map((item) => (
             <div key={item.category} className="flex items-center gap-2">
               <div
                 className="h-3 w-3 flex-shrink-0 rounded-sm"
@@ -188,7 +182,9 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
                   backgroundColor: CATEGORY_COLORS[item.category] ?? CATEGORY_COLORS.other,
                 }}
               />
-              <span className="text-muted-foreground text-xs">{item.label}</span>
+              <span className="text-muted-foreground text-xs">
+                {getCategoryLabel(item.category)}
+              </span>
               <span className="ml-auto text-xs font-medium">{item.percentage}%</span>
             </div>
           ))}

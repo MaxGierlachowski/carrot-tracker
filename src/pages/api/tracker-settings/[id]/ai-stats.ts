@@ -43,6 +43,8 @@ export const GET = handle(async ({ params, locals, url }) => {
     (e) => !e.userCorrectedCategory || e.userCorrectedCategory === e.aiCategory,
   ).length;
 
+  const confidence = entries.reduce((sum, e) => sum + (e.aiConfidence ?? 0), 0);
+
   return json({
     data: {
       series,
@@ -50,6 +52,7 @@ export const GET = handle(async ({ params, locals, url }) => {
         total,
         correct,
         accuracy: total ? Math.round((correct / total) * 1000) / 10 : 0,
+        averageConfidence: total ? Math.round((confidence / total) * 100) / 100 : 0,
       },
     },
   });
