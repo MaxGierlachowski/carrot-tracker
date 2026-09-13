@@ -78,7 +78,8 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
   const [showApiKey, setShowApiKey] = useState(false);
   const [hasExistingApiKey, setHasExistingApiKey] = useState(false);
 
-  const [models, setModels] = useState<{ id: string }[]>([]);
+  /** `/api/models` answers a sorted list of model ids. */
+  const [models, setModels] = useState<string[]>([]);
   const [isLoadingModels, setIsLoadingModels] = useState(false);
   const [modelsPopoverOpen, setModelsPopoverOpen] = useState(false);
   const [modelQuery, setModelQuery] = useState("");
@@ -115,15 +116,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
   const fetchModels = useCallback(async () => {
     try {
       setIsLoadingModels(true);
-      const response = await fetch("/api/models");
-
-      if (!response.ok) {
-        setModels([]);
-        return;
-      }
-
-      const data = await response.json();
-      setModels(data ?? []);
+      setModels(await api.get<string[]>("/api/models"));
     } catch {
       setModels([]);
     } finally {
@@ -718,7 +711,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                           ) : (
                             (() => {
                               const filtered = models.filter((m) =>
-                                m.id.toLowerCase().includes(modelQuery.toLowerCase()),
+                                m.toLowerCase().includes(modelQuery.toLowerCase()),
                               );
                               if (filtered.length === 0) {
                                 return (
@@ -757,15 +750,14 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                               }
                               return filtered.map((m) => (
                                 <button
-                                  key={m.id}
+                                  key={m}
                                   type="button"
                                   className={cn(
                                     "hover:bg-accent hover:text-accent-foreground flex w-full items-center rounded-sm px-2 py-1.5 text-sm",
-                                    aiSettings.ai_model === m.id &&
-                                      "bg-accent text-accent-foreground",
+                                    aiSettings.ai_model === m && "bg-accent text-accent-foreground",
                                   )}
                                   onClick={() => {
-                                    setAiSettings((prev) => ({ ...prev, ai_model: m.id }));
+                                    setAiSettings((prev) => ({ ...prev, ai_model: m }));
                                     setAiSaveError(null);
                                     setAiSaveSuccess(null);
                                     setModelQuery("");
@@ -775,10 +767,10 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                                   <Check
                                     className={cn(
                                       "mr-2 h-4 w-4",
-                                      aiSettings.ai_model === m.id ? "opacity-100" : "opacity-0",
+                                      aiSettings.ai_model === m ? "opacity-100" : "opacity-0",
                                     )}
                                   />
-                                  {m.id}
+                                  {m}
                                 </button>
                               ));
                             })()
