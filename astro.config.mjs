@@ -5,6 +5,24 @@ import tailwindcss from "@tailwindcss/vite";
 import AstroPWA from "@vite-pwa/astro";
 import { defineConfig } from "astro/config";
 
+/**
+ * Hosts this app is served from, as Astro remote patterns. A bare hostname
+ * leaves protocol and port unconstrained; `**.` matches any subdomain, which
+ * is what preview deployments get.
+ *
+ * Read at build time, so overriding it needs the value present during
+ * `docker build` (the Dockerfile takes it as a build argument).
+ */
+// A blank value counts as unset: an unset Docker build argument arrives as "",
+// and treating that as a real list would leave no allowed host at all.
+const allowedDomains = (
+  process.env.ALLOWED_HOSTS?.trim() || "localhost,127.0.0.1,**.hosting.home.mxgi.io"
+)
+  .split(",")
+  .map((host) => host.trim())
+  .filter(Boolean)
+  .map((hostname) => ({ hostname }));
+
 // https://astro.build/config
 export default defineConfig({
   site: "https://carrot-tracker.app", // Update with your actual domain
@@ -13,10 +31,19 @@ export default defineConfig({
   // 'server' mode renders pages on-demand, required for middleware and cookies
   output: "server",
 
-  // Cross-site request protection for form-encoded and multipart mutations.
-  // JSON fetches from the app's own islands are unaffected.
+  // Cross-site request protection for form-encoded, multipart and body-less
+  // mutations. JSON fetches from the app's own islands are unaffected.
+  //
+  // `allowedDomains` is not optional in a deployment behind a reverse proxy.
+  // Astro validates the incoming Host against it, and with the list empty it
+  // validates nothing and falls back to "localhost": every origin check then
+  // compares the browser's real origin against `https://localhost` and fails,
+  // so sign-out, the statement upload and every DELETE answer 403. The dev
+  // server builds its URL differently, which is why this only ever appears in
+  // production.
   security: {
     checkOrigin: true,
+    allowedDomains,
   },
 
   // Node adapter for Docker deployment

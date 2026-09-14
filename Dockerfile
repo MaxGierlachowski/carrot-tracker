@@ -13,6 +13,13 @@ RUN npm ci && npm cache clean --force
 # Copy source code
 COPY . .
 
+# The hosts the app will be served from. Astro bakes these into the build and
+# rejects same-origin checks against any other host, so this has to be known
+# here rather than at runtime. The default in astro.config.mjs covers the
+# current deployment; override it per environment if the domain changes.
+ARG ALLOWED_HOSTS
+ENV ALLOWED_HOSTS=$ALLOWED_HOSTS
+
 # Build the application
 RUN npm run build
 
