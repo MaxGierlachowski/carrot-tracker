@@ -19,6 +19,10 @@ const check = (name, ok, detail = "") => {
   }
 };
 
+/** True when `value` is an object carrying every one of `keys`. */
+const hasKeys = (value, keys) =>
+  value && typeof value === "object" && keys.every((k) => k in value);
+
 /** Keeps cookies across requests, like a browser session. */
 class Session {
   constructor() {
@@ -240,7 +244,27 @@ console.log("\nsummary and statistics");
   const stats = await session.json(
     "/api/statistics?startDate=2026-03-01&endDate=2026-03-31&granularity=days",
   );
-  check("time series returned", Array.isArray(stats.body?.data?.series));
+  // The page renders these four arrays directly; it has no other data source.
+  check(
+    "statistics split into recurring and one-off cost",
+    hasKeys(stats.body?.data, ["static", "dynamic", "granularity"]) &&
+      ["static", "dynamic"].every((k) =>
+        ["expenses", "income"].every((t) => Array.isArray(stats.body.data[k][t])),
+      ),
+    JSON.stringify(stats.body?.data),
+  );
+  check(
+    "a one-off expense lands in the dynamic bucket",
+    stats.body?.data?.dynamic?.expenses?.some((p) => p.amount === 4.5),
+  );
+
+  // The page's date filter starts empty, so this is the first request it makes.
+  const statsNoRange = await session.json("/api/statistics?granularity=months");
+  check(
+    "statistics without a date range is not a bad request",
+    statsNoRange.status === 200,
+    `${statsNoRange.status} ${JSON.stringify(statsNoRange.body)}`,
+  );
 
   const byCategory = await session.json(
     "/api/statistics/by-category?startDate=2026-03-01&endDate=2026-03-31",
@@ -537,9 +561,6 @@ console.log("\nresponse shapes");
   // Components read these payloads through typed helpers, so a route quietly
   // renaming or re-nesting a field would leave a list rendering empty with no
   // error anywhere. These assertions pin the contract.
-  const hasKeys = (value, keys) =>
-    value && typeof value === "object" && keys.every((k) => k in value);
-
   const accounts = await session.json("/api/accounts");
   check(
     "accounts: data is the array itself",

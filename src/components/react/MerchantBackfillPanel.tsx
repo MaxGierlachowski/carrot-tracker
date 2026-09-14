@@ -45,7 +45,7 @@ export default function MerchantBackfillPanel({ className }: MerchantBackfillPan
   const fetchStatus = useCallback(async () => {
     try {
       setIsLoadingStatus(true);
-      const data = await api.get<never>("/api/admin/backfill-merchants");
+      const data = await api.get<BackfillStatus>("/api/admin/backfill-merchants");
       setStatus(data);
     } catch (err) {
       console.error("Error fetching backfill status:", err);
