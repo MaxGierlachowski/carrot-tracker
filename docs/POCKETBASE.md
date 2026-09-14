@@ -57,6 +57,30 @@ Environment variables to set per Dokploy environment:
 | `PB_SYNC_SMTP`                                         | Only set to `true` to have the sync configure SMTP from `RESEND_API_KEY`   |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`                  | Invitation email                                                           |
 | `LITELLM_BASE_URL`, `LITELLM_API_KEY`, `LITELLM_MODEL` | AI categorization defaults                                                 |
+| `ALLOWED_HOSTS`                                        | **Build argument.** Hosts the app is served from; see below                |
+
+### Host validation
+
+`ALLOWED_HOSTS` is a **build argument**, not a runtime variable: Astro bakes the
+list into the build. It is a comma-separated list of hostnames, and `**.` is a
+wildcard for subdomains. The default in `astro.config.mjs` covers the current
+deployment and localhost, so nothing needs setting unless the domain changes.
+
+It matters because Astro validates the incoming `Host` against this list, and
+with the list empty it validates nothing and falls back to `localhost`. Behind a
+reverse proxy every same-origin check then compares the browser's real origin
+against `https://localhost` and fails, so sign-out, the statement upload and
+every DELETE answer `403 Cross-site ... form submissions are forbidden`. The dev
+server builds its URL from the request itself, so this never appears locally or
+in the end-to-end suite.
+
+After a deploy, confirm it from the browser console on the deployed site:
+
+```js
+await fetch("/api/recurring/zzzzzzzzzzzzzzz", { method: "DELETE" }).then((r) => r.status);
+// 404 = the origin check passes. 403 = the host is not in ALLOWED_HOSTS,
+// or the proxy is not sending X-Forwarded-Proto.
+```
 
 **Preview branches must not point at the production PocketBase.** A preview
 deploy runs the same sync, so it would apply an in-progress schema to live data.
