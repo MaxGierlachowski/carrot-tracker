@@ -20,26 +20,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { api } from "@/lib/api-client";
+import { api, errorMessage } from "@/lib/api-client";
 import { onAppEvent } from "@/lib/events";
 import { formatCurrency } from "@/lib/format";
+import type { CostCategory, Statistics } from "@/shared/types";
 
 import CategoryBarChart from "./CategoryBarChart";
-
-interface CostDataPoint {
-  date: string;
-  amount: number;
-}
-
-interface CostCategoryData {
-  expenses: CostDataPoint[];
-  income: CostDataPoint[];
-}
-
-interface StatisticsData {
-  static: CostCategoryData;
-  dynamic: CostCategoryData;
-}
 
 interface StatisticsContentProps {
   startDate?: string;
@@ -78,7 +64,7 @@ export default function StatisticsContent({
   endDate: initialEndDate,
   accountId: initialAccountId,
 }: StatisticsContentProps) {
-  const [data, setData] = useState<StatisticsData | null>(null);
+  const [data, setData] = useState<Statistics | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [granularity, setGranularity] = useState<Granularity>("months");
@@ -123,12 +109,10 @@ export default function StatisticsContent({
         params.set("accountId", String(effectiveAccountId));
       }
 
-      const result = await api.get<never>(`/api/statistics?${params.toString()}`);
-      setData(result);
+      setData(await api.get<Statistics>(`/api/statistics?${params.toString()}`));
       setError(null);
     } catch (err) {
-      console.error("Error fetching statistics:", err);
-      setError("Failed to load statistics");
+      setError(errorMessage(err, "Failed to load statistics"));
     } finally {
       setIsLoading(false);
     }
@@ -139,7 +123,7 @@ export default function StatisticsContent({
   }, [fetchStatistics]);
 
   // Helper to merge data for a specific category
-  const mergeChartData = (categoryData: CostCategoryData): ChartDataPoint[] => {
+  const mergeChartData = (categoryData: CostCategory): ChartDataPoint[] => {
     const allDates = new Set([
       ...categoryData.expenses.map((d) => d.date),
       ...categoryData.income.map((d) => d.date),
