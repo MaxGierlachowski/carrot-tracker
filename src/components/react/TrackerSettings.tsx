@@ -30,7 +30,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useConfirm } from "@/hooks/useConfirm";
-import { api } from "@/lib/api-client";
+import { api, errorMessage, withQuery } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type {
@@ -42,19 +42,47 @@ import type {
 import AccuracyTrendChart from "./AccuracyTrendChart";
 import MerchantBackfillPanel from "./MerchantBackfillPanel";
 
+/**
+ * The AI form's state. The field names deliberately match
+ * `updateTrackerSettingsBody`: this form used to hold snake_case keys and send
+ * them as-is, so zod stripped every one of them and the PATCH saved nothing.
+ */
 interface AISettings {
-  ai_enabled: boolean;
-  ai_base_url: string;
-  ai_api_key: string;
-  ai_model: string;
+  aiEnabled: boolean;
+  aiBaseUrl: string;
+  aiApiKey: string;
+  aiModel: string;
+}
+
+/** The PATCH body. An omitted `aiApiKey` leaves the stored key unchanged. */
+/** What `POST /api/ai/categorize-all` answers. */
+interface RecategorizeAllResult {
+  processed: number;
+  updated: number;
+  skipped: number;
+}
+
+interface AISettingsPatch {
+  aiEnabled: boolean;
+  aiBaseUrl: string | null;
+  aiModel: string | null;
+  aiApiKey?: string;
 }
 
 interface TrackerSettingsProps {
   trackerId: string;
+  trackerName: string;
+  /** The signed-in user, so their own row in the member list can be marked. */
+  currentUserId: string;
   isOwner: boolean;
 }
 
-export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsProps) {
+export default function TrackerSettings({
+  trackerId,
+  trackerName,
+  currentUserId,
+  isOwner,
+}: TrackerSettingsProps) {
   const [activeTab, setActiveTab] = useState("general");
   const { confirm, dialogProps } = useConfirm();
   const [members, setMembers] = useState<TrackerMember[]>([]);
@@ -66,10 +94,10 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
   const [inviteSuccess, setInviteSuccess] = useState<string | null>(null);
 
   const [aiSettings, setAiSettings] = useState<AISettings>({
-    ai_enabled: false,
-    ai_base_url: "",
-    ai_api_key: "",
-    ai_model: "",
+    aiEnabled: false,
+    aiBaseUrl: "",
+    aiApiKey: "",
+    aiModel: "",
   });
   const [isLoadingAi, setIsLoadingAi] = useState(false);
   const [isSavingAi, setIsSavingAi] = useState(false);
@@ -99,11 +127,11 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
       setIsLoadingAi(true);
       const settings = await api.get<TrackerSettingsData>("/api/tracker-settings");
       setAiSettings({
-        ai_enabled: settings.aiEnabled,
-        ai_base_url: settings.aiBaseUrl ?? "",
+        aiEnabled: settings.aiEnabled,
+        aiBaseUrl: settings.aiBaseUrl ?? "",
         // The stored key is never sent to the client; only its presence is.
-        ai_api_key: "",
-        ai_model: settings.aiModel ?? "",
+        aiApiKey: "",
+        aiModel: settings.aiModel ?? "",
       });
       setHasExistingApiKey(settings.hasApiKey);
     } catch (err) {
@@ -130,24 +158,21 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
     setRecategorizeAllResult(null);
 
     try {
-      const response = await fetch("/api/ai/categorize-all", {
-        method: "POST",
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || "Re-categorization failed");
-      }
+      // The route answers `{ processed, updated, skipped }`. It used to be read
+      // as `meta.ai_categorized` / `meta.fallback`, which never existed, so the
+      // result always claimed "0 categorized with AI, 0 by keyword".
+      const result = await api.post<RecategorizeAllResult>("/api/ai/categorize-all");
 
       setRecategorizeAllResult({
         type: "success",
-        message: `${result.meta?.ai_categorized ?? 0} categorized with AI, ${result.meta?.fallback ?? 0} by keyword${result.meta?.batch_errors ? ` (${result.meta.batch_errors.length} batch errors)` : ""}`,
+        message: `${result.updated} of ${result.processed} transaction${
+          result.processed === 1 ? "" : "s"
+        } re-categorized${result.skipped ? `, ${result.skipped} skipped` : ""}`,
       });
     } catch (err) {
       setRecategorizeAllResult({
         type: "error",
-        message: err instanceof Error ? err.message : "Re-categorization failed",
+        message: errorMessage(err, "Re-categorization failed"),
       });
     } finally {
       setIsRecategorizingAll(false);
@@ -187,42 +212,34 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
       setAiSaveError(null);
       setAiSaveSuccess(null);
 
-      const body: Record<string, unknown> = {
-        ai_enabled: aiSettings.ai_enabled,
+      const body: AISettingsPatch = {
+        aiEnabled: aiSettings.aiEnabled,
+        aiBaseUrl: aiSettings.aiBaseUrl.trim() || null,
+        aiModel: aiSettings.aiModel.trim() || null,
       };
 
-      if (aiSettings.ai_base_url !== undefined) {
-        body.ai_base_url = aiSettings.ai_base_url || null;
+      // An empty field means "keep the stored key", not "clear it" -- the key
+      // is never echoed back, so the input is always blank on load.
+      if (aiSettings.aiApiKey) {
+        body.aiApiKey = aiSettings.aiApiKey;
       }
 
-      if (aiSettings.ai_api_key) {
-        body.ai_api_key = aiSettings.ai_api_key;
-      }
-
-      if (aiSettings.ai_model !== undefined) {
-        body.ai_model = aiSettings.ai_model || null;
-      }
-
-      const response = await fetch("/api/tracker-settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-
-      const saved = await response.json().then((r) => r.data as TrackerSettingsData);
+      // Via the api client: the raw fetch never checked `response.ok`, so a
+      // rejected save still reported "AI settings saved successfully".
+      const saved = await api.patch<TrackerSettingsData>("/api/tracker-settings", body);
       setAiSettings((prev) => ({
         ...prev,
-        ai_enabled: saved.aiEnabled,
-        ai_base_url: saved.aiBaseUrl ?? "",
+        aiEnabled: saved.aiEnabled,
+        aiBaseUrl: saved.aiBaseUrl ?? "",
         // The key is never echoed back; clear the field once it is stored.
-        ai_api_key: "",
-        ai_model: saved.aiModel ?? "",
+        aiApiKey: "",
+        aiModel: saved.aiModel ?? "",
       }));
       setHasExistingApiKey(saved.hasApiKey);
       setShowApiKey(false);
       setAiSaveSuccess("AI settings saved successfully");
     } catch (err) {
-      setAiSaveError(err instanceof Error ? err.message : "Failed to save AI settings");
+      setAiSaveError(errorMessage(err, "Failed to save AI settings"));
     } finally {
       setIsSavingAi(false);
     }
@@ -241,23 +258,13 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
       setInviteError(null);
       setInviteSuccess(null);
 
-      const response = await fetch(`/api/trackers/${trackerId}/invite`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: inviteEmail.trim() }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to send invitation");
-      }
+      await api.post(`/api/trackers/${trackerId}/invite`, { email: inviteEmail.trim() });
 
       setInviteSuccess(`Invitation sent to ${inviteEmail}`);
       setInviteEmail("");
       fetchMembers();
     } catch (err) {
-      setInviteError(err instanceof Error ? err.message : "Failed to send invitation");
+      setInviteError(errorMessage(err, "Failed to send invitation"));
     } finally {
       setIsInviting(false);
     }
@@ -265,17 +272,11 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
 
   const handleRevokeInvitation = async (invitationId: string) => {
     try {
-      const response = await fetch(`/api/invitations/${invitationId}`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to revoke invitation");
-      }
-
+      await api.delete(`/api/invitations/${invitationId}`);
       fetchMembers();
     } catch (err) {
       console.error("Error revoking invitation:", err);
+      toast.error(errorMessage(err, "Failed to revoke invitation"));
     }
   };
 
@@ -289,21 +290,13 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
     if (!ok) return;
 
     try {
-      const response = await fetch(`/api/trackers/${trackerId}/members`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || "Failed to remove member");
-      }
-
+      // The route reads `userId` from the query string, not the body; sending
+      // it as a body meant every removal came back 400.
+      await api.delete(withQuery(`/api/trackers/${trackerId}/members`, { userId }));
       fetchMembers();
     } catch (err) {
       console.error("Error removing member:", err);
-      toast.error(err instanceof Error ? err.message : "Failed to remove member");
+      toast.error(errorMessage(err, "Failed to remove member"));
     }
   };
 
@@ -350,6 +343,11 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
               <CardDescription>Basic information about your tracker.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              <div>
+                <p className="text-sm font-medium">Tracker Name</p>
+                <p className="text-muted-foreground text-sm">{trackerName}</p>
+              </div>
+
               <div className="flex items-center gap-3">
                 <div className="bg-primary/10 flex h-10 w-10 items-center justify-center rounded-full">
                   {isOwner ? (
@@ -367,11 +365,19 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
               </div>
 
               <div className="bg-muted rounded-lg p-4">
+                {/* The copy used to promise the owner could "delete this tracker".
+                    No rename or delete route exists, so it said something the app
+                    cannot do. */}
                 <p className="text-muted-foreground text-sm">
                   {isOwner
-                    ? "As the owner, you can invite members, manage access, configure AI, and delete this tracker."
+                    ? "As the owner, you can invite members, manage access, and configure AI for this tracker."
                     : "As a member, you can view and add expenses and incomes to this tracker."}
                 </p>
+                {isOwner && (
+                  <p className="text-muted-foreground mt-2 text-sm">
+                    Renaming and deleting a tracker are not available yet.
+                  </p>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -460,9 +466,13 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                         </div>
                         <div>
                           <p className="text-sm font-medium">
-                            {member.userId === "current-user" ? "You" : "Member"}
+                            {member.name?.trim() || member.email}
+                            {member.userId === currentUserId && (
+                              <span className="text-muted-foreground font-normal"> (You)</span>
+                            )}
                           </p>
                           <p className="text-muted-foreground text-xs">
+                            {member.name?.trim() ? `${member.email} • ` : ""}
                             Joined {formatDate(member.joined)}
                           </p>
                         </div>
@@ -573,9 +583,9 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                     </p>
                   </div>
                   <Switch
-                    checked={aiSettings.ai_enabled}
+                    checked={aiSettings.aiEnabled}
                     onCheckedChange={() => {
-                      setAiSettings((prev) => ({ ...prev, ai_enabled: !prev.ai_enabled }));
+                      setAiSettings((prev) => ({ ...prev, aiEnabled: !prev.aiEnabled }));
                       setAiSaveError(null);
                       setAiSaveSuccess(null);
                     }}
@@ -597,9 +607,9 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                       id="ai-base-url"
                       type="url"
                       placeholder="http://localhost:4000/v1"
-                      value={aiSettings.ai_base_url}
+                      value={aiSettings.aiBaseUrl}
                       onChange={(e) => {
-                        setAiSettings((prev) => ({ ...prev, ai_base_url: e.target.value }));
+                        setAiSettings((prev) => ({ ...prev, aiBaseUrl: e.target.value }));
                         setAiSaveError(null);
                         setAiSaveSuccess(null);
                       }}
@@ -622,9 +632,9 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                         placeholder={
                           hasExistingApiKey ? "•••••••• (unchanged)" : "sk-your-lite-llm-key"
                         }
-                        value={aiSettings.ai_api_key}
+                        value={aiSettings.aiApiKey}
                         onChange={(e) => {
-                          setAiSettings((prev) => ({ ...prev, ai_api_key: e.target.value }));
+                          setAiSettings((prev) => ({ ...prev, aiApiKey: e.target.value }));
                           setAiSaveError(null);
                           setAiSaveSuccess(null);
                         }}
@@ -661,7 +671,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                       onOpenChange={(open) => {
                         setModelsPopoverOpen(open);
                         if (open) {
-                          setModelQuery(aiSettings.ai_model);
+                          setModelQuery(aiSettings.aiModel);
                         }
                       }}
                     >
@@ -673,8 +683,8 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                           className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex w-full items-center justify-between rounded-md border px-3 py-2 text-sm focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                           disabled={isLoadingModels}
                         >
-                          <span className={aiSettings.ai_model ? "" : "text-muted-foreground"}>
-                            {aiSettings.ai_model || "Select a model..."}
+                          <span className={aiSettings.aiModel ? "" : "text-muted-foreground"}>
+                            {aiSettings.aiModel || "Select a model..."}
                           </span>
                           {isLoadingModels ? (
                             <Loader2 className="text-muted-foreground h-4 w-4 shrink-0 animate-spin" />
@@ -726,7 +736,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                                         onClick={() => {
                                           setAiSettings((prev) => ({
                                             ...prev,
-                                            ai_model: modelQuery.trim(),
+                                            aiModel: modelQuery.trim(),
                                           }));
                                           setAiSaveError(null);
                                           setAiSaveSuccess(null);
@@ -737,7 +747,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                                         <Check
                                           className={cn(
                                             "mr-2 h-4 w-4",
-                                            aiSettings.ai_model === modelQuery.trim()
+                                            aiSettings.aiModel === modelQuery.trim()
                                               ? "opacity-100"
                                               : "opacity-0",
                                           )}
@@ -754,10 +764,10 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                                   type="button"
                                   className={cn(
                                     "hover:bg-accent hover:text-accent-foreground flex w-full items-center rounded-sm px-2 py-1.5 text-sm",
-                                    aiSettings.ai_model === m && "bg-accent text-accent-foreground",
+                                    aiSettings.aiModel === m && "bg-accent text-accent-foreground",
                                   )}
                                   onClick={() => {
-                                    setAiSettings((prev) => ({ ...prev, ai_model: m }));
+                                    setAiSettings((prev) => ({ ...prev, aiModel: m }));
                                     setAiSaveError(null);
                                     setAiSaveSuccess(null);
                                     setModelQuery("");
@@ -767,7 +777,7 @@ export default function TrackerSettings({ trackerId, isOwner }: TrackerSettingsP
                                   <Check
                                     className={cn(
                                       "mr-2 h-4 w-4",
-                                      aiSettings.ai_model === m ? "opacity-100" : "opacity-0",
+                                      aiSettings.aiModel === m ? "opacity-100" : "opacity-0",
                                     )}
                                   />
                                   {m}

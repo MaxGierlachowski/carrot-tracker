@@ -13,7 +13,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { api } from "@/lib/api-client";
+import { api, errorMessage } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
 import type { Invitation } from "@/shared/types";
 
@@ -24,9 +24,13 @@ export default function InvitationNotifications() {
   const [open, setOpen] = useState(false);
   const [processingAction, setProcessingAction] = useState<"accept" | "decline" | null>(null);
 
-  const fetchInvitations = useCallback(async () => {
+  /**
+   * `showLoading` is only for the first load. A poll that flips `isLoading`
+   * swaps the bell for its disabled placeholder every thirty seconds.
+   */
+  const fetchInvitations = useCallback(async ({ showLoading = false } = {}) => {
     try {
-      setIsLoading(true);
+      if (showLoading) setIsLoading(true);
       const data = await api.get<Invitation[]>("/api/invitations");
       setInvitations(data || []);
     } catch (err) {
@@ -37,11 +41,21 @@ export default function InvitationNotifications() {
   }, []);
 
   useEffect(() => {
-    fetchInvitations();
+    fetchInvitations({ showLoading: true });
 
-    // Poll for new invitations every 30 seconds
-    const interval = setInterval(fetchInvitations, 30000);
-    return () => clearInterval(interval);
+    // Poll for new invitations, but only while the tab is in front: this
+    // component sits on every dashboard page, and a background tab was costing
+    // a request every thirty seconds that nobody could see. Coming back to the
+    // tab refreshes immediately rather than waiting out the interval.
+    const poll = () => {
+      if (document.visibilityState === "visible") fetchInvitations();
+    };
+    const interval = setInterval(poll, 30000);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", poll);
+    };
   }, [fetchInvitations]);
 
   const handleAccept = async (invitationId: string) => {
@@ -49,15 +63,7 @@ export default function InvitationNotifications() {
       setIsProcessing(invitationId);
       setProcessingAction("accept");
 
-      const response = await fetch(`/api/invitations/${invitationId}/accept`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || "Failed to accept invitation");
-      }
+      await api.post(`/api/invitations/${invitationId}/accept`);
 
       // Refresh invitations
       await fetchInvitations();
@@ -75,7 +81,7 @@ export default function InvitationNotifications() {
       window.location.reload();
     } catch (err) {
       console.error("Error accepting invitation:", err);
-      toast.error(err instanceof Error ? err.message : "Failed to accept invitation");
+      toast.error(errorMessage(err, "Failed to accept invitation"));
     } finally {
       setIsProcessing(null);
       setProcessingAction(null);
@@ -87,15 +93,7 @@ export default function InvitationNotifications() {
       setIsProcessing(invitationId);
       setProcessingAction("decline");
 
-      const response = await fetch(`/api/invitations/${invitationId}/decline`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || "Failed to decline invitation");
-      }
+      await api.post(`/api/invitations/${invitationId}/decline`);
 
       // Refresh invitations
       await fetchInvitations();
@@ -110,7 +108,7 @@ export default function InvitationNotifications() {
       });
     } catch (err) {
       console.error("Error declining invitation:", err);
-      toast.error(err instanceof Error ? err.message : "Failed to decline invitation");
+      toast.error(errorMessage(err, "Failed to decline invitation"));
     } finally {
       setIsProcessing(null);
       setProcessingAction(null);
