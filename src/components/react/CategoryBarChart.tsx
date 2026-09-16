@@ -1,5 +1,5 @@
 import { Loader2, PieChart } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -14,6 +14,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api, errorMessage } from "@/lib/api-client";
 import { getCategoryLabel } from "@/lib/categories";
+import { onAppEvent } from "@/lib/events";
 import { formatCurrency } from "@/lib/format";
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -50,27 +51,36 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setIsLoading(true);
-        setData(
-          await api.get<CategoryBreakdown>("/api/statistics/by-category", {
-            startDate,
-            endDate,
-            accountId: accountId ?? undefined,
-          }),
-        );
-        setError(null);
-      } catch (err) {
-        setError(errorMessage(err, "Failed to load category breakdown"));
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchData();
+  const fetchData = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setData(
+        await api.get<CategoryBreakdown>("/api/statistics/by-category", {
+          startDate,
+          endDate,
+          accountId: accountId ?? undefined,
+        }),
+      );
+      setError(null);
+    } catch (err) {
+      setError(errorMessage(err, "Failed to load category breakdown"));
+    } finally {
+      setIsLoading(false);
+    }
   }, [startDate, endDate, accountId]);
+
+  useEffect(() => {
+    fetchData();
+    // Editing a transaction or a series changes what this chart shows, so it
+    // has to refetch on those too -- it used to go stale until a hard reload.
+    return onAppEvent(["transactions-changed", "recurring-changed"], fetchData);
+  }, [fetchData]);
+
+  // The axis needs a field to read; the API answers with the bare category key.
+  const chartData = useMemo(
+    () => (data?.categories ?? []).map((c) => ({ ...c, label: getCategoryLabel(c.category) })),
+    [data],
+  );
 
   if (isLoading) {
     return (
@@ -132,16 +142,18 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
       </CardHeader>
       <CardContent>
         <div className="h-[300px]">
-          <ResponsiveContainer width="100%" height="100%">
+          {/* An explicit pixel height: with height="100%" recharts measures -1
+              on the first render and warns before the ResizeObserver fires. */}
+          <ResponsiveContainer width="100%" height={300} minWidth={0}>
             <BarChart
-              data={data.categories}
+              data={chartData}
               layout="vertical"
               margin={{ top: 5, right: 30, left: 100, bottom: 5 }}
             >
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" horizontal={false} />
               <XAxis
                 type="number"
-                tickFormatter={(value) => `€${value}`}
+                tickFormatter={(value) => formatCurrency(Number(value ?? 0), { decimals: false })}
                 stroke="currentColor"
                 className="text-muted-foreground text-xs"
               />
@@ -154,16 +166,18 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: "hsl(var(--card))",
-                  border: "1px solid hsl(var(--border))",
+                  // The design tokens are complete oklch colours, so they go in
+                  // bare: hsl(var(--card)) would wrap one in hsl() and render black.
+                  backgroundColor: "var(--card)",
+                  border: "1px solid var(--border)",
                   borderRadius: "6px",
                 }}
-                labelStyle={{ color: "hsl(var(--foreground))" }}
+                labelStyle={{ color: "var(--foreground)" }}
                 formatter={(value) => [formatCurrency(Number(value ?? 0)), "Amount"]}
                 labelFormatter={(label) => String(label ?? "")}
               />
               <Bar dataKey="amount" name="Amount" radius={[0, 4, 4, 0]} barSize={24}>
-                {data.categories.map((entry) => (
+                {chartData.map((entry) => (
                   <Cell
                     key={entry.category}
                     fill={CATEGORY_COLORS[entry.category] ?? CATEGORY_COLORS.other}
