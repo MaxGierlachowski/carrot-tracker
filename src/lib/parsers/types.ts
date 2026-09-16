@@ -1,3 +1,5 @@
+import type { Id } from "@/shared/types";
+
 export interface MerchantPreview {
   name: string;
   confidence: "high" | "medium" | "low";
@@ -56,7 +58,7 @@ export interface MatchResult {
 }
 
 export interface MatchedExpense {
-  id: number;
+  id: Id;
   description: string;
   amount: number;
   expense_date: string;
@@ -64,7 +66,7 @@ export interface MatchedExpense {
 }
 
 export interface MatchedIncome {
-  id: number;
+  id: Id;
   description: string;
   amount: number;
   income_date: string;
@@ -87,12 +89,12 @@ export interface IgnoredTransaction {
 
 export interface AcceptMatchRequest {
   expenseMatches: {
-    expenseId: number;
+    expenseId: Id;
     csvTransaction: ParsedTransaction;
     updateAmount?: boolean;
   }[];
   incomeMatches: {
-    incomeId: number;
+    incomeId: Id;
     csvTransaction: ParsedTransaction;
     updateAmount?: boolean;
   }[];
