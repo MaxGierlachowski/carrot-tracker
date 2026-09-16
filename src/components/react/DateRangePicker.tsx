@@ -11,6 +11,7 @@ import { emit } from "@/lib/events";
 import { cn } from "@/lib/utils";
 
 interface DateRangePickerProps {
+  /** The range to start from. Also the live value when `onDateRangeChange` is given. */
   dateRange: DateRange | undefined;
   onDateRangeChange?: (range: DateRange | undefined) => void;
   className?: string;
@@ -18,14 +19,14 @@ interface DateRangePickerProps {
 
 const presets = [
   {
-    label: "Dieser Monat",
+    label: "This month",
     getValue: () => ({
       from: startOfMonth(new Date()),
       to: endOfMonth(new Date()),
     }),
   },
   {
-    label: "Letzter Monat",
+    label: "Last month",
     getValue: () => {
       const lastMonth = subMonths(new Date(), 1);
       return {
@@ -35,14 +36,14 @@ const presets = [
     },
   },
   {
-    label: "Dieses Jahr",
+    label: "This year",
     getValue: () => ({
       from: startOfYear(new Date()),
       to: endOfYear(new Date()),
     }),
   },
   {
-    label: "Alle Zeit",
+    label: "All time",
     getValue: () => undefined,
   },
 ];
@@ -50,6 +51,18 @@ const presets = [
 export function DateRangePicker({ dateRange, onDateRangeChange, className }: DateRangePickerProps) {
   const [isOpen, setIsOpen] = React.useState(false);
   const [isMobile, setIsMobile] = React.useState(false);
+
+  // The dashboard header renders this picker straight from the URL and has no
+  // state to hand back down, so a purely controlled component could never show
+  // what the user had just picked -- and the clear button, which is gated on a
+  // selected range, was therefore never reachable. Own the selection here and
+  // seed it from the prop; the URL and `filters-changed` stay the source of
+  // truth for the other islands. A parent that does own the state announces
+  // itself by passing `onDateRangeChange`, and then keeps control.
+  const [uncontrolledRange, setUncontrolledRange] = React.useState<DateRange | undefined>(
+    dateRange,
+  );
+  const selectedRange = onDateRangeChange ? dateRange : uncontrolledRange;
 
   React.useEffect(() => {
     const mq = window.matchMedia("(max-width: 639px)");
@@ -59,7 +72,10 @@ export function DateRangePicker({ dateRange, onDateRangeChange, className }: Dat
     return () => mq.removeEventListener("change", handler);
   }, []);
 
-  const updateUrlParams = (range: DateRange | undefined) => {
+  const applyRange = (range: DateRange | undefined) => {
+    setUncontrolledRange(range);
+    onDateRangeChange?.(range);
+
     const url = new URL(window.location.href);
     if (range?.from && range?.to) {
       const formatDate = (date: Date) => {
@@ -79,61 +95,43 @@ export function DateRangePicker({ dateRange, onDateRangeChange, className }: Dat
   };
 
   const handlePresetClick = (preset: (typeof presets)[0]) => {
-    const value = preset.getValue();
-    onDateRangeChange?.(value);
-    updateUrlParams(value);
+    applyRange(preset.getValue());
     setTimeout(() => setIsOpen(false), 200);
   };
 
-  const handleClear = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onDateRangeChange?.(undefined);
-    updateUrlParams(undefined);
-  };
-
   const displayText = React.useMemo(() => {
-    if (!dateRange?.from) {
-      return "Zeitraum wählen";
+    if (!selectedRange?.from) {
+      return "Select date range";
     }
-    if (dateRange.to) {
-      return `${format(dateRange.from, "dd.MM.yyyy", { locale: de })} – ${format(dateRange.to, "dd.MM.yyyy", { locale: de })}`;
+    // Dates stay in German formatting on purpose -- see `LOCALE` in
+    // `@/lib/format`. Only the surrounding copy is English.
+    if (selectedRange.to) {
+      return `${format(selectedRange.from, "dd.MM.yyyy", { locale: de })} – ${format(selectedRange.to, "dd.MM.yyyy", { locale: de })}`;
     }
-    return format(dateRange.from, "dd.MM.yyyy", { locale: de });
-  }, [dateRange]);
+    return format(selectedRange.from, "dd.MM.yyyy", { locale: de });
+  }, [selectedRange]);
 
   return (
-    <div className={cn("grid gap-2", className)}>
+    <div className={cn("flex items-center gap-2", className)}>
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <PopoverTrigger asChild>
           <Button
             variant="outline"
             className={cn(
               "h-11 w-full justify-start px-4 text-left font-normal sm:w-[320px]",
-              !dateRange && "text-muted-foreground",
+              !selectedRange?.from && "text-muted-foreground",
               "border-input bg-background hover:bg-accent hover:text-accent-foreground",
             )}
           >
-            <CalendarIcon className="text-muted-foreground mr-3 h-4 w-4" />
+            <CalendarIcon className="text-muted-foreground mr-3 h-4 w-4 shrink-0" />
             <span className="flex-1 truncate">{displayText}</span>
-            {dateRange?.from && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="ml-2 h-6 w-6 p-0 hover:bg-transparent"
-                onClick={handleClear}
-              >
-                <X className="h-3 w-3" />
-              </Button>
-            )}
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
           <div className="flex flex-col sm:flex-row">
             {/* Presets Sidebar */}
             <div className="bg-muted/30 space-y-1 border-b p-3 sm:border-r sm:border-b-0">
-              <p className="text-muted-foreground mb-2 px-2 text-xs font-semibold">
-                Voreinstellungen
-              </p>
+              <p className="text-muted-foreground mb-2 px-2 text-xs font-semibold">Presets</p>
               <div className="flex flex-wrap gap-1 sm:flex-col">
                 {presets.map((preset) => (
                   <Button
@@ -154,10 +152,9 @@ export function DateRangePicker({ dateRange, onDateRangeChange, className }: Dat
               <Calendar
                 mode="range"
                 min={1}
-                selected={dateRange}
+                selected={selectedRange}
                 onSelect={(range) => {
-                  onDateRangeChange?.(range);
-                  updateUrlParams(range);
+                  applyRange(range);
                   if (range?.from && range?.to) {
                     setTimeout(() => setIsOpen(false), 200);
                   }
@@ -170,6 +167,20 @@ export function DateRangePicker({ dateRange, onDateRangeChange, className }: Dat
           </div>
         </PopoverContent>
       </Popover>
+
+      {/* Sibling of the trigger, not a child: a button inside a button is
+          invalid markup and React would not hydrate it. */}
+      {selectedRange?.from && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-11 w-11 shrink-0"
+          aria-label="Clear date range"
+          onClick={() => applyRange(undefined)}
+        >
+          <X className="h-4 w-4" />
+        </Button>
+      )}
     </div>
   );
 }
