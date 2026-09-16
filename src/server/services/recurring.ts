@@ -21,23 +21,40 @@ export type SeriesMode = "single" | "future" | "all";
  * How far back a rangeless read materializes. A series started years ago would
  * otherwise create one row per day since, on a view the user did not scope.
  */
-const DEFAULT_WINDOW_MONTHS = 12;
+const HORIZON_BACK_MONTHS = 12;
+
+/**
+ * How far ahead it materializes.
+ *
+ * This used to stop at the end of the current month, which made the horizon
+ * depend on when a series happened to be created: older series carried rows
+ * months into the future (materialized when someone once opened a wide range),
+ * while a series created today produced nothing past month end. Two series with
+ * the same frequency therefore showed different horizons in the same list.
+ *
+ * A fixed number of whole months ahead makes it the same for every series and
+ * for every caller, and keeps it bounded -- the alternative, materializing to
+ * each template's own end date, is unbounded for an open-ended series.
+ */
+const HORIZON_FORWARD_MONTHS = 3;
 
 /**
  * The window used when the caller asks for no particular range.
  *
  * The dashboard's default view has no date filter, and a read without one used
  * to skip materialization entirely, so a series the user had just created
- * produced no rows at all until they happened to pick a range. Ends at the end
- * of the current month, because that is the period a subscription due later
- * this month belongs to.
+ * produced no rows at all until they happened to pick a range. Both ends are
+ * snapped to month boundaries so the window only moves once a month rather than
+ * every day.
  */
 export function defaultWindow(today = new Date()): { start: DateString; end: DateString } {
   const start = new Date(
-    Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - DEFAULT_WINDOW_MONTHS, 1),
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - HORIZON_BACK_MONTHS, 1),
   );
-  // Day 0 of the next month is the last day of this one.
-  const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0));
+  // Day 0 of a month is the last day of the one before it.
+  const end = new Date(
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + HORIZON_FORWARD_MONTHS + 1, 0),
+  );
   return { start: toIsoDate(start), end: toIsoDate(end) };
 }
 
@@ -66,6 +83,22 @@ export async function materialize(
   const endDate = to ?? fallback.end;
 
   const templates = await recurringRepo.listActiveInRange(pb, trackerId, startDate, endDate);
+  return materializeTemplates(pb, trackerId, userId, templates, startDate, endDate);
+}
+
+/**
+ * The insert half of `materialize`, for callers that already know which
+ * templates to expand -- re-materializing one series after it was edited, for
+ * instance, without re-reading every template in the tracker.
+ */
+export async function materializeTemplates(
+  pb: PocketBase,
+  trackerId: Id,
+  userId: Id,
+  templates: readonly RecurringTemplate[],
+  startDate: DateString,
+  endDate: DateString,
+): Promise<{ created: number }> {
   if (!templates.length) return { created: 0 };
 
   const existing = await transactionsRepo.findExistingOccurrences(
@@ -193,6 +226,167 @@ export async function editSeries(
     await recurringRepo.remove(pb, newTemplate.id).catch(() => {});
     throw err;
   }
+}
+
+/** Occurrence ids are pruned in batches small enough for one filter string. */
+const PRUNE_CHUNK = 100;
+
+/** The parts of a template that decide which dates it produces. */
+export type Schedule = Pick<
+  RecurringTemplate,
+  "frequency" | "startDate" | "endDate" | "excludedDates"
+>;
+
+/**
+ * Which of the dates a series has already materialized its schedule no longer
+ * produces -- because the start moved later, the end moved earlier, or the
+ * frequency changed and they no longer land on the grid.
+ *
+ * Judged over the range the rows actually span rather than over the
+ * materialization horizon, so occurrences an earlier, wider horizon created are
+ * kept when they still land on the schedule instead of being deleted as a side
+ * effect of an unrelated edit.
+ */
+export function offScheduleDates(
+  schedule: Schedule,
+  existing: readonly DateString[],
+): DateString[] {
+  if (!existing.length) return [];
+  const last = existing.reduce((max, d) => (d > max ? d : max), schedule.startDate);
+  const valid = new Set(
+    computeOccurrences(
+      schedule.startDate,
+      last,
+      schedule.frequency,
+      schedule.startDate,
+      schedule.endDate,
+      schedule.excludedDates,
+    ),
+  );
+  return existing.filter((d) => !valid.has(d));
+}
+
+/** Deletes the occurrences `offScheduleDates` identifies. */
+async function pruneOffScheduleOccurrences(
+  pb: PocketBase,
+  template: RecurringTemplate,
+  trackerId: Id,
+): Promise<number> {
+  const occurrences = await transactionsRepo.listAll(
+    pb,
+    { trackerId, recurringId: template.id },
+    { expand: false },
+  );
+  if (!occurrences.length) return 0;
+
+  const stale = new Set(
+    offScheduleDates(
+      template,
+      occurrences.map((t) => t.date),
+    ),
+  );
+  const staleIds = occurrences.filter((t) => stale.has(t.date)).map((t) => t.id);
+  if (!staleIds.length) return 0;
+
+  let removed = 0;
+  for (let i = 0; i < staleIds.length; i += PRUNE_CHUNK) {
+    removed += await transactionsRepo.removeWhere(pb, {
+      trackerId,
+      recurringId: template.id,
+      ids: staleIds.slice(i, i + PRUNE_CHUNK),
+    });
+  }
+  return removed;
+}
+
+export interface UpdateSeriesResult {
+  template: RecurringTemplate;
+  /** Occurrences brought back in line with the template's values. */
+  updated: number;
+  /** Occurrences the new schedule no longer produces. */
+  removed: number;
+  /** Occurrences the new schedule adds inside the materialization horizon. */
+  created: number;
+}
+
+/**
+ * Edits the template *and* the rows it has already produced.
+ *
+ * Writing only the template left every materialized occurrence showing the old
+ * description, amount, category and account, with no way to bring them back in
+ * line short of deleting the series. A change to the schedule itself --
+ * frequency, start date, end date -- additionally prunes the occurrences the
+ * new schedule does not produce and materializes the ones it now does, so
+ * moving a series' start a month earlier actually creates that month's row.
+ */
+export async function updateSeries(
+  pb: PocketBase,
+  template: RecurringTemplate,
+  patch: recurringRepo.RecurringPatch,
+  ctx: { trackerId: Id; userId: Id },
+): Promise<UpdateSeriesResult> {
+  const next = await recurringRepo.update(pb, template.id, patch);
+
+  const changes: transactionsRepo.TransactionPatch = {};
+  if (patch.description !== undefined) changes.description = next.description;
+  if (patch.amount !== undefined) changes.amount = next.amount;
+  if (patch.category !== undefined) changes.category = next.category;
+  if (patch.accountId !== undefined) changes.accountId = next.accountId;
+
+  let updated = 0;
+  if (Object.keys(changes).length) {
+    updated = await transactionsRepo.updateWhere(
+      pb,
+      { trackerId: ctx.trackerId, recurringId: next.id },
+      changes,
+    );
+  }
+
+  const scheduleChanged =
+    next.frequency !== template.frequency ||
+    next.startDate !== template.startDate ||
+    next.endDate !== template.endDate;
+
+  if (!scheduleChanged) return { template: next, updated, removed: 0, created: 0 };
+
+  const removed = await pruneOffScheduleOccurrences(pb, next, ctx.trackerId);
+  const window = defaultWindow();
+  const { created } = await materializeTemplates(
+    pb,
+    ctx.trackerId,
+    ctx.userId,
+    [next],
+    window.start,
+    window.end,
+  );
+  return { template: next, updated, removed, created };
+}
+
+/**
+ * Removes a series, keeping the transactions it already produced by default.
+ *
+ * The `recurring` relation cascades, so deleting the template alone also
+ * deleted every occurrence -- the opposite of what the confirmation promised,
+ * and a silent loss of rows the user may already have reconciled. Detaching
+ * first turns them into ordinary standalone transactions. Callers that really
+ * do mean "and its transactions" have to say so.
+ */
+export async function deleteTemplate(
+  pb: PocketBase,
+  templateId: Id,
+  trackerId: Id,
+  opts: { deleteOccurrences?: boolean } = {},
+): Promise<{ detached: number }> {
+  let detached = 0;
+  if (!opts.deleteOccurrences) {
+    detached = await transactionsRepo.updateWhere(
+      pb,
+      { trackerId, recurringId: templateId },
+      { recurringId: null },
+    );
+  }
+  await recurringRepo.remove(pb, templateId);
+  return { detached };
 }
 
 /** Deletes one occurrence, this one and later ones, or the whole series. */

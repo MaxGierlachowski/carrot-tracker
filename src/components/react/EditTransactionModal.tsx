@@ -47,7 +47,9 @@ export default function EditTransactionModal({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const isRecurring = transaction?.recurringId !== null;
+  // `!== null` was also true for `undefined` -- and for a null transaction --
+  // so the "(Recurring)" badge showed on every row.
+  const isRecurring = Boolean(transaction?.recurringId);
   const transactionType = transaction?.type ?? "expense";
   const { categories } = useCategories(transactionType);
 
