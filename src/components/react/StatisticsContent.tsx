@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { api, errorMessage } from "@/lib/api-client";
 import { onAppEvent } from "@/lib/events";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatDate, formatDateLabel, toDateString } from "@/lib/format";
 import type { CostCategory, Statistics } from "@/shared/types";
 
 import CategoryBarChart from "./CategoryBarChart";
@@ -33,13 +33,6 @@ interface StatisticsContentProps {
   accountId?: string | null;
 }
 
-function toDateString(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 type Granularity = "days" | "months";
 
 interface ChartDataPoint {
@@ -48,15 +41,26 @@ interface ChartDataPoint {
   income: number;
 }
 
-function formatDateLabel(date: string, granularity: Granularity): string {
-  if (granularity === "months") {
-    // Input: YYYY-MM, Output: MM/YYYY
-    const [year, month] = date.split("-");
-    return `${month}/${year}`;
-  }
-  // Input: YYYY-MM-DD, Output: DD/MM
-  const [_year, month, day] = date.split("-");
-  return `${day}/${month}`;
+/** How many months back the statistics endpoints look when no range is picked. */
+const DEFAULT_WINDOW_MONTHS = 12;
+
+/**
+ * The window the statistics endpoints fall back to, computed here so the page
+ * can name it and send it explicitly.
+ *
+ * The tracker's summary cards are all-time while statistics are clamped to a
+ * year, which read as the same filter producing two very different totals. The
+ * range is now always spelled out on screen and always sent on the wire, so the
+ * server's fallback can never silently pick a different period than the one
+ * shown. Mirrors `defaultWindow()` in `@/server/services/recurring`.
+ */
+function defaultWindow(today = new Date()): { start: string; end: string } {
+  const start = new Date(
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - DEFAULT_WINDOW_MONTHS, 1),
+  );
+  // Day 0 of the next month is the last day of this one.
+  const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0));
+  return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
 }
 
 export default function StatisticsContent({
@@ -94,8 +98,12 @@ export default function StatisticsContent({
   );
 
   // Derived values for API calls
-  const startDate = dateRange?.from ? toDateString(dateRange.from) : initialStartDate;
-  const endDate = dateRange?.to ? toDateString(dateRange.to) : initialEndDate;
+  const pickedStart = dateRange?.from ? toDateString(dateRange.from) : initialStartDate;
+  const pickedEnd = dateRange?.to ? toDateString(dateRange.to) : initialEndDate;
+  const isDefaultPeriod = !pickedStart || !pickedEnd;
+  const fallback = defaultWindow();
+  const startDate = pickedStart || fallback.start;
+  const endDate = pickedEnd || fallback.end;
   const effectiveAccountId = currentAccountId ?? initialAccountId;
 
   const fetchStatistics = useCallback(async () => {
@@ -103,8 +111,8 @@ export default function StatisticsContent({
       setIsLoading(true);
       const params = new URLSearchParams();
       params.set("granularity", granularity);
-      if (startDate) params.set("startDate", startDate);
-      if (endDate) params.set("endDate", endDate);
+      params.set("startDate", startDate);
+      params.set("endDate", endDate);
       if (effectiveAccountId !== null && effectiveAccountId !== undefined) {
         params.set("accountId", String(effectiveAccountId));
       }
@@ -120,7 +128,12 @@ export default function StatisticsContent({
 
   useEffect(() => {
     fetchStatistics();
+    // A transaction or series edit changes these numbers, so the page refetches
+    // on those too; it used to react to the filter header alone and go stale.
+    return onAppEvent(["transactions-changed", "recurring-changed"], fetchStatistics);
   }, [fetchStatistics]);
+
+  const periodLabel = `${formatDate(startDate)} – ${formatDate(endDate)}`;
 
   // Helper to merge data for a specific category
   const mergeChartData = (categoryData: CostCategory): ChartDataPoint[] => {
@@ -172,11 +185,23 @@ export default function StatisticsContent({
     );
   }
 
+  // Naming the window is the point: without it the "last 12 months" default
+  // reads as all time and quietly contradicts the tracker's all-time totals.
+  const periodNote = (
+    <p className="text-muted-foreground text-sm" aria-live="polite">
+      {isDefaultPeriod ? `Last 12 months: ${periodLabel}` : periodLabel}
+      {isDefaultPeriod && (
+        <span className="ml-1">— pick a date range in the header to change it.</span>
+      )}
+    </p>
+  );
+
   if (!hasAnyData) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-12">
         <div className="text-muted-foreground text-center">
           <p>No data available for the selected period.</p>
+          {periodNote}
           <p className="mt-1 text-sm">Try adjusting your date range or account filter.</p>
         </div>
       </div>
@@ -185,18 +210,24 @@ export default function StatisticsContent({
 
   return (
     <div className="space-y-6">
-      {/* Granularity Selector */}
-      <div className="flex items-center justify-end gap-2">
-        <span className="text-muted-foreground text-sm">Group by:</span>
-        <Select value={granularity} onValueChange={(value) => setGranularity(value as Granularity)}>
-          <SelectTrigger className="w-[120px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="days">Days</SelectItem>
-            <SelectItem value="months">Months</SelectItem>
-          </SelectContent>
-        </Select>
+      {/* Effective period + granularity selector */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {periodNote}
+        <div className="flex items-center gap-2">
+          <span className="text-muted-foreground text-sm">Group by:</span>
+          <Select
+            value={granularity}
+            onValueChange={(value) => setGranularity(value as Granularity)}
+          >
+            <SelectTrigger className="w-[120px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="days">Days</SelectItem>
+              <SelectItem value="months">Months</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {/* Summary Cards - Static Costs */}
@@ -239,7 +270,9 @@ export default function StatisticsContent({
           </CardHeader>
           <CardContent>
             <div className="h-[300px]">
-              <ResponsiveContainer width="100%" height="100%">
+              {/* An explicit pixel height: with height="100%" recharts measures
+                  -1 on the first render and warns before the observer fires. */}
+              <ResponsiveContainer width="100%" height={300} minWidth={0}>
                 <LineChart data={staticChartData}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                   <XAxis
@@ -249,17 +282,21 @@ export default function StatisticsContent({
                     className="text-muted-foreground text-xs"
                   />
                   <YAxis
-                    tickFormatter={(value) => `€${value}`}
+                    tickFormatter={(value) =>
+                      formatCurrency(Number(value ?? 0), { decimals: false })
+                    }
                     stroke="currentColor"
                     className="text-muted-foreground text-xs"
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "hsl(var(--card))",
-                      border: "1px solid hsl(var(--border))",
+                      // Tailwind v4 tokens are complete oklch colours, so they
+                      // go in bare: hsl(var(--card)) is invalid and renders black.
+                      backgroundColor: "var(--card)",
+                      border: "1px solid var(--border)",
                       borderRadius: "6px",
                     }}
-                    labelStyle={{ color: "hsl(var(--foreground))" }}
+                    labelStyle={{ color: "var(--foreground)" }}
                     formatter={(value, name) => [
                       formatCurrency(Number(value ?? 0)),
                       String(name ?? ""),
@@ -332,7 +369,9 @@ export default function StatisticsContent({
           </CardHeader>
           <CardContent>
             <div className="h-[300px]">
-              <ResponsiveContainer width="100%" height="100%">
+              {/* An explicit pixel height: with height="100%" recharts measures
+                  -1 on the first render and warns before the observer fires. */}
+              <ResponsiveContainer width="100%" height={300} minWidth={0}>
                 <LineChart data={dynamicChartData}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                   <XAxis
@@ -342,17 +381,21 @@ export default function StatisticsContent({
                     className="text-muted-foreground text-xs"
                   />
                   <YAxis
-                    tickFormatter={(value) => `€${value}`}
+                    tickFormatter={(value) =>
+                      formatCurrency(Number(value ?? 0), { decimals: false })
+                    }
                     stroke="currentColor"
                     className="text-muted-foreground text-xs"
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "hsl(var(--card))",
-                      border: "1px solid hsl(var(--border))",
+                      // Tailwind v4 tokens are complete oklch colours, so they
+                      // go in bare: hsl(var(--card)) is invalid and renders black.
+                      backgroundColor: "var(--card)",
+                      border: "1px solid var(--border)",
                       borderRadius: "6px",
                     }}
-                    labelStyle={{ color: "hsl(var(--foreground))" }}
+                    labelStyle={{ color: "var(--foreground)" }}
                     formatter={(value, name) => [
                       formatCurrency(Number(value ?? 0)),
                       String(name ?? ""),

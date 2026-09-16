@@ -1,4 +1,4 @@
-import { ArrowLeftRight, DollarSign, Loader2, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, Euro, Loader2, TrendingDown, TrendingUp } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,9 +6,6 @@ import { api, errorMessage } from "@/lib/api-client";
 import { onAppEvent } from "@/lib/events";
 import { formatCurrency } from "@/lib/format";
 import type { Summary } from "@/shared/types";
-
-/** The cards describe whatever range the dashboard filter is on. */
-const periodLabel = "Selected period";
 
 interface SummaryCardsProps {
   startDate?: string;
@@ -43,17 +40,25 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
 
     const handleRefresh = () => fetchSummary();
 
-    return onAppEvent(["transactions-changed"], handleRefresh);
+    // A recurring series materializes rows into these totals, so editing or
+    // deleting one changes them just as much as editing a transaction does.
+    return onAppEvent(["transactions-changed", "recurring-changed"], handleRefresh);
   }, [fetchSummary]);
 
   const isPositiveRemaining = (summary?.balance ?? 0) >= 0;
+
+  // `/api/summary` with no range means every transaction ever, which is a very
+  // different period from the statistics page's default -- so say which it is.
+  const periodLabel = startDate && endDate ? "Selected period" : "All time";
 
   return (
     <div className="mb-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-medium">Total Spent</CardTitle>
-          <DollarSign className="text-muted-foreground h-4 w-4" />
+          {/* The app is single-currency EUR; a dollar glyph contradicted every
+              amount under it. */}
+          <Euro className="text-muted-foreground h-4 w-4" />
         </CardHeader>
         <CardContent>
           {isLoading ? (
