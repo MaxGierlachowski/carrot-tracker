@@ -43,6 +43,26 @@ export const POST = handle(async ({ request, locals, cookies }) => {
     typeof accountParam === "string" && isRecordId(accountParam) ? accountParam : undefined;
 
   const parsed = await parseCSV(file, { dateFormat, columnMapping });
+
+  // Nothing usable came out of the file but it does have a header row, so the
+  // columns could not be worked out (or the mapping the user supplied was
+  // wrong). Hand the headers and a few sample rows back and let the review
+  // screen ask which column is which; there is nothing to match yet.
+  if (parsed.transactions.length === 0 && parsed.rawHeaders?.length) {
+    return json({
+      data: {
+        requiresMapping: true,
+        headers: parsed.rawHeaders,
+        sampleRows: parsed.sampleRows ?? [],
+        detectedMapping: parsed.detectedMapping,
+        totalTransactions: 0,
+        matched: [],
+        unmatched: [],
+        errors: parsed.errors ?? [],
+      },
+    });
+  }
+
   const result = await matchStatement(locals.pb, trackerId, parsed.transactions, accountId);
 
   // Resolve a merchant for each unmatched row so the review screen can show
