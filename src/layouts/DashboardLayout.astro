@@ -45,8 +45,12 @@ const parsedDateRange =
   <main class={`bg-background min-h-screen ${isFull ? "pb-24" : ""}`}>
     <div class="container mx-auto max-w-7xl px-4 py-6 sm:py-8">
       {
-        /* The filter header persists across view transitions, so switching tabs
-          does not reset the date range or re-mount its controls. */
+        /* The header is rendered fresh on every navigation. It used to persist
+          across view transitions, but a persisted element keeps the markup of
+          the page it was first rendered on, so its `activeTab` conditionals
+          never took effect and the tracker actions leaked onto other tabs.
+          Nothing is lost: the filters live in the query string, which the
+          bottom nav carries from tab to tab. */
       }
       {
         isFull && (

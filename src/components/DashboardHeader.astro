@@ -22,7 +22,7 @@ interface Props {
 const { userEmail, currentTrackerId, accountId, activeTab, parsedDateRange } = Astro.props;
 ---
 
-<header class="mb-6 sm:mb-8" transition:persist="dashboard-header">
+<header class="mb-6 sm:mb-8">
   <!-- Top row: title + user actions -->
   <div class="mb-4 flex items-start justify-between gap-3">
     <div>
@@ -70,17 +70,13 @@ const { userEmail, currentTrackerId, accountId, activeTab, parsedDateRange } = A
 
   <!-- Filter row: AccountSwitcher -->
   <div class="mb-4 flex flex-col gap-3 sm:flex-row">
-    <AccountSwitcher
-      client:idle
-      currentAccountId={accountId}
-      transition:persist="dashboard-filters"
-    />
+    <AccountSwitcher client:idle currentAccountId={accountId} />
   </div>
 
   <!-- Action buttons row (only show on tracker page) -->
   {
-    (activeTab === "tracker" || activeTab === "trips") && (
-      <div class="flex flex-wrap gap-2" transition:persist="tracker-actions">
+    activeTab === "tracker" && (
+      <div class="flex flex-wrap gap-2">
         <a
           href="/dashboard/upload-statement"
           class="focus-visible:ring-ring border-input bg-background hover:bg-accent hover:text-accent-foreground inline-flex h-9 items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium whitespace-nowrap shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 sm:px-4"
@@ -103,6 +99,29 @@ const { userEmail, currentTrackerId, accountId, activeTab, parsedDateRange } = A
           </svg>
           <span class="xs:inline hidden sm:inline">Upload</span>
           <span class="xs:hidden sr-only sm:hidden">Upload Statement</span>
+        </a>
+        <a
+          href="/dashboard/recurring"
+          class="focus-visible:ring-ring border-input bg-background hover:bg-accent hover:text-accent-foreground inline-flex h-9 items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium whitespace-nowrap shadow-sm transition-colors focus-visible:ring-1 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 sm:px-4"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-repeat"
+          >
+            <path d="m17 2 4 4-4 4" />
+            <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+            <path d="m7 22-4-4 4-4" />
+            <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+          </svg>
+          Recurring
         </a>
         <a
           href="/dashboard/add-income"
@@ -150,8 +169,13 @@ const { userEmail, currentTrackerId, accountId, activeTab, parsedDateRange } = A
     )
   }
 
-  <!-- Date Range Picker -->
-  <div class="mt-4 mb-4" transition:persist="dashboard-date-range">
-    <DateRangePicker client:idle dateRange={parsedDateRange} />
-  </div>
+  <!-- Date range, on the tabs that actually filter by it. Trips have their own
+    start and end dates and ignore it entirely. -->
+  {
+    activeTab !== "trips" && (
+      <div class="mt-4 mb-4">
+        <DateRangePicker client:idle dateRange={parsedDateRange} />
+      </div>
+    )
+  }
 </header>
