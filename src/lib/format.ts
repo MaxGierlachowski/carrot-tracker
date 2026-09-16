@@ -42,6 +42,24 @@ export function parseDateString(value: string): Date {
   return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
 }
 
+const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Parses either shape the API hands out: a date-only `YYYY-MM-DD` string or a
+ * full timestamp.
+ *
+ * Date-only values keep the local-midnight parsing above. Timestamps went
+ * through `parseDateString` for a long time, which split them on `-` and
+ * produced `Invalid Date` -- member join dates and invitation expiry rendered
+ * as an empty string. They also need normalising first: PocketBase writes
+ * `2026-09-12 10:00:00.000Z`, and a space where ISO 8601 wants a `T` is not
+ * something every browser accepts.
+ */
+export function parseApiDate(value: string): Date {
+  if (dateOnly.test(value)) return parseDateString(value);
+  return new Date(value.replace(" ", "T"));
+}
+
 /** A `Date` as the `YYYY-MM-DD` string the API expects. */
 export function toDateString(date: Date): string {
   const y = date.getFullYear();
@@ -66,13 +84,16 @@ const monthYear = new Intl.DateTimeFormat(LOCALE, { year: "numeric", month: "sho
 
 const dayMonth = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short" });
 
-/** `2026-03-05` -> `5. März 2026`. An absent date renders as an empty string. */
+/**
+ * `2026-03-05` -> `5. März 2026`. A full timestamp renders as its date part.
+ * An absent or unparseable date renders as an empty string.
+ */
 export function formatDate(
   value: string | Date | null | undefined,
   style: "short" | "long" = "short",
 ): string {
   if (!value) return "";
-  const date = typeof value === "string" ? parseDateString(value) : value;
+  const date = typeof value === "string" ? parseApiDate(value) : value;
   if (Number.isNaN(date.getTime())) return "";
   return style === "long" ? longDate.format(date) : shortDate.format(date);
 }
@@ -88,7 +109,7 @@ export function formatDateLabel(value: string, granularity: "days" | "months"): 
 
 /** A timestamp from the API, rendered with the time of day. */
 export function formatDateTime(value: string): string {
-  const date = new Date(value);
+  const date = parseApiDate(value);
   if (Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short" }).format(date);
 }

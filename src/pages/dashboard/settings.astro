@@ -82,7 +82,13 @@ const currentTrackerId = trackerId;
         </div>
       </header>
 
-      <TrackerSettings client:load trackerId={currentTrackerId} isOwner={isOwner} />
+      <TrackerSettings
+        client:load
+        trackerId={currentTrackerId}
+        trackerName={currentTrackerName}
+        currentUserId={user.id}
+        isOwner={isOwner}
+      />
     </div>
   </main>
 </DashboardLayout>
