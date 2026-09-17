@@ -8,15 +8,26 @@ import { materialize } from "@/server/services/recurring";
 import { detectTransfers } from "@/server/services/transfers";
 import type { TransactionQuery } from "@/shared/schemas";
 import { createTransactionBody, transactionQuery } from "@/shared/schemas";
-import type { Transaction } from "@/shared/types";
+import type { Transaction, TransferPair } from "@/shared/types";
+
+/**
+ * A row of the list: either a transaction, or a single row standing in for a
+ * matched transfer pair whose two legs are hidden.
+ */
+type ListRow = Omit<Transaction, "type"> & {
+  type: Transaction["type"] | "transfer";
+  transferPair?: TransferPair;
+};
 
 /**
  * The main transaction list.
  *
  * Sorting and pagination happen in the database, except when sorting by AI
  * confidence: that value lives in a separate collection, so those rows are
- * gathered and ordered in memory. Transfer legs are hidden from the list, since
- * money moved between the user's own accounts is not spending.
+ * gathered and ordered in memory. The two legs of a transfer are replaced by
+ * one transfer row, since money moved between the user's own accounts is not
+ * spending -- but it still happened, so hiding it entirely loses it from the
+ * history.
  */
 export const GET = handle(async ({ locals, cookies, url }) => {
   const user = requireUser(locals);
@@ -32,10 +43,8 @@ export const GET = handle(async ({ locals, cookies, url }) => {
 
   const filter = {
     trackerId,
-    type: q.type,
     startDate: q.startDate,
     endDate: q.endDate,
-    category: q.category,
     search: q.search,
     accountId: q.accountId,
   };
@@ -48,7 +57,7 @@ export const GET = handle(async ({ locals, cookies, url }) => {
   const all = await transactionsRepo.listAll(locals.pb, filter);
   const { pairs, hiddenIds } = await detectTransfers(locals.pb, trackerId, all, accounts);
 
-  let visible = all.filter((t) => !hiddenIds.has(t.id));
+  let visible: ListRow[] = all.filter((t) => !hiddenIds.has(t.id));
 
   if (settings.aiEnabled) {
     const entries = await categorizationLog.listForTransactions(
@@ -71,6 +80,20 @@ export const GET = handle(async ({ locals, cookies, url }) => {
     if (q.aiCategorized) visible = visible.filter((t) => t.ai);
   }
 
+  // A transfer is never AI-categorized, so it has no place in that view.
+  if (!q.aiCategorized) visible = [...visible, ...transferRows(all, pairs)];
+
+  // The type and category filters run here rather than in the database query so
+  // that they apply to the synthesized transfer rows too, and so that whether a
+  // transfer is recognised at all does not depend on which tab is open: pairing
+  // needs both legs, and a query for expenses alone would never see the income
+  // one, leaving the expense leg to masquerade as ordinary spending.
+  if (q.type) visible = visible.filter((t) => t.type === q.type);
+  if (q.category.length) {
+    const wanted = new Set(q.category);
+    visible = visible.filter((t) => wanted.has(t.category));
+  }
+
   visible = sortTransactions(visible, q.sortBy, q.sortOrder);
 
   const start = (q.page - 1) * q.perPage;
@@ -86,9 +109,30 @@ export const GET = handle(async ({ locals, cookies, url }) => {
   });
 });
 
-function sortTransactions(rows: Transaction[], by: string, order: "asc" | "desc"): Transaction[] {
+/**
+ * One row per matched pair, built from the expense leg so the row carries real
+ * record timestamps and sorts alongside everything else.
+ */
+function transferRows(all: Transaction[], pairs: TransferPair[]): ListRow[] {
+  const byId = new Map(all.map((t) => [t.id, t]));
+  return pairs.flatMap((pair) => {
+    const leg = byId.get(pair.expenseId);
+    if (!leg) return [];
+    return [
+      {
+        ...leg,
+        type: "transfer" as const,
+        amount: pair.amount,
+        category: pair.category,
+        transferPair: pair,
+      },
+    ];
+  });
+}
+
+function sortTransactions(rows: ListRow[], by: string, order: "asc" | "desc"): ListRow[] {
   const dir = order === "asc" ? 1 : -1;
-  const compare: Record<string, (a: Transaction, b: Transaction) => number> = {
+  const compare: Record<string, (a: ListRow, b: ListRow) => number> = {
     date: (a, b) => a.date.localeCompare(b.date),
     amount: (a, b) => a.amount - b.amount,
     description: (a, b) => a.description.localeCompare(b.description),
