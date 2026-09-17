@@ -16,5 +16,15 @@ const tripId = id;
   title="Trip Details"
   description="View and manage trip details, track expenses and income, and visualize spending patterns."
 >
-  <TripDetail client:load tripId={tripId} />
+  {
+    /*
+      client:only, not client:load. The component fetches the trip in an effect,
+      so the server can only ever render its loading spinner -- there is nothing
+      to hydrate against, and hydrating the placeholder was throwing React #418
+      (server/client HTML mismatch) on every load of this page. Rendering it on
+      the client alone removes the mismatch by construction and costs nothing:
+      the server-rendered markup was a spinner the client threw away anyway.
+    */
+  }
+  <TripDetail client:only="react" tripId={tripId} />
 </DashboardLayout>
