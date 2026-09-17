@@ -45,6 +45,44 @@ interface AccountSwitcherProps {
   onAccountChange?: (accountId: string | null) => void;
 }
 
+/**
+ * Records that the user deliberately chose "All Accounts".
+ *
+ * A missing `account_id` used to mean two different things -- "show everything"
+ * and "nothing picked yet" -- so the switcher force-selected the first account
+ * on every load and the choice silently snapped back. This flag separates them.
+ *
+ * It is a parameter of its own rather than `account_id=all` because every
+ * dashboard page reads `account_id` and forwards it to the API as a filter: a
+ * sentinel there would be queried as a real account id. Absent `account_id`
+ * still means "all accounts" to every other reader.
+ */
+export const ALL_ACCOUNTS_PARAM = "account_scope";
+const ALL_ACCOUNTS_VALUE = "all";
+
+/** What the URL says about which account is filtered. */
+export interface AccountSelection {
+  accountId: string | null;
+  isExplicitAll: boolean;
+}
+
+/**
+ * Which account the switcher should show.
+ *
+ * The first account is a fallback for a visitor who has not chosen yet (or
+ * whose remembered account no longer exists) -- never an override of a
+ * deliberate "All Accounts".
+ */
+export function resolveAccountSelection(
+  accounts: Account[],
+  selection: AccountSelection,
+): Account | null {
+  const matched = selection.accountId
+    ? (accounts.find((a) => a.id === selection.accountId) ?? null)
+    : null;
+  return matched ?? (selection.isExplicitAll ? null : (accounts[0] ?? null));
+}
+
 export default function AccountSwitcher({
   currentAccountId,
   onAccountChange,
@@ -73,75 +111,100 @@ export default function AccountSwitcher({
   const [deletingAccount, setDeletingAccount] = useState<Account | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const fetchAccounts = useCallback(
-    async (signal?: AbortSignal) => {
-      try {
-        setIsLoading(true);
-        setError(null);
+  /**
+   * What the page currently says is selected.
+   *
+   * In header mode that is the URL, not the prop: the prop is whatever the page
+   * was loaded with, so a refetch after a create or edit used to snap the
+   * selection back to it.
+   */
+  const readSelection = useCallback((): AccountSelection => {
+    if (onAccountChange || typeof window === "undefined") {
+      return { accountId: currentAccountId ?? null, isExplicitAll: false };
+    }
+    const params = new URLSearchParams(window.location.search);
+    return {
+      accountId: params.get("account_id") || null,
+      isExplicitAll: params.get(ALL_ACCOUNTS_PARAM) === ALL_ACCOUNTS_VALUE,
+    };
+  }, [currentAccountId, onAccountChange]);
 
-        const data = await api.get<Account[]>("/api/accounts");
-        setAccounts(data || []);
-
-        // Set current account from prop or fallback to first account
-        const activeAccount =
-          data.find((a: Account) => a.id === currentAccountId) || data?.[0] || null;
-
-        setCurrentAccount(activeAccount);
-
-        // Notify parent if account changed
-        if (activeAccount?.id !== currentAccountId) {
-          if (onAccountChange) {
-            onAccountChange(activeAccount?.id ?? null);
-          } else {
-            const url = new URL(window.location.href);
-            if (activeAccount?.id != null) {
-              url.searchParams.set("account_id", String(activeAccount.id));
-            } else {
-              url.searchParams.delete("account_id");
-            }
-            window.history.replaceState({}, "", url);
-            emit("filters-changed", { accountId: activeAccount?.id ?? null });
-          }
-        }
-      } catch (err) {
-        if (err instanceof DOMException && err.name === "AbortError") {
-          return;
-        }
-        setError(err instanceof Error ? err.message : "Failed to load accounts");
-      } finally {
-        if (!signal?.aborted) {
-          setIsLoading(false);
-        }
+  const applySelection = useCallback(
+    (accountId: string | null, opts: { isExplicitAll: boolean }) => {
+      if (onAccountChange) {
+        onAccountChange(accountId);
+        return;
       }
-    },
-    [currentAccountId, onAccountChange],
-  );
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchAccounts(controller.signal);
-    return () => controller.abort();
-  }, [fetchAccounts]);
-
-  const handleAccountChange = (value: string) => {
-    const accountId = value === "all" ? null : value;
-    const account = accounts.find((a) => a.id === accountId) || null;
-    setCurrentAccount(account);
-
-    if (onAccountChange) {
-      onAccountChange(accountId);
-    } else {
       // Update URL params directly when used in header context
       const url = new URL(window.location.href);
       if (accountId !== null) {
-        url.searchParams.set("account_id", String(accountId));
+        url.searchParams.set("account_id", accountId);
+        url.searchParams.delete(ALL_ACCOUNTS_PARAM);
       } else {
         url.searchParams.delete("account_id");
+        if (opts.isExplicitAll) {
+          url.searchParams.set(ALL_ACCOUNTS_PARAM, ALL_ACCOUNTS_VALUE);
+        } else {
+          url.searchParams.delete(ALL_ACCOUNTS_PARAM);
+        }
       }
       window.history.replaceState({}, "", url);
       // Dispatch event to notify content components
       emit("filters-changed", { accountId });
-    }
+    },
+    [onAccountChange],
+  );
+
+  const fetchAccounts = useCallback(
+    // `isCancelled` rather than an `AbortController`: the API client takes no
+    // signal, so the old controller aborted nothing -- it only suppressed the
+    // `setIsLoading(false)`, which left the switcher stuck on its spinner with
+    // no select to click.
+    async (isCancelled: () => boolean = () => false) => {
+      try {
+        setIsLoading(true);
+        setError(null);
+
+        const list = (await api.get<Account[]>("/api/accounts")) ?? [];
+        if (isCancelled()) return;
+        setAccounts(list);
+
+        const selection = readSelection();
+        const activeAccount = resolveAccountSelection(list, selection);
+
+        setCurrentAccount(activeAccount);
+
+        // Pin the fallback into the URL so the rest of the page filters by the
+        // same account the switcher is showing.
+        if ((activeAccount?.id ?? null) !== selection.accountId) {
+          applySelection(activeAccount?.id ?? null, { isExplicitAll: selection.isExplicitAll });
+        }
+      } catch (err) {
+        if (isCancelled()) return;
+        setError(err instanceof Error ? err.message : "Failed to load accounts");
+      } finally {
+        // Always clear it, even for a superseded request: a spinner that never
+        // stops is worse than a momentary flicker.
+        setIsLoading(false);
+      }
+    },
+    [applySelection, readSelection],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAccounts(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchAccounts]);
+
+  const handleAccountChange = (value: string) => {
+    const isExplicitAll = value === ALL_ACCOUNTS_VALUE;
+    const accountId = isExplicitAll ? null : value;
+    setCurrentAccount(accounts.find((a) => a.id === accountId) || null);
+    applySelection(accountId, { isExplicitAll });
   };
 
   const handleCreateAccount = async (e: React.FormEvent) => {
@@ -172,14 +235,7 @@ export default function AccountSwitcher({
 
       // Select the new account
       setCurrentAccount(newAccount);
-      if (onAccountChange) {
-        onAccountChange(newAccount.id);
-      } else {
-        const url = new URL(window.location.href);
-        url.searchParams.set("account_id", String(newAccount.id));
-        window.history.replaceState({}, "", url);
-        emit("filters-changed", { accountId: newAccount.id });
-      }
+      applySelection(newAccount.id, { isExplicitAll: false });
 
       // Reset form and close dialog
       setNewAccountName("");
@@ -264,21 +320,16 @@ export default function AccountSwitcher({
         throw new Error(data.error || "Failed to delete account");
       }
 
-      // Refresh accounts list
-      await fetchAccounts();
-
-      // If the deleted account was selected, switch to all accounts
+      // If the deleted account was selected, switch to all accounts -- and
+      // record that as a real choice so the next load does not pick one for us.
+      // Done before the refetch, so the refetch reads the new selection.
       if (currentAccount?.id === deletingAccount.id) {
         setCurrentAccount(null);
-        if (onAccountChange) {
-          onAccountChange(null);
-        } else {
-          const url = new URL(window.location.href);
-          url.searchParams.delete("account_id");
-          window.history.replaceState({}, "", url);
-          emit("filters-changed", { accountId: null });
-        }
+        applySelection(null, { isExplicitAll: true });
       }
+
+      // Refresh accounts list
+      await fetchAccounts();
 
       // Reset and close dialog
       setIsDeleteDialogOpen(false);
@@ -375,12 +426,12 @@ export default function AccountSwitcher({
 
   return (
     <div className="flex items-center gap-2">
-      <Select value={currentAccount?.id?.toString() ?? "all"} onValueChange={handleAccountChange}>
+      <Select value={currentAccount?.id ?? ALL_ACCOUNTS_VALUE} onValueChange={handleAccountChange}>
         <SelectTrigger className="bg-muted/50 h-9 w-[200px]">
           <SelectValue placeholder="Select account" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="all">
+          <SelectItem value={ALL_ACCOUNTS_VALUE}>
             <div className="flex items-center gap-2">
               <Building2 className="h-4 w-4 shrink-0" />
               <span>All Accounts</span>
