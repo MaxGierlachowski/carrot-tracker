@@ -98,6 +98,11 @@ interface UploadResponse {
   unmatched: StatementMatch[];
   errors: ParseError[];
   aiEnabled?: boolean;
+  /** Set when the file parsed to nothing and the columns have to be picked by hand. */
+  requiresMapping?: boolean;
+  headers?: string[];
+  sampleRows?: Record<string, string>[];
+  detectedMapping?: ColumnMappingType;
 }
 
 /**
@@ -137,6 +142,7 @@ type UploadState =
       headers: string[];
       sampleRows: Record<string, string>[];
       detectedMapping?: ColumnMappingType;
+      errors: ParseError[];
     }
   | { type: "processing" }
   | { type: "categorizing"; results: ProcessingResults }
@@ -205,49 +211,74 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
     }
   };
 
+  /**
+   * Posts the statement and returns what the route made of it.
+   *
+   * This stays on raw fetch rather than the api client: the body is multipart,
+   * and the client forces a JSON content type onto every request that carries a
+   * body, which would strip the boundary and leave the route with no file.
+   */
+  const uploadStatement = async (
+    file: File,
+    mapping?: ColumnMappingType,
+  ): Promise<UploadResponse> => {
+    const formData = new FormData();
+    formData.append("file", file);
+    if (mapping) {
+      formData.append("columnMapping", JSON.stringify(mapping));
+    }
+    if (selectedAccountId) {
+      formData.append("accountId", selectedAccountId);
+    }
+
+    const response = await fetch("/api/statements/upload", {
+      method: "POST",
+      body: formData,
+    });
+
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || "Failed to process file");
+    }
+    return result.data as UploadResponse;
+  };
+
+  /**
+   * Shows either the mapping screen or the review table.
+   *
+   * `mapping` is whatever was sent with the request, so a second pass that still
+   * parses to nothing re-opens the mapping screen holding the user's own choices
+   * instead of an empty form.
+   */
+  const applyUploadResult = (data: UploadResponse, mapping?: ColumnMappingType) => {
+    if (data.requiresMapping) {
+      setUploadState({
+        type: "mapping",
+        headers: data.headers ?? [],
+        sampleRows: data.sampleRows ?? [],
+        detectedMapping: data.detectedMapping ?? mapping,
+        errors: data.errors ?? [],
+      });
+      return;
+    }
+
+    // Transition through the AI categorization loading state.
+    const results = toProcessingResults(data, data.detectedMapping ?? mapping);
+    setUploadState({ type: "categorizing", results });
+
+    // Select all by default
+    setSelectedMatches(new Set(results.matched.map((_, i) => i)));
+    setSelectedNewExpenses(new Set(results.newExpenses.map((t) => `${t.date}-${t.description}`)));
+    setSelectedNewIncomes(new Set(results.newIncomes.map((t) => `${t.date}-${t.description}`)));
+  };
+
   const handleFile = async (file: File) => {
     setUploadedFile(file);
     setError(null);
     setUploadState({ type: "uploading" });
 
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      if (selectedAccountId) {
-        formData.append("accountId", selectedAccountId);
-      }
-
-      const response = await fetch("/api/statements/upload", {
-        method: "POST",
-        body: formData,
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        setError(result.error || "Failed to process file");
-        setUploadState({ type: "idle" });
-        return;
-      }
-
-      // Check if manual mapping is required
-      if (result.data.requiresMapping) {
-        setUploadState({
-          type: "mapping",
-          headers: result.data.headers,
-          sampleRows: result.data.sampleRows,
-        });
-        return;
-      }
-
-      // Process successful — transition through AI categorization loading state
-      const results = toProcessingResults(result.data as UploadResponse);
-      setUploadState({ type: "categorizing", results });
-
-      // Select all by default
-      setSelectedMatches(new Set(results.matched.map((_, i) => i)));
-      setSelectedNewExpenses(new Set(results.newExpenses.map((t) => `${t.date}-${t.description}`)));
-      setSelectedNewIncomes(new Set(results.newIncomes.map((t) => `${t.date}-${t.description}`)));
+      applyUploadResult(await uploadStatement(file));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error. Please try again.");
       setUploadState({ type: "idle" });
@@ -257,36 +288,11 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
   const handleMappingContinue = async (mapping: ColumnMappingType) => {
     if (!uploadedFile) return;
 
+    setError(null);
     setUploadState({ type: "processing" });
 
     try {
-      const formData = new FormData();
-      formData.append("file", uploadedFile);
-      formData.append("columnMapping", JSON.stringify(mapping));
-      if (selectedAccountId) {
-        formData.append("accountId", selectedAccountId);
-      }
-
-      const response = await fetch("/api/statements/upload", {
-        method: "POST",
-        body: formData,
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        setError(result.error || "Failed to process file");
-        setUploadState({ type: "idle" });
-        return;
-      }
-
-      const results = toProcessingResults(result.data as UploadResponse);
-      setUploadState({ type: "categorizing", results });
-
-      // Select all by default
-      setSelectedMatches(new Set(results.matched.map((_, i) => i)));
-      setSelectedNewExpenses(new Set(results.newExpenses.map((t) => `${t.date}-${t.description}`)));
-      setSelectedNewIncomes(new Set(results.newIncomes.map((t) => `${t.date}-${t.description}`)));
+      applyUploadResult(await uploadStatement(uploadedFile, mapping), mapping);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error. Please try again.");
       setUploadState({ type: "idle" });
@@ -445,8 +451,8 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
         headers={uploadState.headers}
         sampleRows={uploadState.sampleRows}
         detectedMapping={uploadState.detectedMapping}
-        onMappingChange={() => {}}
-        onContinue={() => handleMappingContinue(uploadState.detectedMapping!)}
+        errors={uploadState.errors}
+        onContinue={handleMappingContinue}
       />
     );
   }

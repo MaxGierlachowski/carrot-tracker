@@ -18,14 +18,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { ColumnMapping } from "@/lib/parsers/types";
+import type { ColumnMapping, ParseError } from "@/lib/parsers/types";
 
 interface ColumnMappingProps {
   headers: string[];
   sampleRows: Record<string, string>[];
   detectedMapping?: ColumnMapping;
-  onMappingChange: (mapping: ColumnMapping) => void;
-  onContinue: () => void;
+  /** Rows the previous parse rejected, so a second wrong mapping is not silent. */
+  errors?: ParseError[];
+  onMappingChange?: (mapping: ColumnMapping) => void;
+  /** Receives the mapping this component validated -- the caller holds none of its own. */
+  onContinue: (mapping: ColumnMapping) => void;
 }
 
 const REQUIRED_COLUMNS = [
@@ -40,6 +43,7 @@ export default function ColumnMapping({
   headers,
   sampleRows,
   detectedMapping,
+  errors = [],
   onMappingChange,
   onContinue,
 }: ColumnMappingProps) {
@@ -58,11 +62,13 @@ export default function ColumnMapping({
 
     // Validate and notify parent
     if (isValidMapping(newMapping)) {
-      onMappingChange(newMapping as ColumnMapping);
+      onMappingChange?.(newMapping);
     }
   };
 
-  const isValidMapping = (m: Partial<ColumnMapping>): boolean => {
+  // A type predicate rather than a boolean, so a validated mapping can be handed
+  // to the caller without an assertion.
+  const isValidMapping = (m: Partial<ColumnMapping>): m is ColumnMapping => {
     // Must have date and description
     if (!m.dateColumn || !m.descriptionColumn) return false;
 
@@ -72,6 +78,8 @@ export default function ColumnMapping({
 
     return hasAmount || hasDebitCredit;
   };
+
+  const validMapping = isValidMapping(mapping) ? mapping : null;
 
   const getPreviewValue = (row: Record<string, string>, columnKey: string): string => {
     const columnName = (mapping as Record<string, string | undefined>)[columnKey];
@@ -86,9 +94,30 @@ export default function ColumnMapping({
       </CardHeader>
       <CardContent className="space-y-6">
         <p className="text-muted-foreground text-sm">
-          We detected the columns in your CSV file. Please verify the mapping is correct, or adjust
-          if needed.
+          {detectedMapping
+            ? "We detected the columns in your CSV file. Please verify the mapping is correct, or adjust if needed."
+            : "We could not work out which column is which. Please pick them below."}
         </p>
+
+        {errors.length > 0 && (
+          <div
+            className="bg-destructive/10 border-destructive/20 text-destructive space-y-1 rounded-md border px-4 py-3 text-sm"
+            aria-label="Parse errors"
+          >
+            <p className="font-medium">
+              {errors.length} {errors.length === 1 ? "row was" : "rows were"} rejected with the
+              current mapping:
+            </p>
+            <ul className="list-inside list-disc text-xs">
+              {errors.slice(0, 3).map((error, idx) => (
+                <li key={idx}>
+                  {error.row > 0 ? `Row ${error.row}: ` : ""}
+                  {error.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Column mapping dropdowns */}
         <div className="grid gap-4 md:grid-cols-2">
@@ -150,7 +179,7 @@ export default function ColumnMapping({
         </div>
 
         {/* Validation message */}
-        {!isValidMapping(mapping) && (
+        {!validMapping && (
           <p className="text-destructive text-sm">
             Please select Date and Description columns, plus either an Amount column OR Debit/Credit
             columns.
@@ -158,7 +187,11 @@ export default function ColumnMapping({
         )}
 
         {/* Continue button */}
-        <Button onClick={onContinue} disabled={!isValidMapping(mapping)} className="w-full">
+        <Button
+          onClick={() => validMapping && onContinue(validMapping)}
+          disabled={!validMapping}
+          className="w-full"
+        >
           Looks Good, Continue
         </Button>
       </CardContent>

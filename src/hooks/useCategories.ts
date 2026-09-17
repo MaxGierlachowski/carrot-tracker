@@ -1,20 +1,72 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { api, errorMessage } from "@/lib/api-client";
 import type { Category } from "@/lib/category-types";
 
-let cache: { data: Category[]; key: string; ts: number } | null = null;
+type CacheKey = "expense" | "income" | "all";
+
 const CACHE_TTL = 60000;
+
+/**
+ * One cache entry per key.
+ *
+ * There used to be a single shared slot holding one key at a time. The filter
+ * bar mounts an `expense` hook and an `income` hook, and every transaction row
+ * mounts another `expense` one, so the two keys evicted each other on every
+ * render pass and nothing was ever served from cache -- one dashboard load
+ * counted 173 `/api` requests, ~25 of them the same category list.
+ */
+const cache = new Map<CacheKey, { data: Category[]; ts: number }>();
+
+/**
+ * Requests that have not resolved yet, so the dozen components that mount at
+ * once share one round trip instead of each firing their own before the first
+ * response lands and fills the cache.
+ */
+const inFlight = new Map<CacheKey, Promise<Category[]>>();
+
+function readFresh(key: CacheKey): Category[] | null {
+  const entry = cache.get(key);
+  if (!entry || Date.now() - entry.ts >= CACHE_TTL) return null;
+  return entry.data;
+}
+
+function loadCategories(key: CacheKey): Promise<Category[]> {
+  const fresh = readFresh(key);
+  if (fresh) return Promise.resolve(fresh);
+
+  const pending = inFlight.get(key);
+  if (pending) return pending;
+
+  const request = api
+    .get<Category[]>("/api/categories", key === "all" ? undefined : { type: key })
+    .then((data) => {
+      const list = data ?? [];
+      cache.set(key, { data: list, ts: Date.now() });
+      return list;
+    })
+    .finally(() => {
+      inFlight.delete(key);
+    });
+
+  inFlight.set(key, request);
+  return request;
+}
 
 export function useCategories(type?: "expense" | "income") {
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const cacheKey = type ?? "all";
+  const cacheKey: CacheKey = type ?? "all";
 
   const fetchCategories = useCallback(async () => {
-    if (cache && cache.key === cacheKey && Date.now() - cache.ts < CACHE_TTL) {
-      setCategories(cache.data);
+    // Serve a warm entry without a loading render, so mounting a row's category
+    // switcher does not flash a spinner for a list we already have.
+    const fresh = readFresh(cacheKey);
+    if (fresh) {
+      setCategories(fresh);
+      setError(null);
       setIsLoading(false);
       return;
     }
@@ -23,25 +75,13 @@ export function useCategories(type?: "expense" | "income") {
     setError(null);
 
     try {
-      const params = new URLSearchParams();
-      if (type) params.set("type", type);
-      const response = await fetch(`/api/categories?${params.toString()}`);
-      const result = await response.json();
-
-      if (!response.ok) {
-        setError(result.error || "Failed to fetch categories");
-        return;
-      }
-
-      const data = (result.data ?? []) as Category[];
-      cache = { data, key: cacheKey, ts: Date.now() };
-      setCategories(data);
-    } catch {
-      setError("Network error loading categories");
+      setCategories(await loadCategories(cacheKey));
+    } catch (err) {
+      setError(errorMessage(err, "Failed to fetch categories"));
     } finally {
       setIsLoading(false);
     }
-  }, [cacheKey, type]);
+  }, [cacheKey]);
 
   useEffect(() => {
     fetchCategories();
@@ -49,27 +89,25 @@ export function useCategories(type?: "expense" | "income") {
 
   const createCategory = useCallback(
     async (name: string, categoryType: "expense" | "income", emoji?: string) => {
-      const response = await fetch("/api/categories", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, type: categoryType, emoji }),
+      const created = await api.post<Category>("/api/categories", {
+        name,
+        type: categoryType,
+        emoji,
       });
 
-      const result = await response.json();
+      // A new category belongs both to its own type's list and to the combined
+      // one, so both have to go. The other type is untouched.
+      cache.delete(categoryType);
+      cache.delete("all");
 
-      if (!response.ok && response.status !== 200) {
-        throw new Error(result.error || "Failed to create category");
-      }
-
-      cache = null;
       await fetchCategories();
-      return result.data as Category;
+      return created;
     },
     [fetchCategories],
   );
 
   const invalidate = useCallback(() => {
-    cache = null;
+    cache.clear();
     fetchCategories();
   }, [fetchCategories]);
 
