@@ -1,4 +1,4 @@
-import { ArrowLeft, Calendar, Plane, Plus, Search, Unlink, X } from "lucide-react";
+import { ArrowLeft, Calendar, Pencil, Plane, Plus, Search, Unlink, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bar,
@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -25,9 +26,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { useConfirm } from "@/hooks/useConfirm";
 import { api, errorMessage } from "@/lib/api-client";
-import { formatCurrency, formatDate, LOCALE } from "@/lib/format";
+import { formatCurrency, formatDate, formatDateLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Transaction, Trip } from "@/shared/types";
 
@@ -46,13 +50,27 @@ interface TripData {
 
 type LinkDialogMode = "expenses" | "income" | null;
 
+/**
+ * The Tailwind v4 design tokens are complete oklch colours, so they are used
+ * bare. Wrapping one as `hsl(var(--chart-2))` yields `hsl(oklch(...))`, which
+ * is invalid CSS and paints black -- the donut used to render as a black ring.
+ * Both palettes are defined in `global.css`, so dark mode follows for free.
+ */
 const COLORS = [
-  "hsl(var(--primary))",
-  "hsl(var(--chart-2))",
-  "hsl(var(--chart-3))",
-  "hsl(var(--chart-4))",
-  "hsl(var(--chart-5))",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
 ];
+
+/** Recharts' default tooltip is hardcoded white, which fights dark mode. */
+const tooltipContentStyle = {
+  backgroundColor: "var(--card)",
+  border: "1px solid var(--border)",
+  borderRadius: "6px",
+};
+const tooltipLabelStyle = { color: "var(--foreground)" };
 
 // Separate LinkDialog component for better organization
 interface LinkDialogProps {
@@ -181,6 +199,139 @@ function LinkDialog({
   );
 }
 
+interface EditTripDialogProps {
+  isOpen: boolean;
+  trip: Trip;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+/**
+ * Editing a trip after creation.
+ *
+ * `PATCH /api/trips/:id` has always existed but nothing called it, so a trip
+ * created without dates showed two bare calendar icons on this page forever.
+ * The fields mirror the create dialog in `TripsGrid`.
+ */
+function EditTripDialog({ isOpen, trip, onClose, onSaved }: EditTripDialogProps) {
+  const [title, setTitle] = useState(trip.title);
+  const [description, setDescription] = useState(trip.description ?? "");
+  const [coverPhotoUrl, setCoverPhotoUrl] = useState(trip.coverPhotoUrl ?? "");
+  const [startDate, setStartDate] = useState(trip.startDate ?? "");
+  const [endDate, setEndDate] = useState(trip.endDate ?? "");
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Reopening after a save must show the stored values, not the ones this
+  // component happened to mount with.
+  useEffect(() => {
+    if (!isOpen) return;
+    setTitle(trip.title);
+    setDescription(trip.description ?? "");
+    setCoverPhotoUrl(trip.coverPhotoUrl ?? "");
+    setStartDate(trip.startDate ?? "");
+    setEndDate(trip.endDate ?? "");
+    setError(null);
+  }, [isOpen, trip]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+
+    setIsSaving(true);
+    setError(null);
+    try {
+      await api.patch(`/api/trips/${trip.id}`, {
+        title: title.trim(),
+        description: description.trim() || null,
+        coverPhotoUrl: coverPhotoUrl.trim() || null,
+        startDate: startDate || null,
+        endDate: endDate || null,
+      });
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err, "Could not save those changes"));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-[500px]">
+        <DialogHeader>
+          <DialogTitle>Edit Trip</DialogTitle>
+          <DialogDescription>Update the trip details, cover photo and dates.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {error && <p className="text-destructive text-sm">{error}</p>}
+
+          <div className="space-y-2">
+            <Label htmlFor="edit-trip-title">Trip Title *</Label>
+            <Input
+              id="edit-trip-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="edit-trip-description">Description</Label>
+            <Textarea
+              id="edit-trip-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={3}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="edit-trip-cover">Cover Photo URL</Label>
+            <Input
+              id="edit-trip-cover"
+              value={coverPhotoUrl}
+              onChange={(e) => setCoverPhotoUrl(e.target.value)}
+              placeholder="https://example.com/photo.jpg"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-trip-start">Start Date</Label>
+              <Input
+                id="edit-trip-start"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-trip-end">End Date</Label>
+              <Input
+                id="edit-trip-end"
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-4">
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isSaving}>
+              {isSaving ? "Saving..." : "Save Changes"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function TripDetail({ tripId }: TripDetailProps) {
   const [data, setData] = useState<TripData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -193,6 +344,8 @@ export function TripDetail({ tripId }: TripDetailProps) {
   const [selectedExpenses, setSelectedExpenses] = useState<string[]>([]);
   const [selectedIncomes, setSelectedIncomes] = useState<string[]>([]);
   const [isLinking, setIsLinking] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const { confirm, dialogProps } = useConfirm();
 
   const fetchTripData = useCallback(async () => {
     try {
@@ -275,6 +428,16 @@ export function TripDetail({ tripId }: TripDetailProps) {
   };
 
   const handleUnlinkTransaction = async (transactionId: string) => {
+    // Every other destructive action asks first; this one used to drop the link
+    // on a single stray click with nothing to undo it.
+    const ok = await confirm({
+      title: "Remove this from the trip?",
+      description: "The transaction itself is kept -- only its link to this trip is removed.",
+      confirmLabel: "Remove",
+      destructive: true,
+    });
+    if (!ok) return;
+
     try {
       await api.delete(`/api/trips/${tripId}/transactions`, {
         transactionIds: [transactionId],
@@ -322,10 +485,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
     const timelineData = Object.entries(expensesByDate)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, amount]) => ({
-        date: new Date(date).toLocaleDateString(LOCALE, {
-          month: "short",
-          day: "numeric",
-        }),
+        date: formatDateLabel(date, "days"),
         amount,
       }));
 
@@ -392,7 +552,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
         {/* Header Content */}
         <div className="absolute inset-0 flex flex-col justify-between p-6 sm:p-8">
           {/* Back Button */}
-          <div>
+          <div className="flex items-center justify-between gap-2">
             <a
               href="/dashboard/trips"
               className="inline-flex items-center rounded-full bg-black/20 px-4 py-2 text-sm text-white/90 backdrop-blur-sm transition-colors hover:bg-black/30 hover:text-white"
@@ -400,6 +560,15 @@ export function TripDetail({ tripId }: TripDetailProps) {
               <ArrowLeft className="mr-2 h-4 w-4" />
               Back to Trips
             </a>
+            <button
+              type="button"
+              onClick={() => setIsEditOpen(true)}
+              aria-label="Edit trip"
+              className="inline-flex items-center rounded-full bg-black/20 px-4 py-2 text-sm text-white/90 backdrop-blur-sm transition-colors hover:bg-black/30 hover:text-white"
+            >
+              <Pencil className="mr-2 h-4 w-4" />
+              Edit Trip
+            </button>
           </div>
 
           {/* Title and Description */}
@@ -437,13 +606,13 @@ export function TripDetail({ tripId }: TripDetailProps) {
               <div>
                 <p className="text-muted-foreground mb-1 text-sm">Expenses</p>
                 <p className="font-medium text-red-500">
-                  {stats ? formatCurrency(stats.totalExpenses) : "$0.00"}
+                  {formatCurrency(stats?.totalExpenses ?? 0)}
                 </p>
               </div>
               <div>
                 <p className="text-muted-foreground mb-1 text-sm">Income</p>
                 <p className="font-medium text-green-500">
-                  {stats ? formatCurrency(stats.totalIncome) : "$0.00"}
+                  {formatCurrency(stats?.totalIncome ?? 0)}
                 </p>
               </div>
             </div>
@@ -458,7 +627,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
                     stats && stats.netAmount >= 0 ? "text-green-500" : "text-red-500",
                   )}
                 >
-                  {stats ? formatCurrency(stats.netAmount) : "$0.00"}
+                  {formatCurrency(stats?.netAmount ?? 0)}
                 </span>
               </div>
             </div>
@@ -484,7 +653,9 @@ export function TripDetail({ tripId }: TripDetailProps) {
                   </CardHeader>
                   <CardContent>
                     <div className="h-64">
-                      <ResponsiveContainer width="100%" height="100%">
+                      {/* An explicit pixel height: with height="100%" recharts
+                          measures -1 on the first render and warns. */}
+                      <ResponsiveContainer width="100%" height={256} minWidth={0}>
                         <PieChart>
                           <Pie
                             data={stats.categoryData}
@@ -499,7 +670,11 @@ export function TripDetail({ tripId }: TripDetailProps) {
                               <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                             ))}
                           </Pie>
-                          <Tooltip formatter={(value) => formatCurrency(Number(value ?? 0))} />
+                          <Tooltip
+                            contentStyle={tooltipContentStyle}
+                            labelStyle={tooltipLabelStyle}
+                            formatter={(value) => formatCurrency(Number(value ?? 0))}
+                          />
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
@@ -530,13 +705,22 @@ export function TripDetail({ tripId }: TripDetailProps) {
                     </CardHeader>
                     <CardContent>
                       <div className="h-64">
-                        <ResponsiveContainer width="100%" height="100%">
+                        <ResponsiveContainer width="100%" height={256} minWidth={0}>
                           <BarChart data={stats.timelineData}>
                             <CartesianGrid strokeDasharray="3 3" />
                             <XAxis dataKey="date" />
-                            <YAxis tickFormatter={(value) => `$${value}`} />
-                            <Tooltip formatter={(value) => formatCurrency(Number(value ?? 0))} />
-                            <Bar dataKey="amount" fill="hsl(var(--primary))" />
+                            <YAxis
+                              tickFormatter={(value) =>
+                                formatCurrency(Number(value ?? 0), { decimals: false })
+                              }
+                            />
+                            <Tooltip
+                              contentStyle={tooltipContentStyle}
+                              labelStyle={tooltipLabelStyle}
+                              formatter={(value) => formatCurrency(Number(value ?? 0))}
+                            />
+                            {/* Named, or the tooltip reads the raw series key. */}
+                            <Bar dataKey="amount" name="Spent" fill="var(--primary)" />
                           </BarChart>
                         </ResponsiveContainer>
                       </div>
@@ -604,7 +788,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
                   <CardContent className="flex items-center justify-between p-4">
                     <span className="font-medium">Total Expenses</span>
                     <span className="font-bold text-red-500">
-                      {stats ? formatCurrency(stats.totalExpenses) : "$0.00"}
+                      {formatCurrency(stats?.totalExpenses ?? 0)}
                     </span>
                   </CardContent>
                 </Card>
@@ -659,7 +843,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
                   <CardContent className="flex items-center justify-between p-4">
                     <span className="font-medium">Total Income</span>
                     <span className="font-bold text-green-500">
-                      {stats ? formatCurrency(stats.totalIncome) : "$0.00"}
+                      {formatCurrency(stats?.totalIncome ?? 0)}
                     </span>
                   </CardContent>
                 </Card>
@@ -693,6 +877,15 @@ export function TripDetail({ tripId }: TripDetailProps) {
         isLinking={isLinking}
         formatCurrency={formatCurrency}
       />
+
+      <EditTripDialog
+        isOpen={isEditOpen}
+        trip={trip}
+        onClose={() => setIsEditOpen(false)}
+        onSaved={fetchTripData}
+      />
+
+      <ConfirmDialog {...dialogProps} />
     </div>
   );
 }

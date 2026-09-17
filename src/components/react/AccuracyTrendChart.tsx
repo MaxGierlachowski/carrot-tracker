@@ -220,7 +220,9 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
 
               <div className="h-[250px]">
                 {chartHasLines ? (
-                  <ResponsiveContainer width="100%" height="100%">
+                  // An explicit pixel height: with height="100%" recharts
+                  // measures -1 on the first render and warns in the console.
+                  <ResponsiveContainer width="100%" height={250} minWidth={0}>
                     <LineChart data={chartData}>
                       <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                       <XAxis
@@ -237,11 +239,13 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                       />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: "hsl(var(--card))",
-                          border: "1px solid hsl(var(--border))",
+                          // Tailwind v4 tokens are complete oklch colours, so
+                          // they go in bare: hsl(var(--card)) renders black.
+                          backgroundColor: "var(--card)",
+                          border: "1px solid var(--border)",
                           borderRadius: "6px",
                         }}
-                        labelStyle={{ color: "hsl(var(--foreground))" }}
+                        labelStyle={{ color: "var(--foreground)" }}
                         formatter={(value, name) => {
                           const n = Number(value);
                           if (name === "accuracy" && !isNaN(n))
