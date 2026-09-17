@@ -76,19 +76,67 @@ const numeric = (fallback: number, min: number, max: number) =>
       return Math.min(max, Math.max(min, Math.trunc(n)));
     });
 
+export const transactionSortFields = [
+  "date",
+  "amount",
+  "description",
+  "category",
+  "created",
+  "confidence",
+] as const;
+export type TransactionSortField = (typeof transactionSortFields)[number];
+
+/**
+ * The sort field, falling back rather than rejecting.
+ *
+ * A client that sends a sort value this build does not know -- a cached bundle
+ * after a rename, say -- should degrade to the default order. Rejecting it
+ * blanks the whole list with a validation error instead.
+ */
+const sortBy = z
+  .unknown()
+  .optional()
+  .transform(
+    (raw): TransactionSortField =>
+      transactionSortFields.includes(raw as TransactionSortField)
+        ? (raw as TransactionSortField)
+        : "date",
+  );
+
+/**
+ * One category, or a comma-joined list of them: the category filter is
+ * multi-select in the UI and has to reach the server whole, or the rows of
+ * every category but the first are silently dropped.
+ */
+const categoryList = z
+  .union([z.string(), z.array(z.string())])
+  .optional()
+  .transform((raw): string[] => {
+    const parts = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(",") : [];
+    return parts
+      .flatMap((part) => part.split(","))
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .slice(0, 50);
+  });
+
+/** `z.coerce.boolean()` would read the string "false" as true. */
+const queryFlag = z
+  .union([z.string(), z.boolean()])
+  .optional()
+  .transform((raw): boolean => raw === true || raw === "true");
+
 export const transactionQuery = z.object({
   page: numeric(1, 1, 100_000),
   perPage: numeric(50, 1, 100),
   startDate: dateString.optional(),
   endDate: dateString.optional(),
   type: transactionType.optional(),
-  category: z.string().max(100).optional(),
+  category: categoryList,
   search: z.string().max(200).optional(),
   accountId: recordId.optional(),
-  aiCategorized: z.coerce.boolean().optional(),
-  sortBy: z
-    .enum(["date", "amount", "description", "category", "created", "confidence"])
-    .default("date"),
+  aiCategorized: queryFlag,
+  sortBy,
   sortOrder: z.enum(["asc", "desc"]).default("desc"),
 });
 export type TransactionQuery = z.infer<typeof transactionQuery>;

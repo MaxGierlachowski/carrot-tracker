@@ -29,7 +29,12 @@ import { getCategoryEmoji } from "@/lib/category-types";
 import type { EditMode } from "@/lib/edit-types";
 import { emit } from "@/lib/events";
 import { formatCurrency, formatDate } from "@/lib/format";
-import type { TrackerSettings, Transaction as WireTransaction, TransferPair } from "@/shared/types";
+import type {
+  TrackerSettings,
+  Transaction as WireTransaction,
+  TransactionType,
+  TransferPair,
+} from "@/shared/types";
 
 import CategorySwitcher from "./CategorySwitcher";
 import DeleteConfirmationDialog from "./DeleteConfirmationDialog";
@@ -43,6 +48,14 @@ import TransactionFilters from "./TransactionFilters";
 import TransferDetailDialog from "./TransferDetailDialog";
 
 type FilterType = "all" | "expenses" | "incomes";
+
+/** The tab is a server-side `type` filter, so the rows, the count and the
+ *  pager all describe the same set. */
+const filterTypes: Record<FilterType, TransactionType | undefined> = {
+  all: undefined,
+  expenses: "expense",
+  incomes: "income",
+};
 
 /**
  * A row as displayed. Either a real transaction, or a synthesized "transfer"
@@ -133,6 +146,7 @@ export default function TransactionList({
     refetch: fetchTransactions,
   } = useTransactions({
     accountId,
+    type: filterTypes[filter],
     initialFilters: {
       search: "",
       categories: [],
@@ -328,7 +342,8 @@ export default function TransactionList({
     if (
       !(await confirm({
         title: "Delete every transaction?",
-        description: "This removes all expenses and incomes in this tracker, and cannot be undone.",
+        description:
+          "This removes every expense, income and recurring series in this tracker, and cannot be undone.",
         confirmLabel: "Delete everything",
         destructive: true,
       }))
@@ -341,7 +356,7 @@ export default function TransactionList({
       await api.post("/api/admin/clear-data");
       await fetchTransactions();
       emit("transactions-changed");
-      toast.success("Every transaction in this tracker was deleted.");
+      toast.success("Every transaction and recurring series in this tracker was deleted.");
     } catch (err) {
       toast.error(errorMessage(err, "Could not clear the data"));
     } finally {
@@ -352,14 +367,14 @@ export default function TransactionList({
   const handleRecategorize = async () => {
     setIsRecategorizing(true);
     setRecategorizeMessage(null);
-    const transactionIds = categoryFilteredTransactions
+    const transactionIds = transactions
       .filter((t: Transaction) => t.type !== "transfer")
       .map((t) => t.id);
     try {
-      const results = await api.post<Array<{ source: "ai" | "fallback" }>>("/api/ai/categorize", {
+      const results = await api.post<Array<{ categorySource: string }>>("/api/ai/categorize", {
         transactionIds,
       });
-      const byAi = results.filter((r) => r.source === "ai").length;
+      const byAi = results.filter((r) => r.categorySource === "ai").length;
       setRecategorizeMessage(`Categorized ${byAi} with AI, ${results.length - byAi} by keyword.`);
       await fetchTransactions();
     } catch (err) {
@@ -399,21 +414,10 @@ export default function TransactionList({
     return formatDate(date, "long").replace(/^\d+\.\s*/, "");
   };
 
-  // Filter transactions based on selected filter (type filter)
-  const filteredTransactions = transactions.filter((transaction) => {
-    if (filter === "all") return true;
-    if (filter === "expenses") return transaction.type === "expense";
-    if (filter === "incomes") return transaction.type === "income";
-    return true;
-  });
-
-  // Additional client-side filtering for categories (since API only supports single category)
-  const categoryFilteredTransactions = filteredTransactions.filter((transaction) => {
-    if (filters.categories.length === 0) return true;
-    return filters.categories.includes(transaction.category);
-  });
-
-  const groupedTransactions = groupTransactionsByMonth(categoryFilteredTransactions);
+  // The type and category filters are applied by the server, so this page is
+  // already the rows to render -- filtering again here would leave the count
+  // and the pager describing a different set than the list.
+  const groupedTransactions = groupTransactionsByMonth(transactions);
   const sortedKeys = Object.keys(groupedTransactions).sort((a, b) => b.localeCompare(a));
 
   return (
@@ -426,7 +430,7 @@ export default function TransactionList({
               <CardDescription>
                 {totalCount > 0 ? (
                   <>
-                    Showing {categoryFilteredTransactions.length} of {totalCount} transactions
+                    Showing {transactions.length} of {totalCount} transactions
                   </>
                 ) : (
                   "All your expenses and income in one place"
@@ -434,7 +438,13 @@ export default function TransactionList({
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Tabs value={filter} onValueChange={(value) => setFilter(value as FilterType)}>
+              <Tabs
+                value={filter}
+                onValueChange={(value) => {
+                  setFilter(value as FilterType);
+                  setCurrentPage(1);
+                }}
+              >
                 <TabsList className="h-8">
                   <TabsTrigger value="all" className="px-3 text-xs">
                     All
@@ -452,7 +462,7 @@ export default function TransactionList({
                   variant="outline"
                   size="sm"
                   onClick={handleRecategorize}
-                  disabled={isRecategorizing || categoryFilteredTransactions.length === 0}
+                  disabled={isRecategorizing || transactions.length === 0}
                   className="shrink-0 gap-2"
                 >
                   {isRecategorizing ? (
@@ -582,7 +592,7 @@ export default function TransactionList({
             <div className="bg-destructive/10 border-destructive/20 text-destructive rounded-md border px-4 py-3 text-sm">
               {error}
             </div>
-          ) : categoryFilteredTransactions.length === 0 ? (
+          ) : transactions.length === 0 ? (
             <div className="text-muted-foreground py-12 text-center">
               <p className="text-lg font-medium">
                 {filter === "all" ? "No transactions found" : `No ${filter} found`}

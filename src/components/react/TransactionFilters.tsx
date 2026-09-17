@@ -33,9 +33,11 @@ interface TransactionFiltersProps {
   aiEnabled?: boolean;
 }
 
+/** The values are `<sortBy>:<sortOrder>` exactly as `transactionQuery` on the
+ *  server spells them; anything else comes back as a validation error. */
 const sortOptions = [
-  { value: "transaction_date:desc", label: "Date (newest first)" },
-  { value: "transaction_date:asc", label: "Date (oldest first)" },
+  { value: "date:desc", label: "Date (newest first)" },
+  { value: "date:asc", label: "Date (oldest first)" },
   { value: "amount:desc", label: "Amount (high to low)" },
   { value: "amount:asc", label: "Amount (low to high)" },
   { value: "description:asc", label: "Description (A-Z)" },
@@ -44,15 +46,22 @@ const sortOptions = [
   { value: "confidence:asc", label: "AI confidence (low to high)" },
 ];
 
+const defaultSort = "date:desc";
+
+/** Long enough that a typed word is one request, short enough to feel live. */
+const searchDebounceMs = 300;
+
 export default function TransactionFilters({
   onFiltersChange,
   className,
   dateRange,
   aiEnabled,
 }: TransactionFiltersProps) {
+  // What the box shows, and the debounced value the query actually uses.
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
-  const [sortValue, setSortValue] = useState("transaction_date:desc");
+  const [sortValue, setSortValue] = useState(defaultSort);
   const [aiCategorized, setAiCategorized] = useState(false);
   const [_isMobile, setIsMobile] = useState(false);
 
@@ -81,13 +90,16 @@ export default function TransactionFilters({
     return () => mq.removeEventListener("change", handler);
   }, []);
 
-  const debouncedSearch = useCallback((value: string) => {
-    setSearch(value);
-  }, []);
+  // Without this every keystroke was its own request to /api/transactions.
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(searchInput), searchDebounceMs);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    debouncedSearch(e.target.value);
-  };
+  const clearSearch = useCallback(() => {
+    setSearchInput("");
+    setSearch("");
+  }, []);
 
   const toggleCategory = (category: string) => {
     setSelectedCategories((prev) =>
@@ -96,17 +108,14 @@ export default function TransactionFilters({
   };
 
   const clearFilters = () => {
-    setSearch("");
+    clearSearch();
     setSelectedCategories([]);
-    setSortValue("transaction_date:desc");
+    setSortValue(defaultSort);
     setAiCategorized(false);
   };
 
   const hasActiveFilters =
-    search ||
-    selectedCategories.length > 0 ||
-    sortValue !== "transaction_date:desc" ||
-    aiCategorized;
+    searchInput || selectedCategories.length > 0 || sortValue !== defaultSort || aiCategorized;
 
   const [sortBy, sortOrder] = sortValue.split(":") as [
     FilterState["sortBy"],
@@ -130,9 +139,9 @@ export default function TransactionFilters({
   }, [filters, onFiltersChange]);
 
   const activeFilterCount =
-    (search ? 1 : 0) +
+    (searchInput ? 1 : 0) +
     selectedCategories.length +
-    (sortValue !== "transaction_date:desc" ? 1 : 0) +
+    (sortValue !== defaultSort ? 1 : 0) +
     (aiCategorized ? 1 : 0);
 
   const availableSortOptions = aiEnabled
@@ -148,16 +157,16 @@ export default function TransactionFilters({
           <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
           <Input
             placeholder="Search transactions..."
-            value={search}
-            onChange={handleSearchChange}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             className="pl-9"
           />
-          {search && (
+          {searchInput && (
             <Button
               variant="ghost"
               size="icon"
               className="absolute top-1/2 right-1 h-7 w-7 -translate-y-1/2"
-              onClick={() => setSearch("")}
+              onClick={clearSearch}
             >
               <X className="h-3 w-3" />
             </Button>
@@ -266,10 +275,10 @@ export default function TransactionFilters({
       {/* Active filters display */}
       {activeFilterCount > 0 && (
         <div className="flex flex-wrap gap-2">
-          {search && (
+          {searchInput && (
             <Badge variant="secondary" className="gap-1">
-              Search: {search}
-              <button onClick={() => setSearch("")} className="hover:text-destructive ml-1">
+              Search: {searchInput}
+              <button onClick={clearSearch} className="hover:text-destructive ml-1">
                 <X className="h-3 w-3" />
               </button>
             </Badge>
@@ -282,11 +291,11 @@ export default function TransactionFilters({
               </button>
             </Badge>
           ))}
-          {sortValue !== "transaction_date:desc" && (
+          {sortValue !== defaultSort && (
             <Badge variant="secondary" className="gap-1">
               {sortOptions.find((o) => o.value === sortValue)?.label}
               <button
-                onClick={() => setSortValue("transaction_date:desc")}
+                onClick={() => setSortValue(defaultSort)}
                 className="hover:text-destructive ml-1"
               >
                 <X className="h-3 w-3" />
