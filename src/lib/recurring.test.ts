@@ -76,4 +76,26 @@ describe("computeOccurrences", () => {
       computeOccurrences("2026-06-01", "2026-06-30", "monthly", "2026-01-01", "2026-03-01", []),
     ).toEqual([]);
   });
+
+  test("returns nothing for an inverted range", () => {
+    // Pruning judges a series over [startDate, latest existing row]; a series
+    // whose start moved past all of its rows inverts that range and must yield
+    // no valid dates rather than looping.
+    expect(computeOccurrences("2026-06-30", "2026-06-01", "daily", "2026-06-30", null, [])).toEqual(
+      [],
+    );
+  });
+
+  test("materializes the months a start date moved earlier now covers", () => {
+    // The reported bug: "start a month earlier" has to produce that month's row.
+    expect(
+      computeOccurrences("2026-01-01", "2026-05-31", "monthly", "2026-02-15", null, []),
+    ).toEqual(["2026-02-15", "2026-03-15", "2026-04-15", "2026-05-15"]);
+  });
+
+  test("a range starting before the template start still begins at the template", () => {
+    expect(
+      computeOccurrences("2025-01-01", "2026-03-31", "yearly", "2026-02-01", null, []),
+    ).toEqual(["2026-02-01"]);
+  });
 });

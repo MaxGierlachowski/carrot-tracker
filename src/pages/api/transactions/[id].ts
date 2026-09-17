@@ -8,7 +8,15 @@ import { deleteSeries, editSeries } from "@/server/services/recurring";
 import type { SeriesMode } from "@/shared/schemas";
 import { seriesMode, updateTransactionBody } from "@/shared/schemas";
 
-/** Loads the transaction and confirms it belongs to the active tracker. */
+/**
+ * Loads the transaction and confirms it belongs to the *active* tracker.
+ *
+ * Membership of the cookie tracker was checked but the record's own tracker was
+ * not, and the collection rules scope reads to every tracker the caller belongs
+ * to -- so a user with two trackers could read, edit and delete the inactive
+ * one's rows by id. A miss answers 404 rather than 403 so ids stay
+ * unenumerable.
+ */
 async function load(locals: App.Locals, cookies: Parameters<typeof getTrackerId>[0], id?: string) {
   const user = requireUser(locals);
   const trackerId = getTrackerId(cookies);
@@ -16,7 +24,19 @@ async function load(locals: App.Locals, cookies: Parameters<typeof getTrackerId>
   if (!id) throw badRequest("Transaction id is required");
   const transaction = await transactionsRepo.getById(locals.pb, id);
   if (!transaction) throw notFound("Transaction not found");
+  if ((await transactionsRepo.count(locals.pb, { trackerId, ids: [transaction.id] })) !== 1) {
+    throw notFound("Transaction not found");
+  }
   return { user, trackerId, transaction };
+}
+
+/** The series behind an occurrence, or a 404 when it is another tracker's. */
+async function loadTemplate(locals: App.Locals, trackerId: string, recurringId: string) {
+  const template = (await recurringRepo.listForTracker(locals.pb, trackerId)).find(
+    (t) => t.id === recurringId,
+  );
+  if (!template) throw notFound("Recurring series not found");
+  return template;
 }
 
 export const GET = handle(async ({ params, locals, cookies }) => {
@@ -44,8 +64,7 @@ export const PATCH = handle(async ({ params, request, locals, cookies, url }) =>
   };
 
   if (transaction.recurringId && mode !== "single") {
-    const template = await recurringRepo.getById(locals.pb, transaction.recurringId);
-    if (!template) throw notFound("Recurring series not found");
+    const template = await loadTemplate(locals, trackerId, transaction.recurringId);
     await editSeries(locals.pb, transaction.id, template, transaction.date, mode, changes, {
       trackerId,
       userId: user.id,
@@ -76,11 +95,9 @@ export const DELETE = handle(async ({ params, locals, cookies, url }) => {
   const mode: SeriesMode = parse(seriesMode, url.searchParams.get("mode") ?? undefined);
 
   if (transaction.recurringId) {
-    const template = await recurringRepo.getById(locals.pb, transaction.recurringId);
-    if (template) {
-      await deleteSeries(locals.pb, transaction.id, template, transaction.date, mode, trackerId);
-      return json({ success: true });
-    }
+    const template = await loadTemplate(locals, trackerId, transaction.recurringId);
+    await deleteSeries(locals.pb, transaction.id, template, transaction.date, mode, trackerId);
+    return json({ success: true });
   }
 
   await transactionsRepo.remove(locals.pb, transaction.id);

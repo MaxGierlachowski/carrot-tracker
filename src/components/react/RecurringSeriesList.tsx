@@ -5,6 +5,7 @@ import {
   Link,
   Loader2,
   Pencil,
+  Plus,
   Repeat,
   Search,
   Trash2,
@@ -34,18 +35,40 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useCategories } from "@/hooks/useCategories";
 import { useConfirm } from "@/hooks/useConfirm";
 import { api, errorMessage } from "@/lib/api-client";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { emit } from "@/lib/events";
+import { formatCurrency, formatDate, toDateString } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { RecurringTemplate, Transaction } from "@/shared/types";
+import type {
+  Account,
+  Frequency,
+  RecurringTemplate,
+  Transaction,
+  TransactionType,
+} from "@/shared/types";
 
 /** A series plus the occurrences it has produced. */
 type RecurringSeries = RecurringTemplate & { transactions?: Transaction[] };
 
 type FilterType = "all" | "expenses" | "incomes";
 
-const frequencyLabels: Record<string, string> = {
+/** Everything the create/edit dialog can change, as strings the inputs bind to. */
+interface SeriesDraft {
+  /** The series being edited, or null when creating a new one. */
+  id: string | null;
+  type: TransactionType;
+  description: string;
+  amount: string;
+  category: string;
+  frequency: Frequency;
+  startDate: string;
+  endDate: string;
+  accountId: string;
+}
+
+const frequencyLabels: Record<Frequency, string> = {
   daily: "Daily",
   weekly: "Weekly",
   monthly: "Monthly",
@@ -73,6 +96,43 @@ const incomeCategoryLabels: Record<string, string> = {
   other: "Other",
 };
 
+const emptyDraft = (type: TransactionType = "expense"): SeriesDraft => ({
+  id: null,
+  type,
+  description: "",
+  amount: "",
+  category: "",
+  frequency: "monthly",
+  startDate: toDateString(new Date()),
+  endDate: "",
+  accountId: "",
+});
+
+const draftFromSeries = (s: RecurringSeries): SeriesDraft => ({
+  id: s.id,
+  type: s.type,
+  description: s.description,
+  amount: String(s.amount),
+  category: s.category,
+  frequency: s.frequency,
+  startDate: s.startDate,
+  endDate: s.endDate ?? "",
+  accountId: s.accountId ?? "",
+});
+
+/** The first problem a draft has, or null when it is submittable. */
+function validateDraft(draft: SeriesDraft): string | null {
+  if (!draft.description.trim()) return "Give the series a name.";
+  const amount = Number(draft.amount);
+  if (!Number.isFinite(amount) || amount <= 0) return "Enter an amount greater than zero.";
+  if (!draft.category) return "Choose a category.";
+  if (!draft.startDate) return "Choose a start date.";
+  if (draft.endDate && draft.endDate < draft.startDate) {
+    return "The end date cannot be before the start date.";
+  }
+  return null;
+}
+
 export default function RecurringSeriesList() {
   const [series, setSeries] = useState<RecurringSeries[]>([]);
   const { confirm, dialogProps } = useConfirm();
@@ -82,14 +142,19 @@ export default function RecurringSeriesList() {
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  // Edit state
-  const [editingSeries, setEditingSeries] = useState<RecurringSeries | null>(null);
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  // Create / edit state. One dialog serves both; `draft.id` tells them apart.
+  const [draft, setDraft] = useState<SeriesDraft | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
   // Delete state
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  // Untyped, so both directions come back in one request rather than two hooks
+  // evicting each other from the shared category cache.
+  const { categories } = useCategories();
+  const [accounts, setAccounts] = useState<Account[]>([]);
 
   const fetchSeries = useCallback(async () => {
     try {
@@ -107,7 +172,14 @@ export default function RecurringSeriesList() {
     fetchSeries();
   }, [fetchSeries]);
 
-  const fetchSeriesDetails = async (id: string, _type: "expense" | "income") => {
+  useEffect(() => {
+    api
+      .get<Account[]>("/api/accounts")
+      .then(setAccounts)
+      .catch(() => setAccounts([]));
+  }, []);
+
+  const fetchSeriesDetails = async (id: string) => {
     try {
       const { occurrences } = await api.get<{
         series: RecurringSeries;
@@ -120,7 +192,7 @@ export default function RecurringSeriesList() {
     }
   };
 
-  const handleToggleExpand = (id: string, type: "expense" | "income") => {
+  const handleToggleExpand = (id: string) => {
     if (expandedId === id) {
       setExpandedId(null);
     } else {
@@ -128,61 +200,86 @@ export default function RecurringSeriesList() {
       // Fetch details if not already loaded
       const s = series.find((item) => item.id === id);
       if (s && !s.transactions) {
-        fetchSeriesDetails(id, type);
+        fetchSeriesDetails(id);
       }
     }
   };
 
-  const handleEditClick = (s: RecurringSeries) => {
-    setEditingSeries(s);
+  const openDialog = (next: SeriesDraft) => {
+    setDraft(next);
     setEditError(null);
-    setIsEditDialogOpen(true);
+    setIsDialogOpen(true);
   };
 
-  const handleSaveEdit = async () => {
-    if (!editingSeries) return;
+  const handleSave = async () => {
+    if (!draft) return;
+
+    // A Radix `Select` is a button, so `required` on it does nothing and an
+    // empty category used to reach the server and come back as a raw zod path.
+    const problem = validateDraft(draft);
+    if (problem) {
+      setEditError(problem);
+      return;
+    }
 
     setIsSaving(true);
     setEditError(null);
 
+    const payload = {
+      description: draft.description.trim(),
+      amount: Number(draft.amount),
+      category: draft.category,
+      frequency: draft.frequency,
+      startDate: draft.startDate,
+      endDate: draft.endDate || null,
+      accountId: draft.accountId || null,
+    };
+
     try {
-      const response = await fetch(`/api/recurring/${editingSeries.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          description: editingSeries.description,
-          frequency: editingSeries.frequency,
-          endDate: editingSeries.endDate,
-        }),
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        setEditError(result.error || "Failed to update series");
-        return;
+      if (draft.id) {
+        await api.put(`/api/recurring/${draft.id}`, payload);
+      } else {
+        await api.post("/api/recurring", { type: draft.type, ...payload });
       }
-
-      setSeries((prev) =>
-        prev.map((s) =>
-          s.id === editingSeries.id ? { ...s, ...result.data, type: editingSeries.type } : s,
-        ),
-      );
-      setIsEditDialogOpen(false);
-      setEditingSeries(null);
-    } catch {
-      setEditError("Network error. Please try again.");
+      // The server also rewrites the occurrences the series produced, so the
+      // list is refetched rather than patched from the response.
+      await fetchSeries();
+      setExpandedId(null);
+      emit("recurring-changed");
+      emit("transactions-changed");
+      setIsDialogOpen(false);
+      setDraft(null);
+    } catch (err) {
+      setEditError(errorMessage(err, "Failed to save the series"));
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleDelete = async (id: string, _type: "expense" | "income") => {
+  const handleDelete = async (s: RecurringSeries) => {
+    // Say how many rows are affected before asking, rather than promising
+    // something the endpoint may not do.
+    let linked = s.transactions?.length;
+    if (linked === undefined) {
+      try {
+        const detail = await api.get<{ occurrences: Transaction[] }>(`/api/recurring/${s.id}`);
+        linked = detail.occurrences.length;
+      } catch {
+        linked = undefined;
+      }
+    }
+
+    const kept =
+      linked === undefined
+        ? "The transactions it already created are kept."
+        : linked === 1
+          ? "The 1 transaction it already created is kept and becomes a standalone entry."
+          : `The ${linked} transactions it already created are kept and become standalone entries.`;
+
     if (
       !(await confirm({
         title: "Delete this recurring series?",
-        description:
-          "Transactions already created from it are kept, but no new ones will be generated.",
+        description: `${kept} No new ones will be generated.`,
         confirmLabel: "Delete series",
         destructive: true,
       }))
@@ -190,34 +287,26 @@ export default function RecurringSeriesList() {
       return;
     }
 
-    setDeletingId(id);
+    setDeletingId(s.id);
     try {
-      const response = await fetch(`/api/recurring/${id}`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        const result = await response.json();
-        setError(result.error || "Failed to delete series");
-        return;
-      }
-
-      setSeries((prev) => prev.filter((s) => s.id !== id));
-      if (expandedId === id) {
-        setExpandedId(null);
-      }
-    } catch {
-      setError("Network error. Please try again.");
+      await api.delete(`/api/recurring/${s.id}`);
+      setSeries((prev) => prev.filter((item) => item.id !== s.id));
+      if (expandedId === s.id) setExpandedId(null);
+      emit("recurring-changed");
+      emit("transactions-changed");
+    } catch (err) {
+      setError(errorMessage(err, "Failed to delete series"));
     } finally {
       setDeletingId(null);
     }
   };
 
-  const getCategoryLabel = (category: string, type: "expense" | "income") => {
-    if (type === "expense") {
-      return expenseCategoryLabels[category] || category;
-    }
-    return incomeCategoryLabels[category] || category;
+  const getCategoryLabel = (category: string, type: TransactionType) => {
+    const known = categories.find((c) => c.type === type && c.name === category);
+    if (known) return `${known.emoji} ${known.name}`;
+    return type === "expense"
+      ? (expenseCategoryLabels[category] ?? category)
+      : (incomeCategoryLabels[category] ?? category);
   };
 
   // Filter series based on type and search query
@@ -230,27 +319,39 @@ export default function RecurringSeriesList() {
     return matchesType && matchesSearch;
   });
 
+  const draftCategories = draft ? categories.filter((c) => c.type === draft.type) : [];
+
   return (
     <>
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <div>
             <CardTitle>Recurring Series</CardTitle>
             <CardDescription>Manage your recurring expenses and income</CardDescription>
           </div>
-          <Tabs value={filter} onValueChange={(value) => setFilter(value as FilterType)}>
-            <TabsList className="h-8">
-              <TabsTrigger value="all" className="px-3 text-xs">
-                All
-              </TabsTrigger>
-              <TabsTrigger value="expenses" className="px-3 text-xs">
-                Expenses
-              </TabsTrigger>
-              <TabsTrigger value="incomes" className="px-3 text-xs">
-                Incomes
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <div className="flex items-center gap-2">
+            <Tabs value={filter} onValueChange={(value) => setFilter(value as FilterType)}>
+              <TabsList className="h-8">
+                <TabsTrigger value="all" className="px-3 text-xs">
+                  All
+                </TabsTrigger>
+                <TabsTrigger value="expenses" className="px-3 text-xs">
+                  Expenses
+                </TabsTrigger>
+                <TabsTrigger value="incomes" className="px-3 text-xs">
+                  Incomes
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <Button
+              size="sm"
+              className="h-8"
+              onClick={() => openDialog(emptyDraft(filter === "incomes" ? "income" : "expense"))}
+            >
+              <Plus className="mr-1 h-4 w-4" />
+              Add series
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           {/* Search */}
@@ -292,8 +393,14 @@ export default function RecurringSeriesList() {
               <p className="mt-1 text-sm">
                 {searchQuery
                   ? "Try adjusting your search terms."
-                  : "Convert transactions to recurring from the transactions page."}
+                  : "Add one here, or convert an existing transaction from the transactions page."}
               </p>
+              {!searchQuery && (
+                <Button className="mt-4" onClick={() => openDialog(emptyDraft())}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add recurring series
+                </Button>
+              )}
             </div>
           ) : (
             <div className="space-y-3">
@@ -308,14 +415,14 @@ export default function RecurringSeriesList() {
                   {/* Main row */}
                   <div
                     className="hover:bg-muted/50 flex cursor-pointer items-center gap-4 p-4"
-                    onClick={() => handleToggleExpand(s.id, s.type)}
+                    onClick={() => handleToggleExpand(s.id)}
                   >
                     <button
                       type="button"
                       className="text-muted-foreground hover:text-foreground shrink-0 transition-colors"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleToggleExpand(s.id, s.type);
+                        handleToggleExpand(s.id);
                       }}
                     >
                       {expandedId === s.id ? (
@@ -345,7 +452,9 @@ export default function RecurringSeriesList() {
                         </span>
                         <span className="flex items-center gap-1">
                           <Calendar className="h-3 w-3" />
-                          {formatDate(s.startDate)} - {formatDate(s.endDate)}
+                          {s.endDate
+                            ? `${formatDate(s.startDate)} - ${formatDate(s.endDate)}`
+                            : `From ${formatDate(s.startDate)}`}
                         </span>
                       </div>
                     </div>
@@ -368,7 +477,7 @@ export default function RecurringSeriesList() {
                         className="text-muted-foreground hover:text-primary h-8 w-8"
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleEditClick(s);
+                          openDialog(draftFromSeries(s));
                         }}
                         aria-label={`Edit ${s.description}`}
                       >
@@ -380,7 +489,7 @@ export default function RecurringSeriesList() {
                         className="text-muted-foreground hover:text-destructive h-8 w-8"
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleDelete(s.id, s.type);
+                          handleDelete(s);
                         }}
                         disabled={deletingId === s.id}
                         aria-label={`Delete ${s.description}`}
@@ -421,7 +530,19 @@ export default function RecurringSeriesList() {
                                   {formatDate(t.date)}
                                 </p>
                               </div>
-                              <span className="font-medium">{formatCurrency(t.amount)}</span>
+                              {/* Direction is carried by `type`, not by the sign
+                                  of `amount`, so it has to be rendered. */}
+                              <span
+                                className={cn(
+                                  "font-medium",
+                                  t.type === "expense"
+                                    ? "text-red-600 dark:text-red-400"
+                                    : "text-green-600 dark:text-green-400",
+                                )}
+                              >
+                                {t.type === "expense" ? "-" : "+"}
+                                {formatCurrency(t.amount)}
+                              </span>
                             </div>
                           ))}
                         </div>
@@ -435,90 +556,169 @@ export default function RecurringSeriesList() {
         </CardContent>
       </Card>
 
-      {/* Edit Dialog */}
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="max-w-md">
+      {/* Create / edit dialog */}
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Edit Recurring Series</DialogTitle>
-            <DialogDescription>Update the details of this recurring series.</DialogDescription>
+            <DialogTitle>
+              {draft?.id ? "Edit Recurring Series" : "New Recurring Series"}
+            </DialogTitle>
+            <DialogDescription>
+              {draft?.id
+                ? "Changes apply to the series and to the transactions it has already created."
+                : "Transactions are generated from this series automatically."}
+            </DialogDescription>
           </DialogHeader>
 
           {editError && (
-            <div className="bg-destructive/10 border-destructive/20 text-destructive mb-4 rounded-md border px-4 py-3 text-sm">
+            <div className="bg-destructive/10 border-destructive/20 text-destructive rounded-md border px-4 py-3 text-sm">
               {editError}
             </div>
           )}
 
-          {editingSeries && (
-            <div className="space-y-4 py-4">
-              <div>
-                <Label htmlFor="edit-name">Name</Label>
+          {draft && (
+            <div className="space-y-4 py-2">
+              {!draft.id && (
+                <div className="space-y-2">
+                  <Label htmlFor="series-type">Type</Label>
+                  <Select
+                    value={draft.type}
+                    onValueChange={(value) =>
+                      // The categories differ per direction, so a change clears
+                      // any category already picked for the other one.
+                      setDraft({ ...draft, type: value as TransactionType, category: "" })
+                    }
+                  >
+                    <SelectTrigger id="series-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="expense">Expense</SelectItem>
+                      <SelectItem value="income">Income</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <Label htmlFor="series-name">Name</Label>
                 <Input
-                  id="edit-name"
-                  value={editingSeries.description}
-                  onChange={(e) =>
-                    setEditingSeries({ ...editingSeries, description: e.target.value })
-                  }
+                  id="series-name"
+                  placeholder="e.g., Netflix Subscription, Rent, etc."
+                  value={draft.description}
+                  onChange={(e) => setDraft({ ...draft, description: e.target.value })}
                 />
               </div>
 
-              <div>
-                <Label htmlFor="edit-frequency">Frequency</Label>
-                <Select
-                  value={editingSeries.frequency}
-                  onValueChange={(value) =>
-                    setEditingSeries({
-                      ...editingSeries,
-                      frequency: value as RecurringTemplate["frequency"],
-                    })
-                  }
-                >
-                  <SelectTrigger id="edit-frequency">
-                    <SelectValue placeholder="Select frequency" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Object.entries(frequencyLabels).map(([value, label]) => (
-                      <SelectItem key={value} value={value}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="series-amount">Amount</Label>
+                  <Input
+                    id="series-amount"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    placeholder="0.00"
+                    value={draft.amount}
+                    onChange={(e) => setDraft({ ...draft, amount: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="series-category">Category</Label>
+                  <Select
+                    value={draft.category}
+                    onValueChange={(value) => setDraft({ ...draft, category: value })}
+                  >
+                    <SelectTrigger id="series-category">
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {draftCategories.map((cat) => (
+                        <SelectItem key={cat.id} value={cat.name}>
+                          {cat.emoji} {cat.name.charAt(0).toUpperCase() + cat.name.slice(1)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
 
-              <div>
-                <Label htmlFor="edit-end-date">End Date (Optional)</Label>
-                <Input
-                  id="edit-end-date"
-                  type="date"
-                  value={editingSeries.endDate || ""}
-                  onChange={(e) =>
-                    setEditingSeries({
-                      ...editingSeries,
-                      endDate: e.target.value || null,
-                    })
-                  }
-                />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="series-frequency">Frequency</Label>
+                  <Select
+                    value={draft.frequency}
+                    onValueChange={(value) => setDraft({ ...draft, frequency: value as Frequency })}
+                  >
+                    <SelectTrigger id="series-frequency">
+                      <SelectValue placeholder="Select frequency" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(frequencyLabels).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="series-account">Account</Label>
+                  <Select
+                    value={draft.accountId}
+                    onValueChange={(value) => setDraft({ ...draft, accountId: value })}
+                  >
+                    <SelectTrigger id="series-account">
+                      <SelectValue placeholder="Select account" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {accounts.map((account) => (
+                        <SelectItem key={account.id} value={account.id}>
+                          {account.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="series-start-date">Start Date</Label>
+                  <Input
+                    id="series-start-date"
+                    type="date"
+                    value={draft.startDate}
+                    onChange={(e) => setDraft({ ...draft, startDate: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="series-end-date">End Date (Optional)</Label>
+                  <Input
+                    id="series-end-date"
+                    type="date"
+                    value={draft.endDate}
+                    onChange={(e) => setDraft({ ...draft, endDate: e.target.value })}
+                  />
+                </div>
               </div>
             </div>
           )}
 
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setIsEditDialogOpen(false)}
-              disabled={isSaving}
-            >
+            <Button variant="outline" onClick={() => setIsDialogOpen(false)} disabled={isSaving}>
               Cancel
             </Button>
-            <Button onClick={handleSaveEdit} disabled={isSaving}>
+            <Button onClick={handleSave} disabled={isSaving}>
               {isSaving ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Saving...
                 </>
-              ) : (
+              ) : draft?.id ? (
                 "Save Changes"
+              ) : (
+                "Create Series"
               )}
             </Button>
           </DialogFooter>

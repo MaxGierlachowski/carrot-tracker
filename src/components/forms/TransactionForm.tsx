@@ -16,11 +16,18 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useCategories } from "@/hooks/useCategories";
 import { api, errorMessage } from "@/lib/api-client";
 import type { EditMode } from "@/lib/edit-types";
 import { emit } from "@/lib/events";
-import { formatDate } from "@/lib/format";
-import type { Account, Transaction, TransactionType } from "@/shared/types";
+import { formatDate, toDateString } from "@/lib/format";
+import type {
+  Account,
+  Frequency,
+  RecurringTemplate,
+  Transaction,
+  TransactionType,
+} from "@/shared/types";
 
 export interface TransactionFormProps {
   /** Which side of the ledger this form records. */
@@ -76,8 +83,14 @@ export default function TransactionForm({
   const copy = COPY[type];
   const isEditMode = mode === "edit";
   const transactionId = transaction?.id;
-  const isOriginallyRecurring = !!transaction?.recurringId;
+  const recurringId = transaction?.recurringId ?? null;
+  const isOriginallyRecurring = !!recurringId;
   const originalExpenseDate = transaction?.date;
+
+  // The tracker's own categories, including any created inline. The form used
+  // to hardcode the seven expense categories for both directions, so income
+  // could only ever be filed under one of them.
+  const { categories } = useCategories(type);
 
   const [hasEndDate, setHasEndDate] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -104,18 +117,21 @@ export default function TransactionForm({
     formData: Record<string, unknown>;
   } | null>(null);
 
+  /** A new entry defaults to today rather than to an empty date field. */
+  const today = toDateString(new Date());
+
   // One-time form state
   const [otDescription, setOtDescription] = useState("");
   const [otAmount, setOtAmount] = useState("");
   const [otCategory, setOtCategory] = useState("");
-  const [otDate, setOtDate] = useState("");
+  const [otDate, setOtDate] = useState(today);
 
   // Recurring form state
   const [recDescription, setRecDescription] = useState("");
   const [recAmount, setRecAmount] = useState("");
   const [recCategory, setRecCategory] = useState("");
-  const [recFrequency, setRecFrequency] = useState("");
-  const [recStartDate, setRecStartDate] = useState("");
+  const [recFrequency, setRecFrequency] = useState<Frequency | "">("");
+  const [recStartDate, setRecStartDate] = useState(today);
   const [recEndDate, setRecEndDate] = useState("");
 
   // Fetch accounts for dropdown
@@ -123,54 +139,90 @@ export default function TransactionForm({
     const fetchAccounts = async () => {
       try {
         setIsLoadingAccounts(true);
-        {
-          const data = await api.get<Account[]>("/api/accounts");
-          setAccounts(data || []);
-          // Set default account only when creating (not editing)
-          if (!isEditMode && data.length > 0) {
-            setSelectedAccountId(String(data[0].id));
-          }
-        }
+        setAccounts(await api.get<Account[]>("/api/accounts"));
       } catch (err) {
         console.error("Failed to fetch accounts:", err);
+        setAccounts([]);
       } finally {
         setIsLoadingAccounts(false);
       }
     };
     fetchAccounts();
-  }, [isEditMode]);
+  }, []);
+
+  /**
+   * Keeps the account selection valid once the list is known.
+   *
+   * Seeding the default inside the fetch left the trigger on its placeholder
+   * and submitted `accountId: null`, producing rows invisible under every
+   * account filter. Doing it in its own effect means the items already exist
+   * when the value lands, and a value that is not in the list -- a stale id, or
+   * one belonging to another tracker -- is replaced rather than silently kept.
+   */
+  useEffect(() => {
+    if (!accounts.length) return;
+    setSelectedAccountId((current) => {
+      if (accounts.some((a) => a.id === current)) return current;
+      // Editing a row that deliberately has no account leaves it alone; only a
+      // new entry, or a stale id, takes the default.
+      if (isEditMode && current === "") return current;
+      return accounts[0]!.id;
+    });
+  }, [accounts, isEditMode]);
 
   // Initialize form with transaction data when editing
   useEffect(() => {
-    if (isEditMode && transaction) {
-      // Pre-populate BOTH one-time and recurring fields with transaction data
-      // This ensures data is available when switching tabs
-      setOtDescription(transaction.description);
-      setOtAmount(transaction.amount.toString());
-      setOtCategory(transaction.category);
-      setOtDate(transaction.date);
+    if (!isEditMode || !transaction) return;
+    // Pre-populate BOTH one-time and recurring fields with transaction data
+    // This ensures data is available when switching tabs
+    setOtDescription(transaction.description);
+    setOtAmount(transaction.amount.toString());
+    setOtCategory(transaction.category);
+    setOtDate(transaction.date);
 
-      setRecDescription(transaction.description);
-      setRecAmount(transaction.amount.toString());
-      setRecCategory(transaction.category);
-      setRecStartDate(transaction.date);
-      // Note: frequency and end_date come from the template, which we'd need to fetch
-      // For now, set defaults and let user adjust
-      setRecFrequency("monthly");
-      setHasEndDate(false);
-      setRecEndDate("");
-      // Set account if available
-      if (transaction.accountId) {
-        setSelectedAccountId(String(transaction.accountId));
-      }
+    setRecDescription(transaction.description);
+    setRecAmount(transaction.amount.toString());
+    setRecCategory(transaction.category);
+    setRecStartDate(transaction.date);
+    if (transaction.accountId) {
+      setSelectedAccountId(String(transaction.accountId));
     }
   }, [isEditMode, transaction]);
+
+  /**
+   * Loads the series behind the row being edited.
+   *
+   * The frequency used to be hardcoded to "monthly" and the end date cleared,
+   * because the template was never read -- so a yearly series was presented as
+   * monthly and saving it would have changed the schedule the user never
+   * touched.
+   */
+  useEffect(() => {
+    if (!isEditMode || !recurringId) return;
+    let cancelled = false;
+    api
+      .get<{ series: RecurringTemplate }>(`/api/recurring/${recurringId}`)
+      .then(({ series }) => {
+        if (cancelled) return;
+        setRecFrequency(series.frequency);
+        setRecStartDate(series.startDate);
+        setHasEndDate(Boolean(series.endDate));
+        setRecEndDate(series.endDate ?? "");
+      })
+      .catch(() => {
+        // The occurrence is still editable on its own; only the series fields
+        // are unavailable, and they are disabled while the template is unknown.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditMode, recurringId]);
 
   const resetOneTimeForm = () => {
     setOtDescription("");
     setOtAmount("");
     setOtCategory("");
-    setOtDate("");
+    setOtDate(today);
   };
 
   const resetRecurringForm = () => {
@@ -178,7 +230,7 @@ export default function TransactionForm({
     setRecAmount("");
     setRecCategory("");
     setRecFrequency("");
-    setRecStartDate("");
+    setRecStartDate(today);
     setRecEndDate("");
     setHasEndDate(false);
   };
@@ -209,8 +261,25 @@ export default function TransactionForm({
         // of a series; a standalone row ignores the mode.
         const effectiveEditMode =
           isOriginallyRecurring && editMode !== "single" ? seriesScope : editMode;
+
+        if (isRecurring && recurringId && effectiveEditMode === "all") {
+          // Frequency and the series dates are properties of the template, and
+          // the transaction endpoint has no way to accept them -- it used to
+          // drop them silently, which is why these inputs did nothing. Editing
+          // the whole series goes to the series itself, which also rewrites the
+          // occurrences it has already produced.
+          const { type: _type, ...series } = formData;
+          await api.put(`/api/recurring/${recurringId}`, series);
+          setSuccess(`Recurring ${noun} updated.`);
+          emit("recurring-changed");
+          emit("transactions-changed");
+          onSuccess?.();
+          return;
+        }
+
         await api.patch(`/api/transactions/${transactionId}?mode=${effectiveEditMode}`, formData);
         setSuccess(`${copy.noun} updated.`);
+        if (isOriginallyRecurring) emit("recurring-changed");
         emit("transactions-changed");
         onSuccess?.();
       } else {
@@ -242,8 +311,33 @@ export default function TransactionForm({
     }
   };
 
+  /**
+   * The checks the browser cannot make for us.
+   *
+   * `required` on a Radix `<Select>` does nothing -- it renders a `<button>` --
+   * so an empty category or frequency reached the server and came back as the
+   * raw zod path, e.g. "category: Category is required".
+   */
+  const missingSelection = (category: string, frequency?: string): string | null => {
+    if (!category) return "Choose a category before saving.";
+    if (frequency !== undefined && !frequency) return "Choose how often this repeats.";
+    // A new row with no account is invisible under every account filter, so it
+    // is worth blocking; an existing one that already has none is left alone.
+    if (!isEditMode && !selectedAccountId && accounts.length > 0) {
+      return "Choose an account before saving.";
+    }
+    return null;
+  };
+
   const handleOneTimeSubmit = async (e: FormEvent) => {
     e.preventDefault();
+
+    const problem = missingSelection(otCategory);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setError(null);
 
     const formData = {
       type,
@@ -265,6 +359,17 @@ export default function TransactionForm({
 
   const handleRecurringSubmit = async (e: FormEvent) => {
     e.preventDefault();
+
+    const problem = missingSelection(recCategory, recFrequency);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    if (hasEndDate && recEndDate && recEndDate < recStartDate) {
+      setError("The end date cannot be before the start date.");
+      return;
+    }
+    setError(null);
 
     const formData = {
       type,
@@ -296,11 +401,21 @@ export default function TransactionForm({
   // Determine if we should show series scope selector
   const showSeriesScope = isEditMode && isOriginallyRecurring && editMode !== "single";
 
+  /**
+   * Frequency and the series dates belong to the template as a whole, so they
+   * can only be changed when the edit applies to the whole series. Splitting a
+   * series at a date *and* re-timing it is not something the backend models, so
+   * for a "future only" edit these inputs are disabled rather than left present
+   * and inert.
+   */
+  const seriesEditScope = isOriginallyRecurring && editMode !== "single" ? seriesScope : editMode;
+  const canEditSchedule = !isEditMode || !isOriginallyRecurring || seriesEditScope === "all";
+
   return (
     <>
       <Card className="flex h-full flex-col border-0 shadow-none">
         <CardHeader>
-          <CardTitle></CardTitle>
+          <CardTitle>{isEditMode ? copy.editTitle : copy.createTitle}</CardTitle>
           <CardDescription>{isEditMode ? copy.editBlurb : copy.createBlurb}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-1 flex-col">
@@ -394,13 +509,11 @@ export default function TransactionForm({
                         <SelectValue placeholder="Select category" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="food">Food & Dining</SelectItem>
-                        <SelectItem value="transport">Transportation</SelectItem>
-                        <SelectItem value="shopping">Shopping</SelectItem>
-                        <SelectItem value="bills">Bills & Utilities</SelectItem>
-                        <SelectItem value="entertainment">Entertainment</SelectItem>
-                        <SelectItem value="health">Health & Fitness</SelectItem>
-                        <SelectItem value="other">Other</SelectItem>
+                        {categories.map((cat) => (
+                          <SelectItem key={cat.id} value={cat.name}>
+                            {cat.emoji} {cat.name.charAt(0).toUpperCase() + cat.name.slice(1)}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -498,19 +611,21 @@ export default function TransactionForm({
                         <SelectValue placeholder="Select category" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="food">Food & Dining</SelectItem>
-                        <SelectItem value="transport">Transportation</SelectItem>
-                        <SelectItem value="shopping">Shopping</SelectItem>
-                        <SelectItem value="bills">Bills & Utilities</SelectItem>
-                        <SelectItem value="entertainment">Entertainment</SelectItem>
-                        <SelectItem value="health">Health & Fitness</SelectItem>
-                        <SelectItem value="other">Other</SelectItem>
+                        {categories.map((cat) => (
+                          <SelectItem key={cat.id} value={cat.name}>
+                            {cat.emoji} {cat.name.charAt(0).toUpperCase() + cat.name.slice(1)}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="frequency">Frequency</Label>
-                    <Select value={recFrequency} onValueChange={setRecFrequency} required>
+                    <Select
+                      value={recFrequency}
+                      onValueChange={(value) => setRecFrequency(value as Frequency)}
+                      disabled={!canEditSchedule}
+                    >
                       <SelectTrigger id="frequency">
                         <SelectValue placeholder="Select frequency" />
                       </SelectTrigger>
@@ -544,6 +659,12 @@ export default function TransactionForm({
                     </Select>
                   </div>
                 </div>
+                {!canEditSchedule && (
+                  <p className="text-muted-foreground text-xs">
+                    How often this repeats and when it starts or ends belong to the whole series.
+                    Choose &ldquo;All events in series&rdquo; above to change them.
+                  </p>
+                )}
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor={`${type}-start-date`}>Start Date</Label>
@@ -552,6 +673,7 @@ export default function TransactionForm({
                       type="date"
                       value={recStartDate}
                       onChange={(e) => setRecStartDate(e.target.value)}
+                      disabled={!canEditSchedule}
                       required
                     />
                   </div>
@@ -563,6 +685,7 @@ export default function TransactionForm({
                           id="has-end-date"
                           checked={hasEndDate}
                           onCheckedChange={setHasEndDate}
+                          disabled={!canEditSchedule}
                         />
                         <Label htmlFor="has-end-date" className="text-muted-foreground text-xs">
                           Set end date
@@ -575,6 +698,7 @@ export default function TransactionForm({
                         type="date"
                         value={recEndDate}
                         onChange={(e) => setRecEndDate(e.target.value)}
+                        disabled={!canEditSchedule}
                       />
                     ) : (
                       <Input

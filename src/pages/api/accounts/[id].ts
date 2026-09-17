@@ -4,7 +4,15 @@ import { badRequest, conflict, handle, json, notFound, readBody } from "@/server
 import * as accounts from "@/server/repositories/accounts";
 import { updateAccountBody } from "@/shared/schemas";
 
-/** Confirms the account belongs to the caller's active tracker. */
+/**
+ * Confirms the account belongs to the caller's active tracker.
+ *
+ * It used to fetch by id and check only that the caller owned the *cookie*
+ * tracker, and the collection rules admit every tracker the caller belongs to,
+ * so an owner of two trackers could rename or delete the inactive one's
+ * accounts by id. The lookup is scoped to the tracker instead, and a miss
+ * answers 404 rather than 403 so ids stay unenumerable.
+ */
 async function requireOwnAccount(
   locals: App.Locals,
   cookies: Parameters<typeof getTrackerId>[0],
@@ -13,7 +21,7 @@ async function requireOwnAccount(
   const user = requireUser(locals);
   const trackerId = getTrackerId(cookies);
   await requireMembership(locals.pb, trackerId, user.id, { owner: true });
-  const account = await accounts.getById(locals.pb, id);
+  const account = (await accounts.listForTracker(locals.pb, trackerId)).find((a) => a.id === id);
   if (!account) throw notFound("Account not found");
   return { trackerId };
 }
