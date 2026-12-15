@@ -351,5 +351,41 @@ console.log("\nmembership grants access");
   );
 }
 
+console.log("\napi_tokens are private to their owner");
+{
+  const token = await admin.collection("api_tokens").create({
+    user: users.alice.id,
+    tracker: tracker.id,
+    name: "verify",
+    token_hash: "a".repeat(64),
+    token_prefix: "ct_verify",
+  });
+  const own = await allowed("owner can list their tokens", () =>
+    users.alice.pb.collection("api_tokens").getFullList(),
+  );
+  check(
+    "token_hash is hidden from the owner",
+    Array.isArray(own) && own.length === 1 && own[0].token_hash === undefined,
+    JSON.stringify(own?.[0] ?? null),
+  );
+  const theirs = await users.bob.pb.collection("api_tokens").getFullList();
+  check("another user sees none of them", theirs.length === 0, `saw ${theirs.length}`);
+  await denied("a user cannot mint a token directly", () =>
+    users.alice.pb.collection("api_tokens").create({
+      user: users.alice.id,
+      tracker: tracker.id,
+      name: "forged",
+      token_hash: "b".repeat(64),
+      token_prefix: "ct_forged",
+    }),
+  );
+  await denied("another user cannot revoke it", () =>
+    users.bob.pb.collection("api_tokens").delete(token.id),
+  );
+  await allowed("the owner can revoke it", () =>
+    users.alice.pb.collection("api_tokens").delete(token.id),
+  );
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
