@@ -9,7 +9,7 @@ import { materialize } from "@/server/services/recurring";
 import { detectTransfers } from "@/server/services/transfers";
 import type { TransactionQuery } from "@/shared/schemas";
 import { createTransactionBody, transactionQuery } from "@/shared/schemas";
-import type { Transaction, TransferPair } from "@/shared/types";
+import type { MonthTotals, Transaction, TransferPair } from "@/shared/types";
 
 /**
  * A row of the list: either a transaction, or a single row standing in for a
@@ -94,6 +94,7 @@ export const GET = handle(async ({ locals, cookies, url }) => {
     const wanted = new Set(q.category);
     visible = visible.filter((t) => wanted.has(t.category));
   }
+  if (q.categoryStatus) visible = visible.filter((t) => t.categoryStatus === q.categoryStatus);
 
   visible = sortTransactions(visible, q.sortBy, q.sortOrder);
 
@@ -107,6 +108,7 @@ export const GET = handle(async ({ locals, cookies, url }) => {
     perPage: q.perPage,
     transferPairs: pairs,
     aiEnabled: settings.aiEnabled,
+    monthTotals: totalsByMonth(visible),
   });
 });
 
@@ -129,6 +131,19 @@ function transferRows(all: Transaction[], pairs: TransferPair[]): ListRow[] {
       },
     ];
   });
+}
+
+/** Spending and income of the whole filtered set, per `YYYY-MM`, for the list's month headers. */
+function totalsByMonth(rows: ListRow[]): Record<string, MonthTotals> {
+  const totals: Record<string, MonthTotals> = {};
+  for (const row of rows) {
+    if (row.type === "transfer") continue;
+    const month = row.date.slice(0, 7);
+    const entry = (totals[month] ??= { expenses: 0, income: 0 });
+    if (row.type === "expense") entry.expenses += row.amount;
+    else entry.income += row.amount;
+  }
+  return totals;
 }
 
 function sortTransactions(rows: ListRow[], by: string, order: "asc" | "desc"): ListRow[] {
