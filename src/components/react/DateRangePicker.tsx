@@ -161,7 +161,7 @@ export function DateRangePicker({ dateRange, onDateRangeChange, className }: Dat
                 }}
                 numberOfMonths={isMobile ? 1 : 2}
                 locale={de}
-                initialFocus
+                autoFocus
               />
             </div>
           </div>

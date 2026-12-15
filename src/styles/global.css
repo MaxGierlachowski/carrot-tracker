@@ -211,11 +211,6 @@
     z-index: 1;
   }
 
-  /* View transition groups also get low z-index (except bottom-nav) */
-  ::view-transition-group(*):not([data-transition-name="bottom-nav"]) {
-    z-index: 1;
-  }
-
   /* Keep bottom nav above ALL view transition layers during page transitions */
   ::view-transition-group(bottom-nav),
   ::view-transition-image-pair(bottom-nav),

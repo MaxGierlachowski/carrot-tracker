@@ -4,7 +4,7 @@
  * that were repeated in every route.
  */
 import type { APIContext, APIRoute } from "astro";
-import { type TypeOf, ZodError, type ZodTypeAny } from "zod";
+import { type output, ZodError, type ZodType } from "zod";
 
 import { isNotFound, isPbError, isRuleDenial, isUniqueViolation } from "./db/errors";
 
@@ -45,10 +45,10 @@ export const conflict = (m: string, code?: string) => new HttpError(409, m, code
  * Typed off the schema's *output*, so a schema that coerces or defaults hands
  * back the resolved value rather than the raw request shape.
  */
-export async function readBody<S extends ZodTypeAny>(
+export async function readBody<S extends ZodType>(
   request: Request,
   schema: S,
-): Promise<TypeOf<S>> {
+): Promise<output<S>> {
   let raw: unknown;
   try {
     raw = await request.json();
@@ -59,7 +59,7 @@ export async function readBody<S extends ZodTypeAny>(
 }
 
 /** Validates already-extracted input (query params, path params), or throws. */
-export function parse<S extends ZodTypeAny>(schema: S, value: unknown): TypeOf<S> {
+export function parse<S extends ZodType>(schema: S, value: unknown): output<S> {
   const result = schema.safeParse(value);
   if (result.success) return result.data;
   const first = result.error.issues[0];

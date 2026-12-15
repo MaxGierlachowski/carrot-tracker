@@ -1,7 +1,7 @@
 ---
 import "../styles/global.css";
 
-import { ViewTransitions } from "astro:transitions";
+import { ClientRouter } from "astro:transitions";
 
 import Toaster from "@/components/react/Toaster";
 import SEO from "@/components/SEO.astro";
@@ -96,7 +96,7 @@ const { title, description, image, type, keywords, class: className } = Astro.pr
     </script>
 
     <SEO title={title} description={description} image={image} type={type} keywords={keywords} />
-    <ViewTransitions />
+    <ClientRouter />
   </head>
   <body class={className}>
     <!--

@@ -1,5 +1,5 @@
 import { Calendar, Loader2, Plus, Repeat, Save, X } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type SubmitEvent, useEffect, useState } from "react";
 
 import TypeConversionDialog from "@/components/react/TypeConversionDialog";
 import { Button } from "@/components/ui/button";
@@ -329,7 +329,7 @@ export default function TransactionForm({
     return null;
   };
 
-  const handleOneTimeSubmit = async (e: FormEvent) => {
+  const handleOneTimeSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const problem = missingSelection(otCategory);
@@ -357,7 +357,7 @@ export default function TransactionForm({
     await performSubmit(false, formData);
   };
 
-  const handleRecurringSubmit = async (e: FormEvent) => {
+  const handleRecurringSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const problem = missingSelection(recCategory, recFrequency);

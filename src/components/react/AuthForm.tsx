@@ -24,7 +24,7 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
   const [signupSuccess, setSignupSuccess] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleLogin = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoginError("");
     setIsLoading(true);
@@ -56,7 +56,7 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
     }
   };
 
-  const handleSignup = async (e: React.FormEvent) => {
+  const handleSignup = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSignupError("");
     setSignupSuccess(false);

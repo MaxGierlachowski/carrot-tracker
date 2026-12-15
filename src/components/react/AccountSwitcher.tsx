@@ -207,7 +207,7 @@ export default function AccountSwitcher({
     applySelection(accountId, { isExplicitAll });
   };
 
-  const handleCreateAccount = async (e: React.FormEvent) => {
+  const handleCreateAccount = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!newAccountName.trim()) return;
 
@@ -255,7 +255,7 @@ export default function AccountSwitcher({
     setIsEditDialogOpen(true);
   };
 
-  const handleEditAccount = async (e: React.FormEvent) => {
+  const handleEditAccount = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!editingAccount || !editName.trim()) return;
 

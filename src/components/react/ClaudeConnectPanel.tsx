@@ -87,7 +87,7 @@ export default function ClaudeConnectPanel({ trackerId, trackerName }: ClaudeCon
     void load();
   }, [load]);
 
-  const create = async (e: React.FormEvent) => {
+  const create = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsCreating(true);
     try {

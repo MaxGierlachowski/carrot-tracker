@@ -125,7 +125,7 @@ export default function TrackerSwitcher({
     }
   };
 
-  const handleCreateTracker = async (e: React.FormEvent) => {
+  const handleCreateTracker = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     const name = newTrackerName.trim();
     if (!name) return;

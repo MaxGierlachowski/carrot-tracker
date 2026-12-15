@@ -18,7 +18,7 @@ export const POST = handle(async ({ request, locals, cookies }) => {
   const trackerId = getTrackerId(cookies);
   await requireMembership(locals.pb, trackerId, user.id);
 
-  const input = await readBody(request, body as unknown as z.ZodSchema<z.infer<typeof body>>);
+  const input = await readBody(request, body);
   const transaction = await transactionsRepo.getById(locals.pb, input.transactionId);
   if (!transaction) throw notFound("Transaction not found");
   if (transaction.recurringId) throw badRequest("That transaction is already part of a series");

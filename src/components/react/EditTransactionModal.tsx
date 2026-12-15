@@ -1,5 +1,5 @@
 import { Loader2, Save, X } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type SubmitEvent, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -84,7 +84,7 @@ export default function EditTransactionModal({
     }
   }, [transaction]);
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!transaction) return;
 

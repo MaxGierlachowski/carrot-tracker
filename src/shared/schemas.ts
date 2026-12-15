@@ -180,8 +180,11 @@ export const createCategoryBody = z.object({
 
 // -------------------------------------------------------------- invitations
 
+/** Normalised before validation, so pasted addresses with stray spaces pass. */
+const emailAddress = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address"));
+
 export const createInvitationBody = z.object({
-  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+  email: emailAddress,
 });
 
 // --------------------------------------------------------------------- auth
@@ -201,7 +204,7 @@ export const returnTo = z
   });
 
 export const loginBody = z.object({
-  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+  email: emailAddress,
   password: z.string().min(1, "Password is required"),
   returnTo: returnTo.optional(),
 });
@@ -209,7 +212,7 @@ export type LoginBody = z.infer<typeof loginBody>;
 
 export const signupBody = z
   .object({
-    email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+    email: emailAddress,
     password,
     passwordConfirm: z.string(),
   })
@@ -225,7 +228,10 @@ export const updateTrackerSettingsBody = z.object({
   aiEnabled: z.boolean().optional(),
   aiModel: z.string().max(100).nullish(),
   aiCustomPrompt: z.string().max(5000).nullish(),
-  aiBaseUrl: z.string().url().max(500).nullish(),
+  aiBaseUrl: z
+    .url({ protocol: /^https?$/, message: "Use an http or https URL" })
+    .max(500)
+    .nullish(),
   /** Empty string clears the stored key; omitted leaves it unchanged. */
   aiApiKey: z.string().max(255).optional(),
 });
@@ -269,7 +275,7 @@ export const updateBankAccountBody = z
 export const createTripBody = z.object({
   title: z.string().trim().min(1).max(200),
   description: z.string().max(2000).nullish(),
-  coverPhotoUrl: z.string().url().nullish(),
+  coverPhotoUrl: z.url().nullish(),
   startDate: dateString.nullish(),
   endDate: dateString.nullish(),
 });

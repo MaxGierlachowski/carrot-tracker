@@ -3,7 +3,7 @@
  * Connecting a bank needs the user at their bank's login page, so that stays
  * in the web UI.
  */
-import * as z from "zod/v4";
+import * as z from "zod";
 
 import * as accountsRepo from "../repositories/accounts";
 import * as banking from "../repositories/banking";

@@ -10,7 +10,7 @@
  * record internals (timestamps, expand blocks) are left out.
  */
 import type PocketBase from "pocketbase";
-import * as z from "zod/v4";
+import * as z from "zod";
 
 import type { Account, RecurringTemplate, Transaction } from "@/shared/types";
 

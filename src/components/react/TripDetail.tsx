@@ -234,7 +234,7 @@ function EditTripDialog({ isOpen, trip, onClose, onSaved }: EditTripDialogProps)
     setError(null);
   }, [isOpen, trip]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!title.trim()) return;
 

@@ -119,7 +119,7 @@ export function TripsGrid() {
     fetchTrips();
   }, [fetchTrips]);
 
-  const handleCreateTrip = async (e: React.FormEvent) => {
+  const handleCreateTrip = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!title.trim()) return;
 

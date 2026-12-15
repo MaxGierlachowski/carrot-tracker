@@ -1,7 +1,6 @@
 # Multi-stage Dockerfile for Astro SSR application
 # Stage 1: Builder - install dependencies and build the application
-FROM node:20-alpine AS builder
-RUN apk add --no-cache libc6-compat
+FROM node:24-alpine AS builder
 WORKDIR /app
 
 # Copy package files
@@ -29,7 +28,7 @@ RUN npx esbuild scripts/pb-sync.ts \
       --outfile=dist-scripts/pb-sync.js
 
 # Stage 2: Runner - minimal production image
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 
 # Set environment

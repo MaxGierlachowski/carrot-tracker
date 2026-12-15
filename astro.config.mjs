@@ -2,7 +2,7 @@
 import node from "@astrojs/node";
 import react from "@astrojs/react";
 import tailwindcss from "@tailwindcss/vite";
-import AstroPWA from "@vite-pwa/astro";
+import { AstroPWAIntegration } from "@vite-pwa/astro";
 import { defineConfig } from "astro/config";
 
 /**
@@ -68,7 +68,7 @@ export default defineConfig({
 
   integrations: [
     react(),
-    AstroPWA({
+    AstroPWAIntegration({
       // Use 'generateSW' strategy for auto-generated service worker
       strategies: "generateSW",
       registerType: "autoUpdate",
@@ -139,8 +139,8 @@ export default defineConfig({
         ],
       },
 
-      // Workbox configuration for service worker caching
-      workbox: {
+      // Workbox configuration for the generated service worker
+      generateSW: {
         // Cache app shell and static assets
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff,woff2}"],
 
