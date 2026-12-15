@@ -1,279 +1,141 @@
-import { AlertCircle, Check, Database, Image, Loader2, Play, RefreshCw, Store } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { Badge } from "@/components/ui/badge";
+import { SectionCard } from "@/components/react/shared/SectionCard";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { api } from "@/lib/api-client";
-import { cn } from "@/lib/utils";
+import { useApi } from "@/hooks/useApi";
+import { api, errorMessage } from "@/lib/api-client";
+import { emit } from "@/lib/events";
+import type { MerchantBackfillResult, MerchantBackfillStatus } from "@/shared/types";
 
-interface BackfillStatus {
-  total: number;
-  remaining: number;
-  done: number;
-}
-
-interface BackfillResult {
+/** Sums over every batch of one run; coverage comes from the latest batch. */
+interface RunTotals {
   processed: number;
   updated: number;
   failed: number;
   newMerchants: number;
   logosFetched: number;
-  remaining: number;
-  isComplete: boolean;
-  errors: string[];
+  aiLookups: number;
+  last: MerchantBackfillResult;
 }
 
-interface MerchantBackfillPanelProps {
-  className?: string;
+function addBatch(prev: RunTotals | null, r: MerchantBackfillResult): RunTotals {
+  return {
+    processed: (prev?.processed ?? 0) + r.processed,
+    updated: (prev?.updated ?? 0) + r.updated,
+    failed: (prev?.failed ?? 0) + r.failed,
+    newMerchants: (prev?.newMerchants ?? 0) + r.newMerchants,
+    logosFetched: (prev?.logosFetched ?? 0) + r.logosFetched,
+    aiLookups: (prev?.aiLookups ?? 0) + r.aiLookups,
+    last: r,
+  };
 }
 
-export default function MerchantBackfillPanel({ className }: MerchantBackfillPanelProps) {
-  const [status, setStatus] = useState<BackfillStatus | null>(null);
-  const [isLoadingStatus, setIsLoadingStatus] = useState(true);
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="font-semibold tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+/** Admin: link merchants and logos to bookings imported before merchant detection. */
+export default function MerchantBackfillPanel() {
+  const {
+    data: status,
+    refetch,
+    setData,
+  } = useApi<MerchantBackfillStatus>("/api/admin/backfill-merchants");
   const [isRunning, setIsRunning] = useState(false);
-  const [batchResult, setBatchResult] = useState<BackfillResult | null>(null);
-  const [totalStats, setTotalStats] = useState({
-    totalProcessed: 0,
-    totalUpdated: 0,
-    totalFailed: 0,
-    totalNewMerchants: 0,
-    totalLogosFetched: 0,
-  });
+  const [totals, setTotals] = useState<RunTotals | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const isMounted = useRef(true);
+  useEffect(() => () => void (isMounted.current = false), []);
 
-  const fetchStatus = useCallback(async () => {
+  const run = async () => {
+    setIsRunning(true);
+    setError(null);
+    setTotals(null);
     try {
-      setIsLoadingStatus(true);
-      const data = await api.get<BackfillStatus>("/api/admin/backfill-merchants");
-      setStatus(data);
-    } catch (err) {
-      console.error("Error fetching backfill status:", err);
-    } finally {
-      setIsLoadingStatus(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchStatus();
-  }, [fetchStatus]);
-
-  const runBackfillBatch = async () => {
-    try {
-      setIsRunning(true);
-
-      const result = await api.post<BackfillResult>("/api/admin/backfill-merchants");
-
-      setBatchResult(result);
-      setTotalStats((prev) => ({
-        totalProcessed: prev.totalProcessed + result.processed,
-        totalUpdated: prev.totalUpdated + result.updated,
-        totalFailed: prev.totalFailed + result.failed,
-        totalNewMerchants: prev.totalNewMerchants + result.newMerchants,
-        totalLogosFetched: prev.totalLogosFetched + result.logosFetched,
-      }));
-
-      // Refresh status to get updated counts
-      await fetchStatus();
-
-      // If not complete and no failures, continue automatically
-      if (!result.isComplete && result.processed > 0) {
-        // Small delay before next batch
-        setTimeout(() => {
-          if (!result.isComplete) {
-            runBackfillBatch();
-          }
-        }, 500);
+      // Batches until the server says it is done or a batch makes no progress.
+      for (;;) {
+        const r = await api.post<MerchantBackfillResult>("/api/admin/backfill-merchants");
+        if (!isMounted.current) return;
+        setTotals((prev) => addBatch(prev, r));
+        setData((prev) => ({
+          total: prev?.total ?? 0,
+          remaining: r.remaining,
+          done: (prev?.total ?? 0) - r.remaining,
+        }));
+        if (r.isComplete || r.processed === 0) break;
       }
+      emit("transactions-changed");
     } catch (err) {
-      console.error("Error running backfill:", err);
+      setError(errorMessage(err, "The backfill stopped."));
     } finally {
-      setIsRunning(false);
+      if (isMounted.current) setIsRunning(false);
+      void refetch();
     }
   };
 
-  const handleStartBackfill = () => {
-    setTotalStats({
-      totalProcessed: 0,
-      totalUpdated: 0,
-      totalFailed: 0,
-      totalNewMerchants: 0,
-      totalLogosFetched: 0,
-    });
-    setBatchResult(null);
-    runBackfillBatch();
-  };
-
-  const totalTransactionsNeedingMerchants = status?.remaining ?? 0;
-
-  const progressPercentage =
-    !status || status.total === 0 ? 100 : Math.round((status.done / status.total) * 100);
+  const total = status?.total ?? 0;
+  const done = status?.done ?? 0;
+  const percent = total === 0 ? 100 : Math.round((done / total) * 100);
 
   return (
-    <Card className={cn(className)}>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Store className="h-5 w-5" />
-          Merchant Backfill
-        </CardTitle>
-        <CardDescription>
-          Process existing transactions to add merchant data and logos.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Expenses and incomes are one collection, so this is a single count. */}
-        <div className="rounded-lg bg-muted p-3">
-          <div className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">
-            <Database className="h-4 w-4" />
-            <span>Transactions</span>
-          </div>
-          <div className="text-2xl font-semibold">
-            {isLoadingStatus ? (
-              <Loader2 className="h-5 w-5 animate-spin" />
-            ) : (
-              <span className={cn(status?.remaining ? "text-amber-600" : "text-green-600")}>
-                {status?.remaining ?? 0}
-              </span>
-            )}
-            <span className="text-sm font-normal text-muted-foreground">
-              /{status?.total ?? 0} still need a merchant
-            </span>
-          </div>
-        </div>
-
-        {/* Progress Bar */}
-        {totalStats.totalProcessed > 0 && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Progress</span>
-              <span className="font-medium">{progressPercentage}%</span>
-            </div>
-            <Progress value={progressPercentage} className="h-2" />
-          </div>
-        )}
-
-        {/* Action Button */}
-        {totalTransactionsNeedingMerchants > 0 && !isRunning && (
-          <Button onClick={handleStartBackfill} disabled={isRunning} className="w-full">
-            {totalStats.totalProcessed > 0 ? (
-              <>
-                <RefreshCw className="mr-2 h-4 w-4" />
-                Continue Backfill
-              </>
-            ) : (
-              <>
-                <Play className="mr-2 h-4 w-4" />
-                Start Backfill
-              </>
-            )}
+    <SectionCard
+      title="Merchant backfill"
+      description="Match merchants and logos for older bookings that were imported before merchant detection."
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+          <Progress
+            value={percent}
+            aria-label="Bookings with a merchant"
+            className="h-2 flex-1 bg-muted"
+          />
+          <p className="text-sm tabular-nums">
+            {status ? `${done} of ${total}` : "…"}
+            <span className="sr-only"> bookings have a merchant</span>
+          </p>
+          <Button variant="outline" onClick={run} disabled={isRunning || !status}>
+            {isRunning ? "Running…" : status?.remaining ? "Run backfill" : "Run again"}
           </Button>
+        </div>
+        {status && status.remaining === 0 && !totals && (
+          <p className="text-sm text-muted-foreground">Every booking has its merchant.</p>
         )}
-
-        {isRunning && (
-          <div className="flex items-center justify-center py-4">
-            <div className="flex items-center gap-2 text-muted-foreground">
-              <Loader2 className="h-5 w-5 animate-spin" />
-              <span>Processing batch...</span>
-            </div>
-          </div>
-        )}
-
-        {/* Completion State */}
-        {status?.remaining === 0 && (
-          <div className="flex items-start gap-3 rounded-lg bg-green-50 p-4 dark:bg-green-950">
-            <Check className="mt-0.5 h-5 w-5 text-green-600" />
-            <div>
-              <p className="font-medium text-green-900 dark:text-green-100">
-                All transactions have merchant data
-              </p>
-              <p className="mt-1 text-sm text-green-700 dark:text-green-300">
-                Your transaction history is fully enhanced with merchant information.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Current Batch Results */}
-        {batchResult && !isRunning && (
-          <div className="space-y-3 rounded-lg bg-muted p-4">
-            <p className="text-sm font-medium">Last Batch Results</p>
-            <div className="grid grid-cols-2 gap-3 text-sm">
-              <div className="flex items-center gap-2">
-                <span className="text-muted-foreground">Processed:</span>
-                <span className="font-medium">{batchResult.processed}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-muted-foreground">Updated:</span>
-                <span className="font-medium text-green-600">{batchResult.updated}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Store className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-muted-foreground">New Merchants:</span>
-                <span className="font-medium">{batchResult.newMerchants}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Image className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="text-muted-foreground">Logos Fetched:</span>
-                <span className="font-medium">{batchResult.logosFetched}</span>
-              </div>
-            </div>
-            {batchResult.failed > 0 && (
-              <div className="flex items-center gap-2 text-sm text-amber-600">
-                <AlertCircle className="h-4 w-4" />
-                <span>{batchResult.failed} failed</span>
-              </div>
-            )}
-            {batchResult.isComplete && (
-              <Badge variant="default" className="mt-2">
-                <Check className="mr-1 h-3 w-3" />
-                Complete
-              </Badge>
+        {totals && (
+          <div aria-live="polite" className="rounded-lg bg-muted px-4 py-3 text-sm">
+            <p className="mb-3 font-medium">
+              {isRunning ? "Running…" : "Last run"}: {totals.processed} bookings checked,{" "}
+              {totals.updated} linked to a merchant.
+            </p>
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Stat label="Merchants" value={totals.last.merchants} />
+              <Stat label="Bookings with a brand" value={totals.last.rowsWithBrand} />
+              <Stat label="Bookings with a logo" value={totals.last.rowsWithLogo} />
+              <Stat label="Asked the AI" value={totals.aiLookups} />
+              <Stat label="New merchants" value={totals.newMerchants} />
+              <Stat label="Logos fetched" value={totals.logosFetched} />
+              <Stat label="Failed" value={totals.failed} />
+            </dl>
+            {totals.last.errors.length > 0 && (
+              <ul className="mt-3 max-h-32 overflow-y-auto font-mono text-xs text-muted-foreground">
+                {totals.last.errors.map((e, i) => (
+                  <li key={i}>{e}</li>
+                ))}
+              </ul>
             )}
           </div>
         )}
-
-        {/* Total Stats */}
-        {totalStats.totalProcessed > 0 && (
-          <div className="rounded-lg border p-4">
-            <p className="mb-3 text-sm font-medium">Total Progress</p>
-            <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-5">
-              <div>
-                <p className="text-xs text-muted-foreground">Processed</p>
-                <p className="text-xl font-semibold">{totalStats.totalProcessed}</p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Updated</p>
-                <p className="text-xl font-semibold text-green-600">{totalStats.totalUpdated}</p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Failed</p>
-                <p className="text-xl font-semibold text-red-600">{totalStats.totalFailed}</p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">New Merchants</p>
-                <p className="text-xl font-semibold">{totalStats.totalNewMerchants}</p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Logos</p>
-                <p className="text-xl font-semibold">{totalStats.totalLogosFetched}</p>
-              </div>
-            </div>
-          </div>
+        {error && (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {error}
+          </p>
         )}
-
-        {batchResult && batchResult.errors.length > 0 && (
-          <div className="rounded-lg bg-amber-50 p-3 dark:bg-amber-950">
-            <p className="mb-2 text-sm font-medium text-amber-900 dark:text-amber-100">Errors</p>
-            <ul className="max-h-32 space-y-1 overflow-y-auto text-xs text-amber-800 dark:text-amber-200">
-              {batchResult.errors.map((error, i) => (
-                <li key={i} className="font-mono">
-                  {error}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      </div>
+    </SectionCard>
   );
 }

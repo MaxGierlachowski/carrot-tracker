@@ -7,6 +7,8 @@ interface SectionCardProps {
   description?: ReactNode;
   /** A button, link or Segmented control on the right of the header. */
   action?: ReactNode;
+  /** Let a wide action drop below the title on narrow screens. */
+  wrapHeader?: boolean;
   /** No content padding and a rule under the header: for lists and tables. */
   flush?: boolean;
   /** Heading level of the title. */
@@ -21,6 +23,7 @@ export function SectionCard({
   title,
   description,
   action,
+  wrapHeader = false,
   flush = false,
   as: Heading = "h2",
   className,
@@ -37,9 +40,13 @@ export function SectionCard({
     >
       {hasHeader && (
         <div
-          className={cn("flex items-center justify-between gap-3 px-5 py-4", flush && "border-b")}
+          className={cn(
+            "flex items-center justify-between gap-3 px-5 py-4",
+            wrapHeader && "flex-wrap",
+            flush && "border-b",
+          )}
         >
-          <div className="min-w-0">
+          <div className={cn("min-w-0", wrapHeader && "flex-1 basis-56")}>
             {title && <Heading className="text-base font-semibold">{title}</Heading>}
             {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
           </div>

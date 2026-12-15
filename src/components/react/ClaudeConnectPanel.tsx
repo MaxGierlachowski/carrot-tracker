@@ -1,16 +1,22 @@
-import { Bot, Check, Copy, KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Check, Copy, Plug, Plus } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
+import { EmptyState } from "@/components/react/shared/EmptyState";
+import { ErrorState } from "@/components/react/shared/ErrorState";
+import { IconTile } from "@/components/react/shared/IconTile";
+import { LoadingSkeleton } from "@/components/react/shared/LoadingSkeleton";
+import { ResponsiveDialog } from "@/components/react/shared/ResponsiveDialog";
+import { SectionCard } from "@/components/react/shared/SectionCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { useApi } from "@/hooks/useApi";
 import { useConfirm } from "@/hooks/useConfirm";
 import { api, errorMessage } from "@/lib/api-client";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import type { ApiToken } from "@/shared/types";
 
 interface ClaudeConnectPanelProps {
@@ -24,7 +30,7 @@ interface CreatedToken {
   secret: string;
 }
 
-function CopyField({ label, value }: { label: string; value: string }) {
+function CopyRow({ label, value }: { label: string; value: string }) {
   const [hasCopied, setHasCopied] = useState(false);
   const copy = async () => {
     try {
@@ -36,66 +42,44 @@ function CopyField({ label, value }: { label: string; value: string }) {
     }
   };
   return (
-    <div className="space-y-1">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
+    <div className="flex flex-col gap-1">
+      <p className="text-xs font-medium">{label}</p>
       <div className="flex gap-2">
-        <code className="flex-1 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-nowrap">
+        <code className="min-w-0 flex-1 overflow-x-auto rounded-md border bg-card px-3 py-2.5 font-mono text-xs whitespace-nowrap">
           {value}
         </code>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={copy}
-          aria-label={`Copy ${label}`}
-        >
-          {hasCopied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+        <Button variant="outline" onClick={copy} aria-label={`Copy ${label}`}>
+          {hasCopied ? <Check /> : <Copy />}
+          <span className="max-sm:sr-only">{hasCopied ? "Copied" : "Copy"}</span>
         </Button>
       </div>
     </div>
   );
 }
 
-/**
- * Lets the user create and revoke personal access tokens for the MCP endpoint,
- * and shows how to plug one into Claude.
- */
+/** Settings · Connect Claude (MCP): personal access tokens for the MCP endpoint. */
 export default function ClaudeConnectPanel({ trackerId, trackerName }: ClaudeConnectPanelProps) {
-  const [tokens, setTokens] = useState<ApiToken[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [name, setName] = useState("Claude");
-  const [isCreating, setIsCreating] = useState(false);
-  const [created, setCreated] = useState<CreatedToken | null>(null);
+  const { data, error, isLoading, refetch, setData } = useApi<ApiToken[]>("/api/api-tokens");
   const { confirm, dialogProps } = useConfirm();
-
-  const origin = typeof window === "undefined" ? "" : window.location.origin;
-  const endpoint = `${origin}/api/mcp`;
-
-  const load = useCallback(async () => {
-    try {
-      setTokens(await api.get<ApiToken[]>("/api/api-tokens"));
-      setLoadError(null);
-    } catch (err) {
-      setLoadError(errorMessage(err));
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const [isNaming, setIsNaming] = useState(false);
+  const [name, setName] = useState("Claude Desktop");
+  const [isCreating, setIsCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [created, setCreated] = useState<CreatedToken | null>(null);
+  const tokens = data ?? [];
+  const endpoint = `${typeof window === "undefined" ? "" : window.location.origin}/api/mcp`;
 
   const create = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsCreating(true);
+    setCreateError(null);
     try {
-      const result = await api.post<CreatedToken>("/api/api-tokens", { name });
+      const result = await api.post<CreatedToken>("/api/api-tokens", { name: name.trim() });
       setCreated(result);
-      setTokens((prev) => [result.token, ...prev]);
+      setData((prev) => [result.token, ...(prev ?? [])]);
+      setIsNaming(false);
     } catch (err) {
-      toast.error(errorMessage(err));
+      setCreateError(errorMessage(err, "The token could not be created."));
     } finally {
       setIsCreating(false);
     }
@@ -103,15 +87,15 @@ export default function ClaudeConnectPanel({ trackerId, trackerName }: ClaudeCon
 
   const revoke = async (token: ApiToken) => {
     const ok = await confirm({
-      title: "Revoke token?",
-      description: `Claude clients using "${token.name}" (${token.prefix}…) will stop working immediately.`,
+      title: `Revoke “${token.name}”?`,
+      description: `Claude clients using it (${token.prefix}…) stop working right away.`,
       confirmLabel: "Revoke",
       destructive: true,
     });
     if (!ok) return;
     try {
       await api.delete(`/api/api-tokens/${token.id}`);
-      setTokens((prev) => prev.filter((t) => t.id !== token.id));
+      setData((prev) => (prev ?? []).filter((t) => t.id !== token.id));
       if (created?.token.id === token.id) setCreated(null);
       toast.success("Token revoked");
     } catch (err) {
@@ -120,109 +104,109 @@ export default function ClaudeConnectPanel({ trackerId, trackerName }: ClaudeCon
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Bot className="h-5 w-5" />
-          Connect Claude (MCP)
-        </CardTitle>
-        <CardDescription>
-          Let Claude read and manage this tracker: ask what you spent, add expenses, edit or cancel
-          subscriptions. A token acts as you, in the tracker it was created in.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <form onSubmit={create} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <div className="flex-1 space-y-1">
-            <Label htmlFor="token-name">New token for “{trackerName}”</Label>
+    <SectionCard
+      flush
+      title="Connect Claude (MCP)"
+      description={`Let Claude read and add bookings in ${trackerName}. Each token acts as you and can be revoked any time.`}
+      contentClassName="[&>ul>li:first-child]:border-t-0"
+      action={
+        <Button onClick={() => setIsNaming(true)}>
+          <Plus aria-hidden="true" />
+          New token
+        </Button>
+      }
+    >
+      {created && created.token.trackerId === trackerId && (
+        <div
+          role="status"
+          className="mx-5 my-4 flex flex-col gap-3 rounded-lg border-2 border-income bg-income-soft p-3.5 text-sm"
+        >
+          <p className="font-semibold">Token created. Copy it now, it is shown only once.</p>
+          <CopyRow label="Token" value={created.secret} />
+          <CopyRow
+            label="claude.ai or Claude Desktop: custom connector URL"
+            value={`${endpoint}/${created.secret}`}
+          />
+          <CopyRow
+            label="Claude Code"
+            value={`claude mcp add --transport http carrot-tracker ${endpoint} --header "Authorization: Bearer ${created.secret}"`}
+          />
+          <p className="text-xs text-muted-foreground">
+            The connector URL contains the token: treat the whole URL like a password.
+          </p>
+        </div>
+      )}
+
+      {isLoading ? (
+        <LoadingSkeleton count={2} label="Loading tokens" />
+      ) : error ? (
+        <ErrorState message={error} onRetry={refetch} className="m-4" />
+      ) : tokens.length === 0 ? (
+        <EmptyState
+          icon={Plug}
+          iconKind="ai"
+          title="No tokens yet"
+          description="Create one to connect Claude Desktop, claude.ai or Claude Code."
+        />
+      ) : (
+        <ul>
+          {tokens.map((t) => (
+            <li
+              key={t.id}
+              className="flex min-h-[60px] items-center gap-3 border-t px-5 py-2 text-sm"
+            >
+              <IconTile icon={Plug} kind="ai" />
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-2">
+                  <span className="truncate font-medium">{t.name}</span>
+                  {t.trackerId !== trackerId && <Badge variant="outline">Other tracker</Badge>}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">
+                  Created {formatDate(t.created)} ·{" "}
+                  {t.lastUsed ? `last used ${formatDateTime(t.lastUsed)}` : "never used"}
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => revoke(t)}
+                aria-label={`Revoke ${t.name}`}
+              >
+                Revoke
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <ResponsiveDialog
+        open={isNaming}
+        onOpenChange={setIsNaming}
+        title="New token"
+        description={`The token works in ${trackerName}. Name it after the client that uses it.`}
+      >
+        <form onSubmit={create} className="flex flex-col gap-4">
+          <Field id="token-name" label="Name" error={createError}>
             <Input
               id="token-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Claude Desktop"
               maxLength={100}
-              required
+              aria-invalid={createError ? true : undefined}
+              aria-describedby={createError ? "token-name-hint" : undefined}
             />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setIsNaming(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isCreating || !name.trim()}>
+              {isCreating ? "Creating…" : "Create token"}
+            </Button>
           </div>
-          <Button type="submit" disabled={isCreating || !name.trim()} className="gap-2">
-            {isCreating ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Plus className="h-4 w-4" />
-            )}
-            Create token
-          </Button>
         </form>
-
-        {created && created.token.trackerId === trackerId && (
-          <div
-            className="space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-4"
-            role="status"
-          >
-            <p className="text-sm font-medium">
-              Copy this now. It will not be shown again; if you lose it, revoke it and make a new
-              one.
-            </p>
-            <CopyField label="Token" value={created.secret} />
-            <CopyField
-              label="Claude Code"
-              value={`claude mcp add --transport http carrot-tracker ${endpoint} --header "Authorization: Bearer ${created.secret}"`}
-            />
-            <CopyField
-              label="claude.ai / Claude Desktop → Settings → Connectors → Add custom connector (URL)"
-              value={`${endpoint}/${created.secret}`}
-            />
-            <p className="text-xs text-muted-foreground">
-              The connector URL contains the token, so treat the whole URL like a password.
-            </p>
-          </div>
-        )}
-
-        <div className="space-y-2">
-          <h3 className="text-sm font-medium">Your tokens</h3>
-          {isLoading ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading…
-            </div>
-          ) : loadError ? (
-            <p className="text-sm text-destructive">{loadError}</p>
-          ) : tokens.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No tokens yet.</p>
-          ) : (
-            <ul className="divide-y divide-border rounded-md border">
-              {tokens.map((t) => (
-                <li key={t.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <KeyRound className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      <span className="truncate text-sm font-medium">{t.name}</span>
-                      <code className="text-xs text-muted-foreground">{t.prefix}…</code>
-                      {t.trackerId !== trackerId && (
-                        <Badge variant="outline" className="text-xs">
-                          other tracker
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Created {formatDate(t.created)} ·{" "}
-                      {t.lastUsed ? `last used ${formatDate(t.lastUsed)}` : "never used"}
-                    </p>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => revoke(t)}
-                    aria-label={`Revoke token ${t.name}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </CardContent>
+      </ResponsiveDialog>
       <ConfirmDialog {...dialogProps} />
-    </Card>
+    </SectionCard>
   );
 }

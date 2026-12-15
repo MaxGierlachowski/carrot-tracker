@@ -1,7 +1,12 @@
 ---
 import PageHeader from "@/components/PageHeader.astro";
 import AccountsManager from "@/components/react/AccountsManager";
-import TrackerSettings from "@/components/react/TrackerSettings";
+import ClaudeConnectPanel from "@/components/react/ClaudeConnectPanel";
+import AdminSettings from "@/components/react/settings/AdminSettings";
+import AiSettings from "@/components/react/settings/ai/AiSettings";
+import BankSyncSettings from "@/components/react/settings/bank/BankSyncSettings";
+import MembersSettings from "@/components/react/settings/MembersSettings";
+import GeneralSection from "@/components/settings/GeneralSection.astro";
 import { type SettingsSlug } from "@/components/settings/sections";
 import SettingsNav from "@/components/settings/SettingsNav.astro";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
@@ -54,17 +59,26 @@ const ownerOnly = (shown === "ai" || shown === "admin") && !isOwner;
         <p class="bg-muted rounded-xl px-4 py-3.5 text-sm">
           Only the owner of {trackerName} can change this section.
         </p>
-      ) : shown === "accounts" ? (
-        <AccountsManager client:load />
-      ) : (
-        <TrackerSettings
+      ) : shown === "general" ? (
+        <GeneralSection trackerName={trackerName} isOwner={isOwner} />
+      ) : shown === "members" ? (
+        <MembersSettings
           client:load
-          section={shown}
           trackerId={trackerId}
           trackerName={trackerName}
           currentUserId={userId}
           isOwner={isOwner}
         />
+      ) : shown === "accounts" ? (
+        <AccountsManager client:load />
+      ) : shown === "bank-sync" ? (
+        <BankSyncSettings client:load isOwner={isOwner} />
+      ) : shown === "ai" ? (
+        <AiSettings client:load trackerId={trackerId} />
+      ) : shown === "mcp" ? (
+        <ClaudeConnectPanel client:load trackerId={trackerId} trackerName={trackerName} />
+      ) : (
+        <AdminSettings client:load trackerName={trackerName} />
       )}
     </div>
   </div>
