@@ -1,3 +1,4 @@
+/* global Blob, FormData, URLSearchParams -- Node 24 globals the lint config does not list */
 /**
  * End-to-end smoke test of the migrated app, driven through its own HTTP API
  * exactly as the browser would: sign up, sign in, then exercise each feature.
@@ -48,7 +49,10 @@ class Session {
   async fetch(path, init = {}) {
     const headers = { ...(init.headers ?? {}) };
     if (this.cookies.size) headers.Cookie = this.header();
-    if (init.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+    const isForm = init.body instanceof FormData || init.body instanceof URLSearchParams;
+    if (init.body && !isForm && !headers["Content-Type"]) {
+      headers["Content-Type"] = "application/json";
+    }
     const res = await fetch(`${APP}${path}`, { ...init, headers, redirect: "manual" });
     this.absorb(res);
     return res;
@@ -473,6 +477,210 @@ console.log("\nisolation between users");
 
   const theirAccounts = await outsider.json("/api/accounts");
   check("and none of the accounts", theirAccounts.body?.data?.length === 0);
+}
+
+console.log("\nbulk actions");
+{
+  const make = (description) =>
+    session.json("/api/transactions", {
+      method: "POST",
+      body: JSON.stringify({
+        type: "expense",
+        description,
+        amount: 7.5,
+        category: "food",
+        date: "2026-06-03",
+      }),
+    });
+  const ids = [(await make("Bulk one")).body?.data?.id, (await make("Bulk two")).body?.data?.id];
+
+  const recat = await session.json("/api/transactions/bulk", {
+    method: "POST",
+    body: JSON.stringify({ ids, action: "setCategory", value: "shopping" }),
+  });
+  check(
+    "bulk setCategory changes every row",
+    recat.body?.data?.affected === 2,
+    JSON.stringify(recat.body),
+  );
+  const one = await session.json(`/api/transactions/${ids[0]}`);
+  check(
+    "bulk setCategory marks the rows manual",
+    one.body?.data?.category === "shopping" && one.body?.data?.categorySource === "manual",
+  );
+
+  const bad = await session.json("/api/transactions/bulk", {
+    method: "POST",
+    body: JSON.stringify({ ids: [...ids, "aaaaaaaaaaaaaaa"], action: "delete" }),
+  });
+  check("bulk refuses an id outside the tracker", bad.status === 404, `${bad.status}`);
+
+  const del = await session.json("/api/transactions/bulk", {
+    method: "POST",
+    body: JSON.stringify({ ids, action: "delete" }),
+  });
+  check("bulk delete removes the selection", del.body?.data?.affected === 2);
+  const gone = await session.json(`/api/transactions/${ids[1]}`);
+  check("deleted rows are gone", gone.status === 404, `${gone.status}`);
+}
+
+console.log("\ninvitations: resend, confirm, leave");
+{
+  const trackerId = session.cookies.get("current_tracker_id");
+  const memberEmail = `member+${stamp}@example.test`;
+  await admin.collection("users").create({
+    email: memberEmail,
+    password,
+    passwordConfirm: password,
+    verified: true,
+  });
+
+  const invite = await session.json(`/api/trackers/${trackerId}/invite`, {
+    method: "POST",
+    body: JSON.stringify({ email: memberEmail }),
+  });
+  check("invitation sent", invite.status === 201, JSON.stringify(invite.body));
+  const invitationId = invite.body?.data?.id;
+
+  const tooSoon = await session.json(`/api/invitations/${invitationId}/resend`, {
+    method: "POST",
+    headers: { Origin: APP },
+  });
+  check(
+    "an immediate resend is throttled",
+    tooSoon.body?.code === "too_soon",
+    JSON.stringify(tooSoon.body),
+  );
+
+  await admin.collection("tracker_invitations").update(invitationId, {
+    last_sent_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+  });
+  const resent = await session.json(`/api/invitations/${invitationId}/resend`, {
+    method: "POST",
+    headers: { Origin: APP },
+  });
+  check("the owner can resend later", resent.status === 200, JSON.stringify(resent.body));
+  check("the resend does not leak the token", resent.body?.data?.token === undefined);
+
+  const { token } = await admin.collection("tracker_invitations").getOne(invitationId);
+  const member = new Session();
+  await member.json("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: memberEmail, password }),
+  });
+
+  const link = await member.fetch(`/api/invitations/confirm?token=${encodeURIComponent(token)}`);
+  check(
+    "the emailed link only lands on the confirmation page",
+    link.status === 302 && link.headers.get("location")?.startsWith("/invitations/confirm"),
+    `${link.status} ${link.headers.get("location")}`,
+  );
+  const stillPending = await admin.collection("tracker_invitations").getOne(invitationId);
+  check("following the link changes nothing", stillPending.status === "pending");
+
+  const page = await member.fetch(link.headers.get("location"));
+  check(
+    "the confirmation page renders",
+    page.status === 200 && (await page.text()).includes("Accept invitation"),
+  );
+
+  const confirmed = await member.fetch("/api/invitations/confirm", {
+    method: "POST",
+    headers: { Origin: APP },
+    body: new URLSearchParams({ token }),
+  });
+  check(
+    "confirming by POST accepts",
+    confirmed.status === 303 && confirmed.headers.get("location")?.includes("status=success"),
+    `${confirmed.status} ${confirmed.headers.get("location")}`,
+  );
+  const memberTrackers = await member.json("/api/trackers");
+  check(
+    "the member now belongs to the tracker",
+    memberTrackers.body?.data?.some((t) => t.id === trackerId && t.role === "member"),
+  );
+
+  const left = await member.json(`/api/trackers/${trackerId}/leave`, {
+    method: "POST",
+    headers: { Origin: APP },
+  });
+  check("a member can leave", left.status === 200, JSON.stringify(left.body));
+  const after = await member.json("/api/trackers");
+  check("and no longer sees the tracker", !after.body?.data?.some((t) => t.id === trackerId));
+
+  const ownerLeave = await session.json(`/api/trackers/${trackerId}/leave`, {
+    method: "POST",
+    headers: { Origin: APP },
+  });
+  check(
+    "the owner cannot leave",
+    ownerLeave.body?.code === "owner_cannot_leave",
+    `${ownerLeave.status}`,
+  );
+}
+
+console.log("\nGerman CSV import");
+{
+  // A Sparkasse-style export: Windows-1252, semicolons, a preamble, DD.MM.YY,
+  // 1.234,56 amounts and the counterparty in its own column.
+  const csv = [
+    "Umsätze Girokonto;Zeitraum: 01.07.2026 - 31.07.2026",
+    "",
+    '"Buchungstag";"Valutadatum";"Buchungstext";"Verwendungszweck";"Beguenstigter/Zahlungspflichtiger";"Betrag";"Waehrung"',
+    '"02.07.26";"02.07.26";"LASTSCHRIFT";"Miete Juli";"Hausverwaltung Größe";"-1.234,56";"EUR"',
+    '"05.07.26";"05.07.26";"GUTSCHRIFT";"Gehalt Juni";"Arbeitgeber AG";"3.479,71";"EUR"',
+  ].join("\r\n");
+  const bytes = Uint8Array.from(csv, (ch) => {
+    const code = ch.charCodeAt(0);
+    return code < 256 ? code : 0x3f;
+  });
+  const form = new FormData();
+  form.append("file", new Blob([bytes], { type: "text/csv" }), "umsaetze.csv");
+  form.append("accountId", accountId);
+
+  const upload = await session.json("/api/statements/upload", {
+    method: "POST",
+    headers: { Origin: APP },
+    body: form,
+  });
+  const unmatched = upload.body?.data?.unmatched ?? [];
+  check(
+    "the German export parses",
+    upload.status === 200 && unmatched.length === 2,
+    JSON.stringify(upload.body).slice(0, 300),
+  );
+  const rows = unmatched.map((u) => u.csvTransaction);
+  check(
+    "dates, amounts and the counterparty come through",
+    rows[0]?.date === "2026-07-02" &&
+      rows[0]?.amount === -1234.56 &&
+      rows[0]?.description === "Hausverwaltung Größe" &&
+      rows[1]?.amount === 3479.71,
+    JSON.stringify(rows),
+  );
+
+  const toImport = rows.map((r) => ({
+    type: r.amount < 0 ? "expense" : "income",
+    description: r.description,
+    amount: Math.abs(r.amount),
+    date: r.date,
+    category: r.amount < 0 ? "other" : "salary",
+    remittance: r.remittance,
+  }));
+  const first = await session.json("/api/statements/add-new", {
+    method: "POST",
+    body: JSON.stringify({ accountId, transactions: toImport }),
+  });
+  check("the rows import", first.body?.data?.created === 2, JSON.stringify(first.body));
+  const again = await session.json("/api/statements/add-new", {
+    method: "POST",
+    body: JSON.stringify({ accountId, transactions: toImport }),
+  });
+  check(
+    "importing the same file again skips every row",
+    again.body?.data?.created === 0 && again.body?.data?.skipped === 2,
+    JSON.stringify(again.body),
+  );
 }
 
 console.log("\nrequest shapes");
