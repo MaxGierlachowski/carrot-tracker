@@ -29,3 +29,17 @@ export function syncWindowStart(
   const resume = shiftDays(lastBookingDate, -OVERLAP_DAYS);
   return resume > floor ? resume : floor;
 }
+
+/**
+ * Whether a new start date reaches further back than what was already read.
+ * Syncs resume from the last booking, so without starting over from the new
+ * date the earlier bookings would never be requested.
+ */
+export function widensHistory(
+  previous: string | null,
+  next: string | null | undefined,
+  lastBookingDate: string | null,
+): next is string {
+  if (!next || !lastBookingDate) return false;
+  return previous === null || next < previous;
+}
