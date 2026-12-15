@@ -19,7 +19,7 @@
  * prints the credentials, unless SEED_RESET=1, which empties its tracker
  * first. Pass the printed E2E_EMAIL and E2E_PASSWORD to `npm run screenshots`.
  */
-import { randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 import PocketBase from "pocketbase";
 
@@ -31,8 +31,8 @@ const RESET = process.env.SEED_RESET === "1";
 // ------------------------------------------------------------------ helpers
 const jar = new Map();
 
-/** Calls the app's API with the session cookie; returns `data` when present. */
-async function call(method, path, body) {
+/** Calls the app's API with the session cookie; returns `data` unless `raw`. */
+async function call(method, path, body, { raw = false } = {}) {
   const res = await fetch(`${APP}${path}`, {
     method,
     headers: {
@@ -50,7 +50,7 @@ async function call(method, path, body) {
   const text = await res.text();
   const json = text ? JSON.parse(text) : null;
   if (!res.ok) throw new Error(`${method} ${path} -> ${res.status} ${text}`);
-  return json?.data ?? json;
+  return raw ? json : (json?.data ?? json);
 }
 
 const iso = (d) => d.toISOString().slice(0, 10);
@@ -112,7 +112,9 @@ const printCredentials = () => {
 };
 
 await call("POST", "/api/auth/login", { email: EMAIL, password: PASSWORD });
-const { currentTrackerId: trackerId } = await call("GET", "/api/trackers");
+const { currentTrackerId: trackerId } = await call("GET", "/api/trackers", undefined, {
+  raw: true,
+});
 
 if (!isNew && !RESET) {
   console.log(`Demo user exists (SEED_RESET=1 to reseed):`);
@@ -354,7 +356,7 @@ await admin.collection("tracker_invitations").create({
   tracker: trackerId,
   invited_email: "lena@example.com",
   invited_by: user.id,
-  token: randomUUID().replaceAll("-", ""),
+  token: randomBytes(20).toString("hex"),
   expires_at: `${day(7)} 00:00:00.000Z`,
   status: "pending",
   last_sent_at: new Date().toISOString().replace("T", " "),

@@ -3,13 +3,16 @@
  *
  * Signs in, captures each route at 1440x900 and 390x844 in light and dark into
  * screenshots/<route>-<viewport>-<theme>.png, and runs axe (WCAG 2.1 A/AA) on
- * each page, writing screenshots/axe-report.json.
+ * each page, writing screenshots/axe-report.json. The signed-out pages (sign
+ * in, legal, verification and invitation results) are captured without a
+ * session, as public-<page>-<viewport>-<theme>.png.
  *
  *   APP_URL=http://localhost:4321 npm run screenshots
  *
  * Without E2E_EMAIL and E2E_PASSWORD it signs up a fresh user, verifies it via
  * the PocketBase superuser from .env, and seeds a few bookings so pages are not
- * empty. Pass ROUTES=tracker,transactions to capture a subset.
+ * empty; with them (see scripts/seed-demo.mjs) it captures the first trip's
+ * detail page. Pass ROUTES=tracker,transactions to capture a subset.
  */
 /* global document, localStorage -- read inside page.addInitScript callbacks, which run in the browser. */
 import { mkdir, writeFile } from "node:fs/promises";
@@ -83,7 +86,7 @@ async function seed({ email, password }) {
   const bookings = [
     ["expense", "REWE Markt Leopoldstr.", 42.9, "food", -1],
     ["expense", "Netflix Standard", 13.99, "entertainment", -2],
-    ["expense", "DB Fernverkehr München Berlin", 79.9, "transportation", -5],
+    ["expense", "DB Fernverkehr München Berlin", 79.9, "transport", -5],
     ["expense", "Apotheke am Markt", 18.45, "health", -7],
     ["income", "Gehalt Dezember", 3950, "salary", -14],
   ];
@@ -114,8 +117,17 @@ async function seed({ email, password }) {
   return trip.body?.data?.id;
 }
 
+/** The first trip of an existing user, for the trip detail capture. */
+async function firstTripId({ email, password }) {
+  const jar = [];
+  await post(jar, "/api/auth/login", { email, password });
+  const res = await fetch(`${APP}/api/trips`, { headers: { Cookie: jar.join("; ") } });
+  const body = await res.json().catch(() => null);
+  return body?.data?.[0]?.id;
+}
+
 const creds = await credentials();
-const tripId = creds.seed ? await seed(creds) : undefined;
+const tripId = creds.seed ? await seed(creds) : await firstTripId(creds);
 
 const allRoutes = [
   "tracker",
@@ -136,8 +148,20 @@ const allRoutes = [
   "settings/mcp",
   "settings/admin",
 ];
+/** Signed-out pages: [file name, path]. */
+const allPublicRoutes = [
+  ["public-signin", "/"],
+  ["public-privacy", "/privacy"],
+  ["public-terms", "/terms"],
+  ["public-verify", "/auth/verify"],
+  ["public-invitation-accepted", "/invitations/result?status=success&message=Welcome"],
+  ["public-invitation-error", "/invitations/result?status=error&message=Invitation+expired"],
+];
 const only = process.env.ROUTES?.split(",").map((r) => r.trim());
 const routes = only ? allRoutes.filter((r) => only.some((o) => r.startsWith(o))) : allRoutes;
+const publicRoutes = only
+  ? allPublicRoutes.filter(([name]) => only.some((o) => name.startsWith(o)))
+  : allPublicRoutes;
 
 await mkdir(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -161,18 +185,12 @@ for (const [viewportName, viewport] of Object.entries(viewports)) {
         document.head.append(style);
       });
     });
-    const login = await context.request.post(`${APP}/api/auth/login`, {
-      data: { email: creds.email, password: creds.password },
-    });
-    if (!login.ok()) throw new Error(`sign-in failed: ${login.status()} ${await login.text()}`);
-
     const page = await context.newPage();
     const consoleErrors = [];
     page.on("pageerror", (err) => consoleErrors.push(err.message));
 
-    for (const route of routes) {
-      const name = route.replaceAll("/", "_").replace(/_[a-z0-9]{15}$/, "_detail");
-      await page.goto(`${APP}/dashboard/${route}`, { waitUntil: "networkidle" });
+    const capture = async (name, route, path) => {
+      await page.goto(`${APP}${path}`, { waitUntil: "networkidle" });
       // Islands hydrate and fetch after load; give skeletons time to settle.
       await page.waitForTimeout(600);
       const file = `${OUT}/${name}-${viewportName}-${theme}.png`;
@@ -192,6 +210,19 @@ for (const [viewportName, viewport] of Object.entries(viewports)) {
       consoleErrors.length = 0;
       const summary = violations.map((v) => `${v.id}(${v.count})`).join(", ") || "no violations";
       console.log(`${file}  axe: ${summary}`);
+    };
+
+    // Signed out first, then sign in for the dashboard.
+    for (const [name, path] of publicRoutes) await capture(name, path, path);
+
+    const login = await context.request.post(`${APP}/api/auth/login`, {
+      data: { email: creds.email, password: creds.password },
+    });
+    if (!login.ok()) throw new Error(`sign-in failed: ${login.status()} ${await login.text()}`);
+
+    for (const route of routes) {
+      const name = route.replaceAll("/", "_").replace(/_[a-z0-9]{15}$/, "_detail");
+      await capture(name, route, `/dashboard/${route}`);
     }
     await context.close();
   }
