@@ -72,6 +72,34 @@ export async function withAdminPb<T>(fn: (pb: PocketBase) => Promise<T>): Promis
   }
 }
 
+/** How long an impersonation token lives, and how long we reuse it. */
+const IMPERSONATION_SECONDS = 60 * 60;
+const IMPERSONATION_REUSE_MS = 50 * 60 * 1000;
+
+const userClients = new Map<string, { pb: PocketBase; expires: number }>();
+
+/**
+ * A client acting as `userId`, for work that has no browser session behind it:
+ * an MCP request authenticated by a personal access token, or a scheduled bank
+ * sync. The superuser mints a short-lived token for the user, so the collection
+ * rules still apply exactly as they would for that user's own requests -- the
+ * alternative, doing the work as superuser, would make every rule moot.
+ *
+ * Only call this after establishing that the caller is entitled to act as the
+ * user (a valid token they created, a bank connection they own).
+ */
+export async function getPbAsUser(userId: string): Promise<PocketBase> {
+  const cached = userClients.get(userId);
+  if (cached && cached.expires > Date.now() && cached.pb.authStore.isValid) return cached.pb;
+
+  const client = await withAdminPb((admin) =>
+    admin.collection("users").impersonate(userId, IMPERSONATION_SECONDS),
+  );
+  client.autoCancellation(false);
+  userClients.set(userId, { pb: client, expires: Date.now() + IMPERSONATION_REUSE_MS });
+  return client;
+}
+
 export { isNotFound, isPbError, isRuleDenial, isUnauthorized, isUniqueViolation } from "./errors";
 
 export type { PocketBase };

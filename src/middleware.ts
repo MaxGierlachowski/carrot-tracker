@@ -14,8 +14,11 @@ const PROTECTED = ["/dashboard", "/api"];
  */
 const REDIRECT_INSTEAD_OF_401 = ["/api/invitations/confirm"];
 
-/** Auth endpoints must stay reachable while signed out. */
-const PUBLIC_API = ["/api/auth/"];
+/**
+ * Reachable without a session cookie. Auth endpoints must work while signed
+ * out; the MCP endpoint authenticates with its own access tokens.
+ */
+const PUBLIC_API = ["/api/auth/", "/api/mcp"];
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const { cookies, url, redirect, locals } = context;
