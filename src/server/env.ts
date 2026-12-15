@@ -8,16 +8,16 @@
 import { z } from "zod";
 
 /**
- * Astro exposes build-time values on import.meta.env and runtime values on
- * process.env; under the Node adapter the latter is what the host sets.
+ * Read from process.env at runtime, never from import.meta.env: since Astro 6
+ * the latter is inlined at build time, which would bake whatever .env the build
+ * machine had into the bundle and ignore what the host sets at runtime.
  *
  * An empty string counts as absent. Deployment UIs commonly pass a variable
  * that was left blank through as "", and treating that as a real value would
  * fail validation and crash the app at boot rather than falling back.
  */
 function read(key: string): string | undefined {
-  const fromMeta = (import.meta.env as Record<string, string | undefined>)[key];
-  const value = fromMeta ?? process.env[key];
+  const value = process.env[key];
   return value && value.trim() ? value.trim() : undefined;
 }
 

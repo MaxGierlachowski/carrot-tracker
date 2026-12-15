@@ -1,9 +1,18 @@
 // @ts-check
+import { existsSync } from "node:fs";
+
 import node from "@astrojs/node";
 import react from "@astrojs/react";
 import tailwindcss from "@tailwindcss/vite";
 import { AstroPWAIntegration } from "@vite-pwa/astro";
 import { defineConfig } from "astro/config";
+
+// Server code reads its configuration from process.env at runtime (see
+// src/server/env.ts): since Astro 6, import.meta.env is inlined at build time,
+// so secrets must not go through it. The dev server does not put .env into
+// process.env, so load it here. Variables already set in the shell win, and
+// production has no .env, so there this is a no-op.
+if (existsSync(".env")) process.loadEnvFile(".env");
 
 /**
  * Hosts this app is served from, as Astro remote patterns. A bare hostname
