@@ -7,8 +7,8 @@
  * amounts stay within a band. Nothing here writes; the caller decides.
  */
 import { daysBetween, shiftDays } from "../dates";
+import { keySimilarity, merchantKey } from "../merchantKey";
 import { parts } from "./dates";
-import { keySimilarity, merchantKey } from "./merchantKey";
 import { type Frequency, nextOccurrence, schedule } from "./schedule";
 
 type Direction = "expense" | "income";

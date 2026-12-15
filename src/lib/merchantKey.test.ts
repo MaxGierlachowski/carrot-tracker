@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { findBrand, foldText } from "./merchantBrands";
-import { identifyMerchant, merchantKey, trigramSimilarity } from "./merchantKey";
+import { identifyMerchant, keySimilarity, merchantKey, trigramSimilarity } from "./merchantKey";
 
 describe("identifyMerchant: curated brands behind bank noise", () => {
   test.each([
@@ -163,4 +163,42 @@ describe("trigramSimilarity", () => {
     expect(near).toBeGreaterThan(0.5);
     expect(far).toBeLessThan(0.1);
   });
+});
+
+// Cases recurring matching relies on: every variant of a payee must give the
+// same key, and pure reference noise must give none.
+describe("merchantKey: recurring payees", () => {
+  test.each([
+    ["Netflix", "netflix"],
+    ["NETFLIX INTERNATIONAL B.V.", "netflix"],
+    ["PayPal Europe S.a.r.l. et Cie S.C.A 1043920203/NETFLIX", "netflix"],
+    ["PayPal Europe S.a.r.l. et Cie S.C.A", "paypal"],
+    ["SEPA-Lastschrift Vodafone GmbH Kd-Nr 1234 Rg 2026-11", "vodafone"],
+    ["Kartenzahlung REWE SAGT DANKE 4711", "rewe"],
+    ["Miete Wohnung Dauerauftrag", "miete wohnung"],
+    ["Spotify AB", "spotify"],
+    ["APPLE.COM/BILL", "apple"],
+    ["Wiener Städtische Versicherung AG", "wiener staedtische"],
+    ["Gehalt Muster GmbH 11/2026", "gehalt muster"],
+    ["Fitnessstudio Muster Einzug", "fitnessstudio muster"],
+    ["SEPA-Lastschrift Fitnessstudio Muster Kd 4711", "fitnessstudio muster"],
+  ])("%s -> %s", (description, key) => {
+    expect(merchantKey(description)).toBe(key);
+  });
+
+  test("is empty for pure reference noise", () => {
+    expect(merchantKey("SEPA-Lastschrift 12345 Rg 2026-11")).toBe("");
+  });
+});
+
+describe("keySimilarity", () => {
+  test("identical keys", () => expect(keySimilarity("netflix", "netflix")).toBe(1));
+  test("one key inside the other", () =>
+    expect(keySimilarity("netflix", "netflix tv")).toBeCloseTo(0.9));
+  test("shared leading word", () =>
+    expect(keySimilarity("apple music", "apple icloud")).toBeCloseTo(0.8));
+  test("run-together spellings", () =>
+    expect(keySimilarity("vodafone", "vodafonede")).toBeCloseTo(0.6));
+  test("unrelated payees", () => expect(keySimilarity("netflix", "spotify")).toBe(0));
+  test("empty keys never match", () => expect(keySimilarity("", "netflix")).toBe(0));
 });

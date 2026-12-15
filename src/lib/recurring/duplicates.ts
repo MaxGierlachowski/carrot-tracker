@@ -10,8 +10,8 @@
  *
  * Pure, used by the read-only audit script and the opt-in cleanup.
  */
+import { keySimilarity, merchantKey } from "../merchantKey";
 import { assign, type Booking, type Expectation, matchScore, seriesAmountBand } from "./match";
-import { keySimilarity, merchantKey } from "./merchantKey";
 import { computeOccurrences, type Schedule, toleranceDays } from "./schedule";
 
 type Direction = "expense" | "income";

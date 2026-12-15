@@ -6,8 +6,9 @@
  * Rules, merchant memory and the brand table all hang off the key, so every
  * variant of a merchant has to collapse to one.
  *
- * Deterministic and dependency-free, so the client, the server, the offline
- * evaluation and the recurring detection can all share it.
+ * Deterministic and dependency-free (relative imports only, so the tsx
+ * maintenance scripts can load it), so the client, the server, the offline
+ * evaluation and recurring matching and detection all share this one key.
  *
  * The steps, in order:
  * 1. A payment processor in front of the real merchant is peeled off
@@ -71,6 +72,10 @@ const BOOKING_WORDS = new RegExp(
       "bezahlung\\s+karte",
       "bezahlung",
       "abbuchung",
+      "einzug",
+      "lastschrifteinzug",
+      "zahlung",
+      "lsv",
       "umbuchung",
       "zahlungseingang",
       "zahlungsausgang",
@@ -113,6 +118,7 @@ const LABELLED_REFERENCE = new RegExp(
       "abwa",
       "abwe",
       "kd[- ]?nr",
+      "kd",
       "kundennr",
       "kundennummer",
       "kunden[- ]?nr",
@@ -122,6 +128,7 @@ const LABELLED_REFERENCE = new RegExp(
       "rechnungsnr",
       "rechnung",
       "rg[- ]?nr",
+      "rg",
       "re[- ]?nr",
       "mandatsref(?:erenz)?",
       "mandats?[- ]?id",
@@ -426,4 +433,36 @@ export function setSimilarity(a: ReadonlySet<string>, b: ReadonlySet<string>): n
 export function trigramSimilarity(a: string, b: string): number {
   if (!a || !b) return 0;
   return setSimilarity(trigramSet(a), trigramSet(b));
+}
+
+/**
+ * How alike two merchant keys are, 0 to 1. Used by recurring matching and
+ * detection, which compare keys rather than whole descriptions.
+ *
+ * 1 for the same key, 0.9 when one key's words are all in the other ("netflix"
+ * and "netflix tv"), 0.8 when they share a leading word of 3+ letters, a share
+ * of the overlapping words otherwise, and 0.6 for run-together spellings
+ * ("vodafone" and "vodafonede").
+ */
+export function keySimilarity(a: string, b: string): number {
+  const ta = a ? a.split(" ") : [];
+  const tb = b ? b.split(" ") : [];
+  if (!ta.length || !tb.length) return 0;
+  if (a === b) return 1;
+  const [short, long] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
+  if (short.every((t) => long.includes(t))) return 0.9;
+  if (ta[0] === tb[0] && ta[0]!.length >= 3) return 0.8;
+  const shared = short.filter((t) => long.includes(t)).length;
+  if (shared) return 0.7 * (shared / short.length);
+  const prefix = ta.some((x) =>
+    tb.some((y) => x.length >= 4 && y.length >= 4 && (x.startsWith(y) || y.startsWith(x))),
+  );
+  return prefix ? 0.6 : 0;
+}
+
+/** The best `keySimilarity` of a key against several others. */
+export function bestKeySimilarity(key: string, others: readonly string[]): number {
+  let best = 0;
+  for (const other of others) best = Math.max(best, keySimilarity(key, other));
+  return best;
 }

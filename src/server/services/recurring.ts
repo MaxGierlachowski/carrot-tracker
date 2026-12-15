@@ -19,10 +19,10 @@
 import type PocketBase from "pocketbase";
 
 import { daysBetween, shiftDays } from "@/lib/dates";
+import { keySimilarity, merchantKey } from "@/lib/merchantKey";
 import { minDate } from "@/lib/recurring/dates";
 import { assign, type Booking, type Expectation, matchScore } from "@/lib/recurring/match";
 import { seriesAmountBand } from "@/lib/recurring/match";
-import { keySimilarity, merchantKey } from "@/lib/recurring/merchantKey";
 import {
   computeOccurrences,
   type Schedule,

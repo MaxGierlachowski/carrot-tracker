@@ -8,7 +8,7 @@
  * window and amount band, so a series can be lenient where a one-off row is not.
  */
 import { daysBetween } from "../dates";
-import { bestKeySimilarity, merchantKey } from "./merchantKey";
+import { bestKeySimilarity, merchantKey } from "../merchantKey";
 
 type Direction = "expense" | "income";
 
