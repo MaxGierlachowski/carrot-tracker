@@ -3,8 +3,9 @@ import { z } from "zod";
 import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
 import { getAdminPb } from "@/server/db/pb";
 import { handle, json, notFound, readBody } from "@/server/http";
+import * as recurringRepo from "@/server/repositories/recurring";
 import * as transactionsRepo from "@/server/repositories/transactions";
-import { mergeBooking } from "@/server/services/matching";
+import { keepsOwnDescription, mergeBooking } from "@/server/services/matching";
 import { lookupOrCreateMerchant } from "@/server/services/merchants/resolution";
 import { dateString, recordId } from "@/shared/schemas";
 import type { Transaction } from "@/shared/types";
@@ -52,11 +53,27 @@ async function ownedRows(
   return owned;
 }
 
+/** The description each series generates its rows with, by series id. */
+async function seriesDescriptions(
+  locals: App.Locals,
+  rows: Iterable<Transaction>,
+): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  for (const row of rows) {
+    if (!row.recurringId || out.has(row.recurringId)) continue;
+    const series = await recurringRepo.getById(locals.pb, row.recurringId);
+    out.set(row.recurringId, series?.description ?? null);
+  }
+  return out;
+}
+
 /**
  * Merges statement rows into the transactions they matched: the row takes the
- * statement's description, date (when sent) and amount (when sent), is marked
- * reconciled and stops being a recurring projection; its category and series
- * stay. The merchant is resolved from the statement description.
+ * statement's date (when sent) and amount (when sent), is marked reconciled and
+ * stops being a recurring projection; its category and series stay. It takes
+ * the statement's description too, unless the user edited the row's own (see
+ * `keepsOwnDescription`). The merchant is resolved from the statement
+ * description.
  */
 export const POST = handle(async ({ request, locals, cookies }) => {
   const user = requireUser(locals);
@@ -74,15 +91,21 @@ export const POST = handle(async ({ request, locals, cookies }) => {
   }
 
   const adminPb = await getAdminPb();
+  const generated = await seriesDescriptions(locals, owned.values());
 
   let updated = 0;
   for (const match of matches) {
+    const row = owned.get(match.transactionId)!;
+    const keepDescription = keepsOwnDescription(
+      row,
+      row.recurringId ? (generated.get(row.recurringId) ?? null) : null,
+    );
     const merchant = match.description
       ? await lookupOrCreateMerchant(adminPb, match.description)
       : null;
 
-    await mergeBooking(locals.pb, trackerId, owned.get(match.transactionId)!, {
-      description: match.description,
+    await mergeBooking(locals.pb, trackerId, row, {
+      description: keepDescription ? undefined : match.description,
       amount: match.amount,
       date: match.date,
       merchantId: merchant?.id,

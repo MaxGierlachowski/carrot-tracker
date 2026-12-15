@@ -187,6 +187,23 @@ export interface BookingFacts {
 }
 
 /**
+ * Whether a statement merge should keep the row's own description rather than
+ * take the statement text: true when the user chose the row's category by hand
+ * and its description is not the one its series generates (or it has no
+ * series, so a person typed it). The bank's date and amount are taken either
+ * way.
+ */
+export function keepsOwnDescription(
+  row: Pick<Transaction, "categorySource" | "description" | "recurringId">,
+  seriesDescription: string | null,
+): boolean {
+  if (row.categorySource !== "manual") return false;
+  if (!row.recurringId) return true;
+  if (seriesDescription === null) return true;
+  return row.description.trim() !== seriesDescription.trim();
+}
+
+/**
  * Merges a booking into the row it matched: the row takes the booking's facts,
  * is marked reconciled and stops being a projection; its category and series
  * stay. When the booking is the series' newest and its price changed (12.99 to
