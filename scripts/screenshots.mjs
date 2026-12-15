@@ -117,17 +117,19 @@ async function seed({ email, password }) {
   return trip.body?.data?.id;
 }
 
-/** The first trip of an existing user, for the trip detail capture. */
-async function firstTripId({ email, password }) {
+/** An existing user's trip for the detail capture: the current one, else the first. */
+async function tripToCapture({ email, password }) {
   const jar = [];
   await post(jar, "/api/auth/login", { email, password });
   const res = await fetch(`${APP}/api/trips`, { headers: { Cookie: jar.join("; ") } });
-  const body = await res.json().catch(() => null);
-  return body?.data?.[0]?.id;
+  const trips = (await res.json().catch(() => null))?.data ?? [];
+  const today = isoDay(0);
+  const current = trips.find((t) => t.startDate <= today && (t.endDate ?? today) >= today);
+  return (current ?? trips[0])?.id;
 }
 
 const creds = await credentials();
-const tripId = creds.seed ? await seed(creds) : await firstTripId(creds);
+const tripId = creds.seed ? await seed(creds) : await tripToCapture(creds);
 
 const allRoutes = [
   "tracker",
