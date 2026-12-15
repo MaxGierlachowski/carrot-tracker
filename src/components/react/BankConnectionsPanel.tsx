@@ -77,7 +77,10 @@ function summarizeSync(outcome: SyncOutcome): string {
   const failed = outcome.accounts.filter((a) => a.error).length;
   const parts = [`${created} new`, `${matched} matched to existing`];
   if (failed) parts.push(`${failed} account(s) failed`);
-  return `Synced: ${parts.join(", ")}`;
+  const limited = outcome.accounts
+    .filter((a) => a.limitedFrom)
+    .map((a) => `${a.name}: the bank only goes back to ${formatDate(a.limitedFrom!)}`);
+  return [`Synced: ${parts.join(", ")}`, ...limited].join(". ");
 }
 
 function daysUntil(iso: string | null): number | null {

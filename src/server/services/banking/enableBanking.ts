@@ -22,6 +22,11 @@ export class EnableBankingError extends Error {
     this.name = "EnableBankingError";
   }
 
+  /** The bank does not hand out bookings that far back. */
+  get isPeriodUnavailable(): boolean {
+    return this.code === "WRONG_TRANSACTIONS_PERIOD";
+  }
+
   /** The consent behind the session has lapsed or was revoked at the bank. */
   get isSessionGone(): boolean {
     return (
@@ -232,13 +237,27 @@ export async function getBalances(accountUid: string): Promise<EbBalance[]> {
   return res.balances ?? [];
 }
 
+/**
+ * `default` fails with WRONG_TRANSACTIONS_PERIOD when the bank will not go
+ * back to `date_from`; `longest` instead returns from the earliest booking the
+ * bank still hands out (often 90 days once the login at the bank is over an
+ * hour old) and ignores `date_to`.
+ */
+export type TransactionsStrategy = "default" | "longest";
+
 export async function getTransactionsPage(
   accountUid: string,
-  query: { dateFrom: string; dateTo?: string; continuationKey?: string },
+  query: {
+    dateFrom: string;
+    dateTo?: string;
+    continuationKey?: string;
+    strategy?: TransactionsStrategy;
+  },
 ): Promise<{ transactions: EbTransaction[]; continuation_key?: string | null }> {
   const params = new URLSearchParams({ date_from: query.dateFrom });
   if (query.dateTo) params.set("date_to", query.dateTo);
   if (query.continuationKey) params.set("continuation_key", query.continuationKey);
+  if (query.strategy && query.strategy !== "default") params.set("strategy", query.strategy);
   return call("GET", `/accounts/${encodeURIComponent(accountUid)}/transactions?${params}`);
 }
 
@@ -249,6 +268,7 @@ export async function getAllTransactions(
   accountUid: string,
   dateFrom: string,
   dateTo?: string,
+  strategy: TransactionsStrategy = "default",
 ): Promise<EbTransaction[]> {
   const out: EbTransaction[] = [];
   let continuationKey: string | undefined;
@@ -256,7 +276,12 @@ export async function getAllTransactions(
   // history can take hundreds of pages, and stopping early must fail loudly:
   // a partial read would look complete and the rest would never be fetched.
   for (let page = 0; page < MAX_PAGES; page++) {
-    const res = await getTransactionsPage(accountUid, { dateFrom, dateTo, continuationKey });
+    const res = await getTransactionsPage(accountUid, {
+      dateFrom,
+      dateTo,
+      continuationKey,
+      strategy,
+    });
     out.push(...(res.transactions ?? []));
     if (!res.continuation_key) return out;
     continuationKey = res.continuation_key;
