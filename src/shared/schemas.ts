@@ -257,6 +257,8 @@ export const updateBankAccountBody = z
     createAccountName: z.string().trim().min(1).max(255).optional(),
     syncEnabled: z.boolean().optional(),
     syncFrom: dateString.nullish(),
+    /** The user's own name for this bank account; empty or null clears it. */
+    customName: z.string().trim().max(100).nullish(),
   })
   .refine((v) => !(v.accountId && v.createAccountName), {
     message: "Pick an existing account or a new name, not both",
