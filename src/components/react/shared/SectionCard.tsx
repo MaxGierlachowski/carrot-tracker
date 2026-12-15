@@ -37,7 +37,10 @@ export function SectionCard({
     >
       {hasHeader && (
         <div
-          className={cn("flex items-center justify-between gap-3 px-5 py-4", flush && "border-b")}
+          className={cn(
+            "flex flex-wrap items-center justify-between gap-3 px-5 py-4",
+            flush && "border-b",
+          )}
         >
           <div className="min-w-0">
             {title && <Heading className="text-base font-semibold">{title}</Heading>}

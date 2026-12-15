@@ -140,7 +140,7 @@ export function shiftDateRange(range: DateRangeValue, direction: 1 | -1): DateRa
 
 /**
  * `December 2026`, `Jul to Dec 2026`, `2026`, `1 to 15 Dec 2026`. `short`
- * abbreviates a single month (`Dec 2026`) for narrow screens.
+ * abbreviates for narrow screens: `Dec 2026`, `Jul–Dec`.
  */
 export function formatRangeLabel(
   range: DateRangeValue | undefined,
@@ -153,6 +153,7 @@ export function formatRangeLabel(
     if (isSameYear(from, to) && from.getMonth() === 0 && to.getMonth() === 11) {
       return format(from, "yyyy");
     }
+    if (opts.short && isSameYear(from, to)) return `${format(from, "MMM")}–${format(to, "MMM")}`;
     return isSameYear(from, to)
       ? `${format(from, "MMM")} to ${format(to, "MMM yyyy")}`
       : `${format(from, "MMM yyyy")} to ${format(to, "MMM yyyy")}`;

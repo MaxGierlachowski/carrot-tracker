@@ -44,22 +44,17 @@ function getInitials(name: string): string {
 }
 
 /**
- * Generate a deterministic background color based on merchant name
- * Uses HSL color space for consistent, accessible colors
+ * A deterministic background colour from the merchant name. OKLCH lightness
+ * is perceptual, so white initials keep at least 4.5:1 on every hue; with HSL
+ * a yellow or green at 50% lightness fell well below that.
  */
 function getBackgroundColor(name: string): string {
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
     hash = name.charCodeAt(i) + ((hash << 5) - hash);
   }
-
-  // Use hue between 0-360, moderate saturation (50-70%), light lightness (45-55%)
-  // for good contrast in both light and dark modes
   const hue = Math.abs(hash % 360);
-  const saturation = 50 + Math.abs((hash >> 8) % 20);
-  const lightness = 45 + Math.abs((hash >> 16) % 10);
-
-  return `hsl(${hue} ${saturation}% ${lightness}%)`;
+  return `oklch(0.5 0.13 ${hue})`;
 }
 
 export function MerchantIcon({
