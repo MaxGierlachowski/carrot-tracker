@@ -4,22 +4,26 @@ import { Toaster as Sonner } from "sonner";
  * Mounts the toast surface. One instance, rendered by the base layout, is
  * enough for every island: `toast()` from anywhere finds it.
  *
- * Replaces `window.alert`, which cannot be styled, ignores dark mode, and
- * blocks the page until dismissed.
+ * Styled with the app's tokens rather than sonner's palette, so toasts follow
+ * the theme. On mobile they sit above the tab bar.
  */
 export default function Toaster() {
   return (
     <Sonner
       position="bottom-right"
-      // Inherit the app's theme tokens rather than sonner's own palette, so
-      // toasts match the surrounding UI in both light and dark mode.
+      mobileOffset={{ bottom: "calc(88px + env(safe-area-inset-bottom))" }}
       toastOptions={{
         classNames: {
-          toast: "bg-background text-foreground border border-border shadow-lg",
+          toast:
+            "bg-card text-card-foreground border border-border rounded-xl shadow-[0_12px_32px_rgb(0_0_0/.14)] font-sans",
+          title: "font-semibold",
           description: "text-muted-foreground",
           actionButton: "bg-primary text-primary-foreground",
-          cancelButton: "bg-muted text-muted-foreground",
-          error: "bg-destructive/10 text-destructive border-destructive/30",
+          cancelButton: "bg-muted text-foreground",
+          success: "[&_[data-icon]]:text-income",
+          error: "bg-expense-soft text-expense border-expense/30",
+          warning: "[&_[data-icon]]:text-warning",
+          info: "[&_[data-icon]]:text-transfer",
         },
       }}
     />
