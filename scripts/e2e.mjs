@@ -56,7 +56,7 @@ class Session {
   async json(path, init) {
     const res = await this.fetch(path, init);
     const text = await res.text();
-    let body = null;
+    let body;
     try {
       body = text ? JSON.parse(text) : null;
     } catch {
@@ -307,7 +307,9 @@ console.log("\nrecurring series");
   check("single delete removes one occurrence", remaining.length === 3, `${remaining.length}`);
   check("the excluded date is not regenerated", !remaining.some((t) => t.date === "2026-02-15"));
 
-  await session.json(`/api/recurring/${seriesId}`, { method: "DELETE" });
+  // A plain DELETE detaches the occurrences and keeps them (#80); removing them
+  // too is the explicit option.
+  await session.json(`/api/recurring/${seriesId}?deleteOccurrences=true`, { method: "DELETE" });
   const gone = await session.json("/api/transactions?startDate=2026-01-01&endDate=2026-04-30");
   check(
     "deleting the series removes its occurrences",
@@ -410,7 +412,12 @@ console.log("\ntransfers between own accounts");
 
   const list = await session.json("/api/transactions?startDate=2026-05-01&endDate=2026-05-31");
   check("the matching pair is detected as a transfer", list.body?.transferPairs?.length === 1);
-  check("both legs are hidden from the list", list.body?.total === 0, `${list.body?.total}`);
+  const rows = list.body?.data ?? [];
+  check(
+    "both legs are replaced by one transfer row",
+    rows.length === 1 && rows[0].type === "transfer",
+    JSON.stringify(rows.map((r) => r.type)),
+  );
 
   const summary = await session.json("/api/summary?startDate=2026-05-01&endDate=2026-05-31");
   check("a transfer does not count as income", summary.body?.data?.totalIncome === 0);
