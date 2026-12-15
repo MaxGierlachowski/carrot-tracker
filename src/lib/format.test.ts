@@ -1,6 +1,53 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatDateTime, parseApiDate, parseDateString } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+  formatSignedCurrency,
+  MINUS,
+  parseApiDate,
+  parseDateString,
+} from "@/lib/format";
+
+// Intl puts a narrow no-break space between number and symbol.
+const nbsp = "\u00a0";
+
+describe("formatCurrency", () => {
+  it("formats euros in German style", () => {
+    expect(formatCurrency(1234.5)).toBe(`1.234,50${nbsp}€`);
+    expect(formatCurrency(1234.5, { decimals: false })).toBe(`1.235${nbsp}€`);
+  });
+
+  it("writes a negative amount with the true minus sign", () => {
+    expect(MINUS).toBe("\u2212");
+    expect(formatCurrency(-5)).toBe(`${MINUS}5,00${nbsp}€`);
+    expect(formatCurrency(-5)).not.toContain("-");
+  });
+
+  it("treats a non-finite value as zero", () => {
+    expect(formatCurrency(Number.NaN)).toBe(`0,00${nbsp}€`);
+  });
+});
+
+describe("formatSignedCurrency", () => {
+  it("signs by kind, whatever the stored sign", () => {
+    expect(formatSignedCurrency(42.9, "expense")).toBe(`${MINUS}42,90${nbsp}€`);
+    expect(formatSignedCurrency(-42.9, "expense")).toBe(`${MINUS}42,90${nbsp}€`);
+    expect(formatSignedCurrency(3950, "income")).toBe(`+3.950,00${nbsp}€`);
+    expect(formatSignedCurrency(600, "transfer")).toBe(`600,00${nbsp}€`);
+  });
+
+  it("signs a neutral amount by its value", () => {
+    expect(formatSignedCurrency(2107.63, "neutral")).toBe(`+2.107,63${nbsp}€`);
+    expect(formatSignedCurrency(-10, "neutral")).toBe(`${MINUS}10,00${nbsp}€`);
+    expect(formatSignedCurrency(0, "neutral")).toBe(`0,00${nbsp}€`);
+  });
+
+  it("leaves zero unsigned", () => {
+    expect(formatSignedCurrency(0, "expense")).toBe(`0,00${nbsp}€`);
+  });
+});
 
 describe("parseApiDate", () => {
   it("reads a date-only string as local midnight", () => {
