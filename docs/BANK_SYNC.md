@@ -90,8 +90,12 @@ To drive it from outside instead (Dokploy schedule, cron, Windmill), set
 `BANK_SYNC_SECRET` and call:
 
 ```
-curl -X POST -H "Authorization: Bearer $BANK_SYNC_SECRET" https://<domain>/api/bank/sync-all
+curl -X POST -H "Authorization: Bearer $BANK_SYNC_SECRET" \
+  -H "Content-Type: application/json" https://<domain>/api/bank/sync-all
 ```
+
+The `Content-Type` header is required: Astro's origin check answers 403 to a
+body-less POST without one.
 
 Users can also press **Sync now**, and Claude can call `sync_bank_accounts`.
 
