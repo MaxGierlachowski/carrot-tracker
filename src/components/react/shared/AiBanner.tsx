@@ -24,6 +24,9 @@ export function AiBanner({
   stacked = false,
   className,
 }: AiBannerProps) {
+  // `border-input` on `bg-ai-soft` falls under the 3:1 a control's outline
+  // needs (about 2.7:1 in dark mode); the AI accent clears it in both themes.
+  const actionClass = "shrink-0 [&_[data-slot=button]]:border-ai";
   return (
     <div
       role="status"
@@ -38,7 +41,7 @@ export function AiBanner({
         <p className="font-semibold">{title}</p>
         {description && <p className="text-muted-foreground">{description}</p>}
       </div>
-      {action && !stacked && <div className="shrink-0">{action}</div>}
+      {action && !stacked && <div className={actionClass}>{action}</div>}
       {onDismiss && (
         <Button
           variant="ghost"
@@ -50,7 +53,7 @@ export function AiBanner({
           <X />
         </Button>
       )}
-      {action && stacked && <div className="basis-full pl-8">{action}</div>}
+      {action && stacked && <div className={cn(actionClass, "basis-full pl-8")}>{action}</div>}
     </div>
   );
 }

@@ -33,7 +33,7 @@ export function SuggestionsBanner() {
             {count === 1 ? "it" : "them"} into a series to plan ahead.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setIsOpen(true)}>
+        <Button variant="outline" size="sm" className="border-ai" onClick={() => setIsOpen(true)}>
           Review
         </Button>
       </div>

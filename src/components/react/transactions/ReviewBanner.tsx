@@ -106,13 +106,7 @@ export function ReviewBanner({ stacked, reviewHref, className }: ReviewBannerPro
         </>
       }
       action={
-        <Button
-          variant="outline"
-          size="sm"
-          className="shadow-[inset_0_0_0_1px_var(--input)]"
-          onClick={categorize}
-          disabled={isRunning}
-        >
+        <Button variant="outline" size="sm" onClick={categorize} disabled={isRunning}>
           {isRunning && <Loader2 className="animate-spin" />}
           Categorize {count}
         </Button>
