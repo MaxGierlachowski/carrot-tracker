@@ -196,6 +196,61 @@ await invalid("rejects a non-positive amount", "amount", () =>
   }),
 );
 
+console.log("\ncategory rules");
+{
+  const rule = await allowed("member creates a category rule", () =>
+    users.alice.pb.collection("category_rules").create({
+      tracker: tracker.id,
+      type: "expense",
+      merchant_key: "rewe",
+      category: "food",
+      user: users.alice.id,
+    }),
+  );
+  await invalid("one rule per tracker, type and merchant key", "merchant_key", () =>
+    users.alice.pb.collection("category_rules").create({
+      tracker: tracker.id,
+      type: "expense",
+      merchant_key: "rewe",
+      category: "shopping",
+    }),
+  );
+  await denied("non-member cannot read another tracker's rule", () =>
+    users.bob.pb.collection("category_rules").getOne(rule.id),
+  );
+  await denied("non-member cannot create a rule in another tracker", () =>
+    users.bob.pb.collection("category_rules").create({
+      tracker: tracker.id,
+      type: "expense",
+      merchant_key: "lidl",
+      category: "food",
+    }),
+  );
+  await denied("non-member cannot change another tracker's rule", () =>
+    users.bob.pb.collection("category_rules").update(rule.id, { category: "other" }),
+  );
+  await denied("non-member cannot delete another tracker's rule", () =>
+    users.bob.pb.collection("category_rules").delete(rule.id),
+  );
+  await denied("a rule cannot be moved into another tracker", () =>
+    users.alice.pb.collection("category_rules").update(rule.id, { tracker: "aaaaaaaaaaaaaaa" }),
+  );
+  const leaked = await users.bob.pb.collection("category_rules").getFullList();
+  check("a non-member sees no rules", leaked.length === 0, `saw ${leaked.length}`);
+  await denied("members cannot write the categorization log", () =>
+    users.alice.pb.collection("categorization_log").create({
+      tracker: tracker.id,
+      transaction: tx.id,
+      ai_category: "food",
+      user: users.alice.id,
+      source: "ai",
+    }),
+  );
+  await denied("members cannot write merchants", () =>
+    users.alice.pb.collection("merchants").create({ name: `Forged ${stamp}`, key: "forged" }),
+  );
+}
+
 console.log("\nsecrets");
 await denied("member cannot read tracker_settings (holds ai_api_key)", () =>
   users.alice.pb.collection("tracker_settings").getList(1, 1),
