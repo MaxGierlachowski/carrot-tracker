@@ -49,6 +49,30 @@ export interface TransactionQuery {
 }
 
 /**
+ * The query string of `GET /api/transactions`. "All accounts" (null) and an
+ * unset AI filter are left out rather than sent as empty values.
+ */
+export function listParams(query: TransactionQuery, page: number, perPage: number) {
+  return {
+    ...query,
+    accountId: query.accountId ?? undefined,
+    aiCategorized: query.aiCategorized ? "true" : undefined,
+    page,
+    perPage,
+  };
+}
+
+/** The page to show: the one picked for this query, or page one for a new query. */
+export function currentPage(state: { key: string; page: number }, key: string): number {
+  return state.key === key ? state.page : 1;
+}
+
+/** At least one page, so "Page 1 of 1" holds for an empty list. */
+export function pageCount(total: number, pageSize: number): number {
+  return Math.max(1, Math.ceil(total / pageSize));
+}
+
+/**
  * One page of transactions for a query. Changing the query returns to page
  * one; staying put could land on a page that no longer exists. Refetches when
  * another island changes transactions or series.
@@ -56,18 +80,12 @@ export interface TransactionQuery {
 export function useTransactions(query: TransactionQuery, { pageSize = 20 } = {}) {
   const key = JSON.stringify(query);
   const [pageState, setPageState] = useState({ key, page: 1 });
-  const page = pageState.key === key ? pageState.page : 1;
+  const page = currentPage(pageState, key);
 
   const { data, error, isLoading, isRefreshing, refetch } = useApi<TransactionPage>(
     "/api/transactions",
     {
-      params: {
-        ...query,
-        accountId: query.accountId ?? undefined,
-        aiCategorized: query.aiCategorized ? "true" : undefined,
-        page,
-        perPage: pageSize,
-      },
+      params: listParams(query, page, pageSize),
       refreshOn: ["transactions-changed", "recurring-changed", "tracker-changed"],
     },
   );
@@ -80,7 +98,7 @@ export function useTransactions(query: TransactionQuery, { pageSize = 20 } = {})
     total,
     page,
     pageSize,
-    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    totalPages: pageCount(total, pageSize),
     setPage: (next: number) => setPageState({ key, page: next }),
     isLoading,
     isRefreshing,
