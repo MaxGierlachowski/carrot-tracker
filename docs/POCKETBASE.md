@@ -84,9 +84,35 @@ Environment variables to set per Dokploy environment:
 | `PUBLIC_SITE_URL`                                      | Also becomes PocketBase's `appURL`, which the verification email link uses |
 | `PB_SYNC_ON_BOOT`                                      | `true` to sync on deploy; `false` to leave the instance untouched          |
 | `PB_SYNC_SMTP`                                         | Only set to `true` to have the sync configure SMTP from `RESEND_API_KEY`   |
+| `PB_SYNC_BACKUP`                                       | `false` skips the pre-deploy backup; see below. Leave unset in production  |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`                  | Invitation email                                                           |
 | `LITELLM_BASE_URL`, `LITELLM_API_KEY`, `LITELLM_MODEL` | AI categorization defaults                                                 |
 | `ALLOWED_HOSTS`                                        | **Build argument.** Hosts the app is served from; see below                |
+
+### Backups before schema changes
+
+Before it imports, the sync compares `schema.json` with the server's
+collections (names, types, options, rules and indexes; field ids are ignored,
+since the same field can carry a different id on another instance). Only if
+something differs does it create a PocketBase backup through the backups API,
+named `pre-deploy-<UTC timestamp>.zip` (for example
+`pre-deploy-20261215t180844z.zip`: PocketBase allows only `a-z0-9_-` in backup
+names). It then deletes the oldest `pre-deploy-*` backups so the newest five
+remain. Backups with any other name, such as PocketBase's own scheduled ones,
+are never touched. An unchanged schema creates no backup.
+
+If the backup fails, or does not show up in the backup list afterwards, the
+sync stops with exit code 1 **before** importing anything, and because the
+entrypoint runs with `set -e`, the new container exits instead of serving. The
+deploy fails loudly while the database stays exactly on the old schema, never
+half-migrated: the collection import itself runs in one PocketBase transaction,
+so it applies fully or not at all. Fix the cause (usually disk space for
+`pb_data/backups`), then redeploy. To deploy deliberately without a backup, set
+`PB_SYNC_BACKUP=false` for that deploy.
+
+The backups live in PocketBase's `pb_data/backups` volume and can be downloaded
+or restored from the dashboard (Settings, Backups). Restoring replaces the whole
+database and restarts PocketBase.
 
 ### Host validation
 
