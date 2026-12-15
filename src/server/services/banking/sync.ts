@@ -34,7 +34,7 @@ import { categorizeNewRows } from "../autoCategorize";
 import { matchStatement } from "../matching";
 import { lookupOrCreateMerchant } from "../merchants/resolution";
 import { materialize } from "../recurring";
-import { EnableBankingError, getAllTransactions } from "./enableBanking";
+import { type EbTransaction, EnableBankingError, getAllTransactions } from "./enableBanking";
 import { type BankRow, normalizeTransactions } from "./normalize";
 import { shiftDays, syncWindowStart, todayIso } from "./window";
 
@@ -149,7 +149,17 @@ async function syncAccount(
   const today = todayIso();
   const from = syncWindowStart(account.syncFrom, account.lastBookingDate, today);
 
-  const raw = await getAllTransactions(account.uid, from, today);
+  let raw: EbTransaction[];
+  let isLimited = false;
+  try {
+    raw = await getAllTransactions(account.uid, from, today);
+  } catch (err) {
+    if (!(err instanceof EnableBankingError) || !err.isPeriodUnavailable) throw err;
+    // The bank will not go back to `from`. Take everything it still gives out
+    // rather than failing on every sync from now on.
+    raw = await getAllTransactions(account.uid, from, today, "longest");
+    isLimited = true;
+  }
   const all = normalizeTransactions(raw).filter(
     (r) => !account.syncFrom || r.date >= account.syncFrom,
   );
@@ -171,15 +181,24 @@ async function syncAccount(
   result.created = created;
 
   const latest = all.reduce<string | null>((max, r) => (!max || r.date > max ? r.date : max), null);
+  const earliest = all.reduce<string | null>(
+    (min, r) => (!min || r.date < min ? r.date : min),
+    null,
+  );
+  if (isLimited) result.limitedFrom = earliest ?? today;
+  const notes = [
+    isLimited
+      ? `${account.name}: the bank only returned bookings from ${result.limitedFrom} on, not from ${from}`
+      : null,
+    foreign.length ? `${foreign.length} booking(s) in another currency were skipped` : null,
+  ].filter(Boolean);
   await banking.updateAccount(ctx.adminPb, account.id, {
     lastSynced: new Date().toISOString(),
     lastBookingDate:
       latest && (!account.lastBookingDate || latest > account.lastBookingDate)
         ? latest
         : account.lastBookingDate,
-    lastError: foreign.length
-      ? `${foreign.length} booking(s) in another currency were skipped`
-      : null,
+    lastError: notes.length ? notes.join(". ") : null,
   });
   return result;
 }
