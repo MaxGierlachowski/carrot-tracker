@@ -189,6 +189,8 @@ await upsert({
       maxSelect: 1,
     },
     { name: "accepted_at", type: "date" },
+    // When the email last went out. Resending is throttled on it.
+    { name: "last_sent_at", type: "date" },
     { name: "created", type: "autodate", onCreate: true, onUpdate: false },
   ],
   indexes: [
@@ -352,6 +354,9 @@ await upsert({
     // The bank's own id for a row synced through open banking. Makes the sync
     // idempotent: the same booking is never imported twice into one account.
     { name: "external_id", type: "text", max: 255 },
+    // The bank's remittance information for a synced booking, kept verbatim
+    // (trimmed) because the description holds only the counterparty.
+    { name: "remittance", type: "text", max: 500 },
     ...autodates,
   ],
   indexes: [
@@ -408,6 +413,7 @@ await upsert({
 });
 
 // ---------------------------------------------------------------- trips
+const TRIP_ACCESS = `${AUTH} && ((${MEMBER("tracker")}) || (tracker = "" && user = @request.auth.id))`;
 // `transactions` is a multi-relation, replacing the trip_transactions join
 // table. Link and unlink use the `transactions+` / `transactions-` modifiers,
 // and duplicates are impossible by construction.
@@ -429,12 +435,14 @@ await upsert({
     "CREATE INDEX `idx_trips_user` ON `trips` (`user`)",
     "CREATE INDEX `idx_trips_tracker` ON `trips` (`tracker`)",
   ],
-  // Trips are scoped to the user who created them, not to the whole tracker.
-  listRule: `${AUTH} && user = @request.auth.id`,
-  viewRule: `${AUTH} && user = @request.auth.id`,
+  // Trips are shared by every member of their tracker. A legacy trip with no
+  // tracker stays visible to its creator alone. Neither the tracker nor the
+  // creator can be changed by an update.
+  listRule: TRIP_ACCESS,
+  viewRule: TRIP_ACCESS,
   createRule: `${AUTH} && ${body("user")} = @request.auth.id && ${MEMBER(body("tracker"))}`,
-  updateRule: `${AUTH} && user = @request.auth.id`,
-  deleteRule: `${AUTH} && user = @request.auth.id`,
+  updateRule: `${TRIP_ACCESS} && (${body("tracker")}:isset = false || ${body("tracker")} = tracker) && (${body("user")}:isset = false || ${body("user")} = user)`,
+  deleteRule: TRIP_ACCESS,
 });
 
 // --------------------------------------------------- categorization_log

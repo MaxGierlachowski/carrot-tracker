@@ -284,3 +284,145 @@ export const updateTripBody = createTripBody.partial();
 export const tripTransactionsBody = z.object({
   transactionIds: z.array(recordId).min(1).max(500),
 });
+
+// =================================================== backend-core additions
+// Query strings, statement import and bulk actions. Kept in one block so
+// parallel edits to this file stay easy to merge.
+
+/**
+ * An optional account filter from a query string. The UI sends the literal
+ * "null" (and sometimes "") for "all accounts", so both mean "no filter".
+ */
+const accountFilter = z
+  .union([recordId, z.literal("null"), z.literal("")])
+  .optional()
+  .transform((v): string | undefined => (v && v !== "null" ? v : undefined));
+
+/** An optional date from a query string; an empty value means "not given". */
+const optionalQueryDate = z
+  .union([dateString, z.literal("")])
+  .optional()
+  .transform((v): string | undefined => v || undefined);
+
+/** `GET /api/summary`. `compare=previous` adds the period just before. */
+export const summaryQuery = z.object({
+  startDate: optionalQueryDate,
+  endDate: optionalQueryDate,
+  accountId: accountFilter,
+  compare: z.enum(["previous"]).optional(),
+});
+
+/** `GET /api/statistics/by-category`. */
+export const periodQuery = z.object({
+  startDate: optionalQueryDate,
+  endDate: optionalQueryDate,
+  accountId: accountFilter,
+});
+
+/** `GET /api/statistics`. */
+export const statisticsQuery = periodQuery.extend({
+  granularity: z.enum(["days", "months"], "granularity must be 'days' or 'months'"),
+});
+
+/** `GET /api/categories`. An unknown type means "both", as it always did. */
+export const categoriesQuery = z.object({
+  type: z
+    .string()
+    .optional()
+    .transform((v) => (v === "expense" || v === "income" ? v : undefined)),
+});
+
+/** `GET /api/tracker-settings/[id]/ai-stats`. */
+export const aiStatsQuery = z.object({
+  days: numeric(30, 1, 365),
+});
+
+/** `DELETE /api/trackers/[id]/members?userId=`. */
+export const removeMemberQuery = z.object({ userId: recordId });
+
+/** `GET /api/trackers/[id]/members`. */
+export const membersQuery = z.object({
+  includeInvitations: z
+    .string()
+    .optional()
+    .transform((v) => v !== "false"),
+});
+
+/** The column mapping the import review screen sends back, as JSON. */
+export const columnMappingSchema = z.object({
+  dateColumn: z.string().min(1).max(200),
+  descriptionColumn: z.string().min(1).max(200),
+  amountColumn: z.string().max(200).optional(),
+  debitColumn: z.string().max(200).optional(),
+  creditColumn: z.string().max(200).optional(),
+  currencyColumn: z.string().max(200).optional(),
+  counterpartyColumn: z.string().max(200).optional(),
+});
+
+/** The non-file fields of `POST /api/statements/upload`. */
+export const statementUploadFields = z.object({
+  dateFormat: z
+    .enum(["YYYY-MM-DD", "MM/DD/YYYY", "DD/MM/YYYY", "DD.MM.YYYY"])
+    .optional()
+    .catch(undefined),
+  accountId: recordId.optional().catch(undefined),
+  columnMapping: z
+    .string()
+    .max(5000)
+    .optional()
+    .transform((raw, ctx) => {
+      if (!raw) return undefined;
+      try {
+        return JSON.parse(raw) as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "columnMapping is not valid JSON" });
+        return z.NEVER;
+      }
+    })
+    .pipe(columnMappingSchema.optional()),
+});
+
+/** `POST /api/statements/add-new`. `categorySource` is accepted but ignored. */
+export const addStatementRowsBody = z.object({
+  accountId: recordId.nullish(),
+  transactions: z
+    .array(
+      z.object({
+        type: transactionType,
+        description,
+        amount,
+        date: dateString,
+        category: categoryName,
+        categorySource: categorySource.optional(),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
+
+/** `POST /api/transactions/bulk`. */
+export const bulkTransactionsBody = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("delete"), ids: z.array(recordId).min(1).max(500) }),
+  z.object({
+    action: z.literal("setCategory"),
+    ids: z.array(recordId).min(1).max(500),
+    value: categoryName,
+  }),
+  z.object({
+    action: z.literal("setAccount"),
+    ids: z.array(recordId).min(1).max(500),
+    /** `null` clears the account. */
+    value: recordId.nullable(),
+  }),
+  z.object({
+    action: z.literal("assignTrip"),
+    ids: z.array(recordId).min(1).max(500),
+    value: recordId,
+  }),
+]);
+export type BulkTransactionsBody = z.infer<typeof bulkTransactionsBody>;
+
+/** `POST /api/invitations/confirm`, from the confirmation page's form. */
+export const confirmInvitationBody = z.object({
+  token: z.string().trim().min(1).max(200),
+});

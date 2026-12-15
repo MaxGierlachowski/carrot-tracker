@@ -1,10 +1,9 @@
 import { z } from "zod";
 
-import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
-import { handle, json, notFound, readBody } from "@/server/http";
-import { badRequest } from "@/server/http";
-import { transferLinks } from "@/server/repositories/misc";
+import { requireTracker } from "@/server/auth";
+import { badRequest, found, handle, json, readBody } from "@/server/http";
 import * as transactionsRepo from "@/server/repositories/transactions";
+import * as transferLinks from "@/server/repositories/transferLinks";
 import { recordId } from "@/shared/schemas";
 
 const body = z.object({
@@ -15,18 +14,16 @@ const body = z.object({
 
 /** Manually links two transactions as one internal transfer. */
 export const POST = handle(async ({ request, locals, cookies }) => {
-  const user = requireUser(locals);
-  const trackerId = getTrackerId(cookies);
-  await requireMembership(locals.pb, trackerId, user.id);
-
+  const { user, trackerId } = await requireTracker(locals, cookies);
   const { expenseId, incomeId, confidence } = await readBody(request, body);
-  const score = confidence ?? 100;
 
-  const [expense, income] = await Promise.all([
-    transactionsRepo.getById(locals.pb, expenseId),
-    transactionsRepo.getById(locals.pb, incomeId),
+  // Both legs must be in the active tracker: the rules alone would admit a
+  // leg from any tracker the caller belongs to.
+  const legs = await Promise.all([
+    transactionsRepo.getInTracker(locals.pb, trackerId, expenseId),
+    transactionsRepo.getInTracker(locals.pb, trackerId, incomeId),
   ]);
-  if (!expense || !income) throw notFound("Transaction not found");
+  const [expense, income] = legs.map((leg) => found(leg, "Transaction not found"));
   if (expense.type !== "expense" || income.type !== "income") {
     throw badRequest("A transfer links one expense to one income");
   }
@@ -34,17 +31,13 @@ export const POST = handle(async ({ request, locals, cookies }) => {
     throw badRequest("A transfer must move between two different accounts");
   }
 
-  return json(
-    {
-      data: await transferLinks.create(locals.pb, {
-        trackerId,
-        userId: user.id,
-        expenseId,
-        incomeId,
-        confidence: score,
-        matchedBy: "manual",
-      }),
-    },
-    201,
-  );
+  const link = await transferLinks.create(locals.pb, {
+    trackerId,
+    userId: user.id,
+    expenseId,
+    incomeId,
+    confidence,
+    matchedBy: "manual",
+  });
+  return json({ data: link }, 201);
 });
