@@ -9,6 +9,7 @@ import {
   EyeOff,
   Loader2,
   Mail,
+  Plug,
   RefreshCw,
   Search,
   Settings,
@@ -40,6 +41,7 @@ import type {
 } from "@/shared/types";
 
 import AccuracyTrendChart from "./AccuracyTrendChart";
+import ClaudeConnectPanel from "./ClaudeConnectPanel";
 import MerchantBackfillPanel from "./MerchantBackfillPanel";
 
 /**
@@ -310,7 +312,7 @@ export default function TrackerSettings({
         <TabsList
           className={cn(
             "grid w-full",
-            isOwner ? "grid-cols-4 lg:w-[600px]" : "grid-cols-2 lg:w-[400px]",
+            isOwner ? "grid-cols-5 lg:w-[750px]" : "grid-cols-3 lg:w-[600px]",
           )}
         >
           <TabsTrigger value="general">General</TabsTrigger>
@@ -321,6 +323,11 @@ export default function TrackerSettings({
                 {invitations.length}
               </Badge>
             )}
+          </TabsTrigger>
+          <TabsTrigger value="integrations">
+            <Plug className="mr-1 h-4 w-4" />
+            <span className="hidden sm:inline">Integrations</span>
+            <span className="sm:hidden">Connect</span>
           </TabsTrigger>
           {isOwner && (
             <TabsTrigger value="ai">
@@ -878,6 +885,10 @@ export default function TrackerSettings({
             <AccuracyTrendChart trackerId={trackerId} />
           </TabsContent>
         )}
+
+        <TabsContent value="integrations" className="space-y-6">
+          <ClaudeConnectPanel trackerId={trackerId} trackerName={trackerName} />
+        </TabsContent>
 
         {isOwner && (
           <TabsContent value="admin" className="space-y-6">

@@ -484,6 +484,35 @@ await upsert({
   deleteRule: null,
 });
 
+// ----------------------------------------------------------- api_tokens
+// Personal access tokens for the MCP endpoint. Only a SHA-256 of the token is
+// stored; the plaintext is shown once on creation. Lookup by hash happens
+// before anyone is authenticated, so it goes through the superuser client, and
+// so does creation (the hash is computed server-side). A user can list and
+// revoke their own tokens.
+await upsert({
+  name: "api_tokens",
+  type: "base",
+  fields: [
+    rel("user", "users", { required: true, cascade: true }),
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    { name: "name", type: "text", required: true, max: 100 },
+    { name: "token_hash", type: "text", required: true, min: 64, max: 64, hidden: true },
+    { name: "token_prefix", type: "text", required: true, max: 16 },
+    { name: "last_used", type: "date" },
+    ...autodates,
+  ],
+  indexes: [
+    "CREATE UNIQUE INDEX `idx_api_tokens_hash` ON `api_tokens` (`token_hash`)",
+    "CREATE INDEX `idx_api_tokens_user` ON `api_tokens` (`user`)",
+  ],
+  listRule: `${AUTH} && user = @request.auth.id`,
+  viewRule: `${AUTH} && user = @request.auth.id`,
+  createRule: null,
+  updateRule: null,
+  deleteRule: `${AUTH} && user = @request.auth.id`,
+});
+
 // --------------------------------------------------- apply rules (pass 2)
 console.log("\napplying API rules");
 for (const [collectionId, name, rules] of pendingRules) {
@@ -506,6 +535,7 @@ const NAMES = [
   "trips",
   "categorization_log",
   "tracker_settings",
+  "api_tokens",
 ];
 
 const all = await pb.collections.getFullList({ sort: "created" });

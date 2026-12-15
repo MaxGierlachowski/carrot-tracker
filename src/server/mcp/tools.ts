@@ -1,0 +1,725 @@
+/**
+ * The tools Claude can call through the MCP endpoint.
+ *
+ * Every tool runs as the token's owner, scoped to the token's tracker, and goes
+ * through the same repositories and services as the web UI -- so a recurring
+ * series edited from Claude is split, pruned and re-materialized exactly as it
+ * is from the dashboard, and the totals Claude reports are the summary cards'.
+ *
+ * Results are compact JSON: ids, dates, amounts, names. Claude reads them, so
+ * record internals (timestamps, expand blocks) are left out.
+ */
+import type PocketBase from "pocketbase";
+import * as z from "zod/v4";
+
+import type { Account, RecurringTemplate, Transaction } from "@/shared/types";
+
+import { getAdminPb } from "../db/pb";
+import * as accountsRepo from "../repositories/accounts";
+import * as categoriesRepo from "../repositories/categories";
+import { categorizationLog, trips } from "../repositories/misc";
+import * as recurringRepo from "../repositories/recurring";
+import * as transactionsRepo from "../repositories/transactions";
+import { categorizeNewRows } from "../services/autoCategorize";
+import {
+  convertToRecurring,
+  deleteSeries,
+  deleteTemplate,
+  editSeries,
+  materialize,
+  updateSeries,
+} from "../services/recurring";
+import { spendingByCategory, summarize } from "../services/reports";
+import { type McpTool, ToolError } from "./protocol";
+
+export interface McpContext {
+  /** Acts as the token's owner; collection rules apply. */
+  pb: PocketBase;
+  userId: string;
+  trackerId: string;
+}
+
+// ----------------------------------------------------------------- inputs
+
+const date = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
+  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), "Not a real date");
+
+const id = z.string().regex(/^[a-z0-9]{15}$/, "Not a Carrot Tracker id");
+
+const money = z
+  .number()
+  .positive()
+  .max(99_999_999.99)
+  .refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, "At most 2 decimal places");
+
+const txType = z.enum(["expense", "income"]);
+const frequency = z.enum(["daily", "weekly", "monthly", "yearly"]);
+
+const scope = z
+  .enum(["single", "future", "all"])
+  .default("single")
+  .describe(
+    "Only for transactions that belong to a recurring series: change just this occurrence, " +
+      "this one and every later one, or the whole series.",
+  );
+
+const accountRef = z
+  .string()
+  .min(1)
+  .describe("Account name (case-insensitive) or id. Use list_accounts to see them.");
+
+// ---------------------------------------------------------------- helpers
+
+/** Today in the user's timezone, not the container's (usually UTC). */
+function today(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: process.env.APP_TIMEZONE || "Europe/Vienna",
+  }).format(new Date());
+}
+
+function monthBounds(ref = today()): { start: string; end: string } {
+  const [y, m] = ref.split("-").map(Number) as [number, number];
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const mm = String(m).padStart(2, "0");
+  return { start: `${y}-${mm}-01`, end: `${y}-${mm}-${String(last).padStart(2, "0")}` };
+}
+
+function compactTransaction(t: Transaction) {
+  return {
+    id: t.id,
+    date: t.date,
+    type: t.type,
+    description: t.description,
+    amount: t.amount,
+    category: t.category,
+    account: t.accountName,
+    merchant: t.merchant?.name ?? null,
+    recurringSeriesId: t.recurringId,
+    reconciled: t.reconciled,
+  };
+}
+
+function compactSeries(s: RecurringTemplate, accounts: Account[]) {
+  return {
+    id: s.id,
+    type: s.type,
+    description: s.description,
+    amount: s.amount,
+    category: s.category,
+    frequency: s.frequency,
+    startDate: s.startDate,
+    endDate: s.endDate,
+    account: accounts.find((a) => a.id === s.accountId)?.name ?? null,
+  };
+}
+
+async function resolveAccount(ctx: McpContext, ref: string | undefined): Promise<Account | null> {
+  if (!ref) return null;
+  const accounts = await accountsRepo.listForTracker(ctx.pb, ctx.trackerId);
+  const needle = ref.trim().toLowerCase();
+  const hit = accounts.find((a) => a.id === ref || a.name.toLowerCase() === needle);
+  if (!hit) {
+    const names = accounts.map((a) => a.name).join(", ") || "none";
+    throw new ToolError(`No account "${ref}". Accounts in this tracker: ${names}.`);
+  }
+  return hit;
+}
+
+/** The transaction, if it is in this tracker. Ids from elsewhere read as missing. */
+async function loadTransaction(ctx: McpContext, transactionId: string): Promise<Transaction> {
+  const [row] = await transactionsRepo.listAll(
+    ctx.pb,
+    { trackerId: ctx.trackerId, ids: [transactionId] },
+    { limit: 1 },
+  );
+  if (!row) throw new ToolError(`No transaction ${transactionId} in this tracker.`);
+  return row;
+}
+
+async function loadSeries(ctx: McpContext, seriesId: string): Promise<RecurringTemplate> {
+  const series = (await recurringRepo.listForTracker(ctx.pb, ctx.trackerId)).find(
+    (s) => s.id === seriesId,
+  );
+  if (!series) throw new ToolError(`No recurring series ${seriesId} in this tracker.`);
+  return series;
+}
+
+/** Categories are free text, but a typo should not quietly create a new one. */
+async function checkCategory(ctx: McpContext, category: string, type: "expense" | "income") {
+  const known = await categoriesRepo.listForTracker(ctx.pb, ctx.trackerId, type);
+  const normalized = category.trim().toLowerCase();
+  const match = known.find((c) => c.name.toLowerCase() === normalized);
+  if (!match) {
+    throw new ToolError(
+      `Unknown ${type} category "${category}". Known: ${known.map((c) => c.name).join(", ")}. ` +
+        "Use create_category first if a new one is really wanted.",
+    );
+  }
+  return match.name;
+}
+
+// ------------------------------------------------------------------ tools
+
+/** Infers each tool's argument type from its own schema. */
+const tool = <S extends z.ZodType>(t: McpTool<McpContext, S>): McpTool<McpContext, S> => t;
+
+const getOverview = tool({
+  name: "get_overview",
+  title: "Income, spending and balance for a period",
+  description:
+    "Totals for a period: income, expenses, balance, money moved between own accounts, and the " +
+    "top spending categories. Transfers between the user's own accounts are excluded from the " +
+    "totals. Defaults to the current calendar month.",
+  annotations: { readOnlyHint: true },
+  input: z.object({
+    startDate: date.optional().describe("First day, inclusive. Defaults to the 1st of this month."),
+    endDate: date.optional().describe("Last day, inclusive. Defaults to the end of this month."),
+    account: accountRef.optional(),
+  }),
+  async run(args, ctx) {
+    const a = args;
+    const month = monthBounds();
+    const startDate = a.startDate ?? month.start;
+    const endDate = a.endDate ?? month.end;
+    const account = await resolveAccount(ctx, a.account);
+    const scopeArgs = {
+      trackerId: ctx.trackerId,
+      userId: ctx.userId,
+      startDate,
+      endDate,
+      accountId: account?.id,
+    };
+    const summary = await summarize(ctx.pb, scopeArgs);
+    const { categories } = await spendingByCategory(ctx.pb, scopeArgs);
+    return {
+      period: { startDate, endDate },
+      account: account?.name ?? "all accounts",
+      currency: "EUR",
+      ...summary,
+      topCategories: categories.slice(0, 8),
+    };
+  },
+});
+
+const spendingByCategoryTool = tool({
+  name: "get_spending_by_category",
+  title: "Spending per category",
+  description:
+    "Expenses grouped by category for a period, largest first, with share of total. " +
+    "Defaults to the current calendar month.",
+  annotations: { readOnlyHint: true },
+  input: z.object({
+    startDate: date.optional(),
+    endDate: date.optional(),
+    account: accountRef.optional(),
+  }),
+  async run(args, ctx) {
+    const a = args;
+    const month = monthBounds();
+    const account = await resolveAccount(ctx, a.account);
+    return spendingByCategory(ctx.pb, {
+      trackerId: ctx.trackerId,
+      userId: ctx.userId,
+      startDate: a.startDate ?? month.start,
+      endDate: a.endDate ?? month.end,
+      accountId: account?.id,
+    });
+  },
+});
+
+const listTransactionsInput = z.object({
+  startDate: date.optional(),
+  endDate: date.optional(),
+  type: txType.optional(),
+  category: z.string().optional().describe("Exact category name."),
+  search: z.string().max(200).optional().describe("Text the description contains."),
+  account: accountRef.optional(),
+  limit: z.number().int().min(1).max(200).default(50),
+});
+
+const listTransactions = tool({
+  name: "list_transactions",
+  title: "Find transactions",
+  description:
+    "Lists transactions, newest first, filtered by date range, type, category, account or " +
+    "description text. Use it to find a transaction's id before editing or deleting it.",
+  annotations: { readOnlyHint: true },
+  input: listTransactionsInput,
+  async run(args, ctx) {
+    const a = args;
+    const account = await resolveAccount(ctx, a.account);
+    await materialize(ctx.pb, ctx.trackerId, ctx.userId, a.startDate, a.endDate);
+    const page = await transactionsRepo.list(
+      ctx.pb,
+      {
+        trackerId: ctx.trackerId,
+        startDate: a.startDate,
+        endDate: a.endDate,
+        type: a.type,
+        category: a.category,
+        search: a.search,
+        accountId: account?.id,
+      },
+      { perPage: a.limit, sort: transactionsRepo.sortExpression("date", "desc") },
+    );
+    return {
+      total: page.total,
+      returned: page.items.length,
+      transactions: page.items.map(compactTransaction),
+    };
+  },
+});
+
+const addTransactionInput = z.object({
+  type: txType,
+  description: z.string().trim().min(1).max(500).describe("Who or what, e.g. 'Billa groceries'."),
+  amount: money.describe("Positive amount in EUR; the direction comes from `type`."),
+  date: date.optional().describe("Defaults to today."),
+  category: z
+    .string()
+    .optional()
+    .describe("Category name. Leave out to pick one automatically from the description."),
+  account: accountRef.optional(),
+});
+
+const addTransaction = tool({
+  name: "add_transaction",
+  title: "Record an expense or income",
+  description:
+    "Creates one expense or income. Without a category, one is chosen the same way bank imports " +
+    "are categorized: how this merchant was filed before, then AI (if enabled), then keywords.",
+  input: addTransactionInput,
+  async run(args, ctx) {
+    const a = args;
+    const account = await resolveAccount(ctx, a.account);
+    const txDate = a.date ?? today();
+    const adminPb = await getAdminPb();
+    const [pick] = await categorizeNewRows(ctx.pb, adminPb, ctx.trackerId, [
+      { type: a.type, description: a.description, amount: a.amount, date: txDate },
+    ]);
+    const category = a.category ? await checkCategory(ctx, a.category, a.type) : pick!.category;
+
+    const created = await transactionsRepo.create(ctx.pb, {
+      trackerId: ctx.trackerId,
+      userId: ctx.userId,
+      type: a.type,
+      description: a.description,
+      amount: a.amount,
+      date: txDate,
+      category,
+      categorySource: a.category ? "manual" : pick!.categorySource,
+      accountId: account?.id ?? null,
+      merchantId: pick!.merchantId,
+    });
+    return { created: compactTransaction(created) };
+  },
+});
+
+const updateTransactionInput = z.object({
+  id,
+  description: z.string().trim().min(1).max(500).optional(),
+  amount: money.optional(),
+  date: date.optional().describe("Ignored for recurring occurrences unless scope is 'single'."),
+  category: z.string().optional(),
+  account: accountRef.optional().describe("Account name or id; pass 'none' to clear it."),
+  scope,
+});
+
+const updateTransaction = tool({
+  name: "update_transaction",
+  title: "Edit a transaction",
+  description:
+    "Changes a transaction's description, amount, date, category or account. For a recurring " +
+    "occurrence, `scope` decides whether the change applies to it alone, to it and later ones, " +
+    "or to the whole series.",
+  annotations: { idempotentHint: true },
+  input: updateTransactionInput,
+  async run(args, ctx) {
+    const a = args;
+    const tx = await loadTransaction(ctx, a.id);
+    const accountId =
+      a.account === undefined
+        ? undefined
+        : a.account.toLowerCase() === "none"
+          ? null
+          : (await resolveAccount(ctx, a.account))!.id;
+    const category = a.category ? await checkCategory(ctx, a.category, tx.type) : undefined;
+    const changes = { description: a.description, amount: a.amount, category, accountId };
+
+    if (tx.recurringId && a.scope !== "single") {
+      const series = await loadSeries(ctx, tx.recurringId);
+      await editSeries(ctx.pb, tx.id, series, tx.date, a.scope, changes, {
+        trackerId: ctx.trackerId,
+        userId: ctx.userId,
+      });
+      return { updated: compactTransaction(await loadTransaction(ctx, tx.id)), scope: a.scope };
+    }
+
+    if (tx.recurringId && a.scope === "single") {
+      // Detaches the occurrence, so the series stops overwriting it.
+      const series = await loadSeries(ctx, tx.recurringId);
+      await editSeries(ctx.pb, tx.id, series, tx.date, "single", changes, {
+        trackerId: ctx.trackerId,
+        userId: ctx.userId,
+      });
+      if (a.date) await transactionsRepo.update(ctx.pb, tx.id, { date: a.date });
+      return { updated: compactTransaction(await loadTransaction(ctx, tx.id)), scope: "single" };
+    }
+
+    const updated = await transactionsRepo.update(ctx.pb, tx.id, {
+      ...changes,
+      date: a.date,
+      categorySource: category && category !== tx.category ? "manual" : undefined,
+    });
+    if (category && category !== tx.category) {
+      await categorizationLog.recordCorrection(await getAdminPb(), tx.id, category);
+    }
+    return { updated: compactTransaction(updated) };
+  },
+});
+
+const deleteTransactionInput = z.object({ id, scope });
+
+const deleteTransaction = tool({
+  name: "delete_transaction",
+  title: "Delete a transaction",
+  description:
+    "Deletes a transaction. For a recurring occurrence, `scope` 'future' also deletes later " +
+    "occurrences and ends the series; 'all' deletes the series and every occurrence. " +
+    "Confirm with the user before deleting.",
+  annotations: { destructiveHint: true },
+  input: deleteTransactionInput,
+  async run(args, ctx) {
+    const a = args;
+    const tx = await loadTransaction(ctx, a.id);
+    if (tx.recurringId) {
+      const series = await loadSeries(ctx, tx.recurringId);
+      await deleteSeries(ctx.pb, tx.id, series, tx.date, a.scope, ctx.trackerId);
+      return { deleted: compactTransaction(tx), scope: a.scope };
+    }
+    await transactionsRepo.remove(ctx.pb, tx.id);
+    return { deleted: compactTransaction(tx) };
+  },
+});
+
+const listCategories = tool({
+  name: "list_categories",
+  title: "List categories",
+  description: "The expense and income categories this tracker uses.",
+  annotations: { readOnlyHint: true },
+  input: z.object({ type: txType.optional() }),
+  async run(args, ctx) {
+    const a = args;
+    const rows = await categoriesRepo.listForTracker(ctx.pb, ctx.trackerId, a.type);
+    return rows.map((c) => ({ name: c.name, type: c.type, emoji: c.emoji }));
+  },
+});
+
+const createCategoryInput = z.object({
+  name: z.string().trim().min(1).max(100),
+  type: txType,
+  emoji: z.string().max(16).optional(),
+});
+
+const createCategory = tool({
+  name: "create_category",
+  title: "Create a category",
+  description: "Adds a custom expense or income category to this tracker.",
+  input: createCategoryInput,
+  async run(args, ctx) {
+    const a = args;
+    const created = await categoriesRepo.create(ctx.pb, ctx.trackerId, {
+      name: a.name.toLowerCase(),
+      type: a.type,
+      emoji: a.emoji,
+    });
+    return { created };
+  },
+});
+
+const listAccounts = tool({
+  name: "list_accounts",
+  title: "List bank accounts",
+  description: "The accounts transactions can be assigned to.",
+  annotations: { readOnlyHint: true },
+  input: z.object({}),
+  async run(_args, ctx) {
+    return accountsRepo.listForTracker(ctx.pb, ctx.trackerId);
+  },
+});
+
+const listRecurring = tool({
+  name: "list_recurring",
+  title: "List subscriptions and recurring payments",
+  description:
+    "Recurring series (subscriptions, rent, salary...) with their amount, frequency and dates. " +
+    "An open-ended series has endDate null.",
+  annotations: { readOnlyHint: true },
+  input: z.object({
+    type: txType.optional(),
+    activeOnly: z.boolean().default(false).describe("Hide series that have already ended."),
+  }),
+  async run(args, ctx) {
+    const a = args;
+    const accounts = await accountsRepo.listForTracker(ctx.pb, ctx.trackerId);
+    const now = today();
+    const series = (await recurringRepo.listForTracker(ctx.pb, ctx.trackerId, a.type)).filter(
+      (s) => !a.activeOnly || !s.endDate || s.endDate >= now,
+    );
+    const monthlyCost = (s: RecurringTemplate) =>
+      ({ daily: 30.44, weekly: 4.35, monthly: 1, yearly: 1 / 12 })[s.frequency] * s.amount;
+    const active = series.filter((s) => !s.endDate || s.endDate >= now);
+    return {
+      series: series.map((s) => compactSeries(s, accounts)),
+      approxMonthlyExpenses:
+        Math.round(
+          active.filter((s) => s.type === "expense").reduce((t, s) => t + monthlyCost(s), 0) * 100,
+        ) / 100,
+    };
+  },
+});
+
+const createRecurringInput = z.object({
+  type: txType,
+  description: z.string().trim().min(1).max(500),
+  amount: money,
+  category: z.string(),
+  frequency,
+  startDate: date.describe("Date of the first occurrence; later ones repeat from it."),
+  endDate: date.optional(),
+  account: accountRef.optional(),
+});
+
+const createRecurring = tool({
+  name: "create_recurring",
+  title: "Create a subscription or recurring payment",
+  description:
+    "Creates a recurring series. Occurrences are generated automatically, and bank imports that " +
+    "match one are reconciled against it instead of being added twice.",
+  input: createRecurringInput,
+  async run(args, ctx) {
+    const a = args;
+    const account = await resolveAccount(ctx, a.account);
+    const category = await checkCategory(ctx, a.category, a.type);
+    const series = await recurringRepo.create(ctx.pb, {
+      trackerId: ctx.trackerId,
+      userId: ctx.userId,
+      type: a.type,
+      description: a.description,
+      amount: a.amount,
+      category,
+      frequency: a.frequency,
+      startDate: a.startDate,
+      endDate: a.endDate ?? null,
+      accountId: account?.id ?? null,
+    });
+    const accounts = await accountsRepo.listForTracker(ctx.pb, ctx.trackerId);
+    return { created: compactSeries(series, accounts) };
+  },
+});
+
+const updateRecurringInput = z.object({
+  id,
+  description: z.string().trim().min(1).max(500).optional(),
+  amount: money.optional(),
+  category: z.string().optional(),
+  frequency: frequency.optional(),
+  startDate: date.optional(),
+  endDate: date
+    .nullable()
+    .optional()
+    .describe("Set to end (cancel) the series on that date; null makes it open-ended again."),
+  account: accountRef.optional(),
+});
+
+const updateRecurring = tool({
+  name: "update_recurring",
+  title: "Edit or cancel a subscription",
+  description:
+    "Changes a recurring series and the occurrences it already produced. To cancel a " +
+    "subscription, set endDate to its last payment date: past payments are kept.",
+  annotations: { idempotentHint: true },
+  input: updateRecurringInput,
+  async run(args, ctx) {
+    const a = args;
+    const series = await loadSeries(ctx, a.id);
+    const account = await resolveAccount(ctx, a.account);
+    const category = a.category ? await checkCategory(ctx, a.category, series.type) : undefined;
+    const result = await updateSeries(
+      ctx.pb,
+      series,
+      {
+        description: a.description,
+        amount: a.amount,
+        category,
+        frequency: a.frequency,
+        startDate: a.startDate,
+        endDate: a.endDate,
+        accountId: account?.id,
+      },
+      { trackerId: ctx.trackerId, userId: ctx.userId },
+    );
+    const accounts = await accountsRepo.listForTracker(ctx.pb, ctx.trackerId);
+    return {
+      updated: compactSeries(result.template, accounts),
+      occurrencesUpdated: result.updated,
+      occurrencesRemoved: result.removed,
+      occurrencesCreated: result.created,
+    };
+  },
+});
+
+const deleteRecurringInput = z.object({
+  id,
+  deleteOccurrences: z
+    .boolean()
+    .default(false)
+    .describe("Also delete every transaction it produced. Default keeps them as one-offs."),
+});
+
+const deleteRecurring = tool({
+  name: "delete_recurring",
+  title: "Delete a recurring series",
+  description:
+    "Removes a recurring series. Its past transactions are kept as standalone rows unless " +
+    "deleteOccurrences is true. To stop a subscription but keep its history, prefer " +
+    "update_recurring with an endDate. Confirm with the user first.",
+  annotations: { destructiveHint: true },
+  input: deleteRecurringInput,
+  async run(args, ctx) {
+    const a = args;
+    const series = await loadSeries(ctx, a.id);
+    const { detached } = await deleteTemplate(ctx.pb, series.id, ctx.trackerId, {
+      deleteOccurrences: a.deleteOccurrences,
+    });
+    return { deleted: series.description, keptAsOneOffs: detached };
+  },
+});
+
+const convertInput = z.object({
+  transactionId: id,
+  frequency,
+  includeSimilar: z
+    .boolean()
+    .default(true)
+    .describe("Also attach earlier transactions with the same description and a similar amount."),
+});
+
+/** Amounts within this fraction count as the same recurring charge. */
+const SIMILAR_AMOUNT_TOLERANCE = 0.15;
+
+const convertToRecurringTool = tool({
+  name: "convert_to_recurring",
+  title: "Turn a payment into a subscription",
+  description:
+    "Makes an existing transaction the start of a recurring series (e.g. a Netflix payment " +
+    "becomes a monthly subscription). Earlier look-alike payments can be attached to it.",
+  input: convertInput,
+  async run(args, ctx) {
+    const a = args;
+    const tx = await loadTransaction(ctx, a.transactionId);
+    if (tx.recurringId) throw new ToolError("That transaction already belongs to a series.");
+
+    let similar: Transaction[] = [];
+    if (a.includeSimilar) {
+      const candidates = await transactionsRepo.listAll(
+        ctx.pb,
+        { trackerId: ctx.trackerId, type: tx.type, search: tx.description },
+        { expand: false },
+      );
+      similar = candidates.filter(
+        (t) =>
+          t.id !== tx.id &&
+          !t.recurringId &&
+          Math.abs(t.amount - tx.amount) <= tx.amount * SIMILAR_AMOUNT_TOLERANCE,
+      );
+    }
+
+    const startDate = [tx, ...similar].map((t) => t.date).sort()[0]!;
+    const series = await convertToRecurring(ctx.pb, tx.id, {
+      trackerId: ctx.trackerId,
+      userId: ctx.userId,
+      type: tx.type,
+      description: tx.description,
+      amount: tx.amount,
+      category: tx.category,
+      frequency: a.frequency,
+      startDate,
+      accountId: tx.accountId,
+    });
+    if (similar.length) {
+      await transactionsRepo.updateWhere(
+        ctx.pb,
+        { trackerId: ctx.trackerId, ids: similar.map((t) => t.id) },
+        { recurringId: series.id },
+      );
+    }
+    const accounts = await accountsRepo.listForTracker(ctx.pb, ctx.trackerId);
+    return { series: compactSeries(series, accounts), attached: similar.length };
+  },
+});
+
+const listTrips = tool({
+  name: "list_trips",
+  title: "List trips",
+  description: "The user's trips in this tracker, with how many transactions each holds.",
+  annotations: { readOnlyHint: true },
+  input: z.object({}),
+  async run(_args, ctx) {
+    const rows = await trips.listForUser(ctx.pb, ctx.userId, ctx.trackerId);
+    return rows.map((t) => ({
+      id: t.id,
+      title: t.title,
+      startDate: t.startDate,
+      endDate: t.endDate,
+      transactionCount: t.transactionIds.length,
+    }));
+  },
+});
+
+const assignToTripInput = z.object({
+  tripId: id,
+  transactionIds: z.array(id).min(1).max(200),
+  remove: z.boolean().default(false).describe("Detach the transactions instead of adding them."),
+});
+
+const assignToTrip = tool({
+  name: "assign_to_trip",
+  title: "Add transactions to a trip",
+  description: "Adds transactions to a trip, or removes them with remove: true.",
+  annotations: { idempotentHint: true },
+  input: assignToTripInput,
+  async run(args, ctx) {
+    const a = args;
+    const trip = (await trips.listForUser(ctx.pb, ctx.userId, ctx.trackerId)).find(
+      (t) => t.id === a.tripId,
+    );
+    if (!trip) throw new ToolError(`No trip ${a.tripId}.`);
+    for (const txId of a.transactionIds) await loadTransaction(ctx, txId);
+    const updated = a.remove
+      ? await trips.unlinkTransactions(ctx.pb, trip.id, a.transactionIds)
+      : await trips.linkTransactions(ctx.pb, trip.id, a.transactionIds);
+    return { trip: updated.title, transactionCount: updated.transactionIds.length };
+  },
+});
+
+export const coreTools: ReadonlyArray<McpTool<McpContext, z.ZodType>> = [
+  getOverview,
+  spendingByCategoryTool,
+  listTransactions,
+  addTransaction,
+  updateTransaction,
+  deleteTransaction,
+  listCategories,
+  createCategory,
+  listAccounts,
+  listRecurring,
+  createRecurring,
+  updateRecurring,
+  deleteRecurring,
+  convertToRecurringTool,
+  listTrips,
+  assignToTrip,
+];

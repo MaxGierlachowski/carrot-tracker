@@ -230,6 +230,12 @@ export const updateTrackerSettingsBody = z.object({
   aiApiKey: z.string().max(255).optional(),
 });
 
+// --------------------------------------------------------------- api tokens
+
+export const createApiTokenBody = z.object({
+  name: z.string().trim().min(1, "Give the token a name").max(100),
+});
+
 // -------------------------------------------------------------------- trips
 
 export const createTripBody = z.object({

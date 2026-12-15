@@ -187,6 +187,25 @@ export interface TrackerSettings {
   hasApiKey: boolean;
 }
 
+/** A personal access token for the MCP endpoint. The secret itself is never
+ *  sent again after creation; `prefix` is enough to tell tokens apart. */
+export interface ApiToken {
+  id: Id;
+  name: string;
+  trackerId: Id;
+  prefix: string;
+  lastUsed: string | null;
+  created: string;
+}
+
+/** Spending in one category over a period. */
+export interface CategoryTotal {
+  category: string;
+  amount: number;
+  count: number;
+  percentage: number;
+}
+
 export interface Page<T> {
   items: T[];
   total: number;
