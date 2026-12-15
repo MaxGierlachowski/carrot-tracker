@@ -11,7 +11,7 @@ import { type Filters, readFilters } from "@/lib/filters";
 export function useFilters(initial?: Partial<Filters>): Filters {
   const [filters, setFilters] = useState<Filters>(() =>
     typeof window === "undefined"
-      ? { accountId: null, isExplicitAll: false, ...initial }
+      ? { accountId: null, ...initial }
       : readFilters(window.location.search),
   );
 

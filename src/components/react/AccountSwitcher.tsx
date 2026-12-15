@@ -14,8 +14,6 @@ import { cn } from "@/lib/utils";
 
 interface AccountSwitcherProps {
   currentAccountId: string | null;
-  /** The user picked "All accounts" on purpose; see `ALL_ACCOUNTS_PARAM`. */
-  isExplicitAll: boolean;
   className?: string;
 }
 
@@ -23,21 +21,17 @@ interface AccountSwitcherProps {
  * The account button of the FilterBar. Creating and editing accounts lives in
  * Settings · Accounts (`AccountsManager`).
  */
-export default function AccountSwitcher({
-  currentAccountId,
-  isExplicitAll,
-  className,
-}: AccountSwitcherProps) {
+export default function AccountSwitcher({ currentAccountId, className }: AccountSwitcherProps) {
   const { accounts, isLoading, error } = useAccounts();
-  const active = resolveAccountSelection(accounts, { accountId: currentAccountId, isExplicitAll });
+  const active = resolveAccountSelection(accounts, currentAccountId);
 
-  // Pin a fallback (first visit, or a remembered account that is gone) into
-  // the URL, so the page filters by the account the button shows.
+  // A remembered account that is gone falls back to all accounts: clear it
+  // from the URL, so the page filters the way the button reads.
   const activeId = active?.id ?? null;
   useEffect(() => {
     if (isLoading || error) return;
-    if (activeId !== currentAccountId) setAccountFilter(activeId, isExplicitAll);
-  }, [isLoading, error, activeId, currentAccountId, isExplicitAll]);
+    if (activeId !== currentAccountId) setAccountFilter(activeId);
+  }, [isLoading, error, activeId, currentAccountId]);
 
   if (!isLoading && accounts.length === 0) return null;
 
@@ -45,9 +39,7 @@ export default function AccountSwitcher({
     <Select
       value={activeId ?? ALL_ACCOUNTS_VALUE}
       disabled={isLoading || Boolean(error)}
-      onValueChange={(value) =>
-        setAccountFilter(value === ALL_ACCOUNTS_VALUE ? null : value, value === ALL_ACCOUNTS_VALUE)
-      }
+      onValueChange={(value) => setAccountFilter(value === ALL_ACCOUNTS_VALUE ? null : value)}
     >
       {/* A combobox takes no name from its content, hence the label. */}
       <SelectTrigger

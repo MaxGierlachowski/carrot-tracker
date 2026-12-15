@@ -84,7 +84,7 @@ export function navKeyForPath(pathname: string): NavKey | null {
   return null;
 }
 
-const filterParams = ["start_date", "end_date", "account_id", "account_scope"];
+const filterParams = ["start_date", "end_date", "account_id"];
 
 /** Just the filter part of a query string, e.g. `?start_date=…&end_date=…`. */
 export function filterQuery(search: string): string {

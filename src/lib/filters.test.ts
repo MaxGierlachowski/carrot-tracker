@@ -17,40 +17,26 @@ const accounts: Account[] = [
 
 describe("resolveAccountSelection", () => {
   it("keeps the account named in the URL", () => {
-    const active = resolveAccountSelection(accounts, {
-      accountId: "bbbbbbbbbbbbbbb",
-      isExplicitAll: false,
-    });
-    expect(active?.id).toBe("bbbbbbbbbbbbbbb");
+    expect(resolveAccountSelection(accounts, "bbbbbbbbbbbbbbb")?.id).toBe("bbbbbbbbbbbbbbb");
   });
 
-  it("falls back to the first account on a first visit", () => {
-    const active = resolveAccountSelection(accounts, { accountId: null, isExplicitAll: false });
-    expect(active?.id).toBe("aaaaaaaaaaaaaaa");
+  it("defaults to all accounts instead of picking the first", () => {
+    expect(resolveAccountSelection(accounts, null)).toBeNull();
   });
 
-  it("keeps an explicit All Accounts instead of force-selecting the first", () => {
-    const active = resolveAccountSelection(accounts, { accountId: null, isExplicitAll: true });
-    expect(active).toBeNull();
-  });
-
-  it("falls back when the remembered account no longer exists", () => {
-    const active = resolveAccountSelection(accounts, {
-      accountId: "ccccccccccccccc",
-      isExplicitAll: false,
-    });
-    expect(active?.id).toBe("aaaaaaaaaaaaaaa");
+  it("falls back to all accounts when the remembered account no longer exists", () => {
+    expect(resolveAccountSelection(accounts, "ccccccccccccccc")).toBeNull();
   });
 
   it("returns nothing when the tracker has no accounts", () => {
-    expect(resolveAccountSelection([], { accountId: null, isExplicitAll: false })).toBeNull();
+    expect(resolveAccountSelection([], null)).toBeNull();
   });
 });
 
 describe("withoutTrackerFilters", () => {
   it("drops the account and date filters of the tracker being left", () => {
     const next = withoutTrackerFilters(
-      "https://example.test/dashboard/tracker?account_id=aaaaaaaaaaaaaaa&account_scope=all&start_date=2026-01-01&end_date=2026-01-31&tab=members",
+      "https://example.test/dashboard/tracker?account_id=aaaaaaaaaaaaaaa&start_date=2026-01-01&end_date=2026-01-31&tab=members",
     );
     expect(next).toBe("https://example.test/dashboard/tracker?tab=members");
   });
@@ -70,16 +56,14 @@ describe("readFilters", () => {
       startDate: "2026-12-01",
       endDate: "2026-12-31",
       accountId: "aaaaaaaaaaaaaaa",
-      isExplicitAll: false,
     });
   });
 
   it("ignores half a range", () => {
-    expect(readFilters("?start_date=2026-12-01&account_scope=all")).toEqual({
+    expect(readFilters("?start_date=2026-12-01")).toEqual({
       startDate: undefined,
       endDate: undefined,
       accountId: null,
-      isExplicitAll: true,
     });
   });
 });

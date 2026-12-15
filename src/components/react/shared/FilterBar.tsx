@@ -58,7 +58,7 @@ const presets: { label: string; range: () => DateRangeValue | undefined }[] = [
 
 /**
  * The period and account filters. Writes `start_date`, `end_date`,
- * `account_id` and `account_scope` into the URL and emits `filters-changed`;
+ * and `account_id` into the URL and emits `filters-changed`;
  * screens read them with `useFilters()`.
  */
 export function FilterBar({
@@ -180,12 +180,7 @@ export function FilterBar({
           <ChevronRight />
         </Button>
       </div>
-      {showAccount && (
-        <AccountSwitcher
-          currentAccountId={filters.accountId}
-          isExplicitAll={filters.isExplicitAll}
-        />
-      )}
+      {showAccount && <AccountSwitcher currentAccountId={filters.accountId} />}
       {children}
     </div>
   );
