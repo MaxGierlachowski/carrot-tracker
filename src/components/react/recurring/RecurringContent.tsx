@@ -19,7 +19,7 @@ import { EndSeriesDialog } from "./EndSeriesDialog";
 import { RecurringKpis } from "./RecurringKpis";
 import { SeriesFormDialog } from "./SeriesFormDialog";
 import { type SeriesContext, SeriesGroup } from "./SeriesGroup";
-import { SeriesToolbar,type StatusFilter } from "./SeriesToolbar";
+import { SeriesToolbar, type StatusFilter } from "./SeriesToolbar";
 import { SuggestionsBanner } from "./SuggestionsBanner";
 import { UpcomingPayments } from "./UpcomingPayments";
 

@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { Loader2, Plus, Search } from "lucide-react";
 import { useState } from "react";
 
@@ -6,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { api, errorMessage } from "@/lib/api-client";
-import { formatDate } from "@/lib/format";
+import { parseDateString } from "@/lib/format";
 import type { Transaction } from "@/shared/types";
 
 interface ConversionCandidatesProps {
@@ -89,7 +90,9 @@ export function ConversionCandidates({
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{t.description}</span>
-                  <span className="block text-xs text-muted-foreground">{formatDate(t.date)}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {format(parseDateString(t.date), "d MMM yyyy")}
+                  </span>
                 </span>
                 <Amount value={t.amount} kind={t.type} />
               </label>
@@ -129,13 +132,15 @@ export function ConversionCandidates({
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{t.description}</span>
-                <span className="block text-xs text-muted-foreground">{formatDate(t.date)}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {format(parseDateString(t.date), "d MMM yyyy")}
+                </span>
               </span>
               <Amount value={t.amount} kind={t.type} />
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={`Add ${t.description} from ${formatDate(t.date)}`}
+                aria-label={`Add ${t.description} from ${format(parseDateString(t.date), "d MMM yyyy")}`}
                 onClick={() => {
                   onAdd(t);
                   setResults((r) => r?.filter((x) => x.id !== t.id) ?? null);

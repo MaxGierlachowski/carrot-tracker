@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -16,7 +17,7 @@ import {
 } from "@/components/ui/select";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
-import { formatDate } from "@/lib/format";
+import { parseDateString } from "@/lib/format";
 import { parseRepeatKey, repeatKey, repeatLabel, repeatPresets } from "@/lib/recurring/summary";
 import type { Transaction } from "@/shared/types";
 
@@ -138,7 +139,9 @@ export default function RecurringConversionModal({
         <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/60 px-4 py-3 text-sm">
           <div className="min-w-0">
             <p className="truncate font-medium">{source.description}</p>
-            <p className="text-xs text-muted-foreground">{formatDate(source.date)}</p>
+            <p className="text-xs text-muted-foreground">
+              {format(parseDateString(source.date), "d MMM yyyy")}
+            </p>
           </div>
           <Amount value={source.amount} kind={source.type} />
         </div>
