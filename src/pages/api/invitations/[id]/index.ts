@@ -1,15 +1,13 @@
 import { requireMembership, requireUser } from "@/server/auth";
-import { badRequest, handle, json, notFound } from "@/server/http";
-import { invitations } from "@/server/repositories/misc";
+import { found, handle, json, parse } from "@/server/http";
+import * as invitations from "@/server/repositories/invitations";
+import { recordId } from "@/shared/schemas";
 
 /** Revokes a pending invitation. Owners only. */
 export const DELETE = handle(async ({ params, locals }) => {
   const user = requireUser(locals);
-  const id = params.id;
-  if (!id) throw badRequest("Invitation id is required");
-
-  const invitation = await invitations.getById(locals.pb, id);
-  if (!invitation) throw notFound("Invitation not found");
+  const id = parse(recordId, params.id);
+  const invitation = found(await invitations.getById(locals.pb, id), "Invitation not found");
   await requireMembership(locals.pb, invitation.trackerId, user.id, { owner: true });
 
   await invitations.remove(locals.pb, id);

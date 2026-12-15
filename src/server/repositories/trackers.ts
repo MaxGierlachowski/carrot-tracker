@@ -11,7 +11,7 @@ import type PocketBase from "pocketbase";
 import { defaultCategories } from "@/lib/categories";
 import type { Id, Tracker, TrackerMember, TrackerRole } from "@/shared/types";
 
-import { isUniqueViolation } from "../db/errors";
+import { isNotFound, isUniqueViolation } from "../db/errors";
 import { f, inList } from "../db/filter";
 
 interface TrackerRecord {
@@ -52,8 +52,9 @@ export async function getById(pb: PocketBase, trackerId: Id): Promise<Tracker | 
   try {
     const rec = await pb.collection("trackers").getOne<TrackerRecord>(trackerId);
     return { id: rec.id, name: rec.name, role: "member" };
-  } catch {
-    return null;
+  } catch (err) {
+    if (isNotFound(err)) return null;
+    throw err;
   }
 }
 
@@ -90,8 +91,9 @@ export async function getMembership(
         f("tracker = {:tracker} && user = {:user}", { tracker: trackerId, user: userId }),
       );
     return { id: rec.id, role: rec.role };
-  } catch {
-    return null;
+  } catch (err) {
+    if (isNotFound(err)) return null;
+    throw err;
   }
 }
 

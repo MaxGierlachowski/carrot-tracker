@@ -196,6 +196,61 @@ await invalid("rejects a non-positive amount", "amount", () =>
   }),
 );
 
+console.log("\ncategory rules");
+{
+  const rule = await allowed("member creates a category rule", () =>
+    users.alice.pb.collection("category_rules").create({
+      tracker: tracker.id,
+      type: "expense",
+      merchant_key: "rewe",
+      category: "food",
+      user: users.alice.id,
+    }),
+  );
+  await invalid("one rule per tracker, type and merchant key", "merchant_key", () =>
+    users.alice.pb.collection("category_rules").create({
+      tracker: tracker.id,
+      type: "expense",
+      merchant_key: "rewe",
+      category: "shopping",
+    }),
+  );
+  await denied("non-member cannot read another tracker's rule", () =>
+    users.bob.pb.collection("category_rules").getOne(rule.id),
+  );
+  await denied("non-member cannot create a rule in another tracker", () =>
+    users.bob.pb.collection("category_rules").create({
+      tracker: tracker.id,
+      type: "expense",
+      merchant_key: "lidl",
+      category: "food",
+    }),
+  );
+  await denied("non-member cannot change another tracker's rule", () =>
+    users.bob.pb.collection("category_rules").update(rule.id, { category: "other" }),
+  );
+  await denied("non-member cannot delete another tracker's rule", () =>
+    users.bob.pb.collection("category_rules").delete(rule.id),
+  );
+  await denied("a rule cannot be moved into another tracker", () =>
+    users.alice.pb.collection("category_rules").update(rule.id, { tracker: "aaaaaaaaaaaaaaa" }),
+  );
+  const leaked = await users.bob.pb.collection("category_rules").getFullList();
+  check("a non-member sees no rules", leaked.length === 0, `saw ${leaked.length}`);
+  await denied("members cannot write the categorization log", () =>
+    users.alice.pb.collection("categorization_log").create({
+      tracker: tracker.id,
+      transaction: tx.id,
+      ai_category: "food",
+      user: users.alice.id,
+      source: "ai",
+    }),
+  );
+  await denied("members cannot write merchants", () =>
+    users.alice.pb.collection("merchants").create({ name: `Forged ${stamp}`, key: "forged" }),
+  );
+}
+
 console.log("\nsecrets");
 await denied("member cannot read tracker_settings (holds ai_api_key)", () =>
   users.alice.pb.collection("tracker_settings").getList(1, 1),
@@ -333,6 +388,35 @@ console.log("\ntrips multi-relation");
   check("unlink via `transactions-` works", afterUnlink.transactions.length === 0);
 }
 
+console.log("\nrecurring dismissals are per tracker");
+{
+  const dismissal = await allowed("a member can dismiss a suggestion", () =>
+    users.alice.pb.collection("recurring_dismissals").create({
+      tracker: tracker.id,
+      user: users.alice.id,
+      type: "expense",
+      merchant_key: "netflix",
+      amount: 12.99,
+    }),
+  );
+  await denied("a non-member cannot dismiss for the tracker", () =>
+    users.bob.pb.collection("recurring_dismissals").create({
+      tracker: tracker.id,
+      user: users.bob.id,
+      type: "expense",
+      merchant_key: "spotify",
+      amount: 9.99,
+    }),
+  );
+  const seen = await users.bob.pb.collection("recurring_dismissals").getFullList();
+  check("a non-member sees none of them", seen.length === 0, `saw ${seen.length}`);
+  if (dismissal) {
+    await denied("a non-member cannot remove one", () =>
+      users.bob.pb.collection("recurring_dismissals").delete(dismissal.id),
+    );
+  }
+}
+
 console.log("\nmembership grants access");
 {
   await admin.collection("tracker_memberships").create({
@@ -387,6 +471,16 @@ console.log("\napi_tokens are private to their owner");
   );
 }
 
+const outsiderPb = new PocketBase(URL);
+outsiderPb.autoCancellation(false);
+// A second tracker of Alice's, for checks that records cannot change tracker.
+const otherTracker = await admin
+  .collection("trackers")
+  .create({ name: "Alice Other", created_by: users.alice.id });
+await admin
+  .collection("tracker_memberships")
+  .create({ tracker: otherTracker.id, user: users.alice.id, role: "owner" });
+
 console.log("\nbank connections are server-managed");
 {
   const conn = await admin.collection("bank_connections").create({
@@ -430,8 +524,7 @@ console.log("\nbank connections are server-managed");
     users.alice.pb.collection("bank_accounts").update(bankAccount.id, { account: "" }),
   );
 
-  const outsider = new PocketBase(URL);
-  outsider.autoCancellation(false);
+  const outsider = outsiderPb;
   const email = `dave+${stamp}@example.test`;
   await admin.collection("users").create({
     email,
@@ -463,6 +556,107 @@ console.log("\nbank connections are server-managed");
   );
   await invalid("the same bank id cannot land in one account twice", "external_id", () =>
     users.alice.pb.collection("transactions").create(synced),
+  );
+}
+
+console.log("\ntrips are shared within their tracker");
+{
+  // Bob is a member of the tracker by now; Dave (outsider) is not.
+  const trip = await users.alice.pb.collection("trips").create({
+    user: users.alice.id,
+    tracker: tracker.id,
+    title: "Shared trip",
+  });
+  await allowed("a co-member can read the trip", () =>
+    users.bob.pb.collection("trips").getOne(trip.id),
+  );
+  await allowed("a co-member can attach a transaction", () =>
+    users.bob.pb.collection("trips").update(trip.id, { "transactions+": [tx.id] }),
+  );
+  await denied("a non-member cannot read it", () => outsiderPb.collection("trips").getOne(trip.id));
+  await denied("an update cannot move it to another tracker", () =>
+    users.bob.pb.collection("trips").update(trip.id, { tracker: otherTracker.id }),
+  );
+  await denied("an update cannot change its creator", () =>
+    users.bob.pb.collection("trips").update(trip.id, { user: users.bob.id }),
+  );
+  await denied("a member cannot create a trip in someone else's name", () =>
+    users.bob.pb
+      .collection("trips")
+      .create({ user: users.alice.id, tracker: tracker.id, title: "Forged" }),
+  );
+
+  // A legacy trip without a tracker is its creator's alone.
+  const legacy = await admin
+    .collection("trips")
+    .create({ user: users.alice.id, tracker: tracker.id, title: "Legacy" });
+  // Required fields are only enforced on write through the API, so the
+  // superuser clears it the way pre-scoping data looks.
+  await admin
+    .collection("trips")
+    .update(legacy.id, { tracker: "" })
+    .catch(() => null);
+  const cleared = await admin.collection("trips").getOne(legacy.id);
+  if (cleared.tracker === "") {
+    await allowed("its creator still sees a trackerless trip", () =>
+      users.alice.pb.collection("trips").getOne(legacy.id),
+    );
+    await denied("nobody else does", () => users.bob.pb.collection("trips").getOne(legacy.id));
+  } else {
+    check("(trackerless trips cannot be produced on this instance; skipped)", true);
+  }
+}
+
+console.log("\ninvitations and remittance");
+{
+  const invitation = await users.alice.pb.collection("tracker_invitations").create({
+    tracker: tracker.id,
+    invited_email: `erin+${stamp}@example.test`,
+    invited_by: users.alice.id,
+    expires_at: new Date(Date.now() + 86400000).toISOString(),
+    status: "pending",
+    last_sent_at: new Date().toISOString(),
+  });
+  await allowed("the owner can record a resend on last_sent_at", () =>
+    users.alice.pb
+      .collection("tracker_invitations")
+      .update(invitation.id, { last_sent_at: new Date().toISOString() }),
+  );
+  await denied("a plain member cannot see the invitation", () =>
+    users.bob.pb.collection("tracker_invitations").getOne(invitation.id),
+  );
+  await denied("a plain member cannot delete the owner's membership", async () => {
+    const owner = await admin
+      .collection("tracker_memberships")
+      .getFirstListItem(admin.filter("tracker = {:t} && role = 'owner'", { t: tracker.id }));
+    await users.bob.pb.collection("tracker_memberships").delete(owner.id);
+  });
+  const withText = await allowed("a transaction stores remittance text", () =>
+    users.alice.pb.collection("transactions").create({
+      tracker: tracker.id,
+      user: users.alice.id,
+      type: "expense",
+      description: "Remitted",
+      amount: 2,
+      category: "other",
+      category_source: "keyword",
+      transaction_date: "2026-01-02",
+      remittance: "SEPA reference 42",
+    }),
+  );
+  check("remittance reads back", withText?.remittance === "SEPA reference 42");
+  await invalid("remittance is capped at 500 characters", "remittance", () =>
+    users.alice.pb.collection("transactions").create({
+      tracker: tracker.id,
+      user: users.alice.id,
+      type: "expense",
+      description: "Too long",
+      amount: 2,
+      category: "other",
+      category_source: "keyword",
+      transaction_date: "2026-01-02",
+      remittance: "x".repeat(501),
+    }),
   );
 }
 

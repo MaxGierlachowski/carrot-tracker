@@ -53,7 +53,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     response = await fetch(path, {
       ...init,
       headers: {
-        ...(init.body ? { "Content-Type": "application/json" } : {}),
+        // FormData sets its own multipart type, boundary included.
+        ...(typeof init.body === "string" ? { "Content-Type": "application/json" } : {}),
         ...(init.headers ?? {}),
       },
     });

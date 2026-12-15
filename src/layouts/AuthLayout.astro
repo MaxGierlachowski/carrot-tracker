@@ -1,0 +1,62 @@
+---
+import { CarrotLogo } from "@/components/react/shell/CarrotLogo";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+
+/**
+ * The signed-out shell: logo, the page's content, and the legal links. `split`
+ * adds the ink brand panel on the right from `lg` (the sign-in page).
+ */
+interface Props {
+  title: string;
+  description: string;
+  keywords?: string[];
+  split?: boolean;
+}
+
+const { title, description, keywords, split = false } = Astro.props;
+---
+
+<BaseLayout title={title} description={description} keywords={keywords} class="bg-background">
+  <div class:list={["min-h-dvh", split && "lg:grid lg:grid-cols-2"]}>
+    <div class="flex min-h-dvh flex-col justify-between gap-10 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-10 lg:px-14 lg:py-10">
+      <a
+        href="/"
+        class="focus-visible:outline-ring flex w-fit items-center gap-2 rounded-md font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        <CarrotLogo className="size-6" />
+        Carrot Tracker
+      </a>
+      <main id="main" class="mx-auto flex w-full max-w-[380px] flex-col">
+        <slot />
+      </main>
+      <footer class="text-muted-foreground text-xs">
+        <a href="/privacy" class="hover:text-foreground underline underline-offset-2">
+          Privacy
+        </a>
+        <span aria-hidden="true"> · </span>
+        <a href="/terms" class="hover:text-foreground underline underline-offset-2">
+          Terms
+        </a>
+        <span aria-hidden="true"> · </span>
+        Self-hosted, your data stays on your server
+      </footer>
+    </div>
+    {split && (
+      <aside
+        aria-label="About Carrot Tracker"
+        class="bg-primary text-primary-foreground relative m-3 hidden flex-col justify-end gap-4 overflow-hidden rounded-2xl p-14 lg:flex"
+      >
+        <span
+          aria-hidden="true"
+          class="bg-brand absolute -top-[60px] -right-[60px] size-80 rounded-full opacity-90"
+        />
+        <p class="relative max-w-[440px] text-3xl leading-[1.2] font-semibold tracking-[-0.02em]">
+          Every euro in one place, shared with the people you live with.
+        </p>
+        <p class="relative max-w-[420px] text-sm opacity-80">
+          Bank sync, CSV import, recurring payments, trips and AI categories. Built for two.
+        </p>
+      </aside>
+    )}
+  </div>
+</BaseLayout>

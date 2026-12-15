@@ -1,5 +1,5 @@
 ---
-import { TripDetail } from "@/components/react/TripDetail";
+import { TripDetail } from "@/components/react/trips/TripDetail";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
 
 const { id } = Astro.params;
@@ -7,24 +7,12 @@ const { id } = Astro.params;
 if (!id) {
   return Astro.redirect("/dashboard/trips");
 }
-
-const tripId = id;
 ---
 
 <DashboardLayout
-  variant="focused"
-  title="Trip Details"
+  title="Trip Details - Carrot Tracker"
   description="View and manage trip details, track expenses and income, and visualize spending patterns."
 >
-  {
-    /*
-      client:only, not client:load. The component fetches the trip in an effect,
-      so the server can only ever render its loading spinner -- there is nothing
-      to hydrate against, and hydrating the placeholder was throwing React #418
-      (server/client HTML mismatch) on every load of this page. Rendering it on
-      the client alone removes the mismatch by construction and costs nothing:
-      the server-rendered markup was a spinner the client threw away anyway.
-    */
-  }
-  <TripDetail client:only="react" tripId={tripId} />
+  {/* client:only: the trip loads in the browser, so there is nothing to render on the server. */}
+  <TripDetail client:only="react" tripId={id} />
 </DashboardLayout>

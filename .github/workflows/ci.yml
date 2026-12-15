@@ -13,9 +13,56 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: .nvmrc
           cache: npm
 
       - run: npm ci
 
       - run: npm run ci
+
+  # The schema, its API rules and the repository/route integration tests,
+  # against a throwaway PocketBase of the version production runs.
+  integration:
+    runs-on: ubuntu-latest
+    env:
+      PB_VERSION: "0.40.3"
+      POCKETBASE_URL: http://127.0.0.1:8090
+      # A disposable instance that lives for this job only; not a secret.
+      POCKETBASE_ADMIN_EMAIL: ci@example.test
+      POCKETBASE_ADMIN_PASSWORD: ci-only-password-1234
+      PUBLIC_SITE_URL: http://localhost:4321
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Start PocketBase
+        run: |
+          curl -fsSL -o /tmp/pb.zip \
+            "https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/pocketbase_${PB_VERSION}_linux_amd64.zip"
+          unzip -q /tmp/pb.zip pocketbase -d /tmp/pb
+          /tmp/pb/pocketbase superuser upsert "$POCKETBASE_ADMIN_EMAIL" "$POCKETBASE_ADMIN_PASSWORD" --dir /tmp/pb/pb_data
+          nohup /tmp/pb/pocketbase serve --http=127.0.0.1:8090 --dir /tmp/pb/pb_data > /tmp/pb/pb.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fs "$POCKETBASE_URL/api/health" && exit 0
+            sleep 1
+          done
+          cat /tmp/pb/pb.log
+          exit 1
+
+      - run: npm run pb:sync
+
+      - run: npm run pb:verify
+
+      # With POCKETBASE_URL set the live integration suites run instead of
+      # skipping themselves.
+      - run: npm test
+
+      - name: PocketBase log
+        if: failure()
+        run: cat /tmp/pb/pb.log

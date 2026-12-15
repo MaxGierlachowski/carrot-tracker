@@ -21,9 +21,14 @@ export interface BankRow {
   /** Who the money went to or came from; what matching and merchants key on. */
   description: string;
   currency: string;
+  /** The bank's remittance information, whitespace-collapsed and capped. */
+  remittance: string | null;
 }
 
 const MAX_DESCRIPTION = 200;
+
+/** Matches the `transactions.remittance` field limit. */
+const MAX_REMITTANCE = 500;
 
 const clean = (s: string | null | undefined): string => (s ?? "").replace(/\s+/g, " ").trim();
 
@@ -45,6 +50,13 @@ export function describe(tx: EbTransaction): string {
     clean(tx.note) ||
     "Bank transaction";
   return text.length > MAX_DESCRIPTION ? `${text.slice(0, MAX_DESCRIPTION - 1)}…` : text;
+}
+
+/** The remittance lines as one string, or null when the bank sent none. */
+export function remittanceOf(tx: EbTransaction): string | null {
+  const text = clean((tx.remittance_information ?? []).join(" "));
+  if (!text) return null;
+  return text.length > MAX_REMITTANCE ? `${text.slice(0, MAX_REMITTANCE - 1)}…` : text;
 }
 
 /**
@@ -89,6 +101,7 @@ export function toBankRow(tx: EbTransaction): BankRow | null {
     date: date.slice(0, 10),
     description: describe(tx),
     currency: tx.transaction_amount.currency,
+    remittance: remittanceOf(tx),
   };
 }
 

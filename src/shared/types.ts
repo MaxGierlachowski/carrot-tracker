@@ -15,6 +15,12 @@ export type Id = string;
 export type DateString = string;
 
 export type TransactionType = "expense" | "income";
+/**
+ * Who chose a transaction's category: `manual` the user (directly or through a
+ * rule they taught), `ai` the model, `merchant` this tracker's history for the
+ * merchant or the curated brand table, `keyword` keywords or the "other"
+ * fallback. The finer pipeline source is in the categorization log.
+ */
 export type CategorySource = "ai" | "keyword" | "merchant" | "manual";
 export type Frequency = "daily" | "weekly" | "monthly" | "yearly";
 export type TrackerRole = "owner" | "member";
@@ -65,9 +71,20 @@ export interface Transaction {
   reconciled: boolean;
   accountId: Id | null;
   accountName: string | null;
-  /** Set when this row was materialized from a recurring template. */
+  /** Set when this row belongs to a recurring series. */
   recurringId: Id | null;
+  /** Came from bank sync (carries the bank's id). Optional for older fixtures. */
+  synced?: boolean;
+  /**
+   * Created by a recurring series on its due date and not yet confirmed by a
+   * bank or statement booking. A booking that arrives merges into it.
+   */
+  generated?: boolean;
   merchant: MerchantSummary | null;
+  /** The bank's remittance text for a synced booking (max 500 chars). */
+  remittance?: string | null;
+  /** Whether the category needs the user's attention. See `CategoryStatus`. */
+  categoryStatus?: CategoryStatus;
   created: string;
   updated: string;
   /** Present only when the tracker has AI categorization enabled. */
@@ -89,7 +106,20 @@ export interface RecurringTemplate {
   endDate: DateString | null;
   excludedDates: DateString[];
   accountId: Id | null;
+  /** Multiplies `frequency`: weekly x2 is biweekly, monthly x3 quarterly. */
+  interval: number;
+  /** Day of month aimed for (monthly/yearly); past month end means its last day. null: the start date's day. */
+  anchorDay: number | null;
+  weekendRoll: WeekendRoll;
+  /** How many days off the due date a booking may land. null: the default (5, capped below half a period). */
+  toleranceDays: number | null;
+  /** How far a booking's amount may differ. null: learned from history, at least max(10%, 2 EUR). */
+  amountTolerance: number | null;
+  /** No occurrence before this date is generated (history recorded by real rows). */
+  generateFrom: DateString | null;
 }
+
+export type WeekendRoll = "none" | "following" | "preceding";
 
 /**
  * The dashboard totals for a period.
@@ -167,6 +197,8 @@ export interface Invitation {
   invitedEmail: string;
   status: InvitationStatus;
   expiresAt: string;
+  /** When the email last went out; resending is throttled on this. */
+  lastSentAt?: string | null;
 }
 
 export interface TrackerMember {
@@ -281,4 +313,230 @@ export interface Page<T> {
 export interface ApiErrorBody {
   error: string;
   code?: string;
+}
+
+// ------------------------------------------------------- backend-core additions
+
+/** What `POST /api/transactions/bulk` can do to a selection. */
+export type BulkAction = "delete" | "setCategory" | "setAccount" | "assignTrip";
+
+export interface BulkResult {
+  action: BulkAction;
+  /** Rows changed (or deleted, or attached to the trip). */
+  affected: number;
+}
+
+/** `POST /api/statements/add-new`: rows written, and rows already present. */
+export interface ImportResult {
+  created: number;
+  /** Rows skipped because the same booking is already in the account. */
+  skipped: number;
+  /** Rows skipped by the recurring-occurrence unique index. */
+  skippedDuplicates: number;
+}
+
+// ------------------------------------------------------ AI categorization
+// Owned by the categorization pipeline (src/server/services/ai).
+
+/**
+ * - `confirmed`: the user chose the category, or a rule they taught did.
+ *   Automatic categorization never touches a confirmed row.
+ * - `suggested`: chosen automatically with confidence >= 0.8.
+ * - `review`: chosen automatically with low confidence, or the AI failed and
+ *   the row fell back to "other". The UI should ask the user.
+ *
+ * Rows written before the field existed have no status; the server reports
+ * them as `confirmed` when `categorySource` is `manual`, else `suggested`.
+ */
+export type CategoryStatus = "confirmed" | "suggested" | "review";
+
+/**
+ * Which layer of the pipeline decided, as recorded in the categorization log.
+ * Stored on the transaction as `categorySource`: rule -> manual,
+ * history/brand -> merchant, ai -> ai, keyword/fallback -> keyword.
+ */
+export type DecisionSource = "rule" | "history" | "ai" | "brand" | "keyword" | "fallback";
+
+/**
+ * How the AI layer went for one request.
+ * `ok`: every row sent to the model got an answer. `partial`: some did not.
+ * `failed`: the model was unreachable or answered garbage; rows fell back.
+ * `disabled`: AI is switched off for the tracker. `not_configured`: no usable
+ * endpoint/key. `skipped`: nothing needed the model.
+ */
+export type AiStatus = "ok" | "partial" | "failed" | "disabled" | "not_configured" | "skipped";
+
+/** One categorized transaction, as /api/ai/categorize answers it. */
+export interface CategorizationResult {
+  id: Id;
+  category: string;
+  categorySource: CategorySource;
+  categoryStatus: CategoryStatus;
+  source: DecisionSource;
+  confidence: number;
+  reason: string;
+  merchantName: string | null;
+  merchantDomain: string | null;
+}
+
+export interface CategorizeResponse {
+  results: CategorizationResult[];
+  aiStatus: AiStatus;
+}
+
+/** What POST /api/ai/categorize-all answers. */
+export interface CategorizeAllResponse {
+  /** Rows the pipeline looked at. */
+  processed: number;
+  /** Rows whose category, source or status changed. */
+  updated: number;
+  /** Confirmed rows and transfer legs, never touched. */
+  skipped: number;
+  /** Rows left needing review. */
+  needsReview: number;
+  bySource: Record<DecisionSource, number>;
+  aiStatus: AiStatus;
+}
+
+/** A merchant -> category rule this tracker learned from a correction. */
+export interface CategoryRule {
+  id: Id;
+  type: TransactionType;
+  merchantKey: string;
+  category: string;
+  updated: string;
+}
+
+/** What learning from a correction did. */
+export interface CorrectionResult {
+  /** Rows now confirmed with the category. */
+  confirmed: Id[];
+  /** Merchant keys a rule was created or updated for. */
+  rules: string[];
+}
+
+/** POST /api/ai/apply-similar: rows of the same merchant that took the rule. */
+export interface ApplySimilarResponse {
+  merchantKey: string;
+  category: string;
+  count: number;
+  ids: Id[];
+  /** True when nothing was written (preview). */
+  dryRun: boolean;
+}
+
+/** GET /api/admin/backfill-merchants */
+export interface MerchantBackfillStatus {
+  total: number;
+  remaining: number;
+  done: number;
+}
+
+/** POST /api/admin/backfill-merchants */
+export interface MerchantBackfillResult {
+  processed: number;
+  /** Rows whose merchant link was set or changed. */
+  updated: number;
+  failed: number;
+  newMerchants: number;
+  logosFetched: number;
+  remaining: number;
+  isComplete: boolean;
+  errors: string[];
+  /** Distinct merchants the tracker's rows resolve to. */
+  merchants: number;
+  /** Rows whose merchant has a website domain / a logo. */
+  rowsWithBrand: number;
+  rowsWithLogo: number;
+  /** Merchants the model was asked to identify. */
+  aiLookups: number;
+}
+
+/** GET /api/tracker-settings/[id]/ai-stats */
+export interface AiAccuracyPoint {
+  date: string;
+  total: number;
+  correct: number;
+  accuracy: number;
+  averageConfidence: number;
+}
+
+export interface AiAccuracyStats {
+  series: AiAccuracyPoint[];
+  summary: {
+    /** AI predictions only; rules, history, brands and keywords are excluded. */
+    total: number;
+    correct: number;
+    corrected: number;
+    accuracy: number;
+    averageConfidence: number;
+  };
+  /** Every logged decision by source, AI or not. */
+  bySource: Partial<Record<DecisionSource, number>>;
+}
+
+// ------------------------------------------------- recurring: upcoming, detection
+
+/** A future occurrence of a series, for the Overview "Coming up" card. Never counted in totals. */
+export interface UpcomingPayment {
+  seriesId: Id;
+  date: DateString;
+  /** Days from today; 1 is tomorrow. */
+  daysUntil: number;
+  type: TransactionType;
+  description: string;
+  /** Expected amount: the series amount. */
+  amount: number;
+  category: string;
+  accountId: Id | null;
+  /** The payee as resolved on the series' latest booking, if any. */
+  merchant: MerchantSummary | null;
+  frequency: Frequency;
+  interval: number;
+}
+
+/** A recurring payment found in the history that is not a series yet. */
+export interface RecurringSuggestion {
+  /** Pass back to accept. */
+  id: string;
+  merchantKey: string;
+  type: TransactionType;
+  description: string;
+  frequency: Frequency;
+  interval: number;
+  /** "weekly", "biweekly", "monthly", "quarterly", "half-yearly" or "yearly". */
+  cadence: string;
+  /** The latest amount, which is what the series would expect. */
+  amount: number;
+  minAmount: number;
+  maxAmount: number;
+  anchorDay: number | null;
+  category: string;
+  accountId: Id | null;
+  /** 0-100. */
+  confidence: number;
+  occurrences: number;
+  firstDate: DateString;
+  lastDate: DateString;
+  nextExpectedDate: DateString | null;
+  transactionIds: Id[];
+}
+
+// ------------------------------------------------------ transaction list
+
+/** Spending and income of one month in a filtered transaction list. Transfers count in neither. */
+export interface MonthTotals {
+  expenses: number;
+  income: number;
+}
+
+// ---------------------------------------------------------------- trips: totals
+
+/** GET /api/trips/totals: what each trip's linked bookings add up to. */
+export interface TripTotals {
+  tripId: Id;
+  /** Linked bookings in this tracker. */
+  count: number;
+  expenses: number;
+  income: number;
 }

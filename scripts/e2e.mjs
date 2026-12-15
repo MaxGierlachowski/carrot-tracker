@@ -1,3 +1,4 @@
+/* global Blob, FormData, URLSearchParams -- Node 24 globals the lint config does not list */
 /**
  * End-to-end smoke test of the migrated app, driven through its own HTTP API
  * exactly as the browser would: sign up, sign in, then exercise each feature.
@@ -48,7 +49,10 @@ class Session {
   async fetch(path, init = {}) {
     const headers = { ...(init.headers ?? {}) };
     if (this.cookies.size) headers.Cookie = this.header();
-    if (init.body && !headers["Content-Type"]) headers["Content-Type"] = "application/json";
+    const isForm = init.body instanceof FormData || init.body instanceof URLSearchParams;
+    if (init.body && !isForm && !headers["Content-Type"]) {
+      headers["Content-Type"] = "application/json";
+    }
     const res = await fetch(`${APP}${path}`, { ...init, headers, redirect: "manual" });
     this.absorb(res);
     return res;
@@ -56,7 +60,7 @@ class Session {
   async json(path, init) {
     const res = await this.fetch(path, init);
     const text = await res.text();
-    let body = null;
+    let body;
     try {
       body = text ? JSON.parse(text) : null;
     } catch {
@@ -307,7 +311,9 @@ console.log("\nrecurring series");
   check("single delete removes one occurrence", remaining.length === 3, `${remaining.length}`);
   check("the excluded date is not regenerated", !remaining.some((t) => t.date === "2026-02-15"));
 
-  await session.json(`/api/recurring/${seriesId}`, { method: "DELETE" });
+  // A plain DELETE detaches the occurrences and keeps them (#80); removing them
+  // too is the explicit option.
+  await session.json(`/api/recurring/${seriesId}?deleteOccurrences=true`, { method: "DELETE" });
   const gone = await session.json("/api/transactions?startDate=2026-01-01&endDate=2026-04-30");
   check(
     "deleting the series removes its occurrences",
@@ -345,6 +351,46 @@ console.log("\nrecurring series");
   await session.json(`/api/recurring/${created.body?.data?.id}`, { method: "DELETE" });
 }
 
+console.log("\nrecurring: upcoming and suggestions");
+{
+  const due = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+  const created = await session.json("/api/recurring", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "expense",
+      description: "Upcoming insurance",
+      amount: 89.4,
+      category: "bills",
+      frequency: "monthly",
+      interval: 3,
+      startDate: due,
+      accountId,
+    }),
+  });
+  check("a quarterly series is accepted", created.body?.data?.interval === 3);
+
+  const upcoming = await session.json("/api/recurring/upcoming?days=30");
+  const item = upcoming.body?.data?.find((u) => u.seriesId === created.body?.data?.id);
+  check(
+    "upcoming lists the next occurrence with its expected amount",
+    item?.date === due && item?.amount === 89.4,
+    JSON.stringify(upcoming.body),
+  );
+
+  const summary = await session.json("/api/summary");
+  const list = await session.json("/api/transactions");
+  check(
+    "a future occurrence is not stored as a transaction",
+    !list.body?.data?.some((t) => t.description === "Upcoming insurance"),
+  );
+  check("totals answer", typeof summary.body?.data?.totalExpenses === "number");
+
+  const suggestions = await session.json("/api/recurring/suggestions");
+  check("suggestions answer a list", Array.isArray(suggestions.body?.data));
+
+  await session.json(`/api/recurring/${created.body?.data?.id}`, { method: "DELETE" });
+}
+
 console.log("\ntrips");
 {
   const trip = await session.json("/api/trips", {
@@ -368,6 +414,14 @@ console.log("\ntrips");
   });
   const dupe = await session.json(`/api/trips/${tripId}`);
   check("re-attaching is a no-op", dupe.body?.data?.transactions?.length === 1);
+
+  const totals = await session.json("/api/trips/totals");
+  const lisbon = totals.body?.data?.find((t) => t.tripId === tripId);
+  check(
+    "trip totals count the linked booking",
+    lisbon?.count === 1 && lisbon.expenses + lisbon.income > 0,
+    JSON.stringify(lisbon),
+  );
 
   await session.json(`/api/trips/${tripId}/transactions`, {
     method: "DELETE",
@@ -410,7 +464,12 @@ console.log("\ntransfers between own accounts");
 
   const list = await session.json("/api/transactions?startDate=2026-05-01&endDate=2026-05-31");
   check("the matching pair is detected as a transfer", list.body?.transferPairs?.length === 1);
-  check("both legs are hidden from the list", list.body?.total === 0, `${list.body?.total}`);
+  const rows = list.body?.data ?? [];
+  check(
+    "both legs are replaced by one transfer row",
+    rows.length === 1 && rows[0].type === "transfer",
+    JSON.stringify(rows.map((r) => r.type)),
+  );
 
   const summary = await session.json("/api/summary?startDate=2026-05-01&endDate=2026-05-31");
   check("a transfer does not count as income", summary.body?.data?.totalIncome === 0);
@@ -466,6 +525,210 @@ console.log("\nisolation between users");
 
   const theirAccounts = await outsider.json("/api/accounts");
   check("and none of the accounts", theirAccounts.body?.data?.length === 0);
+}
+
+console.log("\nbulk actions");
+{
+  const make = (description) =>
+    session.json("/api/transactions", {
+      method: "POST",
+      body: JSON.stringify({
+        type: "expense",
+        description,
+        amount: 7.5,
+        category: "food",
+        date: "2026-06-03",
+      }),
+    });
+  const ids = [(await make("Bulk one")).body?.data?.id, (await make("Bulk two")).body?.data?.id];
+
+  const recat = await session.json("/api/transactions/bulk", {
+    method: "POST",
+    body: JSON.stringify({ ids, action: "setCategory", value: "shopping" }),
+  });
+  check(
+    "bulk setCategory changes every row",
+    recat.body?.data?.affected === 2,
+    JSON.stringify(recat.body),
+  );
+  const one = await session.json(`/api/transactions/${ids[0]}`);
+  check(
+    "bulk setCategory marks the rows manual",
+    one.body?.data?.category === "shopping" && one.body?.data?.categorySource === "manual",
+  );
+
+  const bad = await session.json("/api/transactions/bulk", {
+    method: "POST",
+    body: JSON.stringify({ ids: [...ids, "aaaaaaaaaaaaaaa"], action: "delete" }),
+  });
+  check("bulk refuses an id outside the tracker", bad.status === 404, `${bad.status}`);
+
+  const del = await session.json("/api/transactions/bulk", {
+    method: "POST",
+    body: JSON.stringify({ ids, action: "delete" }),
+  });
+  check("bulk delete removes the selection", del.body?.data?.affected === 2);
+  const gone = await session.json(`/api/transactions/${ids[1]}`);
+  check("deleted rows are gone", gone.status === 404, `${gone.status}`);
+}
+
+console.log("\ninvitations: resend, confirm, leave");
+{
+  const trackerId = session.cookies.get("current_tracker_id");
+  const memberEmail = `member+${stamp}@example.test`;
+  await admin.collection("users").create({
+    email: memberEmail,
+    password,
+    passwordConfirm: password,
+    verified: true,
+  });
+
+  const invite = await session.json(`/api/trackers/${trackerId}/invite`, {
+    method: "POST",
+    body: JSON.stringify({ email: memberEmail }),
+  });
+  check("invitation sent", invite.status === 201, JSON.stringify(invite.body));
+  const invitationId = invite.body?.data?.id;
+
+  const tooSoon = await session.json(`/api/invitations/${invitationId}/resend`, {
+    method: "POST",
+    headers: { Origin: APP },
+  });
+  check(
+    "an immediate resend is throttled",
+    tooSoon.body?.code === "too_soon",
+    JSON.stringify(tooSoon.body),
+  );
+
+  await admin.collection("tracker_invitations").update(invitationId, {
+    last_sent_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+  });
+  const resent = await session.json(`/api/invitations/${invitationId}/resend`, {
+    method: "POST",
+    headers: { Origin: APP },
+  });
+  check("the owner can resend later", resent.status === 200, JSON.stringify(resent.body));
+  check("the resend does not leak the token", resent.body?.data?.token === undefined);
+
+  const { token } = await admin.collection("tracker_invitations").getOne(invitationId);
+  const member = new Session();
+  await member.json("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: memberEmail, password }),
+  });
+
+  const link = await member.fetch(`/api/invitations/confirm?token=${encodeURIComponent(token)}`);
+  check(
+    "the emailed link only lands on the confirmation page",
+    link.status === 302 && link.headers.get("location")?.startsWith("/invitations/confirm"),
+    `${link.status} ${link.headers.get("location")}`,
+  );
+  const stillPending = await admin.collection("tracker_invitations").getOne(invitationId);
+  check("following the link changes nothing", stillPending.status === "pending");
+
+  const page = await member.fetch(link.headers.get("location"));
+  check(
+    "the confirmation page renders",
+    page.status === 200 && (await page.text()).includes("Accept invitation"),
+  );
+
+  const confirmed = await member.fetch("/api/invitations/confirm", {
+    method: "POST",
+    headers: { Origin: APP },
+    body: new URLSearchParams({ token }),
+  });
+  check(
+    "confirming by POST accepts",
+    confirmed.status === 303 && confirmed.headers.get("location")?.includes("status=success"),
+    `${confirmed.status} ${confirmed.headers.get("location")}`,
+  );
+  const memberTrackers = await member.json("/api/trackers");
+  check(
+    "the member now belongs to the tracker",
+    memberTrackers.body?.data?.some((t) => t.id === trackerId && t.role === "member"),
+  );
+
+  const left = await member.json(`/api/trackers/${trackerId}/leave`, {
+    method: "POST",
+    headers: { Origin: APP },
+  });
+  check("a member can leave", left.status === 200, JSON.stringify(left.body));
+  const after = await member.json("/api/trackers");
+  check("and no longer sees the tracker", !after.body?.data?.some((t) => t.id === trackerId));
+
+  const ownerLeave = await session.json(`/api/trackers/${trackerId}/leave`, {
+    method: "POST",
+    headers: { Origin: APP },
+  });
+  check(
+    "the owner cannot leave",
+    ownerLeave.body?.code === "owner_cannot_leave",
+    `${ownerLeave.status}`,
+  );
+}
+
+console.log("\nGerman CSV import");
+{
+  // A Sparkasse-style export: Windows-1252, semicolons, a preamble, DD.MM.YY,
+  // 1.234,56 amounts and the counterparty in its own column.
+  const csv = [
+    "Umsätze Girokonto;Zeitraum: 01.07.2026 - 31.07.2026",
+    "",
+    '"Buchungstag";"Valutadatum";"Buchungstext";"Verwendungszweck";"Beguenstigter/Zahlungspflichtiger";"Betrag";"Waehrung"',
+    '"02.07.26";"02.07.26";"LASTSCHRIFT";"Miete Juli";"Hausverwaltung Größe";"-1.234,56";"EUR"',
+    '"05.07.26";"05.07.26";"GUTSCHRIFT";"Gehalt Juni";"Arbeitgeber AG";"3.479,71";"EUR"',
+  ].join("\r\n");
+  const bytes = Uint8Array.from(csv, (ch) => {
+    const code = ch.charCodeAt(0);
+    return code < 256 ? code : 0x3f;
+  });
+  const form = new FormData();
+  form.append("file", new Blob([bytes], { type: "text/csv" }), "umsaetze.csv");
+  form.append("accountId", accountId);
+
+  const upload = await session.json("/api/statements/upload", {
+    method: "POST",
+    headers: { Origin: APP },
+    body: form,
+  });
+  const unmatched = upload.body?.data?.unmatched ?? [];
+  check(
+    "the German export parses",
+    upload.status === 200 && unmatched.length === 2,
+    JSON.stringify(upload.body).slice(0, 300),
+  );
+  const rows = unmatched.map((u) => u.csvTransaction);
+  check(
+    "dates, amounts and the counterparty come through",
+    rows[0]?.date === "2026-07-02" &&
+      rows[0]?.amount === -1234.56 &&
+      rows[0]?.description === "Hausverwaltung Größe" &&
+      rows[1]?.amount === 3479.71,
+    JSON.stringify(rows),
+  );
+
+  const toImport = rows.map((r) => ({
+    type: r.amount < 0 ? "expense" : "income",
+    description: r.description,
+    amount: Math.abs(r.amount),
+    date: r.date,
+    category: r.amount < 0 ? "other" : "salary",
+    remittance: r.remittance,
+  }));
+  const first = await session.json("/api/statements/add-new", {
+    method: "POST",
+    body: JSON.stringify({ accountId, transactions: toImport }),
+  });
+  check("the rows import", first.body?.data?.created === 2, JSON.stringify(first.body));
+  const again = await session.json("/api/statements/add-new", {
+    method: "POST",
+    body: JSON.stringify({ accountId, transactions: toImport }),
+  });
+  check(
+    "importing the same file again skips every row",
+    again.body?.data?.created === 0 && again.body?.data?.skipped === 2,
+    JSON.stringify(again.body),
+  );
 }
 
 console.log("\nrequest shapes");

@@ -9,13 +9,15 @@ import type PocketBase from "pocketbase";
 
 import type { Id, MerchantSummary } from "@/shared/types";
 
-import { isUniqueViolation } from "../db/errors";
-import { f, inList } from "../db/filter";
+import { isNotFound, isUniqueViolation } from "../db/errors";
+import { chunkIds, f, inList } from "../db/filter";
 
 export interface Merchant extends MerchantSummary {
   description: string | null;
   websiteUrl: string | null;
   category: string | null;
+  /** Normalized merchant key (src/lib/merchantKey.ts); null on legacy rows. */
+  key: string | null;
 }
 
 interface MerchantRecord {
@@ -26,6 +28,7 @@ interface MerchantRecord {
   description: string;
   website_url: string;
   category: string;
+  key?: string;
 }
 
 const toMerchant = (r: MerchantRecord): Merchant => ({
@@ -36,6 +39,7 @@ const toMerchant = (r: MerchantRecord): Merchant => ({
   description: r.description || null,
   websiteUrl: r.website_url || null,
   category: r.category || null,
+  key: r.key || null,
 });
 
 export async function findByName(pb: PocketBase, name: string): Promise<Merchant | null> {
@@ -44,8 +48,9 @@ export async function findByName(pb: PocketBase, name: string): Promise<Merchant
       .collection("merchants")
       .getFirstListItem<MerchantRecord>(f("name = {:name}", { name }));
     return toMerchant(rec);
-  } catch {
-    return null;
+  } catch (err) {
+    if (isNotFound(err)) return null;
+    throw err;
   }
 }
 
@@ -64,6 +69,7 @@ export interface MerchantInput {
   description?: string | null;
   websiteUrl?: string | null;
   category?: string | null;
+  key?: string | null;
 }
 
 function toRecord(data: MerchantInput): Record<string, unknown> {
@@ -74,6 +80,7 @@ function toRecord(data: MerchantInput): Record<string, unknown> {
     description: data.description ?? "",
     website_url: data.websiteUrl ?? "",
     category: data.category ?? "",
+    key: data.key ?? "",
   };
 }
 
@@ -110,5 +117,38 @@ export async function update(
   if (data.description !== undefined) body.description = data.description ?? "";
   if (data.websiteUrl !== undefined) body.website_url = data.websiteUrl ?? "";
   if (data.category !== undefined) body.category = data.category ?? "";
+  if (data.key !== undefined) body.key = data.key ?? "";
   return toMerchant(await adminPb.collection("merchants").update<MerchantRecord>(id, body));
+}
+
+/** Merchants carrying any of these keys, by key. */
+export async function findByKeys(
+  pb: PocketBase,
+  keys: readonly string[],
+): Promise<Map<string, Merchant>> {
+  const out = new Map<string, Merchant>();
+  for (const chunk of chunkIds(keys)) {
+    if (!chunk.length) continue;
+    const rows = await pb
+      .collection("merchants")
+      .getFullList<MerchantRecord>({ filter: inList("key", chunk), batch: 500 });
+    for (const r of rows) if (r.key) out.set(r.key, toMerchant(r));
+  }
+  return out;
+}
+
+/** Merchants with any of these exact names, by name. */
+export async function findByNames(
+  pb: PocketBase,
+  names: readonly string[],
+): Promise<Map<string, Merchant>> {
+  const out = new Map<string, Merchant>();
+  for (const chunk of chunkIds(names)) {
+    if (!chunk.length) continue;
+    const rows = await pb
+      .collection("merchants")
+      .getFullList<MerchantRecord>({ filter: inList("name", chunk), batch: 500 });
+    for (const r of rows) out.set(r.name, toMerchant(r));
+  }
+  return out;
 }

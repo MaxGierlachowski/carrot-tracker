@@ -1,0 +1,18 @@
+﻿Umsatzanzeige;Datei erstellt am: 15.01.2026 10:00
+;Letztes Update: aktuell
+
+IBAN;DE12 5001 0517 0123 4567 89
+Kontoname;Girokonto
+Bank;ING
+Kunde;Max Mustermann
+Zeitraum;01.01.2026 - 15.01.2026
+Saldo;2.345,67;EUR
+
+Sortierung;Datum absteigend
+
+In der CSV-Datei finden Sie alle bereits gebuchten Umsätze.
+
+Buchung;Valuta;Auftraggeber/Empfänger;Buchungstext;Verwendungszweck;Saldo;Währung;Betrag;Währung
+14.01.2026;14.01.2026;Netflix International B.V.;Lastschrift;NETFLIX.COM 8829;2.345,67;EUR;-12,99;EUR
+12.01.2026;12.01.2026;Max Mustermann;Gutschrift;Umbuchung Tagesgeld;2.358,66;EUR;500,00;EUR
+10.01.2026;10.01.2026;Amazon EU S.a.r.l.;Lastschrift;Bestellung 302-1234;1.858,66;EUR;-1.049,00;EUR

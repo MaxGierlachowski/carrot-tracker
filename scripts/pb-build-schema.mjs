@@ -189,6 +189,8 @@ await upsert({
       maxSelect: 1,
     },
     { name: "accepted_at", type: "date" },
+    // When the email last went out. Resending is throttled on it.
+    { name: "last_sent_at", type: "date" },
     { name: "created", type: "autodate", onCreate: true, onUpdate: false },
   ],
   indexes: [
@@ -263,9 +265,15 @@ await upsert({
     { name: "description", type: "text", max: 2000 },
     { name: "website_url", type: "url" },
     { name: "category", type: "text", max: 100 },
+    // Normalized merchant key (src/lib/merchantKey.ts). Identity only: the
+    // category a tracker uses for a merchant lives in category_rules.
+    { name: "key", type: "text", max: 255 },
     ...autodates,
   ],
-  indexes: ["CREATE UNIQUE INDEX `idx_merchants_name` ON `merchants` (`name`)"],
+  indexes: [
+    "CREATE UNIQUE INDEX `idx_merchants_name` ON `merchants` (`name`)",
+    "CREATE UNIQUE INDEX `idx_merchants_key` ON `merchants` (`key`) WHERE `key` != ''",
+  ],
   // Globally readable reference data. Writes go through the server only, so one
   // user cannot edit or delete entries every other user depends on.
   listRule: AUTH,
@@ -303,6 +311,21 @@ await upsert({
     dateOnly("start_date", true),
     dateOnly("end_date"),
     { name: "excluded_dates", type: "json", maxSize: 200000 },
+    // Schedule detail. Empty/0 reproduces the original behaviour: interval 1,
+    // anchor on the start date's day, no weekend roll, default tolerances.
+    { name: "interval", type: "number", min: 0, max: 52, onlyInt: true },
+    { name: "anchor_day", type: "number", min: 0, max: 31, onlyInt: true },
+    {
+      name: "weekend_roll",
+      type: "select",
+      values: ["none", "following", "preceding"],
+      maxSelect: 1,
+    },
+    { name: "tolerance_days", type: "number", min: 0, max: 15, onlyInt: true },
+    { name: "amount_tolerance", type: "number", min: 0, max: 99999999.99 },
+    // No occurrence before this date is generated: the history a series was
+    // converted from is already recorded by real rows.
+    dateOnly("generate_from"),
     ...autodates,
   ],
   indexes: [
@@ -352,6 +375,21 @@ await upsert({
     // The bank's own id for a row synced through open banking. Makes the sync
     // idempotent: the same booking is never imported twice into one account.
     { name: "external_id", type: "text", max: 255 },
+    // The bank's remittance information for a synced booking, kept verbatim
+    // (trimmed) because the description holds only the counterparty.
+    { name: "remittance", type: "text", max: 500 },
+    // confirmed: the user chose it (or a rule they taught). suggested: automatic
+    // with high confidence. review: automatic with low confidence. Empty on
+    // rows older than the field reads as confirmed when manual, else suggested.
+    {
+      name: "category_status",
+      type: "select",
+      values: ["confirmed", "suggested", "review"],
+      maxSelect: 1,
+    },
+    // Created by recurring materialization and not yet confirmed by a booking.
+    // Cleared when a bank or statement row merges into it.
+    { name: "generated", type: "bool" },
     ...autodates,
   ],
   indexes: [
@@ -366,6 +404,27 @@ await upsert({
   viewRule: `${AUTH} && ${MEMBER("tracker")}`,
   createRule: `${AUTH} && ${MEMBER(body("tracker"))} && ${body("user")} = @request.auth.id`,
   updateRule: `${AUTH} && ${MEMBER("tracker")} && ${body("tracker")}:isset = false`,
+  deleteRule: `${AUTH} && ${MEMBER("tracker")}`,
+});
+
+// -------------------------------------------------- recurring_dismissals
+// Recurring suggestions a member turned down, so detection stops offering them.
+await upsert({
+  name: "recurring_dismissals",
+  type: "base",
+  fields: [
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    rel("user", "users", { required: true, cascade: true }),
+    { name: "type", type: "select", required: true, values: ["expense", "income"], maxSelect: 1 },
+    { name: "merchant_key", type: "text", required: true, max: 200 },
+    { name: "amount", type: "number", min: 0, max: 99999999.99 },
+    { name: "created", type: "autodate", onCreate: true, onUpdate: false },
+  ],
+  indexes: ["CREATE INDEX `idx_dismissals_tracker` ON `recurring_dismissals` (`tracker`)"],
+  listRule: `${AUTH} && ${MEMBER("tracker")}`,
+  viewRule: `${AUTH} && ${MEMBER("tracker")}`,
+  createRule: `${AUTH} && ${MEMBER(body("tracker"))} && ${body("user")} = @request.auth.id`,
+  updateRule: null,
   deleteRule: `${AUTH} && ${MEMBER("tracker")}`,
 });
 
@@ -408,6 +467,7 @@ await upsert({
 });
 
 // ---------------------------------------------------------------- trips
+const TRIP_ACCESS = `${AUTH} && ((${MEMBER("tracker")}) || (tracker = "" && user = @request.auth.id))`;
 // `transactions` is a multi-relation, replacing the trip_transactions join
 // table. Link and unlink use the `transactions+` / `transactions-` modifiers,
 // and duplicates are impossible by construction.
@@ -429,12 +489,14 @@ await upsert({
     "CREATE INDEX `idx_trips_user` ON `trips` (`user`)",
     "CREATE INDEX `idx_trips_tracker` ON `trips` (`tracker`)",
   ],
-  // Trips are scoped to the user who created them, not to the whole tracker.
-  listRule: `${AUTH} && user = @request.auth.id`,
-  viewRule: `${AUTH} && user = @request.auth.id`,
+  // Trips are shared by every member of their tracker. A legacy trip with no
+  // tracker stays visible to its creator alone. Neither the tracker nor the
+  // creator can be changed by an update.
+  listRule: TRIP_ACCESS,
+  viewRule: TRIP_ACCESS,
   createRule: `${AUTH} && ${body("user")} = @request.auth.id && ${MEMBER(body("tracker"))}`,
-  updateRule: `${AUTH} && user = @request.auth.id`,
-  deleteRule: `${AUTH} && user = @request.auth.id`,
+  updateRule: `${TRIP_ACCESS} && (${body("tracker")}:isset = false || ${body("tracker")} = tracker) && (${body("user")}:isset = false || ${body("user")} = user)`,
+  deleteRule: TRIP_ACCESS,
 });
 
 // --------------------------------------------------- categorization_log
@@ -451,6 +513,13 @@ await upsert({
     { name: "ai_model", type: "text", max: 100 },
     { name: "user_corrected_category", type: "text", max: 100 },
     rel("user", "users", { required: true }),
+    {
+      name: "source",
+      type: "select",
+      values: ["rule", "history", "ai", "brand", "keyword", "fallback"],
+      maxSelect: 1,
+    },
+    { name: "merchant_key", type: "text", max: 255 },
     { name: "created", type: "autodate", onCreate: true, onUpdate: false },
   ],
   indexes: [
@@ -463,6 +532,36 @@ await upsert({
   createRule: null,
   updateRule: null,
   deleteRule: null,
+});
+
+// ------------------------------------------------------- category_rules
+// What a tracker taught by correcting a category: merchant key -> category.
+// Written through the user's own client, so the membership rules apply.
+await upsert({
+  name: "category_rules",
+  type: "base",
+  fields: [
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    {
+      name: "type",
+      type: "select",
+      required: true,
+      values: ["expense", "income"],
+      maxSelect: 1,
+    },
+    { name: "merchant_key", type: "text", required: true, max: 255 },
+    { name: "category", type: "text", required: true, max: 100 },
+    rel("user", "users"),
+    ...autodates,
+  ],
+  indexes: [
+    "CREATE UNIQUE INDEX `idx_category_rules_key` ON `category_rules` (`tracker`, `type`, `merchant_key`)",
+  ],
+  listRule: `${AUTH} && ${MEMBER("tracker")}`,
+  viewRule: `${AUTH} && ${MEMBER("tracker")}`,
+  createRule: `${AUTH} && ${MEMBER(body("tracker"))}`,
+  updateRule: `${AUTH} && ${MEMBER("tracker")} && ${body("tracker")}:isset = false`,
+  deleteRule: `${AUTH} && ${MEMBER("tracker")}`,
 });
 
 // ----------------------------------------------------- tracker_settings
@@ -618,10 +717,12 @@ const NAMES = [
   "transfer_links",
   "trips",
   "categorization_log",
+  "category_rules",
   "tracker_settings",
   "api_tokens",
   "bank_connections",
   "bank_accounts",
+  "recurring_dismissals",
 ];
 
 const all = await pb.collections.getFullList({ sort: "created" });

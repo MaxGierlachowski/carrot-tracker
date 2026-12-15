@@ -8,6 +8,7 @@ import {
   externalIdFor,
   normalizeTransactions,
   pickBalance,
+  remittanceOf,
   toBankRow,
 } from "./normalize";
 
@@ -31,7 +32,16 @@ group("bank transaction normalization", () => {
       date: "2026-12-01",
       description: "Netflix International B.V.",
       currency: "EUR",
+      remittance: "NFLX 8823 Monthly",
     });
+  });
+
+  it("keeps the remittance text, capped at 500 characters", () => {
+    expect(remittanceOf({ ...base, remittance_information: [] })).toBeNull();
+    expect(remittanceOf({ ...base, remittance_information: ["  a  ", "b\n c"] })).toBe("a b c");
+    const long = remittanceOf({ ...base, remittance_information: ["x".repeat(800)] });
+    expect(long).toHaveLength(500);
+    expect(long?.endsWith("…")).toBe(true);
   });
 
   it("maps a credit to an income named after the debtor", () => {

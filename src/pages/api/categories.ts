@@ -1,18 +1,15 @@
 import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
 import { isUniqueViolation } from "@/server/db/errors";
-import { conflict, handle, json, readBody } from "@/server/http";
+import { conflict, handle, json, parse, readBody } from "@/server/http";
 import * as categories from "@/server/repositories/categories";
-import { createCategoryBody } from "@/shared/schemas";
-import type { TransactionType } from "@/shared/types";
+import { categoriesQuery, createCategoryBody } from "@/shared/schemas";
 
 export const GET = handle(async ({ locals, cookies, url }) => {
   const user = requireUser(locals);
   const trackerId = getTrackerId(cookies);
   await requireMembership(locals.pb, trackerId, user.id);
 
-  const typeParam = url.searchParams.get("type");
-  const type =
-    typeParam === "expense" || typeParam === "income" ? (typeParam as TransactionType) : undefined;
+  const { type } = parse(categoriesQuery, Object.fromEntries(url.searchParams));
 
   // Every tracker is seeded with its starting categories on creation, so there
   // is no hardcoded fallback list.

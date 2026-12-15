@@ -19,8 +19,15 @@ export const APP_EVENTS = [
   "filters-changed",
   /** The active tracker changed. */
   "tracker-changed",
-  /** The bottom navigation moved to another tab. */
-  "bottom-nav-change",
+  /** An account was created, renamed or removed. */
+  "accounts-changed",
+  /** An invitation was sent, accepted, declined or revoked. */
+  "invitations-changed",
+  /**
+   * Something asked for the "new transaction" form: the N shortcut or an Add
+   * button. Detail: `{ type?: "expense" | "income" }`.
+   */
+  "new-transaction-requested",
 ] as const;
 
 export type AppEvent = (typeof APP_EVENTS)[number];

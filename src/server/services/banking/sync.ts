@@ -5,11 +5,12 @@
  *
  * 1. Fetch bookings since the last sync (with a few days' overlap, because
  *    banks book late) and drop the ones already imported, by the bank's id.
- * 2. Materialize recurring series over that window, then run the same matcher
- *    the CSV import uses. A booking that matches an existing transaction -- a
- *    subscription occurrence, a CSV-imported row, an expense entered by hand
- *    or through Claude -- reconciles it: the row takes the real amount, the
- *    account and the bank id, and stays linked to its series.
+ * 2. Bring recurring series up to date (never past today), then run the same
+ *    matcher the CSV import uses. A booking that matches an existing
+ *    transaction -- a generated subscription occurrence, a CSV-imported row,
+ *    an expense entered by hand or through Claude -- merges into it: the row
+ *    takes the booking's date, amount, text, account and bank id, and keeps
+ *    its category and series.
  * 3. Everything else becomes a new transaction, categorized the way an
  *    unattended import should be (merchant history, AI, merchant, keywords).
  *
@@ -26,25 +27,56 @@ import type { ParsedTransaction } from "@/lib/parsers/types";
 import type { BankSyncResult, Id } from "@/shared/types";
 
 import { requireMembership } from "../../auth";
-import { isUniqueViolation } from "../../db/errors";
 import { getAdminPb, getPbAsUser } from "../../db/pb";
 import * as banking from "../../repositories/banking";
 import * as transactionsRepo from "../../repositories/transactions";
-import { categorizeNewRows } from "../autoCategorize";
-import { matchStatement } from "../matching";
+import { categorizeNewRows, logCategoryPicks } from "../autoCategorize";
+import { matchStatement, mergeBooking } from "../matching";
 import { lookupOrCreateMerchant } from "../merchants/resolution";
 import { materialize } from "../recurring";
+import { countSuggestions } from "../recurringSuggestions";
 import { type EbTransaction, EnableBankingError, getAllTransactions } from "./enableBanking";
 import { type BankRow, normalizeTransactions } from "./normalize";
 import { shiftDays, syncWindowStart, todayIso } from "./window";
 
-/** The matcher looks this far either side for the counterpart. */
+/** Series are brought up to date this far either side of the bookings. */
 const MATCH_WINDOW_DAYS = 7;
 
 const CURRENCY = "EUR";
 
 /** One sync per connection at a time; the scheduler and a button can race. */
 const running = new Set<Id>();
+
+/**
+ * And one per bank account: right after linking, the account route syncs a
+ * single account while the scheduler may be syncing its whole connection.
+ */
+const runningAccounts = new Set<Id>();
+
+/** Syncs one account unless another sync already holds it. */
+async function syncAccountOnce(
+  ctx: SyncContext,
+  account: banking.AccountSecrets,
+): Promise<BankSyncResult> {
+  if (runningAccounts.has(account.id)) {
+    return { ...emptyResult(account), error: "A sync of this account is already running" };
+  }
+  runningAccounts.add(account.id);
+  try {
+    return await syncAccount(ctx, account);
+  } finally {
+    runningAccounts.delete(account.id);
+  }
+}
+
+const emptyResult = (account: banking.AccountSecrets): BankSyncResult => ({
+  bankAccountId: account.id,
+  name: account.name,
+  fetched: 0,
+  alreadyImported: 0,
+  matched: 0,
+  created: 0,
+});
 
 interface SyncContext {
   pb: PocketBase;
@@ -95,24 +127,23 @@ async function importRows(
     const merchant = existing.merchant
       ? null
       : await lookupOrCreateMerchant(adminPb, row.description);
-    try {
-      await transactionsRepo.update(pb, existing.id, {
-        reconciled: true,
-        externalId: row.externalId,
-        amount: row.amount,
-        ...(existing.accountId ? {} : { accountId }),
-        ...(merchant ? { merchantId: merchant.id } : {}),
-      });
-      matched++;
-    } catch (err) {
-      // A concurrent sync already claimed this booking.
-      if (!isUniqueViolation(err)) throw err;
-    }
+    // The booking merges into the row it matched -- a generated recurring
+    // occurrence, an earlier import, a manual entry -- so it is one row, not two.
+    const merged = await mergeBooking(pb, trackerId, existing, {
+      date: row.date,
+      amount: row.amount,
+      description: row.description,
+      externalId: row.externalId,
+      accountId,
+      merchantId: merchant?.id,
+      remittance: row.remittance,
+    });
+    if (merged) matched++;
   }
 
   const fresh = result.unmatched.map((u) => bySigned.get(u.csvTransaction)!);
   const picks = await categorizeNewRows(pb, adminPb, trackerId, fresh);
-  const { created } = await transactionsRepo.createMany(
+  const { created, ids } = await transactionsRepo.createMany(
     pb,
     fresh.map((row, i) => ({
       trackerId,
@@ -123,12 +154,28 @@ async function importRows(
       date: row.date,
       category: picks[i]!.category,
       categorySource: picks[i]!.categorySource,
+      categoryStatus: picks[i]!.categoryStatus,
       merchantId: picks[i]!.merchantId,
       accountId,
       reconciled: true,
       externalId: row.externalId,
+      remittance: row.remittance,
     })),
   );
+
+  // Log each new row's decision now that it has an id, so AI accuracy and
+  // later corrections cover synced rows too. The rows are already written, so
+  // a logging failure must not fail the account's sync.
+  try {
+    await logCategoryPicks(
+      adminPb,
+      trackerId,
+      userId,
+      ids.flatMap((id, i) => (id ? [{ transactionId: id, pick: picks[i]! }] : [])),
+    );
+  } catch (err) {
+    console.error("Bank sync: categorization log failed:", err);
+  }
 
   return { matched, created };
 }
@@ -137,14 +184,7 @@ async function syncAccount(
   ctx: SyncContext,
   account: banking.AccountSecrets,
 ): Promise<BankSyncResult> {
-  const result: BankSyncResult = {
-    bankAccountId: account.id,
-    name: account.name,
-    fetched: 0,
-    alreadyImported: 0,
-    matched: 0,
-    created: 0,
-  };
+  const result = emptyResult(account);
   const accountId = account.accountId!;
   const today = todayIso();
   const from = syncWindowStart(account.syncFrom, account.lastBookingDate, today);
@@ -208,6 +248,8 @@ export interface ConnectionSyncOutcome {
   status: "ok" | "skipped" | "expired" | "error";
   message?: string;
   accounts: BankSyncResult[];
+  /** Recurring payments found in the history that are not a series yet. */
+  recurringSuggestions?: number;
 }
 
 /**
@@ -263,7 +305,7 @@ export async function syncConnection(
     const results: BankSyncResult[] = [];
     for (const account of accounts) {
       try {
-        results.push(await syncAccount(ctx, account));
+        results.push(await syncAccountOnce(ctx, account));
       } catch (err) {
         if (err instanceof EnableBankingError && err.isSessionGone) {
           await banking.updateConnection(adminPb, conn.id, {
@@ -274,16 +316,11 @@ export async function syncConnection(
         }
         const message = err instanceof Error ? err.message : "Unknown error";
         console.error(`[bank-sync] account ${account.id} failed:`, err);
-        await banking.updateAccount(adminPb, account.id, { lastError: message });
-        results.push({
-          bankAccountId: account.id,
-          name: account.name,
-          fetched: 0,
-          alreadyImported: 0,
-          matched: 0,
-          created: 0,
-          error: message,
-        });
+        await banking
+          .updateAccount(adminPb, account.id, { lastError: message })
+          .catch((saveErr) => console.error(`[bank-sync] could not record the error:`, saveErr));
+        // One account failing must not cost the others their sync.
+        results.push({ ...emptyResult(account), error: message });
       }
     }
 
@@ -291,7 +328,13 @@ export async function syncConnection(
       lastSynced: new Date().toISOString(),
       lastError: results.some((r) => r.error) ? "Some accounts failed to sync" : null,
     });
-    return { connectionId, status: "ok", accounts: results };
+    // New bookings may complete a pattern. Only counted: series are never
+    // created without the user accepting a suggestion.
+    const recurringSuggestions = await countSuggestions(pb, conn.trackerId).catch((err) => {
+      console.error("[bank-sync] recurring detection failed:", err);
+      return undefined;
+    });
+    return { connectionId, status: "ok", accounts: results, recurringSuggestions };
   } finally {
     running.delete(connectionId);
   }

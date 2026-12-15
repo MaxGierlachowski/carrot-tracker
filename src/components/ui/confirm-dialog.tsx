@@ -56,7 +56,7 @@ export function ConfirmDialog({
           <AlertDialogAction
             onClick={onConfirm}
             disabled={busy}
-            className={cn(destructive && "bg-destructive hover:bg-destructive/90 text-white")}
+            className={cn(destructive && "bg-destructive text-white hover:bg-destructive/90")}
           >
             {busy ? "Working..." : confirmLabel}
           </AlertDialogAction>

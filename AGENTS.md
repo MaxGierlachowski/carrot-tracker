@@ -6,7 +6,7 @@
 
 ## Project Overview
 
-Carrot Tracker is a personal finance web app built with Astro 5 (SSR), React 19, self-hosted PocketBase (auth + SQLite), shadcn/ui (new-york style), and Tailwind CSS v4. TypeScript strict mode throughout.
+Carrot Tracker is a personal finance web app built with Astro 7 (SSR) on Node 24, React 19, self-hosted PocketBase (auth + SQLite), shadcn/ui (new-york style), and Tailwind CSS v4. TypeScript strict mode throughout.
 
 ## Build & Dev Commands
 
@@ -18,6 +18,7 @@ npm run typecheck    # astro check (TypeScript diagnostics)
 npm run lint         # ESLint (flat config in eslint.config.js)
 npm run format       # Prettier write; format:check verifies
 npm run test         # Vitest (src/**/*.test.ts)
+npm run test:coverage # Vitest with a v8 coverage report in coverage/
 npm run ci           # format:check + lint + typecheck + test + build
 ```
 
@@ -148,6 +149,10 @@ routes; those routes use a server-side PocketBase client.
   apply. `getAdminPb()` bypasses them and is only for operations the rules
   deliberately forbid: tracker bootstrap, invitation accept, reading the AI key,
   writing `merchants` and `categorization_log`. Never put it in `locals`.
+- **Configuration**: read it from `env` in `@/server/env`, which validates
+  `process.env` at runtime. Never read server config from `import.meta.env`:
+  Astro inlines it at build time, so a secret would be baked into the bundle
+  and the deployment's own values ignored.
 - **Filters**: build them with `f()` from `@/server/db/filter`, which binds
   values. Never interpolate request data into a filter string.
 - **Types**: `@/shared/types` is the single definition of every shape crossing

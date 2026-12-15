@@ -1,38 +1,24 @@
+/**
+ * Transactional email through Resend. Server-side only.
+ *
+ * Without RESEND_API_KEY nothing can be sent: in production that is an error,
+ * in development the message is logged and skipped so invitations can still
+ * be exercised locally.
+ */
 import { Resend } from "resend";
+
+import { formatDate } from "@/lib/format";
 
 import { env } from "../env";
 
-/**
- * Email service using Resend SDK for sending transactional emails.
- * All emails are sent server-side only.
- */
-
-// Initialize Resend client with API key
-const resend = new Resend(env.RESEND_API_KEY);
-
-/**
- * Site URL for constructing confirmation links.
- * Uses PUBLIC_SITE_URL env var or falls back to localhost in development.
- */
-const siteUrl = env.PUBLIC_SITE_URL;
-
-/**
- * Options for sending an email.
- */
 export interface EmailOptions {
-  /** Recipient email address */
   to: string;
-  /** Email subject line */
   subject: string;
-  /** HTML content of the email */
   html: string;
-  /** Sender email address (defaults to RESEND_FROM_EMAIL env var or noreply@carrot-tracker.app) */
+  /** Defaults to RESEND_FROM_EMAIL. */
   from?: string;
 }
 
-/**
- * Custom error class for email-related failures.
- */
 export class EmailError extends Error {
   constructor(
     message: string,
@@ -43,73 +29,74 @@ export class EmailError extends Error {
   }
 }
 
-/**
- * Sends an email using Resend.
- *
- * @param options - Email options including recipient, subject, and HTML content
- * @throws {EmailError} If the email fails to send
- */
+let client: Resend | null = null;
+
+const isProduction = process.env.NODE_ENV === "production";
+
+/** Escapes text for interpolation into HTML, attribute values included. */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** A subject line is plain text, but must not smuggle in extra header lines. */
+const oneLine = (value: string): string => value.replace(/[\r\n]+/g, " ").trim();
+
+/** @throws {EmailError} If the email fails to send. */
 export async function sendEmail(options: EmailOptions): Promise<void> {
   const { to, subject, html, from = env.RESEND_FROM_EMAIL } = options;
 
+  if (!env.RESEND_API_KEY) {
+    if (isProduction) throw new EmailError("Email is not configured (RESEND_API_KEY is unset)");
+    console.warn(`[email] RESEND_API_KEY unset; not sending "${subject}" to ${to}`);
+    return;
+  }
+  client ??= new Resend(env.RESEND_API_KEY);
+
+  let failure: { message: string } | null;
   try {
-    const { error } = await resend.emails.send({
-      from,
-      to,
-      subject,
-      html,
-    });
-
-    if (error) {
-      console.error("Resend API error:", error);
-      throw new EmailError(`Failed to send email to ${to}: ${error.message}`, error);
-    }
-  } catch (error) {
-    console.error("Email send error:", { to, subject, error });
-
-    if (error instanceof EmailError) {
-      throw error;
-    }
-
-    throw new EmailError(
-      `Unexpected error sending email to ${to}: ${error instanceof Error ? error.message : "Unknown error"}`,
-      error,
-    );
+    ({ error: failure } = await client.emails.send({ from, to, subject: oneLine(subject), html }));
+  } catch (err) {
+    console.error("[email] send failed:", { to, subject, err });
+    const reason = err instanceof Error ? err.message : "Unknown error";
+    throw new EmailError(`Unexpected error sending email to ${to}: ${reason}`, err);
+  }
+  if (failure) {
+    console.error("[email] Resend rejected the message:", { to, subject, failure });
+    throw new EmailError(`Failed to send email to ${to}: ${failure.message}`, failure);
   }
 }
 
-/**
- * Options for sending a tracker invitation email.
- */
 export interface TrackerInvitationEmailOptions {
-  /** Recipient email address */
   to: string;
-  /** Name of the tracker being invited to */
+  /** Name of the tracker being invited to. */
   trackerName: string;
-  /** Name of the user sending the invitation */
+  /** Name of the user sending the invitation. */
   inviterName: string;
-  /** Email of the user sending the invitation */
   inviterEmail: string;
-  /** Invitation token for the confirmation link */
+  /** Invitation token for the confirmation link. */
   token: string;
-  /** Expiration date of the invitation */
   expiresAt: string;
 }
 
 /**
- * Generates the HTML email template for tracker invitations.
- *
- * @param options - Invitation details for the email template
- * @returns HTML string for the email body
+ * The invitation email body. Every user-chosen value -- the tracker's and the
+ * inviter's names in particular -- is escaped: they are free text, and
+ * unescaped they would let a tracker owner inject markup or links into mail
+ * sent under the app's name.
  */
-function generateInvitationEmailTemplate(options: TrackerInvitationEmailOptions): string {
-  const { trackerName, inviterName, inviterEmail, token, expiresAt } = options;
-  const confirmationUrl = `${siteUrl}/api/invitations/confirm?token=${token}`;
-  const expirationDate = new Date(expiresAt).toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+export function invitationEmailHtml(options: TrackerInvitationEmailOptions): string {
+  const confirmationUrl = escapeHtml(
+    `${env.PUBLIC_SITE_URL}/api/invitations/confirm?token=${encodeURIComponent(options.token)}`,
+  );
+  const trackerName = escapeHtml(options.trackerName);
+  const inviterName = escapeHtml(options.inviterName);
+  const inviterEmail = escapeHtml(options.inviterEmail);
+  const expirationDate = formatDate(options.expiresAt, "long");
 
   return `
 <!DOCTYPE html>
@@ -160,19 +147,13 @@ function generateInvitationEmailTemplate(options: TrackerInvitationEmailOptions)
 	`.trim();
 }
 
-/**
- * Sends a tracker invitation email with confirmation link.
- *
- * @param options - Invitation email options including tracker details and token
- * @throws {EmailError} If the email fails to send
- */
+/** @throws {EmailError} If the email fails to send. */
 export async function sendTrackerInvitationEmail(
   options: TrackerInvitationEmailOptions,
 ): Promise<void> {
-  const { to, trackerName } = options;
-
-  const subject = `You've been invited to join ${trackerName} on Carrot Tracker`;
-  const html = generateInvitationEmailTemplate(options);
-
-  await sendEmail({ to, subject, html });
+  await sendEmail({
+    to: options.to,
+    subject: `You've been invited to join ${options.trackerName} on Carrot Tracker`,
+    html: invitationEmailHtml(options),
+  });
 }

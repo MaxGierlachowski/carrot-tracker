@@ -12,12 +12,19 @@
  * The import is additive (`deleteMissing: false`): it never drops a collection
  * or a field, so it cannot destroy data on its own. Destructive changes are
  * done by hand in the dashboard and then re-exported with pb-build-schema.mjs.
+ *
+ * Before importing a schema that differs from the server's, it takes a
+ * PocketBase backup named `pre-deploy-<timestamp>.zip` and keeps the newest
+ * five of those (other backups are never touched). If the backup fails, the
+ * sync stops with exit code 1 before changing anything, so a deploy never
+ * migrates without a backup. PB_SYNC_BACKUP=false skips the backup on purpose.
+ * See docs/POCKETBASE.md, "Backups before schema changes".
  */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import PocketBase from "pocketbase";
+import PocketBase, { type CollectionModel } from "pocketbase";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const schemaPath = join(here, "..", "pocketbase", "schema.json");
@@ -60,12 +67,108 @@ pb.autoCancellation(false);
 await waitForHealth(url);
 await pb.collection("_superusers").authWithPassword(email, password);
 
-const schema = JSON.parse(readFileSync(schemaPath, "utf8"));
+const schema = JSON.parse(readFileSync(schemaPath, "utf8")) as Record<string, unknown>[];
 
-const before = await pb.collections.getFullList({ fields: "name" });
-const beforeNames = new Set(before.map((c) => c.name));
+// ------------------------------------------------------------------ backup
+const BACKUP_PREFIX = "pre-deploy-";
+const BACKUPS_KEPT = 5;
 
-await pb.collections.import(schema, false);
+/**
+ * Whether `actual` already has everything `wanted` asks for. Objects may carry
+ * extra keys (the server adds defaults and timestamps); arrays must match
+ * element by element, since field order is part of the schema.
+ */
+function covers(actual: unknown, wanted: unknown): boolean {
+  if (Array.isArray(wanted)) {
+    return (
+      Array.isArray(actual) &&
+      actual.length === wanted.length &&
+      wanted.every((w, i) => covers(actual[i], w))
+    );
+  }
+  if (wanted && typeof wanted === "object") {
+    if (!actual || typeof actual !== "object" || Array.isArray(actual)) return false;
+    const a = actual as Record<string, unknown>;
+    return Object.entries(wanted).every(([k, w]) => covers(a[k], w));
+  }
+  return actual === wanted;
+}
+
+/** The names of the collections whose server copy differs from schema.json. */
+function changedCollections(server: Record<string, unknown>[]): string[] {
+  const byId = new Map(server.map((c) => [c.id, c]));
+  const byName = new Map(server.map((c) => [c.name, c]));
+  return schema
+    .filter((wanted) => {
+      const { created: _c, updated: _u, fields, ...rest } = wanted;
+      // Field ids can differ between instances for the same field (one
+      // created by hand, one imported); names, types and options decide.
+      const comparable = {
+        ...rest,
+        fields: (fields as Record<string, unknown>[]).map(({ id: _id, ...field }) => field),
+      };
+      const actual = byId.get(wanted.id) ?? byName.get(wanted.name);
+      return !actual || !covers(actual, comparable);
+    })
+    .map((c) => String(c.name));
+}
+
+/** `pre-deploy-20261215t180312z.zip`: PocketBase allows only [a-z0-9_-] in a backup name. */
+function backupName(now = new Date()): string {
+  const stamp = now
+    .toISOString()
+    .replace(/\.\d+Z$/, "z")
+    .replace(/[-:]/g, "")
+    .toLowerCase();
+  return `${BACKUP_PREFIX}${stamp}.zip`;
+}
+
+/** Deletes all but the newest `BACKUPS_KEPT` pre-deploy backups. Others are left alone. */
+async function pruneBackups(): Promise<void> {
+  const ours = (await pb.backups.getFullList())
+    .filter((b) => b.key.startsWith(BACKUP_PREFIX) && b.key.endsWith(".zip"))
+    .sort((a, b) => b.key.localeCompare(a.key));
+  for (const old of ours.slice(BACKUPS_KEPT)) {
+    await pb.backups.delete(old.key);
+    console.log(`pb-sync: deleted old backup ${old.key}`);
+  }
+}
+
+const server = (await pb.collections.getFullList()) as unknown as Record<string, unknown>[];
+const changed = changedCollections(server);
+
+if (changed.length === 0) {
+  console.log("pb-sync: schema already up to date, no backup needed");
+} else if (process.env.PB_SYNC_BACKUP === "false") {
+  console.warn(`pb-sync: PB_SYNC_BACKUP=false, changing ${changed.join(", ")} WITHOUT a backup`);
+} else {
+  const name = backupName();
+  console.log(`pb-sync: schema differs (${changed.join(", ")}); creating backup ${name}`);
+  try {
+    await pb.backups.create(name);
+  } catch (err) {
+    console.error(
+      `pb-sync: backup ${name} failed, schema NOT changed:`,
+      err instanceof Error ? err.message : err,
+    );
+    process.exit(1);
+  }
+  const listed = await pb.backups.getFullList();
+  if (!listed.some((b) => b.key === name)) {
+    console.error(`pb-sync: backup ${name} is not listed after creation, schema NOT changed`);
+    process.exit(1);
+  }
+  console.log(`pb-sync: backup ${name} created`);
+  // A failed cleanup must not block the deploy: the new backup exists.
+  await pruneBackups().catch((err) =>
+    console.warn("pb-sync: could not prune old backups:", err instanceof Error ? err.message : err),
+  );
+}
+
+// ------------------------------------------------------------------ import
+const beforeNames = new Set(server.map((c) => c.name));
+
+await pb.collections.import(schema as unknown as CollectionModel[], false);
 
 const after = await pb.collections.getFullList({ fields: "name" });
 const added = after.map((c) => c.name).filter((n) => !beforeNames.has(n));

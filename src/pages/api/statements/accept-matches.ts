@@ -3,17 +3,22 @@ import { z } from "zod";
 import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
 import { getAdminPb } from "@/server/db/pb";
 import { handle, json, notFound, readBody } from "@/server/http";
+import * as recurringRepo from "@/server/repositories/recurring";
 import * as transactionsRepo from "@/server/repositories/transactions";
+import { keepsOwnDescription, mergeBooking } from "@/server/services/matching";
 import { lookupOrCreateMerchant } from "@/server/services/merchants/resolution";
-import { recordId } from "@/shared/schemas";
+import { dateString, recordId } from "@/shared/schemas";
+import type { Transaction } from "@/shared/types";
 
 const body = z.object({
   matches: z
     .array(
       z.object({
         transactionId: recordId,
-        description: z.string().max(500).optional(),
+        description: z.string().trim().max(500).optional(),
         amount: z.number().positive().optional(),
+        /** The statement's booking date; the merged row moves to it. */
+        date: dateString.optional(),
       }),
     )
     .min(1)
@@ -31,26 +36,44 @@ const LOOKUP_CHUNK = 100;
  * every tracker the caller belongs to. A user with two trackers could therefore
  * reconcile and overwrite the amounts of the inactive one's transactions.
  */
-async function ownedIds(
+async function ownedRows(
   locals: App.Locals,
   trackerId: string,
   ids: string[],
-): Promise<Set<string>> {
-  const owned = new Set<string>();
+): Promise<Map<string, Transaction>> {
+  const owned = new Map<string, Transaction>();
   for (let i = 0; i < ids.length; i += LOOKUP_CHUNK) {
     const rows = await transactionsRepo.listAll(
       locals.pb,
       { trackerId, ids: ids.slice(i, i + LOOKUP_CHUNK) },
       { expand: false },
     );
-    for (const row of rows) owned.add(row.id);
+    for (const row of rows) owned.set(row.id, row);
   }
   return owned;
 }
 
+/** The description each series generates its rows with, by series id. */
+async function seriesDescriptions(
+  locals: App.Locals,
+  rows: Iterable<Transaction>,
+): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  for (const row of rows) {
+    if (!row.recurringId || out.has(row.recurringId)) continue;
+    const series = await recurringRepo.getById(locals.pb, row.recurringId);
+    out.set(row.recurringId, series?.description ?? null);
+  }
+  return out;
+}
+
 /**
- * Marks statement rows that matched an existing transaction as reconciled, and
- * attaches the merchant resolved from the statement description.
+ * Merges statement rows into the transactions they matched: the row takes the
+ * statement's date (when sent) and amount (when sent), is marked reconciled and
+ * stops being a recurring projection; its category and series stay. It takes
+ * the statement's description too, unless the user edited the row's own (see
+ * `keepsOwnDescription`). The merchant is resolved from the statement
+ * description.
  */
 export const POST = handle(async ({ request, locals, cookies }) => {
   const user = requireUser(locals);
@@ -58,7 +81,7 @@ export const POST = handle(async ({ request, locals, cookies }) => {
   await requireMembership(locals.pb, trackerId, user.id);
 
   const { matches } = await readBody(request, body);
-  const owned = await ownedIds(
+  const owned = await ownedRows(
     locals,
     trackerId,
     matches.map((m) => m.transactionId),
@@ -68,17 +91,24 @@ export const POST = handle(async ({ request, locals, cookies }) => {
   }
 
   const adminPb = await getAdminPb();
+  const generated = await seriesDescriptions(locals, owned.values());
 
   let updated = 0;
   for (const match of matches) {
+    const row = owned.get(match.transactionId)!;
+    const keepDescription = keepsOwnDescription(
+      row,
+      row.recurringId ? (generated.get(row.recurringId) ?? null) : null,
+    );
     const merchant = match.description
       ? await lookupOrCreateMerchant(adminPb, match.description)
       : null;
 
-    await transactionsRepo.update(locals.pb, match.transactionId, {
-      reconciled: true,
-      ...(match.amount !== undefined ? { amount: match.amount } : {}),
-      ...(merchant ? { merchantId: merchant.id } : {}),
+    await mergeBooking(locals.pb, trackerId, row, {
+      description: keepDescription ? undefined : match.description,
+      amount: match.amount,
+      date: match.date,
+      merchantId: merchant?.id,
     });
     updated += 1;
   }

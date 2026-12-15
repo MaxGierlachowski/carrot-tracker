@@ -1,291 +1,64 @@
-import type PocketBase from "pocketbase";
-
-import * as merchantsRepo from "../../repositories/merchants";
-
 /**
- * Logo fetching service with Clearbit API integration
- * and fallback chain for reliable merchant logo retrieval.
+ * Merchant logos from free, key-less favicon services.
+ *
+ * Clearbit's free logo API is gone, so logos come from Google's favicon
+ * service, with DuckDuckGo's as the second opinion. Both answer 404 for a
+ * domain they know nothing about, which is how a missing logo is detected.
  */
 
-// Configuration
-const CONFIG = {
-  // Timeouts in milliseconds
-  timeout: 5000,
-  retryAttempts: 3,
-  retryDelay: 1000,
+const TIMEOUT_MS = 5000;
 
-  // Cache settings
-  cacheMaxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-};
-
-/**
- * Result of a logo fetch attempt
- */
-export interface LogoResult {
-  url: string;
-  source: "clearbit" | "google" | "initials";
-}
-
-/**
- * In-memory cache for logo URLs to minimize API calls
- */
-interface CacheEntry {
-  url: string;
-  source: "clearbit" | "google" | "initials";
-  timestamp: number;
-}
-
-const logoCache = new Map<string, CacheEntry>();
-
-/**
- * Sleep utility for retry delays
- */
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
- * Fetch with timeout wrapper
- */
-async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        Accept: "image/png,image/jpeg,image/*;q=0.9,*/*;q=0.8",
-      },
-    });
-    return response;
-  } finally {
-    clearTimeout(timeoutId);
-  }
-}
-
-/**
- * Check if a URL returns a valid image
- */
-async function isValidImageUrl(url: string, attempts = CONFIG.retryAttempts): Promise<boolean> {
-  for (let i = 0; i < attempts; i++) {
-    try {
-      const response = await fetchWithTimeout(url, CONFIG.timeout);
-      if (response.ok) {
-        const contentType = response.headers.get("content-type");
-        return contentType?.startsWith("image/") ?? false;
-      }
-    } catch {
-      if (i < attempts - 1) {
-        await sleep(CONFIG.retryDelay * (i + 1));
-      }
-    }
-  }
-  return false;
-}
-
-/**
- * Generate Clearbit logo URL from domain
- */
-function getClearbitUrl(domain: string): string {
-  // Clean domain - remove protocol and path
-  const cleanDomain = domain
+const clean = (domain: string) =>
+  domain
+    .trim()
+    .toLowerCase()
     .replace(/^https?:\/\//, "")
-    .replace(/\/.*$/, "")
-    .replace(/^www\./, "");
-  return `https://logo.clearbit.com/${cleanDomain}?size=128`;
+    .replace(/^www\./, "")
+    .replace(/\/.*$/, "");
+
+export function googleFaviconUrl(domain: string): string {
+  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(clean(domain))}&sz=128`;
 }
 
-/**
- * Generate Google favicon URL from domain
- */
-function getGoogleFaviconUrl(domain: string): string {
-  const cleanDomain = domain
-    .replace(/^https?:\/\//, "")
-    .replace(/\/.*$/, "")
-    .replace(/^www\./, "");
-  return `https://www.google.com/s2/favicons?domain=${cleanDomain}&sz=128`;
+export function duckDuckGoIconUrl(domain: string): string {
+  return `https://icons.duckduckgo.com/ip3/${encodeURIComponent(clean(domain))}.ico`;
 }
 
-/**
- * Attempt to fetch logo from Clearbit
- */
-async function tryClearbit(domain: string): Promise<LogoResult | null> {
-  if (!domain) return null;
-
-  const url = getClearbitUrl(domain);
-
-  if (await isValidImageUrl(url)) {
-    return { url, source: "clearbit" };
-  }
-
-  return null;
+/** The URL stored when a merchant is created; verified later by the backfill. */
+export function logoUrlFor(domain: string | null | undefined): string | null {
+  return domain ? googleFaviconUrl(domain) : null;
 }
 
-/**
- * Attempt to fetch logo from Google favicon service
- */
-async function tryGoogleFavicon(domain: string): Promise<LogoResult | null> {
-  if (!domain) return null;
+type Probe = "found" | "missing" | "unknown";
 
-  const url = getGoogleFaviconUrl(domain);
-
-  if (await isValidImageUrl(url)) {
-    return { url, source: "google" };
-  }
-
-  return null;
-}
-
-/**
- * Fetch merchant logo with fallback chain
- * 1. Try Clearbit Logo API
- * 2. Try Google Favicon service
- * 3. Return initials placeholder
- */
-async function fetchMerchantLogo(
-  merchantName: string,
-  domain?: string | null,
-): Promise<LogoResult> {
-  const cacheKey = domain || merchantName;
-
-  // Check cache
-  const cached = logoCache.get(cacheKey);
-  if (cached && Date.now() - cached.timestamp < CONFIG.cacheMaxAge) {
-    return { url: cached.url, source: cached.source };
-  }
-
-  // Try Clearbit if domain is available
-  if (domain) {
-    const clearbitResult = await tryClearbit(domain);
-    if (clearbitResult) {
-      logoCache.set(cacheKey, {
-        url: clearbitResult.url,
-        source: clearbitResult.source,
-        timestamp: Date.now(),
-      });
-      return clearbitResult;
-    }
-
-    // Try Google as fallback
-    const googleResult = await tryGoogleFavicon(domain);
-    if (googleResult) {
-      logoCache.set(cacheKey, {
-        url: googleResult.url,
-        source: googleResult.source,
-        timestamp: Date.now(),
-      });
-      return googleResult;
-    }
-  }
-
-  // Final fallback: no logo; the UI renders an initials placeholder itself.
-  return { url: "", source: "initials" };
-}
-
-/**
- * Update merchant logo in database
- */
-async function updateMerchantLogo(
-  adminPb: PocketBase,
-  merchantId: string,
-  logoUrl: string | null,
-): Promise<boolean> {
+async function probe(url: string, fetchImpl: typeof fetch): Promise<Probe> {
   try {
-    await merchantsRepo.update(adminPb, merchantId, { logoUrl });
-    return true;
-  } catch (err) {
-    // A missing logo is cosmetic; never fail an import over it.
-    console.error("Failed to update merchant logo:", err);
-    return false;
+    const res = await fetchImpl(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (res.ok && (res.headers.get("content-type") ?? "").startsWith("image/")) return "found";
+    if (res.status === 404 || res.ok) return "missing";
+    return "unknown";
+  } catch {
+    // Offline or blocked: says nothing about the domain.
+    return "unknown";
   }
 }
 
 /**
- * Fetch and update logo for a single merchant
- * Returns the logo URL that was set (or null if initials fallback)
+ * A logo URL for the domain, or null when both services say they have none.
+ * When neither can be reached the Google URL is returned unverified: the
+ * browser will load it, and a later backfill can check again.
  */
-export async function fetchAndUpdateMerchantLogo(
-  adminPb: PocketBase,
-  merchantId: string,
-  merchantName: string,
-  domain?: string | null,
+export async function findLogo(
+  domain: string,
+  fetchImpl: typeof fetch = fetch,
 ): Promise<string | null> {
-  const result = await fetchMerchantLogo(merchantName, domain);
+  const google = googleFaviconUrl(domain);
+  const first = await probe(google, fetchImpl);
+  if (first === "found") return google;
 
-  // Only update if we have an actual URL (not initials)
-  if (result.source !== "initials") {
-    await updateMerchantLogo(adminPb, merchantId, result.url);
-    return result.url;
-  }
+  const ddg = duckDuckGoIconUrl(domain);
+  const second = await probe(ddg, fetchImpl);
+  if (second === "found") return ddg;
 
-  return null;
-}
-
-/**
- * Result for batch logo fetching
- */
-export interface BatchLogoResult {
-  merchantId: string;
-  success: boolean;
-  logoUrl: string | null;
-  source: "clearbit" | "google" | "initials";
-}
-
-/**
- * Batch fetch logos for multiple merchants
- * Implements throttling to avoid rate limits
- */
-export async function batchFetchMerchantLogos(
-  adminPb: PocketBase,
-  merchants: Array<{
-    id: string;
-    name: string;
-    domain: string | null;
-  }>,
-  onProgress?: (completed: number, total: number) => void,
-): Promise<BatchLogoResult[]> {
-  const results: BatchLogoResult[] = [];
-  const delayBetweenRequests = 100; // ms between API calls to avoid rate limits
-
-  for (let i = 0; i < merchants.length; i++) {
-    const merchant = merchants[i];
-
-    try {
-      const logoUrl = await fetchAndUpdateMerchantLogo(
-        adminPb,
-        merchant.id,
-        merchant.name,
-        merchant.domain,
-      );
-
-      // Fetch the source from our internal result (re-fetch to get source info)
-      const logoResult = await fetchMerchantLogo(merchant.name, merchant.domain);
-
-      results.push({
-        merchantId: merchant.id,
-        success: logoResult.source !== "initials",
-        logoUrl,
-        source: logoResult.source,
-      });
-    } catch (error) {
-      console.error(`Failed to fetch logo for ${merchant.name}:`, error);
-      results.push({
-        merchantId: merchant.id,
-        success: false,
-        logoUrl: null,
-        source: "initials",
-      });
-    }
-
-    // Report progress
-    onProgress?.(i + 1, merchants.length);
-
-    // Throttle to avoid rate limits
-    if (i < merchants.length - 1) {
-      await sleep(delayBetweenRequests);
-    }
-  }
-
-  return results;
+  return first === "missing" && second === "missing" ? null : google;
 }
