@@ -333,6 +333,35 @@ console.log("\ntrips multi-relation");
   check("unlink via `transactions-` works", afterUnlink.transactions.length === 0);
 }
 
+console.log("\nrecurring dismissals are per tracker");
+{
+  const dismissal = await allowed("a member can dismiss a suggestion", () =>
+    users.alice.pb.collection("recurring_dismissals").create({
+      tracker: tracker.id,
+      user: users.alice.id,
+      type: "expense",
+      merchant_key: "netflix",
+      amount: 12.99,
+    }),
+  );
+  await denied("a non-member cannot dismiss for the tracker", () =>
+    users.bob.pb.collection("recurring_dismissals").create({
+      tracker: tracker.id,
+      user: users.bob.id,
+      type: "expense",
+      merchant_key: "spotify",
+      amount: 9.99,
+    }),
+  );
+  const seen = await users.bob.pb.collection("recurring_dismissals").getFullList();
+  check("a non-member sees none of them", seen.length === 0, `saw ${seen.length}`);
+  if (dismissal) {
+    await denied("a non-member cannot remove one", () =>
+      users.bob.pb.collection("recurring_dismissals").delete(dismissal.id),
+    );
+  }
+}
+
 console.log("\nmembership grants access");
 {
   await admin.collection("tracker_memberships").create({

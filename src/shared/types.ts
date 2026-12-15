@@ -65,8 +65,15 @@ export interface Transaction {
   reconciled: boolean;
   accountId: Id | null;
   accountName: string | null;
-  /** Set when this row was materialized from a recurring template. */
+  /** Set when this row belongs to a recurring series. */
   recurringId: Id | null;
+  /** Came from bank sync (carries the bank's id). Optional for older fixtures. */
+  synced?: boolean;
+  /**
+   * Created by a recurring series on its due date and not yet confirmed by a
+   * bank or statement booking. A booking that arrives merges into it.
+   */
+  generated?: boolean;
   merchant: MerchantSummary | null;
   created: string;
   updated: string;
@@ -89,7 +96,20 @@ export interface RecurringTemplate {
   endDate: DateString | null;
   excludedDates: DateString[];
   accountId: Id | null;
+  /** Multiplies `frequency`: weekly x2 is biweekly, monthly x3 quarterly. */
+  interval: number;
+  /** Day of month aimed for (monthly/yearly); past month end means its last day. null: the start date's day. */
+  anchorDay: number | null;
+  weekendRoll: WeekendRoll;
+  /** How many days off the due date a booking may land. null: the default (5, capped below half a period). */
+  toleranceDays: number | null;
+  /** How far a booking's amount may differ. null: learned from history, at least max(10%, 2 EUR). */
+  amountTolerance: number | null;
+  /** No occurrence before this date is generated (history recorded by real rows). */
+  generateFrom: DateString | null;
 }
+
+export type WeekendRoll = "none" | "following" | "preceding";
 
 /**
  * The dashboard totals for a period.
@@ -281,4 +301,51 @@ export interface Page<T> {
 export interface ApiErrorBody {
   error: string;
   code?: string;
+}
+
+// ------------------------------------------------- recurring: upcoming, detection
+
+/** A future occurrence of a series, for the Overview "Coming up" card. Never counted in totals. */
+export interface UpcomingPayment {
+  seriesId: Id;
+  date: DateString;
+  /** Days from today; 1 is tomorrow. */
+  daysUntil: number;
+  type: TransactionType;
+  description: string;
+  /** Expected amount: the series amount. */
+  amount: number;
+  category: string;
+  accountId: Id | null;
+  /** The payee as resolved on the series' latest booking, if any. */
+  merchant: MerchantSummary | null;
+  frequency: Frequency;
+  interval: number;
+}
+
+/** A recurring payment found in the history that is not a series yet. */
+export interface RecurringSuggestion {
+  /** Pass back to accept. */
+  id: string;
+  merchantKey: string;
+  type: TransactionType;
+  description: string;
+  frequency: Frequency;
+  interval: number;
+  /** "weekly", "biweekly", "monthly", "quarterly", "half-yearly" or "yearly". */
+  cadence: string;
+  /** The latest amount, which is what the series would expect. */
+  amount: number;
+  minAmount: number;
+  maxAmount: number;
+  anchorDay: number | null;
+  category: string;
+  accountId: Id | null;
+  /** 0-100. */
+  confidence: number;
+  occurrences: number;
+  firstDate: DateString;
+  lastDate: DateString;
+  nextExpectedDate: DateString | null;
+  transactionIds: Id[];
 }

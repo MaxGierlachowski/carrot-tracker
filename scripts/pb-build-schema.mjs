@@ -303,6 +303,21 @@ await upsert({
     dateOnly("start_date", true),
     dateOnly("end_date"),
     { name: "excluded_dates", type: "json", maxSize: 200000 },
+    // Schedule detail. Empty/0 reproduces the original behaviour: interval 1,
+    // anchor on the start date's day, no weekend roll, default tolerances.
+    { name: "interval", type: "number", min: 0, max: 52, onlyInt: true },
+    { name: "anchor_day", type: "number", min: 0, max: 31, onlyInt: true },
+    {
+      name: "weekend_roll",
+      type: "select",
+      values: ["none", "following", "preceding"],
+      maxSelect: 1,
+    },
+    { name: "tolerance_days", type: "number", min: 0, max: 15, onlyInt: true },
+    { name: "amount_tolerance", type: "number", min: 0, max: 99999999.99 },
+    // No occurrence before this date is generated: the history a series was
+    // converted from is already recorded by real rows.
+    dateOnly("generate_from"),
     ...autodates,
   ],
   indexes: [
@@ -352,6 +367,9 @@ await upsert({
     // The bank's own id for a row synced through open banking. Makes the sync
     // idempotent: the same booking is never imported twice into one account.
     { name: "external_id", type: "text", max: 255 },
+    // Created by recurring materialization and not yet confirmed by a booking.
+    // Cleared when a bank or statement row merges into it.
+    { name: "generated", type: "bool" },
     ...autodates,
   ],
   indexes: [
@@ -366,6 +384,27 @@ await upsert({
   viewRule: `${AUTH} && ${MEMBER("tracker")}`,
   createRule: `${AUTH} && ${MEMBER(body("tracker"))} && ${body("user")} = @request.auth.id`,
   updateRule: `${AUTH} && ${MEMBER("tracker")} && ${body("tracker")}:isset = false`,
+  deleteRule: `${AUTH} && ${MEMBER("tracker")}`,
+});
+
+// -------------------------------------------------- recurring_dismissals
+// Recurring suggestions a member turned down, so detection stops offering them.
+await upsert({
+  name: "recurring_dismissals",
+  type: "base",
+  fields: [
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    rel("user", "users", { required: true, cascade: true }),
+    { name: "type", type: "select", required: true, values: ["expense", "income"], maxSelect: 1 },
+    { name: "merchant_key", type: "text", required: true, max: 200 },
+    { name: "amount", type: "number", min: 0, max: 99999999.99 },
+    { name: "created", type: "autodate", onCreate: true, onUpdate: false },
+  ],
+  indexes: ["CREATE INDEX `idx_dismissals_tracker` ON `recurring_dismissals` (`tracker`)"],
+  listRule: `${AUTH} && ${MEMBER("tracker")}`,
+  viewRule: `${AUTH} && ${MEMBER("tracker")}`,
+  createRule: `${AUTH} && ${MEMBER(body("tracker"))} && ${body("user")} = @request.auth.id`,
+  updateRule: null,
   deleteRule: `${AUTH} && ${MEMBER("tracker")}`,
 });
 
@@ -622,6 +661,7 @@ const NAMES = [
   "api_tokens",
   "bank_connections",
   "bank_accounts",
+  "recurring_dismissals",
 ];
 
 const all = await pb.collections.getFullList({ sort: "created" });
