@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { toast } from "sonner";
 
 import TransactionForm from "@/components/forms/TransactionForm";
 import {
@@ -42,7 +41,7 @@ export function NewTransactionSheet({
           <SheetTitle>New transaction</SheetTitle>
           <SheetDescription className="sr-only">Record an expense or an income.</SheetDescription>
         </SheetHeader>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2 pb-6">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2">
           <ToggleGroup
             type="single"
             aria-label="Transaction type"
@@ -56,11 +55,9 @@ export function NewTransactionSheet({
           <TransactionForm
             key={`${type}-${session}`}
             type={type}
+            variant="sheet"
             onCancel={() => onOpenChange(false)}
-            onSuccess={() => {
-              toast.success(type === "expense" ? "Expense saved" : "Income saved");
-              onOpenChange(false);
-            }}
+            onSuccess={() => onOpenChange(false)}
           />
         </div>
       </SheetContent>
