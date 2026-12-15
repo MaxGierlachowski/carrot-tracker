@@ -243,6 +243,8 @@ export async function getTransactionsPage(
 }
 
 /** Every transaction in the range, following continuation keys. */
+const MAX_PAGES = 1000;
+
 export async function getAllTransactions(
   accountUid: string,
   dateFrom: string,
@@ -250,12 +252,17 @@ export async function getAllTransactions(
 ): Promise<EbTransaction[]> {
   const out: EbTransaction[] = [];
   let continuationKey: string | undefined;
-  // A guard against a misbehaving bank that never stops paging.
-  for (let page = 0; page < 50; page++) {
+  // A guard against a misbehaving bank that never stops paging. Years of
+  // history can take hundreds of pages, and stopping early must fail loudly:
+  // a partial read would look complete and the rest would never be fetched.
+  for (let page = 0; page < MAX_PAGES; page++) {
     const res = await getTransactionsPage(accountUid, { dateFrom, dateTo, continuationKey });
     out.push(...(res.transactions ?? []));
-    if (!res.continuation_key) break;
+    if (!res.continuation_key) return out;
     continuationKey = res.continuation_key;
   }
-  return out;
+  throw new Error(
+    `The bank returned more than ${MAX_PAGES} pages of transactions since ${dateFrom}. ` +
+      "Choose a later start date.",
+  );
 }

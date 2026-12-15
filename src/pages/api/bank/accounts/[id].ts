@@ -5,12 +5,14 @@ import { conflict, handle, json, notFound, parse, readBody } from "@/server/http
 import * as accountsRepo from "@/server/repositories/accounts";
 import * as banking from "@/server/repositories/banking";
 import { syncConnection } from "@/server/services/banking/sync";
+import { widensHistory } from "@/server/services/banking/window";
 import { recordId, updateBankAccountBody } from "@/shared/schemas";
 
 /**
  * Chooses where a bank account's bookings go, from when, whether it syncs and
  * what it is called.
- * Linking an account (or switching sync on) runs its first sync straight away.
+ * Linking an account (or switching sync on) runs its first sync straight away,
+ * and so does moving its start date back, to fetch the history before it.
  */
 export const PATCH = handle(async ({ params, request, locals, cookies }) => {
   const user = requireUser(locals);
@@ -42,9 +44,14 @@ export const PATCH = handle(async ({ params, request, locals, cookies }) => {
   }
 
   const wasSyncing = bankAccount.syncEnabled && Boolean(bankAccount.accountId);
+  // Moving the start date back means reading history that was never asked
+  // for: forget where the last sync stopped, so the next one starts at the
+  // new date. Bookings already imported are recognised by their bank id.
+  const backfill = widensHistory(bankAccount.syncFrom, body.syncFrom, bankAccount.lastBookingDate);
   const updated = await banking.updateAccount(adminPb, bankAccount.id, {
     accountId,
     syncFrom: body.syncFrom,
+    lastBookingDate: backfill ? null : undefined,
     customName: body.customName === undefined ? undefined : body.customName || null,
     // Linking implies syncing unless the caller said otherwise.
     syncEnabled: body.syncEnabled ?? (accountId ? true : accountId === null ? false : undefined),
@@ -52,7 +59,7 @@ export const PATCH = handle(async ({ params, request, locals, cookies }) => {
 
   const nowSyncing = updated.syncEnabled && Boolean(updated.accountId);
   const sync =
-    nowSyncing && !wasSyncing
+    nowSyncing && (!wasSyncing || backfill)
       ? await syncConnection(bankAccount.connectionId, { onlyAccountId: bankAccount.id })
       : null;
 
