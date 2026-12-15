@@ -204,9 +204,18 @@ export type BankConnectionStatus = "pending" | "active" | "expired" | "revoked" 
 export interface BankAccount {
   id: Id;
   connectionId: Id;
+  /** What to call it: the user's name for it if they set one, else the bank's. */
   name: string;
+  /** The bank's own label. */
+  bankName: string;
+  customName: string | null;
+  /** Product, details and account type as the bank reports them. */
+  details: string | null;
   iban: string | null;
   currency: string | null;
+  /** Last balance read from the bank, and when the bank says it applied. */
+  balance: number | null;
+  balanceAt: string | null;
   /** The Carrot Tracker account bookings are imported into, if chosen. */
   accountId: Id | null;
   syncEnabled: boolean;

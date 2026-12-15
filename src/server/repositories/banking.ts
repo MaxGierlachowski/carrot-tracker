@@ -41,7 +41,11 @@ interface AccountRecord {
   uid?: string;
   iban: string;
   name: string;
+  custom_name: string;
+  details: string;
   currency: string;
+  balance: number | null;
+  balance_at: string;
   sync_enabled: boolean;
   sync_from: string;
   last_booking_date: string;
@@ -52,9 +56,15 @@ interface AccountRecord {
 const toAccount = (r: AccountRecord): BankAccount => ({
   id: r.id,
   connectionId: r.connection,
-  name: r.name,
+  name: r.custom_name || r.name,
+  bankName: r.name,
+  customName: r.custom_name || null,
+  details: r.details || null,
   iban: r.iban || null,
   currency: r.currency || null,
+  // PocketBase stores an unset number as 0; balance_at tells a real zero apart.
+  balance: r.balance_at ? (r.balance ?? 0) : null,
+  balanceAt: r.balance_at || null,
   accountId: r.account || null,
   syncEnabled: Boolean(r.sync_enabled),
   syncFrom: r.sync_from || null,
@@ -251,6 +261,8 @@ export async function upsertAccount(
     uid: string;
     iban: string | null;
     name: string;
+    details?: string | null;
+    customName?: string | null;
     currency: string | null;
     accountId?: Id | null;
     syncFrom?: DateString | null;
@@ -270,6 +282,7 @@ export async function upsertAccount(
   const common = {
     iban: data.iban ?? "",
     name: data.name.slice(0, 255),
+    details: (data.details ?? "").slice(0, 255),
     currency: data.currency ?? "",
   };
   if (existing) {
@@ -284,6 +297,7 @@ export async function upsertAccount(
       connection: data.connectionId,
       uid: data.uid,
       account: data.accountId ?? "",
+      custom_name: data.customName ?? "",
       sync_enabled: Boolean(data.accountId),
       sync_from: data.syncFrom ?? "",
     }),
@@ -292,6 +306,10 @@ export async function upsertAccount(
 
 export interface AccountPatch {
   accountId?: Id | null;
+  name?: string;
+  customName?: string | null;
+  details?: string | null;
+  balance?: { amount: number; at: string } | null;
   syncEnabled?: boolean;
   syncFrom?: DateString | null;
   lastBookingDate?: DateString | null;
@@ -306,6 +324,13 @@ export async function updateAccount(
 ): Promise<BankAccount> {
   const body: Record<string, unknown> = {};
   if (patch.accountId !== undefined) body.account = patch.accountId ?? "";
+  if (patch.name !== undefined) body.name = patch.name.slice(0, 255);
+  if (patch.customName !== undefined) body.custom_name = (patch.customName ?? "").slice(0, 100);
+  if (patch.details !== undefined) body.details = (patch.details ?? "").slice(0, 255);
+  if (patch.balance !== undefined) {
+    body.balance = patch.balance?.amount ?? 0;
+    body.balance_at = patch.balance?.at ?? "";
+  }
   if (patch.syncEnabled !== undefined) body.sync_enabled = patch.syncEnabled;
   if (patch.syncFrom !== undefined) body.sync_from = patch.syncFrom ?? "";
   if (patch.lastBookingDate !== undefined) body.last_booking_date = patch.lastBookingDate ?? "";

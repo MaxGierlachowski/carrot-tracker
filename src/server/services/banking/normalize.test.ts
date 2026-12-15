@@ -2,10 +2,12 @@ import { describe as group, expect, it } from "vitest";
 
 import type { EbTransaction } from "./enableBanking";
 import {
+  accountDetails,
   accountLabel,
   describe,
   externalIdFor,
   normalizeTransactions,
+  pickBalance,
   toBankRow,
 } from "./normalize";
 
@@ -83,9 +85,47 @@ group("bank transaction normalization", () => {
     expect(rows.map((r) => r.externalId)).toEqual(["E1", "E4"]);
   });
 
-  it("names an account by its own name, then details, then IBAN tail", () => {
-    expect(accountLabel({ uid: "u", name: "Urlaub Space" })).toBe("Urlaub Space");
-    expect(accountLabel({ uid: "u", details: "Girokonto" })).toBe("Girokonto");
-    expect(accountLabel({ uid: "u", account_id: { iban: "AT611904300234573201" } })).toBe("…3201");
+  it("names an account by its product or details before the holder name", () => {
+    const holder = "MAXIMILIAN MUSTERMANN";
+    expect(accountLabel({ uid: "u", name: holder, product: "Urlaub" })).toBe("Urlaub");
+    expect(accountLabel({ uid: "u", name: holder, details: "Girokonto" })).toBe("Girokonto");
+    // A product that only repeats the holder name says nothing new.
+    expect(accountLabel({ uid: "u", name: holder, product: holder.toLowerCase() })).toBe(holder);
+    expect(accountLabel({ uid: "u", name: holder })).toBe(holder);
+    expect(accountLabel({ uid: "u", account_id: { iban: "AT61 1904 3002 3457 3201" } })).toBe(
+      "Account …3201",
+    );
+    expect(accountLabel({ uid: "u" })).toBe("Bank account");
+  });
+
+  it("lists the remaining bank-provided facts without repeating the label", () => {
+    expect(
+      accountDetails({
+        uid: "u",
+        name: "HOLDER",
+        product: "Space",
+        details: "Space",
+        cash_account_type: "SVGS",
+      }),
+    ).toBe("Savings");
+    expect(accountDetails({ uid: "u", name: "HOLDER" })).toBeNull();
+    expect(accountDetails({ uid: "u", product: "Girokonto", details: "Hauptkonto" })).toBe(
+      "Hauptkonto",
+    );
+  });
+
+  it("prefers the available balance and ignores malformed ones", () => {
+    expect(
+      pickBalance([
+        { balance_amount: { amount: "100.00", currency: "EUR" }, balance_type: "CLBD" },
+        {
+          balance_amount: { amount: "87.50", currency: "EUR" },
+          balance_type: "ITAV",
+          reference_date: "2026-12-15",
+        },
+        { balance_amount: { amount: "n/a", currency: "EUR" }, balance_type: "XPCD" },
+      ]),
+    ).toEqual({ amount: 87.5, currency: "EUR", at: "2026-12-15" });
+    expect(pickBalance([])).toBeNull();
   });
 });

@@ -8,7 +8,8 @@ import { syncConnection } from "@/server/services/banking/sync";
 import { recordId, updateBankAccountBody } from "@/shared/schemas";
 
 /**
- * Chooses where a bank account's bookings go, from when, and whether it syncs.
+ * Chooses where a bank account's bookings go, from when, whether it syncs and
+ * what it is called.
  * Linking an account (or switching sync on) runs its first sync straight away.
  */
 export const PATCH = handle(async ({ params, request, locals, cookies }) => {
@@ -44,6 +45,7 @@ export const PATCH = handle(async ({ params, request, locals, cookies }) => {
   const updated = await banking.updateAccount(adminPb, bankAccount.id, {
     accountId,
     syncFrom: body.syncFrom,
+    customName: body.customName === undefined ? undefined : body.customName || null,
     // Linking implies syncing unless the caller said otherwise.
     syncEnabled: body.syncEnabled ?? (accountId ? true : accountId === null ? false : undefined),
   });

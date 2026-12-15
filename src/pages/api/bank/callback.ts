@@ -3,8 +3,9 @@ import { getAdminPb } from "@/server/db/pb";
 import { handle } from "@/server/http";
 import * as accountsRepo from "@/server/repositories/accounts";
 import * as banking from "@/server/repositories/banking";
+import { refreshAccountInfo } from "@/server/services/banking/accountInfo";
 import { createSession } from "@/server/services/banking/enableBanking";
-import { accountIban, accountLabel } from "@/server/services/banking/normalize";
+import { accountDetails, accountIban, accountLabel } from "@/server/services/banking/normalize";
 
 const SETTINGS = "/dashboard/settings?tab=integrations";
 
@@ -60,6 +61,8 @@ export const GET = handle(async ({ url, locals, redirect }) => {
         uid: acc.uid,
         iban,
         name: accountLabel(acc),
+        details: accountDetails(acc),
+        customName: before?.customName ?? null,
         currency: acc.currency ?? null,
         accountId: before?.accountId ?? existing?.id ?? null,
         syncFrom: before?.syncFrom ?? null,
@@ -77,6 +80,9 @@ export const GET = handle(async ({ url, locals, redirect }) => {
       const old = await banking.getConnectionSecrets(adminPb, oldId);
       if (old && old.status !== "active") await banking.removeConnection(adminPb, oldId);
     }
+    // The session already carried each account's details; balances help the
+    // user tell look-alike accounts apart while mapping them.
+    await refreshAccountInfo(adminPb, conn.id);
     return redirect(`${SETTINGS}&bank=connected&connection=${conn.id}`);
   } catch (err) {
     console.error("[bank] session creation failed:", err);
