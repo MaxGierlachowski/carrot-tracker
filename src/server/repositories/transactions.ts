@@ -341,6 +341,8 @@ export async function create(pb: PocketBase, data: TransactionInsert): Promise<T
 export interface BulkCreateResult {
   created: number;
   skippedDuplicates: number;
+  /** The new row's id per input row, in order; null where it was a duplicate. */
+  ids: (Id | null)[];
 }
 
 /**
@@ -357,33 +359,40 @@ export async function createMany(
   pb: PocketBase,
   rows: readonly TransactionInsert[],
 ): Promise<BulkCreateResult> {
-  if (!rows.length) return { created: 0, skippedDuplicates: 0 };
+  if (!rows.length) return { created: 0, skippedDuplicates: 0, ids: [] };
 
   let created = 0;
   let skippedDuplicates = 0;
+  const ids: (Id | null)[] = [];
 
   // Stay under the server's batch.maxRequests (500).
   for (const chunk of chunkIds(rows, 200)) {
     try {
       const batch = pb.createBatch();
       for (const row of chunk) batch.collection(COLLECTION).create(toRecord(row, true));
-      await batch.send();
+      const results = await batch.send();
+      for (const r of results) {
+        const body = r.body as { id?: unknown } | null;
+        ids.push(typeof body?.id === "string" ? body.id : null);
+      }
       created += chunk.length;
     } catch (err) {
       if (!isUniqueViolation(err)) throw err;
       for (const row of chunk) {
         try {
-          await pb.collection(COLLECTION).create(toRecord(row, true));
+          const rec = await pb.collection(COLLECTION).create(toRecord(row, true));
+          ids.push(rec.id);
           created++;
         } catch (rowErr) {
-          if (isUniqueViolation(rowErr)) skippedDuplicates++;
-          else throw rowErr;
+          if (!isUniqueViolation(rowErr)) throw rowErr;
+          ids.push(null);
+          skippedDuplicates++;
         }
       }
     }
   }
 
-  return { created, skippedDuplicates };
+  return { created, skippedDuplicates, ids };
 }
 
 export async function update(

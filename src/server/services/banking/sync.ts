@@ -30,7 +30,7 @@ import { requireMembership } from "../../auth";
 import { getAdminPb, getPbAsUser } from "../../db/pb";
 import * as banking from "../../repositories/banking";
 import * as transactionsRepo from "../../repositories/transactions";
-import { categorizeNewRows } from "../autoCategorize";
+import { categorizeNewRows, logCategoryPicks } from "../autoCategorize";
 import { matchStatement, mergeBooking } from "../matching";
 import { lookupOrCreateMerchant } from "../merchants/resolution";
 import { materialize } from "../recurring";
@@ -143,7 +143,7 @@ async function importRows(
 
   const fresh = result.unmatched.map((u) => bySigned.get(u.csvTransaction)!);
   const picks = await categorizeNewRows(pb, adminPb, trackerId, fresh);
-  const { created } = await transactionsRepo.createMany(
+  const { created, ids } = await transactionsRepo.createMany(
     pb,
     fresh.map((row, i) => ({
       trackerId,
@@ -162,6 +162,20 @@ async function importRows(
       remittance: row.remittance,
     })),
   );
+
+  // Log each new row's decision now that it has an id, so AI accuracy and
+  // later corrections cover synced rows too. The rows are already written, so
+  // a logging failure must not fail the account's sync.
+  try {
+    await logCategoryPicks(
+      adminPb,
+      trackerId,
+      userId,
+      ids.flatMap((id, i) => (id ? [{ transactionId: id, pick: picks[i]! }] : [])),
+    );
+  } catch (err) {
+    console.error("Bank sync: categorization log failed:", err);
+  }
 
   return { matched, created };
 }
