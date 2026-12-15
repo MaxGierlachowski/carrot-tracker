@@ -24,7 +24,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import PocketBase from "pocketbase";
+import PocketBase, { type CollectionModel } from "pocketbase";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const schemaPath = join(here, "..", "pocketbase", "schema.json");
@@ -168,7 +168,7 @@ if (changed.length === 0) {
 // ------------------------------------------------------------------ import
 const beforeNames = new Set(server.map((c) => c.name));
 
-await pb.collections.import(schema, false);
+await pb.collections.import(schema as unknown as CollectionModel[], false);
 
 const after = await pb.collections.getFullList({ fields: "name" });
 const added = after.map((c) => c.name).filter((n) => !beforeNames.has(n));
