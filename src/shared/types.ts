@@ -68,6 +68,8 @@ export interface Transaction {
   /** Set when this row was materialized from a recurring template. */
   recurringId: Id | null;
   merchant: MerchantSummary | null;
+  /** The bank's remittance text for a synced booking (max 500 chars). */
+  remittance?: string | null;
   created: string;
   updated: string;
   /** Present only when the tracker has AI categorization enabled. */
@@ -167,6 +169,8 @@ export interface Invitation {
   invitedEmail: string;
   status: InvitationStatus;
   expiresAt: string;
+  /** When the email last went out; resending is throttled on this. */
+  lastSentAt?: string | null;
 }
 
 export interface TrackerMember {
@@ -281,4 +285,24 @@ export interface Page<T> {
 export interface ApiErrorBody {
   error: string;
   code?: string;
+}
+
+// ------------------------------------------------------- backend-core additions
+
+/** What `POST /api/transactions/bulk` can do to a selection. */
+export type BulkAction = "delete" | "setCategory" | "setAccount" | "assignTrip";
+
+export interface BulkResult {
+  action: BulkAction;
+  /** Rows changed (or deleted, or attached to the trip). */
+  affected: number;
+}
+
+/** `POST /api/statements/add-new`: rows written, and rows already present. */
+export interface ImportResult {
+  created: number;
+  /** Rows skipped because the same booking is already in the account. */
+  skipped: number;
+  /** Rows skipped by the recurring-occurrence unique index. */
+  skippedDuplicates: number;
 }

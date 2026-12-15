@@ -1,8 +1,9 @@
 import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
 import { getAdminPb } from "@/server/db/pb";
-import { handle, json, parse, readBody } from "@/server/http";
+import { found, handle, json, parse, readBody } from "@/server/http";
 import * as accountsRepo from "@/server/repositories/accounts";
-import { categorizationLog, trackerSettings } from "@/server/repositories/misc";
+import * as categorizationLog from "@/server/repositories/categorizationLog";
+import * as trackerSettings from "@/server/repositories/trackerSettings";
 import * as transactionsRepo from "@/server/repositories/transactions";
 import { materialize } from "@/server/services/recurring";
 import { detectTransfers } from "@/server/services/transfers";
@@ -151,6 +152,12 @@ export const POST = handle(async ({ request, locals, cookies }) => {
   await requireMembership(locals.pb, trackerId, user.id);
 
   const body = await readBody(request, createTransactionBody);
+  if (body.accountId) {
+    found(
+      await accountsRepo.getInTracker(locals.pb, trackerId, body.accountId),
+      "Account not found",
+    );
+  }
   const created = await transactionsRepo.create(locals.pb, {
     trackerId,
     userId: user.id,

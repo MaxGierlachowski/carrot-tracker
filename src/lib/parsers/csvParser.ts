@@ -1,448 +1,517 @@
+/**
+ * Bank statement CSV parsing.
+ *
+ * Built for what German and Austrian banks actually export, as well as plain
+ * English CSVs: semicolon, comma or tab delimiters; Windows-1252 or UTF-8
+ * (with or without BOM); preamble lines (account, period, balance) above the
+ * header; German headers (Buchungstag, Betrag, Soll/Haben,
+ * Auftraggeber/Empfänger, Verwendungszweck, ...); `DD.MM.YYYY`, `DD.MM.YY`,
+ * ISO and slash dates; `1.234,56` amounts; separate debit and credit columns.
+ * N26 and Erste/George exports are recognised by their headers like any other.
+ */
 import Papa from "papaparse";
 
+import { decodeBytes } from "./decode";
 import type { ColumnMapping, ParsedDocument, ParsedTransaction, ParseError } from "./types";
+import {
+  type DateOrder,
+  type DecimalMark,
+  detectDateOrder,
+  detectDecimalMark,
+  looksLikeDate,
+  parseAmount,
+  parseDate,
+} from "./values";
 
-const DATE_PATTERNS = [
-  { regex: /^\d{4}-\d{2}-\d{2}$/, parser: parseISODate }, // YYYY-MM-DD
-  { regex: /^\d{2}\/\d{2}\/\d{4}$/, parser: parseUSDate }, // MM/DD/YYYY
-  { regex: /^\d{2}-\d{2}-\d{4}$/, parser: parseUSDateDash }, // MM-DD-YYYY
-  { regex: /^\d{2}\/\d{2}\/\d{2}$/, parser: parseShortYearDate }, // MM/DD/YY
-  { regex: /^\d{2}-\d{2}-\d{2}$/, parser: parseShortYearDateDash }, // MM-DD-YY
-  { regex: /^\d{2}\.\d{2}\.\d{4}$/, parser: parseEUDotDate }, // DD.MM.YYYY
-  { regex: /^\d{2}\.\d{2}\.\d{2}$/, parser: parseEUDotShortYearDate }, // DD.MM.YY
-];
+type Row = Record<string, string>;
 
-const DATE_KEYWORDS = ["date", "transaction date", "posting date", "date posted"];
-const DESCRIPTION_KEYWORDS = [
-  "description",
-  "transaction",
-  "merchant",
-  "payee",
-  "details",
-  "memo",
-  "name",
-];
-const AMOUNT_KEYWORDS = ["amount", "transaction amount", "total"];
-const DEBIT_KEYWORDS = ["debit", "withdrawal", "charge"];
-const CREDIT_KEYWORDS = ["credit", "deposit", "payment received"];
-const CURRENCY_KEYWORDS = ["currency"];
+// ------------------------------------------------------------------ headers
 
-function parseISODate(value: string): Date | null {
-  const date = new Date(value);
-  return isNaN(date.getTime()) ? null : date;
+/** Lower case, umlauts spelled out, punctuation turned into single spaces. */
+export function normalizeHeader(header: string): string {
+  return header
+    .toLowerCase()
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/ß/g, "ss")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }
 
-function parseUSDate(value: string): Date | null {
-  const [month, day, year] = value.split("/").map(Number);
-  const date = new Date(year, month - 1, day);
-  return isNaN(date.getTime()) ? null : date;
+interface ColumnRule {
+  /** In priority order. Matched exactly first, then as whole words. */
+  keywords: string[];
+  /** A header containing any of these words is never this column. */
+  exclude?: string[];
 }
 
-function parseUSDateDash(value: string): Date | null {
-  const [month, day, year] = value.split("-").map(Number);
-  const date = new Date(year, month - 1, day);
-  return isNaN(date.getTime()) ? null : date;
-}
+const RULES = {
+  date: {
+    keywords: [
+      "buchungstag",
+      "buchungsdatum",
+      "booking date",
+      "buchung",
+      "datum",
+      "date",
+      "transaction date",
+      "posting date",
+      "date posted",
+      "belegdatum",
+      "valutadatum",
+      "valuta",
+      "wertstellung",
+      "wertstellungsdatum",
+      "value date",
+    ],
+  },
+  amount: {
+    keywords: [
+      "betrag eur",
+      "amount eur",
+      "betrag",
+      "amount",
+      "buchungsbetrag",
+      "umsatz",
+      "transaction amount",
+      "total",
+    ],
+    exclude: [
+      "original",
+      "ursprungsbetrag",
+      "ursprung",
+      "fremdwaehrung",
+      "foreign",
+      "saldo",
+      "balance",
+      "kontostand",
+    ],
+  },
+  debit: {
+    keywords: [
+      "soll",
+      "debit",
+      "belastung",
+      "ausgang",
+      "ausgaben",
+      "withdrawal",
+      "money out",
+      "paid out",
+      "charge",
+    ],
+    exclude: ["haben"],
+  },
+  credit: {
+    keywords: [
+      "haben",
+      "credit",
+      "gutschrift",
+      "eingang",
+      "einnahmen",
+      "deposit",
+      "money in",
+      "paid in",
+      "payment received",
+    ],
+    exclude: ["soll", "card"],
+  },
+  /** Who the money went to or came from. */
+  counterparty: {
+    keywords: [
+      "auftraggeber empfaenger",
+      "beguenstigter zahlungspflichtiger",
+      "partnername",
+      "partner name",
+      "name des partners",
+      "empfaenger",
+      "auftraggeber",
+      "zahlungsempfaenger",
+      "payee",
+      "merchant",
+      "counterparty",
+      "beneficiary",
+      "name",
+    ],
+    exclude: ["iban", "konto", "kontonummer", "account", "bic", "blz", "bank"],
+  },
+  /** The free text: remittance information, or a description. */
+  description: {
+    keywords: [
+      "verwendungszweck",
+      "payment reference",
+      "description",
+      "beschreibung",
+      "transaktionsbeschreibung",
+      "buchungs info",
+      "buchungsinfo",
+      "umsatztext",
+      "buchungstext",
+      "details",
+      "memo",
+      "reference",
+      "transaction",
+      "text",
+    ],
+    exclude: ["date", "datum", "amount", "betrag", "id", "nummer", "type", "typ", "referenz"],
+  },
+  currency: {
+    keywords: ["waehrung", "currency", "whrg"],
+    exclude: ["original", "fremdwaehrung", "foreign"],
+  },
+} satisfies Record<string, ColumnRule>;
 
-function parseShortYearDate(value: string): Date | null {
-  const [month, day, yearShort] = value.split("/").map(Number);
-  const year = yearShort < 50 ? 2000 + yearShort : 1900 + yearShort;
-  const date = new Date(year, month - 1, day);
-  return isNaN(date.getTime()) ? null : date;
-}
+/** A column of S/H (Soll/Haben) markers next to an unsigned amount. */
+const INDICATOR_HEADERS = ["soll haben", "s h"];
 
-function parseShortYearDateDash(value: string): Date | null {
-  const [month, day, yearShort] = value.split("-").map(Number);
-  const year = yearShort < 50 ? 2000 + yearShort : 1900 + yearShort;
-  const date = new Date(year, month - 1, day);
-  return isNaN(date.getTime()) ? null : date;
-}
+const hasWord = (normalized: string, phrase: string) => ` ${normalized} `.includes(` ${phrase} `);
 
-function parseEUDotDate(value: string): Date | null {
-  const [day, month, year] = value.split(".").map(Number);
-  const date = new Date(year, month - 1, day);
-  return isNaN(date.getTime()) ? null : date;
-}
-
-function parseEUDotShortYearDate(value: string): Date | null {
-  const [day, month, yearShort] = value.split(".").map(Number);
-  const year = yearShort < 50 ? 2000 + yearShort : 1900 + yearShort;
-  const date = new Date(year, month - 1, day);
-  return isNaN(date.getTime()) ? null : date;
-}
-
-function detectDateFormat(value: string): ((value: string) => Date | null) | null {
-  for (const pattern of DATE_PATTERNS) {
-    if (pattern.regex.test(value.trim())) {
-      return pattern.parser;
-    }
+function findColumn(
+  headers: readonly string[],
+  rule: ColumnRule,
+  taken: Set<string>,
+): string | undefined {
+  const candidates = headers.filter((h) => {
+    if (taken.has(h)) return false;
+    const n = normalizeHeader(h);
+    return !(rule.exclude ?? []).some((word) => hasWord(n, word));
+  });
+  for (const keyword of rule.keywords) {
+    const exact = candidates.find((h) => normalizeHeader(h) === keyword);
+    if (exact) return exact;
   }
-  return null;
-}
-
-function isDateColumn(values: string[]): boolean {
-  const nonEmptyValues = values.filter((v) => v && v.trim());
-  if (nonEmptyValues.length === 0) return false;
-
-  let dateMatches = 0;
-  for (const value of nonEmptyValues.slice(0, 5)) {
-    if (detectDateFormat(value)) {
-      dateMatches++;
-    }
+  for (const keyword of rule.keywords) {
+    const partial = candidates.find((h) => hasWord(normalizeHeader(h), keyword));
+    if (partial) return partial;
   }
-
-  return dateMatches >= Math.min(3, nonEmptyValues.length * 0.5);
-}
-
-function isAmountColumn(values: string[]): boolean {
-  const nonEmptyValues = values.filter((v) => v && v.trim());
-  if (nonEmptyValues.length === 0) return false;
-
-  let amountMatches = 0;
-  for (const value of nonEmptyValues.slice(0, 5)) {
-    const cleaned = value.replace(/[$€£,]/g, "").trim();
-    const num = parseFloat(cleaned);
-    if (!isNaN(num)) {
-      amountMatches++;
-    }
-  }
-
-  return amountMatches >= Math.min(3, nonEmptyValues.length * 0.5);
-}
-
-function isDescriptionColumn(values: string[]): boolean {
-  const nonEmptyValues = values.filter((v) => v && v.trim());
-  if (nonEmptyValues.length === 0) return false;
-
-  // Description column typically has longer text
-  const avgLength =
-    nonEmptyValues.slice(0, 5).reduce((sum, v) => sum + v.length, 0) /
-    Math.min(5, nonEmptyValues.length);
-
-  return avgLength > 5;
-}
-
-function findColumnByKeywords(headers: string[], keywords: string[]): string | undefined {
-  const lowerHeaders = headers.map((h) => h.toLowerCase().trim());
-
-  // First try exact match
-  for (let i = 0; i < lowerHeaders.length; i++) {
-    for (const keyword of keywords) {
-      if (lowerHeaders[i] === keyword) {
-        return headers[i];
-      }
-    }
-  }
-
-  // Then try partial match
-  for (let i = 0; i < lowerHeaders.length; i++) {
-    for (const keyword of keywords) {
-      if (lowerHeaders[i].includes(keyword)) {
-        return headers[i];
-      }
-    }
-  }
-
   return undefined;
 }
 
-function autoDetectColumnMapping(
-  headers: string[],
-  rows: Record<string, string>[],
-): ColumnMapping | undefined {
-  if (rows.length === 0) return undefined;
-
-  // Try keyword matching first
-  let dateColumn = findColumnByKeywords(headers, DATE_KEYWORDS);
-  let descriptionColumn = findColumnByKeywords(headers, DESCRIPTION_KEYWORDS);
-  let amountColumn = findColumnByKeywords(headers, AMOUNT_KEYWORDS);
-  let debitColumn = findColumnByKeywords(headers, DEBIT_KEYWORDS);
-  let creditColumn = findColumnByKeywords(headers, CREDIT_KEYWORDS);
-  const currencyColumn = findColumnByKeywords(headers, CURRENCY_KEYWORDS);
-
-  // Heuristic detection if keyword matching fails
-  if (!dateColumn) {
-    for (const header of headers) {
-      const values = rows.map((row) => row[header]).filter(Boolean);
-      if (isDateColumn(values)) {
-        dateColumn = header;
+/** How many cells of a row read like column headers we know. */
+function headerScore(cells: readonly string[]): { score: number; anchored: boolean } {
+  let score = 0;
+  let anchored = false;
+  for (const cell of cells) {
+    const n = normalizeHeader(cell);
+    if (!n || n.length > 60) continue;
+    for (const [name, rule] of Object.entries(RULES)) {
+      if (rule.keywords.some((k) => n === k || hasWord(n, k))) {
+        score++;
+        if (name === "date" || name === "amount" || name === "debit" || name === "credit") {
+          anchored = true;
+        }
         break;
       }
     }
   }
+  return { score, anchored };
+}
 
-  if (!descriptionColumn) {
-    for (const header of headers) {
-      const values = rows.map((row) => row[header]).filter(Boolean);
-      if (isDescriptionColumn(values) && header !== dateColumn) {
-        descriptionColumn = header;
-        break;
-      }
+// --------------------------------------------------------- file structure
+
+const DELIMITERS = [";", ",", "\t"] as const;
+
+function modalLength(rows: readonly string[][]): { length: number; count: number } {
+  const counts = new Map<number, number>();
+  for (const r of rows) if (r.length > 1) counts.set(r.length, (counts.get(r.length) ?? 0) + 1);
+  let best = { length: 0, count: 0 };
+  for (const [length, count] of counts) {
+    if (count > best.count || (count === best.count && length > best.length)) {
+      best = { length, count };
     }
   }
+  return best;
+}
 
-  if (!amountColumn && !debitColumn) {
-    for (const header of headers) {
-      if (header === dateColumn || header === descriptionColumn) continue;
-      const values = rows.map((row) => row[header]).filter(Boolean);
-      if (isAmountColumn(values)) {
-        amountColumn = header;
-        break;
-      }
-    }
-  }
-
-  // Check for separate debit/credit columns if no amount column
-  if (!amountColumn) {
-    for (const header of headers) {
-      if (header === dateColumn || header === descriptionColumn) continue;
-      const lowerHeader = header.toLowerCase();
-      if (!debitColumn && (lowerHeader.includes("debit") || lowerHeader.includes("withdrawal"))) {
-        debitColumn = header;
-      }
-      if (!creditColumn && (lowerHeader.includes("credit") || lowerHeader.includes("deposit"))) {
-        creditColumn = header;
-      }
-    }
-  }
-
-  if (!dateColumn || !descriptionColumn || (!amountColumn && !debitColumn)) {
-    return undefined;
-  }
-
-  return {
-    dateColumn,
-    descriptionColumn,
-    amountColumn,
-    debitColumn,
-    creditColumn,
-    currencyColumn,
+/** The delimiter that splits the most lines into the same number of fields. */
+export function detectDelimiter(text: string): string {
+  const sample = text
+    .split(/\r?\n/)
+    .filter((l) => l.trim())
+    .slice(0, 40)
+    .join("\n");
+  let best: { delimiter: string; count: number; length: number } = {
+    delimiter: ",",
+    count: 0,
+    length: 0,
   };
-}
-
-function parseAmount(value: string): number | null {
-  if (!value || !value.trim()) return null;
-
-  // Remove currency symbols and whitespace
-  let cleaned = value.replace(/[$€£\s]/g, "").trim();
-
-  // Detect format: European (1.234,56) vs US (1,234.56)
-  // European: comma is decimal separator, period is thousands
-  // US: period is decimal separator, comma is thousands
-  const hasCommaDecimal = /,\d{2}$/.test(cleaned); // Ends with ,XX (cents)
-
-  if (hasCommaDecimal || (cleaned.includes(",") && !cleaned.includes("."))) {
-    // European format: 1.234,56 or 1234,56
-    cleaned = cleaned.replace(/\./g, "").replace(",", ".");
-  } else {
-    // US format: 1,234.56 or 1234.56
-    cleaned = cleaned.replace(/,/g, "");
-  }
-
-  const num = parseFloat(cleaned);
-
-  if (isNaN(num)) return null;
-  return num;
-}
-
-function formatDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function parseTransactionDate(value: string, format?: string): string | null {
-  const trimmed = value.trim();
-
-  if (format) {
-    // Try the specified format first
-    switch (format) {
-      case "YYYY-MM-DD": {
-        const date = parseISODate(trimmed);
-        if (date) return formatDate(date);
-        break;
-      }
-      case "MM/DD/YYYY": {
-        const date = parseUSDate(trimmed);
-        if (date) return formatDate(date);
-        break;
-      }
-      case "DD/MM/YYYY": {
-        const [day, month, year] = trimmed.split("/").map(Number);
-        const d = new Date(year, month - 1, day);
-        if (!isNaN(d.getTime())) return formatDate(d);
-        break;
-      }
+  for (const delimiter of DELIMITERS) {
+    const rows = Papa.parse<string[]>(sample, { delimiter, skipEmptyLines: true }).data;
+    const { length, count } = modalLength(rows);
+    if (count > best.count || (count === best.count && length > best.length)) {
+      best = { delimiter, count, length };
     }
   }
-
-  // Auto-detect format
-  for (const pattern of DATE_PATTERNS) {
-    if (pattern.regex.test(trimmed)) {
-      const date = pattern.parser(trimmed);
-      if (date) return formatDate(date);
-    }
-  }
-
-  return null;
+  return best.delimiter;
 }
 
-export async function parseCSV(
-  file: File,
-  options?: {
-    dateFormat?: string;
-    columnMapping?: ColumnMapping;
-  },
-): Promise<ParsedDocument> {
-  // Read the file content as text (works in both browser and Node.js)
-  const fileContent = await file.text();
+/**
+ * Where the header is. Many exports open with lines about the account and
+ * period, so the first row that reads like a header wins; failing that, the
+ * first row as wide as the table.
+ */
+function findHeaderRow(rows: readonly string[][]): number {
+  for (let i = 0; i < Math.min(rows.length, 30); i++) {
+    const { score, anchored } = headerScore(rows[i]!);
+    if (score >= 2 && anchored) return i;
+  }
+  const { length } = modalLength(rows);
+  const index = rows.findIndex((r) => r.length === length);
+  return index === -1 ? 0 : index;
+}
 
-  return new Promise((resolve, reject) => {
-    Papa.parse<Record<string, string>>(fileContent, {
-      header: true,
-      skipEmptyLines: true,
-      complete: (results) => {
-        const headers = results.meta.fields || [];
-        const rows = results.data;
-
-        // Take sample rows for detection if no mapping provided
-        const sampleRows = rows.slice(0, 5);
-
-        // Auto-detect mapping if not provided
-        const mapping = options?.columnMapping || autoDetectColumnMapping(headers, sampleRows);
-
-        if (!mapping) {
-          resolve({
-            transactions: [],
-            errors: [
-              {
-                row: 0,
-                message: "Could not auto-detect column mapping. Please map columns manually.",
-              },
-            ],
-            rawHeaders: headers,
-            sampleRows,
-          });
-          return;
-        }
-
-        const transactions: ParsedTransaction[] = [];
-        const errors: ParseError[] = [];
-
-        for (let i = 0; i < rows.length; i++) {
-          const row = rows[i];
-          const rowNum = i + 2; // +2 because row 1 is header
-
-          try {
-            // Parse date
-            const dateValue = row[mapping.dateColumn];
-            if (!dateValue) {
-              errors.push({
-                row: rowNum,
-                column: mapping.dateColumn,
-                message: "Missing date",
-                rawData: JSON.stringify(row),
-              });
-              continue;
-            }
-
-            const date = parseTransactionDate(dateValue, options?.dateFormat);
-            if (!date) {
-              errors.push({
-                row: rowNum,
-                column: mapping.dateColumn,
-                message: `Invalid date format: ${dateValue}`,
-                rawData: dateValue,
-              });
-              continue;
-            }
-
-            // Parse description
-            const description = row[mapping.descriptionColumn]?.trim();
-            if (!description) {
-              errors.push({
-                row: rowNum,
-                column: mapping.descriptionColumn,
-                message: "Missing description",
-                rawData: JSON.stringify(row),
-              });
-              continue;
-            }
-
-            // Parse amount
-            let amount: number | null = null;
-
-            if (mapping.amountColumn) {
-              const amountValue = row[mapping.amountColumn];
-              amount = parseAmount(amountValue);
-            } else if (mapping.debitColumn || mapping.creditColumn) {
-              const debitValue = mapping.debitColumn ? row[mapping.debitColumn] : "";
-              const creditValue = mapping.creditColumn ? row[mapping.creditColumn] : "";
-
-              if (debitValue && debitValue.trim()) {
-                const debit = parseAmount(debitValue);
-                if (debit !== null) {
-                  amount = -Math.abs(debit); // Debits are expenses (negative)
-                }
-              } else if (creditValue && creditValue.trim()) {
-                const credit = parseAmount(creditValue);
-                if (credit !== null) {
-                  amount = Math.abs(credit); // Credits are positive (for now)
-                }
-              }
-            }
-
-            if (amount === null) {
-              errors.push({
-                row: rowNum,
-                column: mapping.amountColumn || `${mapping.debitColumn}/${mapping.creditColumn}`,
-                message: "Invalid or missing amount",
-                rawData: JSON.stringify(row),
-              });
-              continue;
-            }
-
-            // Parse currency (optional)
-            const currency = mapping.currencyColumn
-              ? row[mapping.currencyColumn]?.trim()
-              : undefined;
-
-            transactions.push({
-              date,
-              description,
-              amount,
-              currency,
-              rawText: JSON.stringify(row),
-            });
-          } catch (err) {
-            errors.push({
-              row: rowNum,
-              message: err instanceof Error ? err.message : "Unknown error parsing row",
-              rawData: JSON.stringify(row),
-            });
-          }
-        }
-
-        resolve({
-          transactions,
-          errors,
-          detectedMapping: mapping,
-          rawHeaders: headers,
-          sampleRows,
-        });
-      },
-      error: (error: Error) => {
-        reject(error);
-      },
-    });
+/** Blank and repeated headers get a name of their own, so no column is lost. */
+function uniqueHeaders(cells: readonly string[]): string[] {
+  const seen = new Map<string, number>();
+  return cells.map((cell, i) => {
+    const base = cell.trim() || `Column ${i + 1}`;
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    return n === 1 ? base : `${base} (${n})`;
   });
 }
 
+// --------------------------------------------------------------- mapping
+
+const nonEmpty = (values: readonly (string | undefined)[]) =>
+  values.filter((v): v is string => Boolean(v && v.trim()));
+
+function isDateColumn(values: string[]): boolean {
+  const sample = nonEmpty(values).slice(0, 5);
+  if (!sample.length) return false;
+  return sample.filter(looksLikeDate).length >= Math.min(3, sample.length * 0.5);
+}
+
+function isAmountColumn(values: string[]): boolean {
+  const sample = nonEmpty(values).slice(0, 5);
+  if (!sample.length) return false;
+  const numeric = sample.filter((v) => parseAmount(v, ",") !== null || parseAmount(v) !== null);
+  return numeric.length >= Math.min(3, sample.length * 0.5);
+}
+
+/** Descriptions are text, and longer than a code or a short label. */
+function isDescriptionColumn(values: string[]): boolean {
+  const sample = nonEmpty(values).slice(0, 5);
+  if (!sample.length) return false;
+  const average = sample.reduce((sum, v) => sum + v.length, 0) / sample.length;
+  return average > 5 && sample.some((v) => /\p{L}/u.test(v));
+}
+
+export function autoDetectColumnMapping(
+  headers: readonly string[],
+  rows: readonly Row[],
+): ColumnMapping | undefined {
+  if (!rows.length) return undefined;
+  const taken = new Set<string>();
+  const pick = (rule: ColumnRule) => {
+    const column = findColumn(headers, rule, taken);
+    if (column) taken.add(column);
+    return column;
+  };
+  const values = (header: string) => rows.map((r) => r[header] ?? "");
+
+  const indicatorColumn = headers.find((h) => INDICATOR_HEADERS.includes(normalizeHeader(h)));
+  if (indicatorColumn) taken.add(indicatorColumn);
+
+  let dateColumn = pick(RULES.date);
+  let amountColumn = pick(RULES.amount);
+  const debitColumn = amountColumn ? undefined : pick(RULES.debit);
+  const creditColumn = amountColumn ? undefined : pick(RULES.credit);
+  const counterpartyColumn = pick(RULES.counterparty);
+  let descriptionColumn = pick(RULES.description);
+  const currencyColumn = pick(RULES.currency);
+
+  // Unlabelled files: fall back to what the values look like.
+  dateColumn ??= headers.find((h) => !taken.has(h) && isDateColumn(values(h)));
+  if (dateColumn) taken.add(dateColumn);
+  if (!descriptionColumn && !counterpartyColumn) {
+    descriptionColumn = headers.find((h) => !taken.has(h) && isDescriptionColumn(values(h)));
+    if (descriptionColumn) taken.add(descriptionColumn);
+  }
+  if (!amountColumn && !debitColumn && !creditColumn) {
+    amountColumn = headers.find((h) => !taken.has(h) && isAmountColumn(values(h)));
+  }
+
+  const description = descriptionColumn ?? counterpartyColumn;
+  if (!dateColumn || !description || (!amountColumn && !debitColumn && !creditColumn)) {
+    return undefined;
+  }
+
+  const mapping: ColumnMapping = { dateColumn, descriptionColumn: description };
+  if (amountColumn) mapping.amountColumn = amountColumn;
+  if (debitColumn) mapping.debitColumn = debitColumn;
+  if (creditColumn) mapping.creditColumn = creditColumn;
+  if (currencyColumn) mapping.currencyColumn = currencyColumn;
+  if (counterpartyColumn && counterpartyColumn !== description) {
+    mapping.counterpartyColumn = counterpartyColumn;
+  }
+  if (indicatorColumn && amountColumn) mapping.indicatorColumn = indicatorColumn;
+  return mapping;
+}
+
+// ------------------------------------------------------------------ parse
+
+const FORMAT_ORDER: Record<string, DateOrder> = {
+  "YYYY-MM-DD": "ymd",
+  "MM/DD/YYYY": "mdy",
+  "DD/MM/YYYY": "dmy",
+  "DD.MM.YYYY": "dmy",
+};
+
+export interface ParseOptions {
+  /** Forces the order of ambiguous slash dates. */
+  dateFormat?: string;
+  columnMapping?: ColumnMapping;
+}
+
+function rowAmount(row: Row, mapping: ColumnMapping, decimal: DecimalMark): number | null {
+  if (mapping.amountColumn) {
+    const amount = parseAmount(row[mapping.amountColumn] ?? "", decimal);
+    if (amount === null || !mapping.indicatorColumn) return amount;
+    const marker = (row[mapping.indicatorColumn] ?? "").trim().toUpperCase();
+    return marker === "S" ? -Math.abs(amount) : marker === "H" ? Math.abs(amount) : amount;
+  }
+  const debit = mapping.debitColumn ? parseAmount(row[mapping.debitColumn] ?? "", decimal) : null;
+  const credit = mapping.creditColumn
+    ? parseAmount(row[mapping.creditColumn] ?? "", decimal)
+    : null;
+  if (debit === null && credit === null) return null;
+  // Banks disagree on whether a debit column carries a minus; the column
+  // says which way the money went, so the sign in it is ignored.
+  return Math.round((Math.abs(credit ?? 0) - Math.abs(debit ?? 0)) * 100) / 100;
+}
+
+/** Parses already-decoded CSV text. */
+export function parseCSVText(text: string, options: ParseOptions = {}): ParsedDocument {
+  const delimiter = detectDelimiter(text);
+  const table = Papa.parse<string[]>(text, { delimiter, skipEmptyLines: "greedy" }).data.map(
+    (cells) => cells.map((c) => c.trim()),
+  );
+  if (!table.length) {
+    return { transactions: [], errors: [{ row: 0, message: "The file is empty." }], delimiter };
+  }
+
+  const headerIndex = findHeaderRow(table);
+  const headers = uniqueHeaders(table[headerIndex]!);
+  const rows: Array<{ line: number; row: Row }> = [];
+  table.slice(headerIndex + 1).forEach((cells, i) => {
+    // Footer lines ("Kontostand", a lone total) are not bookings.
+    if (cells.filter(Boolean).length < 2) return;
+    const row: Row = {};
+    headers.forEach((h, j) => (row[h] = cells[j] ?? ""));
+    rows.push({ line: headerIndex + i + 2, row });
+  });
+
+  const sampleRows = rows.slice(0, 5).map((r) => r.row);
+  const mapping = options.columnMapping ?? autoDetectColumnMapping(headers, sampleRows);
+  if (!mapping) {
+    return {
+      transactions: [],
+      errors: [
+        { row: 0, message: "Could not auto-detect column mapping. Please map columns manually." },
+      ],
+      rawHeaders: headers,
+      sampleRows,
+      delimiter,
+    };
+  }
+
+  const column = (name: string | undefined) => (name ? rows.map((r) => r.row[name] ?? "") : []);
+  const european = delimiter === ";" || /\d,\d{2}(?!\d)/.test(text);
+  const dateOrder =
+    FORMAT_ORDER[options.dateFormat ?? ""] ??
+    detectDateOrder(column(mapping.dateColumn), european ? "dmy" : "mdy");
+  const decimal = detectDecimalMark(
+    [
+      ...column(mapping.amountColumn),
+      ...column(mapping.debitColumn),
+      ...column(mapping.creditColumn),
+    ],
+    european ? "," : ".",
+  );
+
+  const transactions: ParsedTransaction[] = [];
+  const errors: ParseError[] = [];
+  for (const { line, row } of rows) {
+    const rawData = JSON.stringify(row);
+    const dateValue = row[mapping.dateColumn] ?? "";
+    if (!dateValue) {
+      errors.push({ row: line, column: mapping.dateColumn, message: "Missing date", rawData });
+      continue;
+    }
+    const date = parseDate(dateValue, dateOrder);
+    if (!date) {
+      errors.push({
+        row: line,
+        column: mapping.dateColumn,
+        message: `Invalid date format: ${dateValue}`,
+        rawData: dateValue,
+      });
+      continue;
+    }
+
+    const purpose = (row[mapping.descriptionColumn] ?? "").replace(/\s+/g, " ").trim();
+    const counterparty = mapping.counterpartyColumn
+      ? (row[mapping.counterpartyColumn] ?? "").replace(/\s+/g, " ").trim()
+      : "";
+    // The counterparty is what matching and merchants key on, as in bank
+    // sync; the free text is kept alongside it.
+    const description = counterparty || purpose;
+    if (!description) {
+      errors.push({
+        row: line,
+        column: mapping.descriptionColumn,
+        message: "Missing description",
+        rawData,
+      });
+      continue;
+    }
+
+    const amount = rowAmount(row, mapping, decimal);
+    if (amount === null) {
+      errors.push({
+        row: line,
+        column: mapping.amountColumn ?? `${mapping.debitColumn}/${mapping.creditColumn}`,
+        message: "Invalid or missing amount",
+        rawData,
+      });
+      continue;
+    }
+
+    const currency = mapping.currencyColumn ? row[mapping.currencyColumn] || undefined : undefined;
+    transactions.push({
+      date,
+      description,
+      amount,
+      currency,
+      ...(counterparty && purpose && purpose !== counterparty ? { remittance: purpose } : {}),
+      rawText: rawData,
+    });
+  }
+
+  return {
+    transactions,
+    errors,
+    detectedMapping: mapping,
+    rawHeaders: headers,
+    sampleRows,
+    delimiter,
+  };
+}
+
+/** Parses an uploaded statement file, whatever its encoding. */
+export async function parseCSV(file: File, options: ParseOptions = {}): Promise<ParsedDocument> {
+  const { text, encoding } = decodeBytes(new Uint8Array(await file.arrayBuffer()));
+  return { ...parseCSVText(text, options), encoding };
+}
+
 export function canParseCSV(file: File): boolean {
+  const name = file.name.toLowerCase();
   return (
     file.type === "text/csv" ||
     file.type === "application/vnd.ms-excel" ||
-    file.name.toLowerCase().endsWith(".csv")
+    file.type === "text/plain" ||
+    name.endsWith(".csv") ||
+    name.endsWith(".txt")
   );
 }

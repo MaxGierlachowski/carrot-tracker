@@ -503,6 +503,18 @@
         "type": "date"
       },
       {
+        "help": "",
+        "hidden": false,
+        "id": "date4033400768",
+        "max": "",
+        "min": "",
+        "name": "last_sent_at",
+        "presentable": false,
+        "required": false,
+        "system": false,
+        "type": "date"
+      },
+      {
         "hidden": false,
         "id": "autodate2990389176",
         "name": "created",
@@ -1270,6 +1282,21 @@
         "type": "text"
       },
       {
+        "autogeneratePattern": "",
+        "help": "",
+        "hidden": false,
+        "id": "text2084083523",
+        "max": 500,
+        "min": 0,
+        "name": "remittance",
+        "pattern": "",
+        "presentable": false,
+        "primaryKey": false,
+        "required": false,
+        "system": false,
+        "type": "text"
+      },
+      {
         "hidden": false,
         "id": "autodate2990389176",
         "name": "created",
@@ -1451,11 +1478,11 @@
   },
   {
     "id": "pbc_1630916145",
-    "listRule": "@request.auth.id != \"\" && user = @request.auth.id",
-    "viewRule": "@request.auth.id != \"\" && user = @request.auth.id",
+    "listRule": "@request.auth.id != \"\" && ((@collection.tracker_memberships:m.tracker ?= tracker && @collection.tracker_memberships:m.user ?= @request.auth.id) || (tracker = \"\" && user = @request.auth.id))",
+    "viewRule": "@request.auth.id != \"\" && ((@collection.tracker_memberships:m.tracker ?= tracker && @collection.tracker_memberships:m.user ?= @request.auth.id) || (tracker = \"\" && user = @request.auth.id))",
     "createRule": "@request.auth.id != \"\" && @request.body.user = @request.auth.id && @collection.tracker_memberships:m.tracker ?= @request.body.tracker && @collection.tracker_memberships:m.user ?= @request.auth.id",
-    "updateRule": "@request.auth.id != \"\" && user = @request.auth.id",
-    "deleteRule": "@request.auth.id != \"\" && user = @request.auth.id",
+    "updateRule": "@request.auth.id != \"\" && ((@collection.tracker_memberships:m.tracker ?= tracker && @collection.tracker_memberships:m.user ?= @request.auth.id) || (tracker = \"\" && user = @request.auth.id)) && (@request.body.tracker:isset = false || @request.body.tracker = tracker) && (@request.body.user:isset = false || @request.body.user = user)",
+    "deleteRule": "@request.auth.id != \"\" && ((@collection.tracker_memberships:m.tracker ?= tracker && @collection.tracker_memberships:m.user ?= @request.auth.id) || (tracker = \"\" && user = @request.auth.id))",
     "name": "trips",
     "type": "base",
     "fields": [

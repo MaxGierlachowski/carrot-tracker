@@ -1,9 +1,10 @@
-import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
-import { badRequest, handle, json } from "@/server/http";
+import { requireTracker } from "@/server/auth";
+import { handle, json, parse } from "@/server/http";
 import * as accountsRepo from "@/server/repositories/accounts";
 import * as transactionsRepo from "@/server/repositories/transactions";
 import { defaultWindow, materialize } from "@/server/services/recurring";
 import { detectTransfers } from "@/server/services/transfers";
+import { statisticsQuery } from "@/shared/schemas";
 import type { CostCategory, CostPoint, Statistics, Transaction } from "@/shared/types";
 
 const cents = (n: number) => Math.round(n * 100);
@@ -37,24 +38,17 @@ const categoryFor = (rows: Transaction[], granularity: "days" | "months"): CostC
 
 /** Spending over time, split into recurring and one-off cost. */
 export const GET = handle(async ({ locals, cookies, url }) => {
-  const user = requireUser(locals);
-  const trackerId = getTrackerId(cookies);
-  await requireMembership(locals.pb, trackerId, user.id);
-
-  const granularity = url.searchParams.get("granularity");
-  if (granularity !== "days" && granularity !== "months") {
-    throw badRequest("granularity must be 'days' or 'months'");
-  }
+  const { user, trackerId } = await requireTracker(locals, cookies);
+  const q = parse(statisticsQuery, Object.fromEntries(url.searchParams));
+  const granularity = q.granularity;
 
   // The page's date filter starts empty, so a missing range means "everything"
   // rather than a bad request; it used to answer 400 and the page showed only
   // an error until the user picked a range.
   const fallback = defaultWindow();
-  const startDate = url.searchParams.get("startDate") || fallback.start;
-  const endDate = url.searchParams.get("endDate") || fallback.end;
-
-  const accountParam = url.searchParams.get("accountId");
-  const accountId = accountParam && accountParam !== "null" ? accountParam : undefined;
+  const startDate = q.startDate ?? fallback.start;
+  const endDate = q.endDate ?? fallback.end;
+  const accountId = q.accountId;
 
   await materialize(locals.pb, trackerId, user.id, startDate, endDate);
 

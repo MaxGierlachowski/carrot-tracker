@@ -20,7 +20,8 @@
     "pb:build-schema": "node --env-file-if-exists=.env scripts/pb-build-schema.mjs",
     "pb:verify": "node --env-file-if-exists=.env scripts/pb-verify.mjs",
     "pb:clear": "node --env-file-if-exists=.env scripts/pb-clear-data.mjs",
-    "e2e": "node --env-file-if-exists=.env scripts/e2e.mjs"
+    "e2e": "node --env-file-if-exists=.env scripts/e2e.mjs",
+    "pb:backfill-trips": "node --env-file-if-exists=.env scripts/backfill-trip-trackers.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^11.2.0",

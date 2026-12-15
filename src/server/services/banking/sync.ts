@@ -46,6 +46,37 @@ const CURRENCY = "EUR";
 /** One sync per connection at a time; the scheduler and a button can race. */
 const running = new Set<Id>();
 
+/**
+ * And one per bank account: right after linking, the account route syncs a
+ * single account while the scheduler may be syncing its whole connection.
+ */
+const runningAccounts = new Set<Id>();
+
+/** Syncs one account unless another sync already holds it. */
+async function syncAccountOnce(
+  ctx: SyncContext,
+  account: banking.AccountSecrets,
+): Promise<BankSyncResult> {
+  if (runningAccounts.has(account.id)) {
+    return { ...emptyResult(account), error: "A sync of this account is already running" };
+  }
+  runningAccounts.add(account.id);
+  try {
+    return await syncAccount(ctx, account);
+  } finally {
+    runningAccounts.delete(account.id);
+  }
+}
+
+const emptyResult = (account: banking.AccountSecrets): BankSyncResult => ({
+  bankAccountId: account.id,
+  name: account.name,
+  fetched: 0,
+  alreadyImported: 0,
+  matched: 0,
+  created: 0,
+});
+
 interface SyncContext {
   pb: PocketBase;
   adminPb: PocketBase;
@@ -127,6 +158,7 @@ async function importRows(
       accountId,
       reconciled: true,
       externalId: row.externalId,
+      remittance: row.remittance,
     })),
   );
 
@@ -137,14 +169,7 @@ async function syncAccount(
   ctx: SyncContext,
   account: banking.AccountSecrets,
 ): Promise<BankSyncResult> {
-  const result: BankSyncResult = {
-    bankAccountId: account.id,
-    name: account.name,
-    fetched: 0,
-    alreadyImported: 0,
-    matched: 0,
-    created: 0,
-  };
+  const result = emptyResult(account);
   const accountId = account.accountId!;
   const today = todayIso();
   const from = syncWindowStart(account.syncFrom, account.lastBookingDate, today);
@@ -263,7 +288,7 @@ export async function syncConnection(
     const results: BankSyncResult[] = [];
     for (const account of accounts) {
       try {
-        results.push(await syncAccount(ctx, account));
+        results.push(await syncAccountOnce(ctx, account));
       } catch (err) {
         if (err instanceof EnableBankingError && err.isSessionGone) {
           await banking.updateConnection(adminPb, conn.id, {
@@ -274,16 +299,11 @@ export async function syncConnection(
         }
         const message = err instanceof Error ? err.message : "Unknown error";
         console.error(`[bank-sync] account ${account.id} failed:`, err);
-        await banking.updateAccount(adminPb, account.id, { lastError: message });
-        results.push({
-          bankAccountId: account.id,
-          name: account.name,
-          fetched: 0,
-          alreadyImported: 0,
-          matched: 0,
-          created: 0,
-          error: message,
-        });
+        await banking
+          .updateAccount(adminPb, account.id, { lastError: message })
+          .catch((saveErr) => console.error(`[bank-sync] could not record the error:`, saveErr));
+        // One account failing must not cost the others their sync.
+        results.push({ ...emptyResult(account), error: message });
       }
     }
 

@@ -1,6 +1,7 @@
-import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
-import { badRequest, handle, json, notFound } from "@/server/http";
-import { transferLinks } from "@/server/repositories/misc";
+import { requireTracker } from "@/server/auth";
+import { found, handle, json, parse } from "@/server/http";
+import * as transferLinks from "@/server/repositories/transferLinks";
+import { recordId } from "@/shared/schemas";
 
 /**
  * Unlinks a transfer pair.
@@ -9,14 +10,9 @@ import { transferLinks } from "@/server/repositories/misc";
  * not immediately re-suggest the pair the user just rejected.
  */
 export const DELETE = handle(async ({ params, locals, cookies }) => {
-  const user = requireUser(locals);
-  const trackerId = getTrackerId(cookies);
-  await requireMembership(locals.pb, trackerId, user.id);
-
-  const id = params.id;
-  if (!id) throw badRequest("Link id is required");
-  const link = await transferLinks.getById(locals.pb, id);
-  if (!link) throw notFound("Transfer link not found");
+  const { trackerId } = await requireTracker(locals, cookies);
+  const id = parse(recordId, params.id);
+  found(await transferLinks.getInTracker(locals.pb, trackerId, id), "Transfer link not found");
 
   await transferLinks.unlink(locals.pb, id);
   return json({ success: true });

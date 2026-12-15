@@ -1,46 +1,16 @@
-import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
 import { getAdminPb } from "@/server/db/pb";
-import { badRequest, handle, json, notFound, parse, readBody } from "@/server/http";
-import { categorizationLog } from "@/server/repositories/misc";
-import * as recurringRepo from "@/server/repositories/recurring";
+import { found, handle, json, parse, readBody } from "@/server/http";
+import { loadSeries, loadTransaction } from "@/server/loaders";
+import * as accountsRepo from "@/server/repositories/accounts";
+import * as categorizationLog from "@/server/repositories/categorizationLog";
 import * as transactionsRepo from "@/server/repositories/transactions";
+import { onUserCategorized } from "@/server/services/categoryFeedback";
 import { deleteSeries, editSeries } from "@/server/services/recurring";
 import type { SeriesMode } from "@/shared/schemas";
 import { seriesMode, updateTransactionBody } from "@/shared/schemas";
 
-/**
- * Loads the transaction and confirms it belongs to the *active* tracker.
- *
- * Membership of the cookie tracker was checked but the record's own tracker was
- * not, and the collection rules scope reads to every tracker the caller belongs
- * to -- so a user with two trackers could read, edit and delete the inactive
- * one's rows by id. A miss answers 404 rather than 403 so ids stay
- * unenumerable.
- */
-async function load(locals: App.Locals, cookies: Parameters<typeof getTrackerId>[0], id?: string) {
-  const user = requireUser(locals);
-  const trackerId = getTrackerId(cookies);
-  await requireMembership(locals.pb, trackerId, user.id);
-  if (!id) throw badRequest("Transaction id is required");
-  const transaction = await transactionsRepo.getById(locals.pb, id);
-  if (!transaction) throw notFound("Transaction not found");
-  if ((await transactionsRepo.count(locals.pb, { trackerId, ids: [transaction.id] })) !== 1) {
-    throw notFound("Transaction not found");
-  }
-  return { user, trackerId, transaction };
-}
-
-/** The series behind an occurrence, or a 404 when it is another tracker's. */
-async function loadTemplate(locals: App.Locals, trackerId: string, recurringId: string) {
-  const template = (await recurringRepo.listForTracker(locals.pb, trackerId)).find(
-    (t) => t.id === recurringId,
-  );
-  if (!template) throw notFound("Recurring series not found");
-  return template;
-}
-
-export const GET = handle(async ({ params, locals, cookies }) => {
-  const { transaction } = await load(locals, cookies, params.id);
+export const GET = handle(async (ctx) => {
+  const { transaction } = await loadTransaction(ctx);
   return json({ data: transaction });
 });
 
@@ -51,38 +21,48 @@ export const GET = handle(async ({ params, locals, cookies }) => {
  * change reaches: this occurrence only, this one and every later one, or the
  * whole series.
  */
-export const PATCH = handle(async ({ params, request, locals, cookies, url }) => {
-  const { user, trackerId, transaction } = await load(locals, cookies, params.id);
+export const PATCH = handle(async (ctx) => {
+  const { locals, request, url } = ctx;
+  const { user, trackerId, transaction } = await loadTransaction(ctx);
   const body = await readBody(request, updateTransactionBody);
   const mode: SeriesMode = parse(seriesMode, url.searchParams.get("mode") ?? undefined);
-
-  const changes = {
-    description: body.description,
-    amount: body.amount,
-    category: body.category,
-    accountId: body.accountId,
-  };
+  // The relation would accept any account the caller can see, in any tracker.
+  if (body.accountId) {
+    found(
+      await accountsRepo.getInTracker(locals.pb, trackerId, body.accountId),
+      "Account not found",
+    );
+  }
 
   if (transaction.recurringId && mode !== "single") {
-    const template = await loadTemplate(locals, trackerId, transaction.recurringId);
+    const template = await loadSeries(locals.pb, trackerId, transaction.recurringId);
+    const changes = {
+      description: body.description,
+      amount: body.amount,
+      category: body.category,
+      accountId: body.accountId,
+    };
     await editSeries(locals.pb, transaction.id, template, transaction.date, mode, changes, {
       trackerId,
       userId: user.id,
     });
-    return json({ data: await transactionsRepo.getById(locals.pb, transaction.id) });
+    return json({
+      data: await transactionsRepo.getInTracker(locals.pb, trackerId, transaction.id),
+    });
   }
 
+  const recategorized = Boolean(body.category && body.category !== transaction.category);
   const updated = await transactionsRepo.update(locals.pb, transaction.id, {
     ...body,
     // A hand-picked category is authoritative: it must not be overwritten by a
-    // later AI pass or merchant inheritance.
-    categorySource: body.category && body.category !== transaction.category ? "manual" : undefined,
+    // later AI pass or merchant inheritance. Never taken from the client.
+    categorySource: recategorized ? "manual" : undefined,
   });
 
-  // Record the correction so AI accuracy reflects it.
-  if (body.category && body.category !== transaction.category) {
-    const adminPb = await getAdminPb();
-    await categorizationLog.recordCorrection(adminPb, transaction.id, body.category);
+  if (recategorized && body.category) {
+    // Record the correction so AI accuracy reflects it.
+    await categorizationLog.recordCorrection(await getAdminPb(), transaction.id, body.category);
+    await onUserCategorized(trackerId, [transaction.id], body.category);
   }
 
   return json({ data: updated });
@@ -90,12 +70,13 @@ export const PATCH = handle(async ({ params, request, locals, cookies, url }) =>
 
 export const PUT = PATCH;
 
-export const DELETE = handle(async ({ params, locals, cookies, url }) => {
-  const { trackerId, transaction } = await load(locals, cookies, params.id);
+export const DELETE = handle(async (ctx) => {
+  const { locals, url } = ctx;
+  const { trackerId, transaction } = await loadTransaction(ctx);
   const mode: SeriesMode = parse(seriesMode, url.searchParams.get("mode") ?? undefined);
 
   if (transaction.recurringId) {
-    const template = await loadTemplate(locals, trackerId, transaction.recurringId);
+    const template = await loadSeries(locals.pb, trackerId, transaction.recurringId);
     await deleteSeries(locals.pb, transaction.id, template, transaction.date, mode, trackerId);
     return json({ success: true });
   }

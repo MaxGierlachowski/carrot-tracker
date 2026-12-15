@@ -29,7 +29,7 @@ field is a manual dashboard operation followed by a re-export.
 cp .env.example .env              # set POCKETBASE_ADMIN_EMAIL / _PASSWORD (8+ chars)
 docker compose up -d pocketbase   # builds the image, upserts that superuser
 npm run pb:sync
-npm run pb:verify                 # optional: 42 rule checks against the instance
+npm run pb:verify                 # optional: rule checks against the instance
 npm run dev                       # http://localhost:4321
 ```
 
@@ -41,7 +41,20 @@ With PocketBase and the dev server up:
 
 ```bash
 APP_URL=http://localhost:4321 npm run e2e
-POCKETBASE_URL=http://127.0.0.1:8090 npm test   # includes the repository integration tests
+node --env-file=.env node_modules/vitest/vitest.mjs run   # repository and route integration tests
+```
+
+The route tests (`src/server/routes.test.ts`) call the real API handlers as
+throwaway users and mock email. CI runs them, `pb:sync` and `pb:verify` against
+a fresh PocketBase 0.40.3 in the `integration` job.
+
+## Backfills
+
+Backfills are scripts, dry run by default, and never run on deploy:
+
+```bash
+npm run pb:backfill-trips             # list trips without a tracker and where they would go
+npm run pb:backfill-trips -- --apply  # assign those whose creator has exactly one tracker
 ```
 
 The integration tests need the admin credentials too; export `.env` first
