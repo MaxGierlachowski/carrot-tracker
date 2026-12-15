@@ -387,5 +387,84 @@ console.log("\napi_tokens are private to their owner");
   );
 }
 
+console.log("\nbank connections are server-managed");
+{
+  const conn = await admin.collection("bank_connections").create({
+    tracker: tracker.id,
+    user: users.alice.id,
+    aspsp_name: "Verify Bank",
+    aspsp_country: "AT",
+    status: "active",
+    session_id: "secret-session",
+    auth_state: "secret-state",
+  });
+  const bankAccount = await admin.collection("bank_accounts").create({
+    tracker: tracker.id,
+    connection: conn.id,
+    uid: "secret-uid",
+    name: "Main",
+  });
+  const seen = await allowed("a member can see the tracker's connections", () =>
+    users.bob.pb.collection("bank_connections").getOne(conn.id),
+  );
+  check(
+    "session id and auth state are hidden",
+    seen && seen.session_id === undefined && seen.auth_state === undefined,
+    JSON.stringify(seen),
+  );
+  const seenAccount = await users.bob.pb.collection("bank_accounts").getOne(bankAccount.id);
+  check("the bank's account uid is hidden", seenAccount.uid === undefined);
+  await denied("a user cannot create a connection", () =>
+    users.alice.pb.collection("bank_connections").create({
+      tracker: tracker.id,
+      user: users.alice.id,
+      aspsp_name: "Forged",
+      aspsp_country: "AT",
+      status: "active",
+    }),
+  );
+  await denied("even the owner cannot rewrite a connection", () =>
+    users.alice.pb.collection("bank_connections").update(conn.id, { session_id: "other" }),
+  );
+  await denied("a user cannot repoint a bank account", () =>
+    users.alice.pb.collection("bank_accounts").update(bankAccount.id, { account: "" }),
+  );
+
+  const outsider = new PocketBase(URL);
+  outsider.autoCancellation(false);
+  const email = `dave+${stamp}@example.test`;
+  await admin.collection("users").create({
+    email,
+    password: "verify-password-123",
+    passwordConfirm: "verify-password-123",
+    verified: true,
+  });
+  await outsider.collection("users").authWithPassword(email, "verify-password-123");
+  const leaked = await outsider.collection("bank_connections").getFullList();
+  check("a non-member sees no connections", leaked.length === 0, `saw ${leaked.length}`);
+
+  const account = await admin
+    .collection("accounts")
+    .getFirstListItem(`tracker = "${tracker.id}" && name = "Main"`);
+  const synced = {
+    tracker: tracker.id,
+    user: users.alice.id,
+    account: account.id,
+    type: "expense",
+    description: "Synced",
+    amount: 1,
+    category: "other",
+    category_source: "keyword",
+    transaction_date: "2026-01-01",
+    external_id: "BANK-1",
+  };
+  await allowed("a synced row is stored with its bank id", () =>
+    users.alice.pb.collection("transactions").create(synced),
+  );
+  await invalid("the same bank id cannot land in one account twice", "external_id", () =>
+    users.alice.pb.collection("transactions").create(synced),
+  );
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

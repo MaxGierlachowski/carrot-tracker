@@ -26,24 +26,26 @@ Revoke it from the same screen; it stops working immediately.
 
 ## Tools
 
-| Tool                       | What it does                                                    |
-| -------------------------- | --------------------------------------------------------------- |
-| `get_overview`             | Income, expenses, balance, transfers and top categories         |
-| `get_spending_by_category` | Expenses per category with share of total                       |
-| `list_transactions`        | Search by date, type, category, account, text                   |
-| `add_transaction`          | Record an expense or income; category picked automatically      |
-| `update_transaction`       | Edit; for recurring rows `scope` = single / future / all        |
-| `delete_transaction`       | Delete (with the same scopes)                                   |
-| `list_categories`          | The tracker's categories                                        |
-| `create_category`          | Add a custom category                                           |
-| `list_accounts`            | The tracker's accounts                                          |
-| `list_recurring`           | Subscriptions and recurring payments, plus approx. monthly cost |
-| `create_recurring`         | New subscription / recurring income                             |
-| `update_recurring`         | Edit or cancel (set `endDate`) a series and its occurrences     |
-| `delete_recurring`         | Remove a series (keeps its past transactions by default)        |
-| `convert_to_recurring`     | Turn a payment into a series and attach earlier look-alikes     |
-| `list_trips`               | Trips                                                           |
-| `assign_to_trip`           | Add or remove transactions on a trip                            |
+| Tool                       | What it does                                                     |
+| -------------------------- | ---------------------------------------------------------------- |
+| `get_overview`             | Income, expenses, balance, transfers and top categories          |
+| `get_spending_by_category` | Expenses per category with share of total                        |
+| `list_transactions`        | Search by date, type, category, account, text                    |
+| `add_transaction`          | Record an expense or income; category picked automatically       |
+| `update_transaction`       | Edit; for recurring rows `scope` = single / future / all         |
+| `delete_transaction`       | Delete (with the same scopes)                                    |
+| `list_categories`          | The tracker's categories                                         |
+| `create_category`          | Add a custom category                                            |
+| `list_accounts`            | The tracker's accounts                                           |
+| `list_recurring`           | Subscriptions and recurring payments, plus approx. monthly cost  |
+| `create_recurring`         | New subscription / recurring income                              |
+| `update_recurring`         | Edit or cancel (set `endDate`) a series and its occurrences      |
+| `delete_recurring`         | Remove a series (keeps its past transactions by default)         |
+| `convert_to_recurring`     | Turn a payment into a series and attach earlier look-alikes      |
+| `list_trips`               | Trips                                                            |
+| `assign_to_trip`           | Add or remove transactions on a trip                             |
+| `list_bank_connections`    | Connected banks, consent expiry, which account each imports into |
+| `sync_bank_accounts`       | Pull new bookings from the banks now                             |
 
 Every tool runs through the same services as the web UI, so totals match the
 dashboard (transfers between own accounts excluded) and recurring edits split,
@@ -60,5 +62,5 @@ prune and re-materialize series exactly as they do there.
   stored (`api_tokens.token_hash`). A valid token yields a PocketBase client
   impersonating its owner, so collection rules apply as for their own
   requests, and membership of the token's tracker is re-checked every call.
-- Tool definitions live in `src/server/mcp/tools.ts` with
+- Tool definitions live in `src/server/mcp/tools.ts` and `bankTools.ts`, with
   zod schemas that double as the JSON Schema clients see.

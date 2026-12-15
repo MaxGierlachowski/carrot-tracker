@@ -198,6 +198,59 @@ export interface ApiToken {
   created: string;
 }
 
+export type BankConnectionStatus = "pending" | "active" | "expired" | "revoked" | "error";
+
+/** An account a bank exposed under a connection, and where its bookings go. */
+export interface BankAccount {
+  id: Id;
+  connectionId: Id;
+  name: string;
+  iban: string | null;
+  currency: string | null;
+  /** The Carrot Tracker account bookings are imported into, if chosen. */
+  accountId: Id | null;
+  syncEnabled: boolean;
+  syncFrom: DateString | null;
+  lastBookingDate: DateString | null;
+  lastSynced: string | null;
+  lastError: string | null;
+}
+
+/** One open-banking consent for one bank login. */
+export interface BankConnection {
+  id: Id;
+  bankName: string;
+  country: string;
+  status: BankConnectionStatus;
+  validUntil: string | null;
+  lastSynced: string | null;
+  lastError: string | null;
+  /** Who gave the consent; scheduled syncs run as them. */
+  userId: Id;
+  accounts: BankAccount[];
+}
+
+/** A bank Enable Banking can connect to. */
+export interface BankOption {
+  name: string;
+  country: string;
+  logo: string | null;
+  maxConsentDays: number | null;
+  beta: boolean;
+}
+
+/** The outcome of syncing one bank account. */
+export interface BankSyncResult {
+  bankAccountId: Id;
+  name: string;
+  fetched: number;
+  alreadyImported: number;
+  /** Bookings recognised as an existing transaction, e.g. a subscription payment. */
+  matched: number;
+  created: number;
+  error?: string;
+}
+
 /** Spending in one category over a period. */
 export interface CategoryTotal {
   category: string;

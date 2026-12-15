@@ -10,6 +10,7 @@ import { requireMembership } from "../auth";
 import { isPbError } from "../db/errors";
 import { getAdminPb, getPbAsUser } from "../db/pb";
 import * as apiTokens from "../repositories/apiTokens";
+import { bankTools } from "./bankTools";
 import { createMcpServer } from "./protocol";
 import { coreTools, type McpContext } from "./tools";
 
@@ -27,7 +28,7 @@ const server = createMcpServer<McpContext>({
       "YYYY-MM-DD. Look ids up with list_transactions or list_recurring before editing. " +
       "Transfers between the user's own accounts are left out of totals. Ask before deleting.",
   },
-  tools: coreTools,
+  tools: [...coreTools, ...bankTools],
   describeError(err) {
     // A rule denial or missing record is the user's data, not a server fault.
     if (isPbError(err) && (err.status === 404 || err.status === 403)) {
