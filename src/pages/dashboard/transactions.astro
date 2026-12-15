@@ -1,12 +1,11 @@
 ---
-import PageHeader from "@/components/PageHeader.astro";
-import { FilterBar } from "@/components/react/shared/FilterBar";
-import TransactionsContent from "@/components/react/TransactionsContent";
+import TransactionsPage from "@/components/react/transactions/TransactionsPage";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
 
 const startDate = Astro.url.searchParams.get("start_date") || undefined;
 const endDate = Astro.url.searchParams.get("end_date") || undefined;
 const accountId = Astro.url.searchParams.get("account_id") || null;
+const isReview = Astro.url.searchParams.get("review") === "1";
 const trackerId = Astro.cookies.get("current_tracker_id")?.value ?? undefined;
 ---
 
@@ -15,45 +14,12 @@ const trackerId = Astro.cookies.get("current_tracker_id")?.value ?? undefined;
   description="View and manage all your transactions. Convert similar transactions to recurring series for better expense tracking."
   keywords={["transactions", "expenses", "income", "recurring", "financial history"]}
 >
-  <PageHeader title="Transactions" description="Every booking in the selected period.">
-    <a
-      slot="actions"
-      href="/dashboard/upload-statement"
-      class="border-input bg-card hover:bg-muted focus-visible:outline-ring inline-flex h-10 items-center gap-2 rounded-md border px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-    >
-      <svg
-        aria-hidden="true"
-        xmlns="http://www.w3.org/2000/svg"
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path d="M12 3v12"></path>
-        <path d="m17 8-5-5-5 5"></path>
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-      </svg>
-      Import CSV
-    </a>
-    <FilterBar
-      slot="filters"
-      client:load
-      initialStartDate={startDate}
-      initialEndDate={endDate}
-      initialAccountId={accountId}
-    />
-  </PageHeader>
-  <div transition:animate="slide">
-    <TransactionsContent
-      client:load
-      initialStartDate={startDate}
-      initialEndDate={endDate}
-      initialAccountId={accountId}
-      trackerId={trackerId}
-    />
-  </div>
+  <TransactionsPage
+    client:load
+    initialStartDate={startDate}
+    initialEndDate={endDate}
+    initialAccountId={accountId}
+    initialReview={isReview}
+    trackerId={trackerId}
+  />
 </DashboardLayout>
