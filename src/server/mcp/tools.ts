@@ -664,11 +664,11 @@ const convertToRecurringTool = tool({
 const listTrips = tool({
   name: "list_trips",
   title: "List trips",
-  description: "The user's trips in this tracker, with how many transactions each holds.",
+  description: "The trips in this tracker, with how many transactions each holds.",
   annotations: { readOnlyHint: true },
   input: z.object({}),
   async run(_args, ctx) {
-    const rows = await trips.listForUser(ctx.pb, ctx.userId, ctx.trackerId);
+    const rows = await trips.listForTracker(ctx.pb, ctx.trackerId, ctx.userId);
     return rows.map((t) => ({
       id: t.id,
       title: t.title,
@@ -693,9 +693,7 @@ const assignToTrip = tool({
   input: assignToTripInput,
   async run(args, ctx) {
     const a = args;
-    const trip = (await trips.listForUser(ctx.pb, ctx.userId, ctx.trackerId)).find(
-      (t) => t.id === a.tripId,
-    );
+    const trip = await trips.getInTracker(ctx.pb, ctx.trackerId, a.tripId, ctx.userId);
     if (!trip) throw new ToolError(`No trip ${a.tripId}.`);
     for (const txId of a.transactionIds) await loadTransaction(ctx, txId);
     const updated = a.remove

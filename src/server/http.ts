@@ -40,6 +40,16 @@ export const badRequest = (m: string, code?: string) => new HttpError(400, m, co
 export const conflict = (m: string, code?: string) => new HttpError(409, m, code);
 
 /**
+ * The value, or a 404. Pairs with the repositories' `getInTracker` lookups,
+ * which answer `null` for a record in another tracker exactly as for one that
+ * does not exist, so ids stay unenumerable.
+ */
+export function found<T>(value: T | null | undefined, message = "Not found"): T {
+  if (value === null || value === undefined) throw notFound(message);
+  return value;
+}
+
+/**
  * Parses and validates a JSON request body, or throws a 400.
  *
  * Typed off the schema's *output*, so a schema that coerces or defaults hands

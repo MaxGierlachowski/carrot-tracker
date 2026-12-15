@@ -16,6 +16,7 @@ import type PocketBase from "pocketbase";
 
 import type { ApiToken, Id } from "@/shared/types";
 
+import { isNotFound } from "../db/errors";
 import { f } from "../db/filter";
 
 const COLLECTION = "api_tokens";
@@ -104,8 +105,9 @@ export async function findByPlaintext(
       trackerId: rec.tracker,
       lastUsed: rec.last_used || null,
     };
-  } catch {
-    return null;
+  } catch (err) {
+    if (isNotFound(err)) return null;
+    throw err;
   }
 }
 

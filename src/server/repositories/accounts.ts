@@ -3,7 +3,9 @@ import type PocketBase from "pocketbase";
 
 import type { Account, Id } from "@/shared/types";
 
+import { isNotFound } from "../db/errors";
 import { f } from "../db/filter";
+import { findInTracker } from "../db/scoped";
 
 interface AccountRecord {
   id: string;
@@ -29,9 +31,15 @@ export async function listForTracker(pb: PocketBase, trackerId: Id): Promise<Acc
 export async function getById(pb: PocketBase, id: Id): Promise<Account | null> {
   try {
     return toAccount(await pb.collection("accounts").getOne<AccountRecord>(id));
-  } catch {
-    return null;
+  } catch (err) {
+    if (isNotFound(err)) return null;
+    throw err;
   }
+}
+
+export async function getInTracker(pb: PocketBase, trackerId: Id, id: Id): Promise<Account | null> {
+  const rec = await findInTracker<AccountRecord>(pb, "accounts", trackerId, id);
+  return rec ? toAccount(rec) : null;
 }
 
 export async function create(
@@ -84,7 +92,8 @@ export async function findByIban(
         f("tracker = {:tracker} && iban = {:iban}", { tracker: trackerId, iban: normalized }),
       );
     return toAccount(rec);
-  } catch {
-    return null;
+  } catch (err) {
+    if (isNotFound(err)) return null;
+    throw err;
   }
 }

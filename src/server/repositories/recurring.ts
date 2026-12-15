@@ -3,7 +3,9 @@ import type PocketBase from "pocketbase";
 
 import type { DateString, Frequency, Id, RecurringTemplate, TransactionType } from "@/shared/types";
 
+import { isNotFound } from "../db/errors";
 import { and, f, or } from "../db/filter";
+import { findInTracker } from "../db/scoped";
 
 interface RecurringRecord {
   id: string;
@@ -112,9 +114,19 @@ export async function listActiveInRange(
 export async function getById(pb: PocketBase, id: Id): Promise<RecurringTemplate | null> {
   try {
     return toTemplate(await pb.collection("recurring_templates").getOne<RecurringRecord>(id));
-  } catch {
-    return null;
+  } catch (err) {
+    if (isNotFound(err)) return null;
+    throw err;
   }
+}
+
+export async function getInTracker(
+  pb: PocketBase,
+  trackerId: Id,
+  id: Id,
+): Promise<RecurringTemplate | null> {
+  const rec = await findInTracker<RecurringRecord>(pb, "recurring_templates", trackerId, id);
+  return rec ? toTemplate(rec) : null;
 }
 
 export async function create(pb: PocketBase, data: RecurringInsert): Promise<RecurringTemplate> {

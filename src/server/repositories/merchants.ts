@@ -9,7 +9,7 @@ import type PocketBase from "pocketbase";
 
 import type { Id, MerchantSummary } from "@/shared/types";
 
-import { isUniqueViolation } from "../db/errors";
+import { isNotFound, isUniqueViolation } from "../db/errors";
 import { f, inList } from "../db/filter";
 
 export interface Merchant extends MerchantSummary {
@@ -44,8 +44,9 @@ export async function findByName(pb: PocketBase, name: string): Promise<Merchant
       .collection("merchants")
       .getFirstListItem<MerchantRecord>(f("name = {:name}", { name }));
     return toMerchant(rec);
-  } catch {
-    return null;
+  } catch (err) {
+    if (isNotFound(err)) return null;
+    throw err;
   }
 }
 

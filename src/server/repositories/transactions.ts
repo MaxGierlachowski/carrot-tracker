@@ -19,14 +19,18 @@ import type {
   TransactionType,
 } from "@/shared/types";
 
-import { isUniqueViolation } from "../db/errors";
+import { isNotFound, isUniqueViolation } from "../db/errors";
 import { and, chunkIds, contains, dateRange, f, inList, isEmpty, isSet } from "../db/filter";
+import { findInTracker, idsInTracker as idsInTrackerOf } from "../db/scoped";
 
 const COLLECTION = "transactions";
 
 /** Guard against an unbounded read: a tracker-wide query with no date filter
  *  should fail loudly rather than pull an unbounded result set into memory. */
 const MAX_FULL_LIST = 5000;
+
+/** Matches the schema's `remittance` field limit. */
+export const REMITTANCE_MAX = 500;
 
 /** Raw PocketBase record, as returned by the API. */
 interface TransactionRecord {
@@ -44,6 +48,7 @@ interface TransactionRecord {
   recurring: string;
   merchant: string;
   external_id?: string;
+  remittance?: string;
   created: string;
   updated: string;
   expand?: {
@@ -67,6 +72,8 @@ export interface TransactionInsert {
   reconciled?: boolean;
   /** The bank's id for a row synced through open banking. */
   externalId?: string | null;
+  /** The bank's free-text remittance information, for a synced row. */
+  remittance?: string | null;
 }
 
 export type TransactionPatch = Partial<Omit<TransactionInsert, "trackerId" | "userId">>;
@@ -132,6 +139,7 @@ function toTransaction(r: TransactionRecord): Transaction {
     accountId: r.account || null,
     accountName: r.expand?.account?.name ?? null,
     recurringId: r.recurring || null,
+    remittance: r.remittance || null,
     merchant: r.expand?.merchant
       ? {
           id: r.expand.merchant.id,
@@ -174,6 +182,8 @@ function toRecord(
   if (data.recurringId !== undefined) out.recurring = data.recurringId ?? "";
   if (data.merchantId !== undefined) out.merchant = data.merchantId ?? "";
   if (data.externalId !== undefined) out.external_id = data.externalId ?? "";
+  if (data.remittance !== undefined)
+    out.remittance = (data.remittance ?? "").slice(0, REMITTANCE_MAX);
   return out;
 }
 
@@ -258,9 +268,27 @@ export async function getById(pb: PocketBase, id: Id): Promise<Transaction | nul
       .collection(COLLECTION)
       .getOne<TransactionRecord>(id, { expand: "merchant,account" });
     return toTransaction(rec);
-  } catch {
-    return null;
+  } catch (err) {
+    if (isNotFound(err)) return null;
+    throw err;
   }
+}
+
+/** The transaction, or `null` when it does not exist or is in another tracker. */
+export async function getInTracker(
+  pb: PocketBase,
+  trackerId: Id,
+  id: Id,
+): Promise<Transaction | null> {
+  const rec = await findInTracker<TransactionRecord>(pb, COLLECTION, trackerId, id, {
+    expand: "merchant,account",
+  });
+  return rec ? toTransaction(rec) : null;
+}
+
+/** Of `ids`, the ones that are transactions in `trackerId`. */
+export function idsInTracker(pb: PocketBase, trackerId: Id, ids: readonly Id[]): Promise<Set<Id>> {
+  return idsInTrackerOf(pb, COLLECTION, trackerId, ids);
 }
 
 export async function getManyByIds(pb: PocketBase, ids: readonly Id[]): Promise<Transaction[]> {
@@ -349,12 +377,29 @@ export async function updateWhere(
   filter: TransactionFilter,
   patch: TransactionPatch,
 ): Promise<number> {
-  const ids = await listIds(pb, filter);
-  if (!ids.length) return 0;
+  return updateMany(pb, await listIds(pb, filter), patch);
+}
+
+/** Applies one patch to each of `ids` in batches. The caller checks ownership. */
+export async function updateMany(
+  pb: PocketBase,
+  ids: readonly Id[],
+  patch: TransactionPatch,
+): Promise<number> {
   const body = toRecord(patch);
   for (const chunk of chunkIds(ids, 200)) {
     const batch = pb.createBatch();
     for (const id of chunk) batch.collection(COLLECTION).update(id, body);
+    await batch.send();
+  }
+  return ids.length;
+}
+
+/** Deletes each of `ids` in batches. The caller checks ownership. */
+export async function removeMany(pb: PocketBase, ids: readonly Id[]): Promise<number> {
+  for (const chunk of chunkIds(ids, 200)) {
+    const batch = pb.createBatch();
+    for (const id of chunk) batch.collection(COLLECTION).delete(id);
     await batch.send();
   }
   return ids.length;
@@ -365,14 +410,7 @@ export async function remove(pb: PocketBase, id: Id): Promise<void> {
 }
 
 export async function removeWhere(pb: PocketBase, filter: TransactionFilter): Promise<number> {
-  const ids = await listIds(pb, filter);
-  if (!ids.length) return 0;
-  for (const chunk of chunkIds(ids, 200)) {
-    const batch = pb.createBatch();
-    for (const id of chunk) batch.collection(COLLECTION).delete(id);
-    await batch.send();
-  }
-  return ids.length;
+  return removeMany(pb, await listIds(pb, filter));
 }
 
 async function listIds(pb: PocketBase, filter: TransactionFilter): Promise<Id[]> {
