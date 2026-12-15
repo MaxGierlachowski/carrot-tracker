@@ -80,6 +80,7 @@ export const POST = handle(async ({ request, locals, cookies }) => {
     trackerId,
     withMerchants.map((r) => ({
       description: r.csvTransaction.description,
+      remittance: r.csvTransaction.remittance,
       amount: Math.abs(r.csvTransaction.amount),
       date: r.csvTransaction.date,
       type: r.type,
