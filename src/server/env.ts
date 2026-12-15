@@ -27,6 +27,8 @@ const schema = z.object({
   POCKETBASE_ADMIN_PASSWORD: z.string().min(8),
 
   PUBLIC_SITE_URL: z.string().url().default("http://localhost:4321"),
+  /** Shown on /privacy and /terms as the operator's contact. Optional. */
+  CONTACT_EMAIL: z.string().email().optional(),
 
   RESEND_API_KEY: z.string().optional(),
   RESEND_FROM_EMAIL: z.string().email().default("noreply@carrot-tracker.app"),

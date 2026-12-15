@@ -1,0 +1,47 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { env } from "@/server/env";
+
+interface Props {
+  title: string;
+  description: string;
+  updated: string;
+}
+
+const { title, description, updated } = Astro.props;
+const host = new URL(env.PUBLIC_SITE_URL).host;
+---
+
+<BaseLayout title={title} description={description}>
+  <main class="bg-background text-foreground min-h-screen px-4 py-12">
+    <article
+      class="mx-auto max-w-2xl space-y-4 text-sm leading-relaxed [&_a]:underline [&_a]:underline-offset-2 [&_h2]:pt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_ul]:space-y-1"
+    >
+      <nav aria-label="Legal" class="text-muted-foreground flex gap-4 text-xs">
+        <a href="/">Carrot Tracker</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+      </nav>
+      <header class="space-y-1 pt-2">
+        <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
+        <p class="text-muted-foreground text-xs">
+          {host} · last updated {updated}
+        </p>
+      </header>
+      <slot />
+      <h2>Contact</h2>
+      <p>
+        {
+          env.CONTACT_EMAIL ? (
+            <>
+              Questions or requests about this instance and your data:{" "}
+              <a href={`mailto:${env.CONTACT_EMAIL}`}>{env.CONTACT_EMAIL}</a>.
+            </>
+          ) : (
+            <>Questions or requests about this instance and your data go to its operator.</>
+          )
+        }
+      </p>
+    </article>
+  </main>
+</BaseLayout>
