@@ -1,0 +1,62 @@
+---
+/**
+ * Confirmation step for an emailed invitation. Opening a link must not change
+ * anything (mail scanners follow links), so the email's link lands here and
+ * the person accepts with a POST to /api/invitations/confirm.
+ */
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { getAdminPb } from "@/server/db/pb";
+import * as invitations from "@/server/repositories/invitations";
+
+const token = Astro.url.searchParams.get("token") ?? "";
+if (!Astro.locals.user) {
+  const returnTo = `/invitations/confirm?token=${encodeURIComponent(token)}`;
+  return Astro.redirect(`/?returnTo=${encodeURIComponent(returnTo)}`);
+}
+
+const invitation = token ? await invitations.findByToken(await getAdminPb(), token) : null;
+if (!invitation) {
+  const params = new URLSearchParams({
+    status: "error",
+    message: "This invitation link is invalid.",
+  });
+  return Astro.redirect(`/invitations/result?${params.toString()}`);
+}
+const trackerName = invitation.trackerName || "a tracker";
+---
+
+<BaseLayout title="Join tracker" description="Confirm a Carrot Tracker invitation">
+  <main class="bg-background flex min-h-screen items-center justify-center px-4">
+    <section
+      class="bg-card border-border w-full max-w-md rounded-xl border p-8 text-center shadow-sm"
+      aria-labelledby="confirm-title"
+    >
+      <h1 id="confirm-title" class="text-card-foreground mb-3 text-2xl font-bold">
+        Join {trackerName}?
+      </h1>
+      <p class="text-muted-foreground mb-8">
+        You were invited to share the tracker <strong>{trackerName}</strong> on Carrot Tracker.
+      </p>
+      <form
+        method="post"
+        action="/api/invitations/confirm"
+        data-astro-reload
+        class="flex flex-col gap-3"
+      >
+        <input type="hidden" name="token" value={token} />
+        <button
+          type="submit"
+          class="focus-visible:ring-ring bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center justify-center rounded-md px-4 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
+        >
+          Accept invitation
+        </button>
+        <a
+          href="/dashboard"
+          class="focus-visible:ring-ring border-input bg-background hover:bg-accent inline-flex h-10 items-center justify-center rounded-md border px-4 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
+        >
+          Not now
+        </a>
+      </form>
+    </section>
+  </main>
+</BaseLayout>

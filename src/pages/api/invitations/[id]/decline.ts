@@ -1,14 +1,12 @@
 import { requireUser } from "@/server/auth";
-import { badRequest, forbidden, handle, json, notFound } from "@/server/http";
-import { invitations } from "@/server/repositories/misc";
+import { forbidden, found, handle, json, parse } from "@/server/http";
+import * as invitations from "@/server/repositories/invitations";
+import { recordId } from "@/shared/schemas";
 
 export const POST = handle(async ({ params, locals }) => {
   const user = requireUser(locals);
-  const id = params.id;
-  if (!id) throw badRequest("Invitation id is required");
-
-  const invitation = await invitations.getById(locals.pb, id);
-  if (!invitation) throw notFound("Invitation not found");
+  const id = parse(recordId, params.id);
+  const invitation = found(await invitations.getById(locals.pb, id), "Invitation not found");
   if (invitation.invitedEmail !== user.email.toLowerCase()) {
     throw forbidden("That invitation was sent to a different address");
   }
