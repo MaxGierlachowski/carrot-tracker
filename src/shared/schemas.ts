@@ -130,9 +130,12 @@ export const transactionQuery = z.object({
   perPage: numeric(50, 1, 100),
   startDate: dateString.optional(),
   endDate: dateString.optional(),
-  type: transactionType.optional(),
+  /** `transfer` keeps only the rows standing in for matched transfer pairs. */
+  type: z.enum(["expense", "income", "transfer"]).optional(),
   category: categoryList,
   search: z.string().max(200).optional(),
+  /** Only rows whose category has this status, e.g. `review`. */
+  categoryStatus: z.enum(["confirmed", "suggested", "review"]).optional(),
   accountId: recordId.optional(),
   aiCategorized: queryFlag,
   sortBy,

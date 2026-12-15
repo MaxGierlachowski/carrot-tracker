@@ -1,7 +1,7 @@
 ---
 import PageHeader from "@/components/PageHeader.astro";
+import OverviewPage from "@/components/react/overview/OverviewPage";
 import { FilterBar } from "@/components/react/shared/FilterBar";
-import TrackerContent from "@/components/react/TrackerContent";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
 import * as trackers from "@/server/repositories/trackers";
 
@@ -24,22 +24,24 @@ const tracker = trackerId ? await trackers.getById(Astro.locals.pb, trackerId) :
     "expense categories",
   ]}
 >
-  <PageHeader title="Overview" description={tracker?.name}>
+  <PageHeader title="Overview" description={tracker?.name} class="max-lg:gap-3">
     <FilterBar
       slot="actions"
       client:load
       initialStartDate={startDate}
       initialEndDate={endDate}
       initialAccountId={accountId}
+      className="w-full lg:w-auto"
     />
   </PageHeader>
   <div transition:animate="slide">
-    <TrackerContent
+    <OverviewPage
       client:load
       initialStartDate={startDate}
       initialEndDate={endDate}
       initialAccountId={accountId}
-      initialTrackerId={trackerId}
+      initialSearch={Astro.url.search}
+      trackerId={trackerId}
     />
   </div>
 </DashboardLayout>

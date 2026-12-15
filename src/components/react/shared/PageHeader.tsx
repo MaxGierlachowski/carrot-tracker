@@ -24,7 +24,7 @@ export function PageHeader({ title, description, actions, filters, className }: 
           <h1 className="text-3xl leading-[1.15] font-semibold tracking-[-0.02em]">{title}</h1>
           {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
         </div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap gap-2 max-lg:w-full">{actions}</div>}
       </div>
       {filters}
     </header>

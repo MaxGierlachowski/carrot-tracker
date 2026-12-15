@@ -61,4 +61,15 @@ describe("transactionQuery", () => {
       expect(transactionQuery.parse({}).aiCategorized).toBe(false);
     });
   });
+
+  describe("type and categoryStatus", () => {
+    it("accepts transfer as a list type", () => {
+      expect(transactionQuery.parse({ type: "transfer" }).type).toBe("transfer");
+    });
+
+    it("filters by category status", () => {
+      expect(transactionQuery.parse({ categoryStatus: "review" }).categoryStatus).toBe("review");
+      expect(() => transactionQuery.parse({ categoryStatus: "maybe" })).toThrow();
+    });
+  });
 });

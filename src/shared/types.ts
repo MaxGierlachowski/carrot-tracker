@@ -521,3 +521,11 @@ export interface RecurringSuggestion {
   nextExpectedDate: DateString | null;
   transactionIds: Id[];
 }
+
+// ------------------------------------------------------ transaction list
+
+/** Spending and income of one month in a filtered transaction list. Transfers count in neither. */
+export interface MonthTotals {
+  expenses: number;
+  income: number;
+}

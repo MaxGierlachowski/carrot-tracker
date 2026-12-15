@@ -26,6 +26,13 @@ interface ResponsiveDialogProps {
   description?: ReactNode;
   /** Buttons; sticky at the bottom of the sheet on mobile. */
   footer?: ReactNode;
+  /** A lead before the title, e.g. a merchant avatar. */
+  icon?: ReactNode;
+  /**
+   * Desktop only: header, body and a tinted footer band separated by a rule,
+   * as in the edit dialog, instead of one padded block.
+   */
+  sectioned?: boolean;
   children: ReactNode;
   className?: string;
 }
@@ -40,6 +47,8 @@ export function ResponsiveDialog({
   title,
   description,
   footer,
+  icon,
+  sectioned = false,
   children,
   className,
 }: ResponsiveDialogProps) {
@@ -48,13 +57,30 @@ export function ResponsiveDialog({
   if (isDesktop) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className={cn("max-h-[90dvh] overflow-y-auto sm:max-w-[560px]", className)}>
-          <DialogHeader className="pr-10">
-            <DialogTitle className="text-lg">{title}</DialogTitle>
-            {description && <DialogDescription>{description}</DialogDescription>}
+        <DialogContent
+          className={cn(
+            "max-h-[90dvh] overflow-y-auto sm:max-w-[560px]",
+            sectioned && "gap-0 p-0",
+            className,
+          )}
+        >
+          <DialogHeader className={cn("pr-10", sectioned && "px-6 pt-6 pr-16 pb-2")}>
+            <div className="flex items-start gap-3">
+              {icon}
+              <div className="flex min-w-0 flex-col gap-1">
+                <DialogTitle className="text-lg">{title}</DialogTitle>
+                {description && <DialogDescription>{description}</DialogDescription>}
+              </div>
+            </div>
           </DialogHeader>
-          {children}
-          {footer && <DialogFooter>{footer}</DialogFooter>}
+          {sectioned ? <div className="px-6 py-4">{children}</div> : children}
+          {footer && (
+            <DialogFooter
+              className={cn(sectioned && "rounded-b-2xl border-t bg-background px-6 py-4")}
+            >
+              {footer}
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
     );

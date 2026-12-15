@@ -5,6 +5,7 @@ import TransactionForm from "@/components/forms/TransactionForm";
 import { Kbd } from "@/components/react/shared/Kbd";
 import { PageHeader } from "@/components/react/shared/PageHeader";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useCurrentTracker } from "@/hooks/useTrackers";
 import type { TransactionType } from "@/shared/types";
 
 interface AddTransactionPageProps {
@@ -18,6 +19,7 @@ interface AddTransactionPageProps {
  */
 export default function AddTransactionPage({ initialType }: AddTransactionPageProps) {
   const [type, setType] = useState<TransactionType>(initialType);
+  const { tracker } = useCurrentTracker();
 
   const changeType = (next: TransactionType) => {
     setType(next);
@@ -33,7 +35,14 @@ export default function AddTransactionPage({ initialType }: AddTransactionPagePr
         <ChevronLeft className="size-4" />
         Back to transactions
       </a>
-      <PageHeader title="Add transaction" description="Record a one-time or recurring booking." />
+      <PageHeader
+        title="Add transaction"
+        description={
+          tracker
+            ? `Saved to ${tracker.name}. Everyone in it sees it right away.`
+            : "Record a one-time or recurring booking."
+        }
+      />
       <div className="flex flex-col gap-5 rounded-xl border bg-card p-4 sm:p-6">
         <ToggleGroup
           type="single"
@@ -45,7 +54,7 @@ export default function AddTransactionPage({ initialType }: AddTransactionPagePr
           <ToggleGroupItem value="expense">Expense</ToggleGroupItem>
           <ToggleGroupItem value="income">Income</ToggleGroupItem>
         </ToggleGroup>
-        <TransactionForm key={type} type={type} redirectOnSuccess="/dashboard/transactions" />
+        <TransactionForm key={type} type={type} />
       </div>
       <p className="text-center text-xs text-muted-foreground">
         Tip: press <Kbd>N</Kbd> anywhere to add a transaction.
