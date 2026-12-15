@@ -142,6 +142,17 @@ export type TransactionQuery = z.infer<typeof transactionQuery>;
 
 // --------------------------------------------------------------- recurring
 
+export const weekendRoll = z.enum(["none", "following", "preceding"]);
+
+/** Schedule detail beyond frequency; every field optional, defaults keep the old behaviour. */
+export const recurringScheduleFields = {
+  interval: z.number().int().min(1).max(52).optional(),
+  anchorDay: z.number().int().min(1).max(31).nullish(),
+  weekendRoll: weekendRoll.optional(),
+  toleranceDays: z.number().int().min(0).max(15).nullish(),
+  amountTolerance: z.number().min(0).max(99_999_999.99).nullish(),
+};
+
 export const createRecurringBody = z.object({
   type: transactionType,
   description,
@@ -151,11 +162,34 @@ export const createRecurringBody = z.object({
   startDate: dateString,
   endDate: dateString.nullish(),
   accountId: recordId.nullish(),
+  ...recurringScheduleFields,
 });
 export type CreateRecurringBody = z.infer<typeof createRecurringBody>;
 
 export const updateRecurringBody = createRecurringBody.partial().omit({ type: true });
 export type UpdateRecurringBody = z.infer<typeof updateRecurringBody>;
+
+// ------------------------------------------- recurring: upcoming and detection
+
+export const upcomingQuery = z.object({
+  days: numeric(30, 1, 366),
+});
+
+export const acceptSuggestionBody = z.object({
+  /** `RecurringSuggestion.id` from GET /api/recurring/suggestions. */
+  id: recordId,
+  description: description.optional(),
+  category: categoryName.optional(),
+  amount: amount.optional(),
+});
+export type AcceptSuggestionBody = z.infer<typeof acceptSuggestionBody>;
+
+export const dismissSuggestionBody = z.object({
+  merchantKey: z.string().trim().min(1).max(200),
+  type: transactionType,
+  amount: z.number().min(0).max(99_999_999.99),
+});
+export type DismissSuggestionBody = z.infer<typeof dismissSuggestionBody>;
 
 // ------------------------------------------------------ trackers, accounts
 

@@ -351,6 +351,46 @@ console.log("\nrecurring series");
   await session.json(`/api/recurring/${created.body?.data?.id}`, { method: "DELETE" });
 }
 
+console.log("\nrecurring: upcoming and suggestions");
+{
+  const due = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+  const created = await session.json("/api/recurring", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "expense",
+      description: "Upcoming insurance",
+      amount: 89.4,
+      category: "bills",
+      frequency: "monthly",
+      interval: 3,
+      startDate: due,
+      accountId,
+    }),
+  });
+  check("a quarterly series is accepted", created.body?.data?.interval === 3);
+
+  const upcoming = await session.json("/api/recurring/upcoming?days=30");
+  const item = upcoming.body?.data?.find((u) => u.seriesId === created.body?.data?.id);
+  check(
+    "upcoming lists the next occurrence with its expected amount",
+    item?.date === due && item?.amount === 89.4,
+    JSON.stringify(upcoming.body),
+  );
+
+  const summary = await session.json("/api/summary");
+  const list = await session.json("/api/transactions");
+  check(
+    "a future occurrence is not stored as a transaction",
+    !list.body?.data?.some((t) => t.description === "Upcoming insurance"),
+  );
+  check("totals answer", typeof summary.body?.data?.totalExpenses === "number");
+
+  const suggestions = await session.json("/api/recurring/suggestions");
+  check("suggestions answer a list", Array.isArray(suggestions.body?.data));
+
+  await session.json(`/api/recurring/${created.body?.data?.id}`, { method: "DELETE" });
+}
+
 console.log("\ntrips");
 {
   const trip = await session.json("/api/trips", {

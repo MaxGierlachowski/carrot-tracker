@@ -52,6 +52,7 @@ interface TransactionRecord {
   merchant: string;
   external_id?: string;
   remittance?: string;
+  generated?: boolean;
   created: string;
   updated: string;
   expand?: {
@@ -79,6 +80,8 @@ export interface TransactionInsert {
   externalId?: string | null;
   /** The bank's free-text remittance information, for a synced row. */
   remittance?: string | null;
+  /** Created by recurring materialization, not yet confirmed by a booking. */
+  generated?: boolean;
 }
 
 export type TransactionPatch = Partial<Omit<TransactionInsert, "trackerId" | "userId">>;
@@ -152,6 +155,8 @@ function toTransaction(r: TransactionRecord): Transaction {
     accountName: r.expand?.account?.name ?? null,
     recurringId: r.recurring || null,
     remittance: r.remittance || null,
+    synced: Boolean(r.external_id),
+    generated: Boolean(r.generated),
     merchant: r.expand?.merchant
       ? {
           id: r.expand.merchant.id,
@@ -204,6 +209,7 @@ function toRecord(
   if (data.externalId !== undefined) out.external_id = data.externalId ?? "";
   if (data.remittance !== undefined)
     out.remittance = (data.remittance ?? "").slice(0, REMITTANCE_MAX);
+  if (data.generated !== undefined) out.generated = data.generated;
   return out;
 }
 
@@ -492,4 +498,58 @@ export async function findExistingOccurrences(
     for (const r of rows) seen.add(`${r.recurring}:${r.transaction_date}`);
   }
   return seen;
+}
+
+// ---------------------------------------------------- recurring reconciliation
+
+/** A series row as far as occurrence coverage and matching need to know it. */
+export interface SeriesRow {
+  id: Id;
+  recurringId: Id;
+  date: DateString;
+  amount: number;
+  description: string;
+  synced: boolean;
+  merchant: MerchantSummaryRecord | null;
+}
+
+interface MerchantSummaryRecord {
+  id: Id;
+  name: string;
+  domain: string | null;
+  logoUrl: string | null;
+}
+
+/** Every row of these series dated inside the window, oldest first. */
+export async function listSeriesRows(
+  pb: PocketBase,
+  recurringIds: readonly Id[],
+  startDate: DateString,
+  endDate: DateString,
+): Promise<SeriesRow[]> {
+  const out: SeriesRow[] = [];
+  for (const batch of chunkIds(recurringIds)) {
+    if (!batch.length) continue;
+    const rows = await pb.collection(COLLECTION).getFullList<TransactionRecord>({
+      filter: and(inList("recurring", batch), dateRange("transaction_date", startDate, endDate)),
+      sort: "transaction_date",
+      expand: "merchant",
+      batch: 500,
+    });
+    for (const r of rows) {
+      const m = r.expand?.merchant;
+      out.push({
+        id: r.id,
+        recurringId: r.recurring,
+        date: r.transaction_date,
+        amount: money(r.amount),
+        description: r.description,
+        synced: Boolean(r.external_id),
+        merchant: m
+          ? { id: m.id, name: m.name, domain: m.domain || null, logoUrl: m.logo_url || null }
+          : null,
+      });
+    }
+  }
+  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }

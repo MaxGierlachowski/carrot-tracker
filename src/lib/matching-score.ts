@@ -1,111 +1,12 @@
 /**
- * Pure scoring for statement matching and keyword category suggestion.
+ * Keyword category suggestion.
  *
  * Free of any backend dependency so the rules stay unit-testable and can be
- * reused wherever a description needs classifying.
+ * reused wherever a description needs classifying. Statement match scoring
+ * moved to `@/lib/recurring/match`, which matches by merchant key and per-series
+ * tolerance instead of raw Levenshtein distance.
  */
 import { foldText } from "./merchantBrands";
-import type { ParsedTransaction } from "./parsers/types";
-
-function levenshteinDistance(str1: string, str2: string): number {
-  const m = str1.length;
-  const n = str2.length;
-  const dp: number[][] = Array(m + 1)
-    .fill(null)
-    .map(() => Array(n + 1).fill(0));
-
-  for (let i = 0; i <= m; i++) dp[i]![0] = i;
-  for (let j = 0; j <= n; j++) dp[0]![j] = j;
-
-  for (let i = 1; i <= m; i++) {
-    for (let j = 1; j <= n; j++) {
-      if (str1[i - 1] === str2[j - 1]) {
-        dp[i]![j] = dp[i - 1]![j - 1]!;
-      } else {
-        dp[i]![j] = Math.min(dp[i - 1]![j]! + 1, dp[i]![j - 1]! + 1, dp[i - 1]![j - 1]! + 1)!;
-      }
-    }
-  }
-
-  return dp[m]![n]!;
-}
-
-function normalizeDescription(description: string): string {
-  return description
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ") // remove special chars
-    .replace(/\s+/g, " ") // normalize whitespace
-    .replace(/\b(pos|check|card|purchase|payment)\b/g, "") // remove common prefixes
-    .trim();
-}
-
-function calculateDescriptionSimilarity(desc1: string, desc2: string): number {
-  const normalized1 = normalizeDescription(desc1);
-  const normalized2 = normalizeDescription(desc2);
-
-  if (normalized1 === normalized2) return 1.0;
-
-  const maxLength = Math.max(normalized1.length, normalized2.length);
-  if (maxLength === 0) return 0.0;
-
-  const distance = levenshteinDistance(normalized1, normalized2);
-  return 1 - distance / maxLength;
-}
-
-function calculateDateSimilarity(csvDate: string, transactionDate: string): number {
-  const csv = new Date(csvDate);
-  const transaction = new Date(transactionDate);
-  const diffDays = Math.abs((csv.getTime() - transaction.getTime()) / (1000 * 60 * 60 * 24));
-
-  if (diffDays === 0) return 1.0;
-  if (diffDays <= 1) return 0.9;
-  if (diffDays <= 3) return 0.7;
-  if (diffDays <= 7) return 0.5;
-  return 0.0;
-}
-
-function calculateAmountSimilarity(csvAmount: number, transactionAmount: number): number {
-  const csvAbs = Math.abs(csvAmount);
-  const transactionAbs = Math.abs(transactionAmount);
-
-  if (csvAbs === transactionAbs) return 1.0;
-
-  const diff = Math.abs(csvAbs - transactionAbs);
-  const avg = (csvAbs + transactionAbs) / 2;
-
-  // Within 1%: excellent match
-  if (diff / avg <= 0.01) return 1.0;
-  // Within 5%: good match
-  if (diff / avg <= 0.05) return 0.9;
-  // Within 10%: acceptable match
-  if (diff / avg <= 0.1) return 0.7;
-  // Within 20%: poor match
-  if (diff / avg <= 0.2) return 0.5;
-
-  return 0.0;
-}
-
-export function calculateMatchConfidence(
-  csvTransaction: ParsedTransaction,
-  existingAmount: number,
-  existingDate: string,
-  existingDescription: string,
-): number {
-  const descriptionScore = calculateDescriptionSimilarity(
-    csvTransaction.description,
-    existingDescription,
-  );
-  const dateScore = calculateDateSimilarity(csvTransaction.date, existingDate);
-  const amountScore = calculateAmountSimilarity(csvTransaction.amount, existingAmount);
-
-  // Weight the scores
-  // Exact amount match is strong signal (40%)
-  // Date proximity matters (30%)
-  // Description similarity (30%)
-  const confidence = amountScore * 0.4 + dateScore * 0.3 + descriptionScore * 0.3;
-
-  return Math.round(confidence * 100);
-}
 
 // ------------------------------------------------------ keyword suggestion
 
