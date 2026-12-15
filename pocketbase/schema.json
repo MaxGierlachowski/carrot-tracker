@@ -1217,7 +1217,7 @@
         "required": true,
         "system": false,
         "type": "select",
-        "values": ["ai", "keyword", "merchant", "manual", "rule", "history", "fallback"]
+        "values": ["ai", "keyword", "merchant", "manual"]
       },
       {
         "autogeneratePattern": "",

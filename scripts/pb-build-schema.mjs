@@ -347,7 +347,7 @@ await upsert({
       name: "category_source",
       type: "select",
       required: true,
-      values: ["ai", "keyword", "merchant", "manual", "rule", "history", "fallback"],
+      values: ["ai", "keyword", "merchant", "manual"],
       maxSelect: 1,
     },
     dateOnly("transaction_date", true),
