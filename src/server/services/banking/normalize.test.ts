@@ -1,0 +1,91 @@
+import { describe as group, expect, it } from "vitest";
+
+import type { EbTransaction } from "./enableBanking";
+import {
+  accountLabel,
+  describe,
+  externalIdFor,
+  normalizeTransactions,
+  toBankRow,
+} from "./normalize";
+
+const base: EbTransaction = {
+  entry_reference: "E1",
+  transaction_amount: { amount: "12.99", currency: "EUR" },
+  credit_debit_indicator: "DBIT",
+  status: "BOOK",
+  booking_date: "2026-12-01",
+  creditor: { name: "Netflix International B.V." },
+  debtor: { name: "Max Mustermann" },
+  remittance_information: ["NFLX 8823", "Monthly"],
+};
+
+group("bank transaction normalization", () => {
+  it("maps a debit to an expense named after the creditor", () => {
+    expect(toBankRow(base)).toEqual({
+      externalId: "E1",
+      type: "expense",
+      amount: 12.99,
+      date: "2026-12-01",
+      description: "Netflix International B.V.",
+      currency: "EUR",
+    });
+  });
+
+  it("maps a credit to an income named after the debtor", () => {
+    const row = toBankRow({
+      ...base,
+      credit_debit_indicator: "CRDT",
+      creditor: { name: "Max Mustermann" },
+      debtor: { name: "ACME GmbH" },
+    });
+    expect(row?.type).toBe("income");
+    expect(row?.description).toBe("ACME GmbH");
+  });
+
+  it("falls back to remittance text when there is no counterparty", () => {
+    expect(describe({ ...base, creditor: null })).toBe("NFLX 8823 Monthly");
+    expect(describe({ ...base, creditor: null, remittance_information: [] })).toBe(
+      "Bank transaction",
+    );
+  });
+
+  it("takes the magnitude of a signed amount", () => {
+    const row = toBankRow({ ...base, transaction_amount: { amount: "-45.10", currency: "EUR" } });
+    expect(row?.amount).toBe(45.1);
+  });
+
+  it("uses value date when booking date is missing, and rejects rows with neither", () => {
+    expect(toBankRow({ ...base, booking_date: null, value_date: "2026-11-30" })?.date).toBe(
+      "2026-11-30",
+    );
+    expect(toBankRow({ ...base, booking_date: null })).toBeNull();
+  });
+
+  it("hashes a stable id when the bank sends none", () => {
+    const noId = { ...base, entry_reference: null, transaction_id: null };
+    const a = externalIdFor(noId);
+    expect(a).toMatch(/^h:[0-9a-f]{40}$/);
+    expect(externalIdFor({ ...noId })).toBe(a);
+    expect(
+      externalIdFor({ ...noId, transaction_amount: { amount: "13", currency: "EUR" } }),
+    ).not.toBe(a);
+  });
+
+  it("skips pending rows and duplicates within one batch", () => {
+    const rows = normalizeTransactions([
+      base,
+      { ...base },
+      { ...base, entry_reference: "E2", status: "PDNG" },
+      { ...base, entry_reference: "E3", transaction_amount: { amount: "0", currency: "EUR" } },
+      { ...base, entry_reference: "E4" },
+    ]);
+    expect(rows.map((r) => r.externalId)).toEqual(["E1", "E4"]);
+  });
+
+  it("names an account by its own name, then details, then IBAN tail", () => {
+    expect(accountLabel({ uid: "u", name: "Urlaub Space" })).toBe("Urlaub Space");
+    expect(accountLabel({ uid: "u", details: "Girokonto" })).toBe("Girokonto");
+    expect(accountLabel({ uid: "u", account_id: { iban: "AT611904300234573201" } })).toBe("…3201");
+  });
+});

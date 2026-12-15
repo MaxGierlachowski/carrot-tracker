@@ -20,7 +20,7 @@ import type {
 } from "@/shared/types";
 
 import { isUniqueViolation } from "../db/errors";
-import { and, chunkIds, contains, dateRange, f, inList, isEmpty } from "../db/filter";
+import { and, chunkIds, contains, dateRange, f, inList, isEmpty, isSet } from "../db/filter";
 
 const COLLECTION = "transactions";
 
@@ -43,6 +43,7 @@ interface TransactionRecord {
   reconciled: boolean;
   recurring: string;
   merchant: string;
+  external_id?: string;
   created: string;
   updated: string;
   expand?: {
@@ -64,6 +65,8 @@ export interface TransactionInsert {
   recurringId?: Id | null;
   merchantId?: Id | null;
   reconciled?: boolean;
+  /** The bank's id for a row synced through open banking. */
+  externalId?: string | null;
 }
 
 export type TransactionPatch = Partial<Omit<TransactionInsert, "trackerId" | "userId">>;
@@ -82,6 +85,8 @@ export interface TransactionFilter {
   /** `null` matches rows with no merchant, used by the backfill job. */
   merchantId?: Id | null;
   userId?: Id;
+  /** `true`: only rows that came from bank sync; `false`: only rows that did not. */
+  synced?: boolean;
 }
 
 export interface ListOptions {
@@ -168,6 +173,7 @@ function toRecord(
   if (data.accountId !== undefined) out.account = data.accountId ?? "";
   if (data.recurringId !== undefined) out.recurring = data.recurringId ?? "";
   if (data.merchantId !== undefined) out.merchant = data.merchantId ?? "";
+  if (data.externalId !== undefined) out.external_id = data.externalId ?? "";
   return out;
 }
 
@@ -190,6 +196,8 @@ function buildFilter(filter: TransactionFilter): string {
         : null,
     filter.recurringId ? f("recurring = {:recurring}", { recurring: filter.recurringId }) : null,
     filter.userId ? f("user = {:user}", { user: filter.userId }) : null,
+    filter.synced === true ? isSet("external_id") : null,
+    filter.synced === false ? isEmpty("external_id") : null,
     filter.ids ? inList("id", filter.ids) : null,
   );
 }
@@ -374,6 +382,32 @@ async function listIds(pb: PocketBase, filter: TransactionFilter): Promise<Id[]>
     batch: 500,
   });
   return rows.map((r) => r.id);
+}
+
+/** Which of these bank ids are already imported into the account. */
+export async function findExternalIds(
+  pb: PocketBase,
+  trackerId: Id,
+  accountId: Id,
+  externalIds: readonly string[],
+): Promise<Set<string>> {
+  const seen = new Set<string>();
+  for (const batch of chunkIds(externalIds, 50)) {
+    if (!batch.length) continue;
+    const rows = await pb.collection(COLLECTION).getFullList<{ external_id: string }>({
+      filter: and(
+        f("tracker = {:tracker} && account = {:account}", {
+          tracker: trackerId,
+          account: accountId,
+        }),
+        inList("external_id", batch),
+      ),
+      fields: "external_id",
+      batch: 500,
+    });
+    for (const r of rows) seen.add(r.external_id);
+  }
+  return seen;
 }
 
 /**

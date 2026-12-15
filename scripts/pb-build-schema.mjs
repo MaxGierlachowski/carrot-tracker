@@ -349,9 +349,13 @@ await upsert({
     // Deleting a template removes the occurrences it generated.
     rel("recurring", "recurring_templates", { cascade: true }),
     rel("merchant", "merchants"),
+    // The bank's own id for a row synced through open banking. Makes the sync
+    // idempotent: the same booking is never imported twice into one account.
+    { name: "external_id", type: "text", max: 255 },
     ...autodates,
   ],
   indexes: [
+    "CREATE UNIQUE INDEX `idx_tx_account_external` ON `transactions` (`account`, `external_id`) WHERE `external_id` != ''",
     // Makes recurring materialization idempotent: one row per template per date.
     "CREATE UNIQUE INDEX `idx_tx_recurring_date` ON `transactions` (`recurring`, `transaction_date`) WHERE `recurring` != ''",
     "CREATE INDEX `idx_tx_tracker_date` ON `transactions` (`tracker`, `transaction_date`)",
@@ -513,6 +517,80 @@ await upsert({
   deleteRule: `${AUTH} && user = @request.auth.id`,
 });
 
+// ------------------------------------------------------ bank_connections
+// One open-banking consent (Enable Banking session) for one bank login. Holds
+// the session id, which together with the app key reads the user's bank data,
+// so it is hidden and every write goes through the server: members can see
+// that a connection exists and when it last synced, nothing more.
+await upsert({
+  name: "bank_connections",
+  type: "base",
+  fields: [
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    // Whose consent this is. Scheduled syncs run as this user.
+    rel("user", "users", { required: true, cascade: true }),
+    { name: "aspsp_name", type: "text", required: true, max: 200 },
+    { name: "aspsp_country", type: "text", required: true, min: 2, max: 2 },
+    {
+      name: "status",
+      type: "select",
+      required: true,
+      values: ["pending", "active", "expired", "revoked", "error"],
+      maxSelect: 1,
+    },
+    { name: "auth_state", type: "text", max: 64, hidden: true },
+    { name: "session_id", type: "text", max: 100, hidden: true },
+    { name: "valid_until", type: "date" },
+    { name: "last_synced", type: "date" },
+    { name: "last_error", type: "text", max: 1000 },
+    ...autodates,
+  ],
+  indexes: [
+    "CREATE INDEX `idx_bank_connections_tracker` ON `bank_connections` (`tracker`)",
+    "CREATE INDEX `idx_bank_connections_state` ON `bank_connections` (`auth_state`)",
+  ],
+  listRule: `${AUTH} && ${MEMBER("tracker")}`,
+  viewRule: `${AUTH} && ${MEMBER("tracker")}`,
+  createRule: null,
+  updateRule: null,
+  deleteRule: null,
+});
+
+// --------------------------------------------------------- bank_accounts
+// An account the bank exposed under a connection (an N26 Space shows up as
+// its own account), and which Carrot Tracker account its bookings go into.
+await upsert({
+  name: "bank_accounts",
+  type: "base",
+  fields: [
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    rel("connection", "bank_connections", { required: true, cascade: true }),
+    // Empty until the user picks where this account's bookings belong.
+    rel("account", "accounts"),
+    { name: "uid", type: "text", required: true, max: 100, hidden: true },
+    { name: "iban", type: "text", max: 34 },
+    { name: "name", type: "text", max: 255 },
+    { name: "currency", type: "text", max: 3 },
+    { name: "sync_enabled", type: "bool" },
+    // Nothing booked before this is imported, so history that already came in
+    // through a CSV upload is not duplicated.
+    dateOnly("sync_from"),
+    dateOnly("last_booking_date"),
+    { name: "last_synced", type: "date" },
+    { name: "last_error", type: "text", max: 1000 },
+    ...autodates,
+  ],
+  indexes: [
+    "CREATE UNIQUE INDEX `idx_bank_accounts_connection_uid` ON `bank_accounts` (`connection`, `uid`)",
+    "CREATE INDEX `idx_bank_accounts_tracker` ON `bank_accounts` (`tracker`)",
+  ],
+  listRule: `${AUTH} && ${MEMBER("tracker")}`,
+  viewRule: `${AUTH} && ${MEMBER("tracker")}`,
+  createRule: null,
+  updateRule: null,
+  deleteRule: null,
+});
+
 // --------------------------------------------------- apply rules (pass 2)
 console.log("\napplying API rules");
 for (const [collectionId, name, rules] of pendingRules) {
@@ -536,6 +614,8 @@ const NAMES = [
   "categorization_log",
   "tracker_settings",
   "api_tokens",
+  "bank_connections",
+  "bank_accounts",
 ];
 
 const all = await pb.collections.getFullList({ sort: "created" });

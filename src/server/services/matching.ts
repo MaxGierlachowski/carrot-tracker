@@ -44,27 +44,43 @@ function shiftDate(date: string, days: number): string {
   return `${yy}-${mm}-${dd}`;
 }
 
+export interface MatchOptions {
+  /**
+   * Also consider rows with no account. A recurring series created without an
+   * account materializes account-less occurrences, and a booking from the bank
+   * must still be recognised as that series' payment.
+   */
+  includeUnassigned?: boolean;
+  /** Skip rows already reconciled against a bank booking (bank sync). */
+  onlyUnsynced?: boolean;
+}
+
 export async function matchStatement(
   pb: PocketBase,
   trackerId: Id,
   transactions: readonly ParsedTransaction[],
   accountId?: Id,
+  opts: MatchOptions = {},
 ): Promise<StatementResult> {
   if (!transactions.length) {
     return { totalTransactions: 0, matched: [], unmatched: [] };
   }
 
   const dates = transactions.map((t) => t.date).sort();
-  const existing = await transactionsRepo.listAll(
-    pb,
-    {
-      trackerId,
-      startDate: shiftDate(dates[0]!, -DATE_WINDOW_DAYS),
-      endDate: shiftDate(dates[dates.length - 1]!, DATE_WINDOW_DAYS),
-      accountId,
-    },
-    { expand: false },
-  );
+  const widen = Boolean(accountId && opts.includeUnassigned);
+  const existing = (
+    await transactionsRepo.listAll(
+      pb,
+      {
+        trackerId,
+        startDate: shiftDate(dates[0]!, -DATE_WINDOW_DAYS),
+        endDate: shiftDate(dates[dates.length - 1]!, DATE_WINDOW_DAYS),
+        accountId: widen ? undefined : accountId,
+        synced: opts.onlyUnsynced ? false : undefined,
+      },
+      { expand: false },
+    )
+  ).filter((t) => !widen || t.accountId === accountId || t.accountId === null);
 
   const matched: StatementMatch[] = [];
   const unmatched: StatementMatch[] = [];
