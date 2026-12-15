@@ -26,10 +26,26 @@ field is a manual dashboard operation followed by a re-export.
 ## Local development
 
 ```bash
-docker compose up -d pocketbase
+cp .env.example .env              # set POCKETBASE_ADMIN_EMAIL / _PASSWORD (8+ chars)
+docker compose up -d pocketbase   # builds the image, upserts that superuser
 npm run pb:sync
-npm run dev
+npm run pb:verify                 # optional: 42 rule checks against the instance
+npm run dev                       # http://localhost:4321
 ```
+
+The `pb:*` and `e2e` scripts load `.env` themselves (`node --env-file-if-exists`),
+and `astro.config.mjs` loads it into `process.env` for the dev server, so there
+is nothing to export by hand. A variable already set in the shell wins.
+
+With PocketBase and the dev server up:
+
+```bash
+APP_URL=http://localhost:4321 npm run e2e
+POCKETBASE_URL=http://127.0.0.1:8090 npm test   # includes the repository integration tests
+```
+
+The integration tests need the admin credentials too; export `.env` first
+(`set -a; . ./.env; set +a`) or pass them inline.
 
 Port 8090 is bound to loopback only; the dashboard must never be publicly
 reachable. Credentials come from `.env` (see `.env.example`), and the container
