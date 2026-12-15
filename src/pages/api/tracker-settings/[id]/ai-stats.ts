@@ -1,15 +1,15 @@
 import { requireMembership, requireUser } from "@/server/auth";
-import { badRequest, handle, json } from "@/server/http";
-import { categorizationLog } from "@/server/repositories/misc";
+import { handle, json, parse } from "@/server/http";
+import * as categorizationLog from "@/server/repositories/categorizationLog";
+import { aiStatsQuery, recordId } from "@/shared/schemas";
 
 /** AI accuracy over time: how often the user kept the suggested category. */
 export const GET = handle(async ({ params, locals, url }) => {
   const user = requireUser(locals);
-  const trackerId = params.id;
-  if (!trackerId) throw badRequest("Tracker id is required");
+  const trackerId = parse(recordId, params.id);
   await requireMembership(locals.pb, trackerId, user.id);
 
-  const days = Math.min(365, Math.max(1, Number(url.searchParams.get("days") ?? 30)));
+  const { days } = parse(aiStatsQuery, Object.fromEntries(url.searchParams));
   const since = new Date();
   since.setDate(since.getDate() - days);
 
