@@ -1,6 +1,5 @@
 ---
-import PageHeader from "@/components/PageHeader.astro";
-import RecurringSeriesList from "@/components/react/RecurringSeriesList";
+import RecurringContent from "@/components/react/recurring/RecurringContent";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
 ---
 
@@ -15,11 +14,7 @@ import DashboardLayout from "@/layouts/DashboardLayout.astro";
     "series management",
   ]}
 >
-  <PageHeader
-    title="Recurring"
-    description="Subscriptions, rent and salary. Future bookings are created automatically."
-  />
   <div transition:animate="slide">
-    <RecurringSeriesList client:load />
+    <RecurringContent client:load />
   </div>
 </DashboardLayout>

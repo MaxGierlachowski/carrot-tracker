@@ -1,19 +1,12 @@
-import { Calendar, Loader2, Plus, Repeat, Search, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
 
-import { Badge } from "@/components/ui/badge";
+import { Amount } from "@/components/react/shared/Amount";
+import { ErrorState } from "@/components/react/shared/ErrorState";
+import { ResponsiveDialog } from "@/components/react/shared/ResponsiveDialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -23,188 +16,94 @@ import {
 } from "@/components/ui/select";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
-import { formatCurrency, formatDate } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { formatDate } from "@/lib/format";
+import { parseRepeatKey, repeatKey, repeatLabel, repeatPresets } from "@/lib/recurring/summary";
 import type { Transaction } from "@/shared/types";
+
+import { ConversionCandidates } from "./recurring/ConversionCandidates";
 
 interface RecurringConversionModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
   sourceTransaction: Transaction | null;
+  /** Kept for existing callers; the active tracker comes from the session. */
   trackerId?: string;
 }
 
-const frequencyOptions = [
-  { value: "daily", label: "Daily" },
-  { value: "weekly", label: "Weekly" },
-  { value: "monthly", label: "Monthly" },
-  { value: "yearly", label: "Yearly" },
-];
-
+/** Turns a booking, and earlier bookings like it, into a recurring series. */
 export default function RecurringConversionModal({
   open,
   onOpenChange,
   onSuccess,
-  sourceTransaction,
-  trackerId,
+  sourceTransaction: source,
 }: RecurringConversionModalProps) {
-  const [isLoading, setIsLoading] = useState(false);
-  const [isDetecting, setIsDetecting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [similarTransactions, setSimilarTransactions] = useState<Transaction[]>([]);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-
-  // Form state
   const [name, setName] = useState("");
-  const [frequency, setFrequency] = useState("monthly");
+  const [repeat, setRepeat] = useState(repeatKey("monthly", 1));
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<Transaction[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
+  const [candidates, setCandidates] = useState<Transaction[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [isDetecting, setIsDetecting] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  // Reset state when modal opens/closes
   useEffect(() => {
-    if (open && sourceTransaction) {
-      setName(sourceTransaction.description);
-      setStartDate(sourceTransaction.date);
-      setEndDate("");
-      setFrequency("monthly");
-      setError(null);
-      setSelectedIds(new Set());
-      detectSimilarTransactions();
-    } else {
-      setSimilarTransactions([]);
-      setSelectedIds(new Set());
-    }
-  }, [open, sourceTransaction]);
-
-  const detectSimilarTransactions = useCallback(async () => {
-    if (!sourceTransaction) return;
-
+    if (!open || !source) return;
+    setName(source.description);
+    setRepeat(repeatKey("monthly", 1));
+    setStartDate(source.date);
+    setEndDate("");
+    setError(null);
+    setCandidates([]);
+    setSelected(new Set());
     setIsDetecting(true);
-    try {
-      const response = await fetch("/api/recurring/detect-similar", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ transactionId: sourceTransaction.id }),
-      });
+    let isCurrent = true;
+    api
+      .post<{ similar: Transaction[] }>("/api/recurring/detect-similar", {
+        transactionId: source.id,
+      })
+      .then(({ similar }) => {
+        if (!isCurrent) return;
+        setCandidates(similar);
+        setSelected(new Set(similar.map((t) => t.id)));
+      })
+      .catch(
+        (err) => isCurrent && setError(errorMessage(err, "Could not look for similar bookings")),
+      )
+      .finally(() => isCurrent && setIsDetecting(false));
+    return () => {
+      isCurrent = false;
+    };
+  }, [open, source]);
 
-      const result = await response.json();
+  if (!source) return null;
 
-      if (!response.ok) {
-        setError(result.error || "Failed to detect similar transactions");
-        return;
-      }
-
-      setSimilarTransactions(result.data.similar || []);
-      // Auto-select all similar transactions
-      setSelectedIds(new Set(result.data.similar.map((t: Transaction) => t.id)));
-    } catch (err) {
-      setError(errorMessage(err, "Could not create the recurring series"));
-    } finally {
-      setIsDetecting(false);
-    }
-  }, [sourceTransaction]);
-
-  const handleToggleTransaction = (id: string) => {
-    setSelectedIds((prev) => {
+  const toggle = (id: string) =>
+    setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
-  };
 
-  const handleSearch = async () => {
-    if (!searchQuery.trim() || !trackerId) return;
-
-    setIsSearching(true);
-    try {
-      const excludeIds = [
-        sourceTransaction!.id,
-        ...similarTransactions.map((t) => t.id),
-        ...Array.from(selectedIds),
-      ];
-
-      const response = await fetch("/api/recurring/search-transactions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          query: searchQuery.trim(),
-          type: sourceTransaction?.type,
-          trackerId,
-          excludeIds,
-        }),
-      });
-
-      const result = await response.json();
-      if (response.ok) {
-        setSearchResults(result.data || []);
-      }
-    } catch {
-      // silently fail
-    } finally {
-      setIsSearching(false);
-    }
-  };
-
-  const handleAddSearchResult = (transaction: Transaction) => {
-    setSimilarTransactions((prev) => [transaction, ...prev]);
-    setSelectedIds((prev) => new Set(prev).add(transaction.id));
-    setSearchResults((prev) => prev.filter((t) => t.id !== transaction.id));
-  };
-
-  const handleSelectAll = () => {
-    if (selectedIds.size === similarTransactions.length) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(similarTransactions.map((t) => t.id)));
-    }
-  };
-
-  const handleSubmit = async () => {
-    if (!sourceTransaction) return;
-
-    // Validation
-    if (!name.trim()) {
-      setError("Name is required");
-      return;
-    }
-
-    if (!startDate) {
-      setError("Start date is required");
-      return;
-    }
-
-    if (!trackerId) {
-      setError("Tracker ID is required");
-      return;
-    }
-
-    setIsLoading(true);
+  const submit = async () => {
+    if (!name.trim()) return setError("Give the series a name.");
+    if (!startDate) return setError("Choose a start date.");
+    setIsSaving(true);
     setError(null);
-
     try {
-      // The conversion endpoint creates the template and attaches the rows in
-      // one step; posting to /api/recurring would create an unlinked series.
       await api.post("/api/recurring/convert", {
-        transactionId: sourceTransaction.id,
+        transactionId: source.id,
         description: name.trim(),
-        amount: Math.abs(sourceTransaction.amount),
-        category: sourceTransaction.category,
-        frequency,
+        amount: Math.abs(source.amount),
+        category: source.category,
+        ...parseRepeatKey(repeat),
         startDate,
         endDate: endDate || null,
-        accountId: sourceTransaction.accountId,
-        additionalTransactionIds: Array.from(selectedIds),
+        accountId: source.accountId,
+        additionalTransactionIds: [...selected],
       });
-
       emit("recurring-changed");
       emit("transactions-changed");
       onSuccess();
@@ -212,295 +111,95 @@ export default function RecurringConversionModal({
     } catch (err) {
       setError(errorMessage(err, "Could not create the recurring series"));
     } finally {
-      setIsLoading(false);
+      setIsSaving(false);
     }
   };
 
-  if (!sourceTransaction) return null;
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Repeat className="h-5 w-5" />
-            Convert to Recurring
-          </DialogTitle>
-          <DialogDescription>
-            Create a recurring series from this transaction and link similar transactions.
-          </DialogDescription>
-        </DialogHeader>
-
-        {error && (
-          <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            {error}
-          </div>
-        )}
-
-        <div className="space-y-6 py-4">
-          {/* Source Transaction Info */}
-          <div className="rounded-lg border bg-muted/50 p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-medium text-muted-foreground">Source Transaction</span>
-              <Badge variant={sourceTransaction.type === "expense" ? "destructive" : "default"}>
-                {sourceTransaction.type === "expense" ? "Expense" : "Income"}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium">{sourceTransaction.description}</p>
-                <p className="text-sm text-muted-foreground">
-                  {formatDate(sourceTransaction.date)}
-                </p>
-              </div>
-              <span
-                className={cn(
-                  "font-semibold",
-                  sourceTransaction.type === "expense"
-                    ? "text-red-600 dark:text-red-400"
-                    : "text-green-600 dark:text-green-400",
-                )}
-              >
-                {sourceTransaction.type === "expense" ? "-" : "+"}
-                {formatCurrency(sourceTransaction.amount)}
-              </span>
-            </div>
-          </div>
-
-          {/* Form Fields */}
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="name">Series Name</Label>
-              <Input
-                id="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Netflix Subscription"
-              />
-            </div>
-
-            <div>
-              <Label htmlFor="frequency">Frequency</Label>
-              <Select value={frequency} onValueChange={setFrequency}>
-                <SelectTrigger id="frequency">
-                  <SelectValue placeholder="Select frequency" />
-                </SelectTrigger>
-                <SelectContent>
-                  {frequencyOptions.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="startDate">Start Date</Label>
-                <div className="relative">
-                  <Calendar className="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="startDate"
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="pl-10"
-                  />
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="endDate">End Date (Optional)</Label>
-                <div className="relative">
-                  <Calendar className="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="endDate"
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="pl-10"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Similar Transactions */}
-          <div>
-            <div className="mb-3 flex items-center justify-between">
-              <h4 className="text-sm font-medium">
-                Similar Transactions
-                {isDetecting && <Loader2 className="ml-2 inline h-3 w-3 animate-spin" />}
-              </h4>
-              {similarTransactions.length > 0 && (
-                <Button variant="ghost" size="sm" onClick={handleSelectAll}>
-                  {selectedIds.size === similarTransactions.length ? "Deselect All" : "Select All"}
-                </Button>
-              )}
-            </div>
-
-            {isDetecting ? (
-              <div className="py-8 text-center text-muted-foreground">
-                <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin" />
-                <p>Detecting similar transactions...</p>
-              </div>
-            ) : similarTransactions.length === 0 && !isSearchOpen ? (
-              <div className="rounded-lg border py-6 text-center text-muted-foreground">
-                <p>No similar transactions found.</p>
-                <p className="mt-1 text-sm">Only the source transaction will be linked.</p>
-              </div>
-            ) : (
-              <div className="max-h-60 space-y-2 overflow-y-auto rounded-lg border p-2">
-                {similarTransactions.map((transaction) => (
-                  <div
-                    key={transaction.id}
-                    className={cn(
-                      "flex items-center gap-3 rounded-md p-2 transition-colors",
-                      selectedIds.has(transaction.id) && "bg-primary/5",
-                    )}
-                  >
-                    <Checkbox
-                      checked={selectedIds.has(transaction.id)}
-                      onCheckedChange={() => handleToggleTransaction(transaction.id)}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{transaction.description}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatDate(transaction.date)}
-                      </p>
-                    </div>
-                    <span
-                      className={cn(
-                        "shrink-0 text-sm font-medium",
-                        transaction.type === "expense"
-                          ? "text-red-600 dark:text-red-400"
-                          : "text-green-600 dark:text-green-400",
-                      )}
-                    >
-                      {transaction.type === "expense" ? "-" : "+"}
-                      {formatCurrency(transaction.amount)}
-                    </span>
-                  </div>
-                ))}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-2 w-full gap-1"
-                  onClick={() => {
-                    setIsSearchOpen(true);
-                    setSearchQuery("");
-                    setSearchResults([]);
-                  }}
-                >
-                  <Plus className="h-4 w-4" />
-                  Add Transaction
-                </Button>
-              </div>
-            )}
-
-            {isSearchOpen && (
-              <div className="mt-3 space-y-2 rounded-lg border p-3">
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <Search className="absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") handleSearch();
-                      }}
-                      placeholder="Search by description or amount..."
-                      className="pl-9"
-                      autoFocus
-                    />
-                  </div>
-                  <Button
-                    size="sm"
-                    onClick={handleSearch}
-                    disabled={isSearching || !searchQuery.trim()}
-                  >
-                    {isSearching ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Search className="h-4 w-4" />
-                    )}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-9 w-9 shrink-0"
-                    onClick={() => setIsSearchOpen(false)}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-
-                {searchResults.length > 0 && (
-                  <div className="max-h-40 space-y-1 overflow-y-auto">
-                    {searchResults.map((t) => (
-                      <button
-                        type="button"
-                        key={t.id}
-                        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md p-2 text-left hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        onClick={() => handleAddSearchResult(t)}
-                      >
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm">{t.description}</span>
-                          <span className="block text-xs text-muted-foreground">
-                            {formatDate(t.date)}
-                          </span>
-                        </span>
-                        <span
-                          className={cn(
-                            "shrink-0 text-sm font-medium",
-                            t.type === "expense"
-                              ? "text-red-600 dark:text-red-400"
-                              : "text-green-600 dark:text-green-400",
-                          )}
-                        >
-                          {t.type === "expense" ? "-" : "+"}
-                          {formatCurrency(t.amount)}
-                        </span>
-                        <span
-                          className="flex h-7 w-7 shrink-0 items-center justify-center"
-                          aria-hidden="true"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {!isSearching && searchQuery && searchResults.length === 0 && (
-                  <p className="py-2 text-center text-xs text-muted-foreground">
-                    No matching transactions found.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isLoading}>
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Make recurring"
+      description="Create a series from this booking and link the earlier ones."
+      footer={
+        <>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={isLoading || isDetecting}>
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Creating...
-              </>
-            ) : (
-              <>
-                <Repeat className="mr-2 h-4 w-4" />
-                Create Recurring Series
-              </>
-            )}
+          <Button onClick={submit} disabled={isSaving || isDetecting}>
+            {isSaving && <Loader2 className="animate-spin" />}
+            Create series
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-5">
+        {error && <ErrorState message={error} />}
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/60 px-4 py-3 text-sm">
+          <div className="min-w-0">
+            <p className="truncate font-medium">{source.description}</p>
+            <p className="text-xs text-muted-foreground">{formatDate(source.date)}</p>
+          </div>
+          <Amount value={source.amount} kind={source.type} />
+        </div>
+        <Field id="convert-name" label="Series name">
+          <Input id="convert-name" value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field id="convert-repeats" label="Repeats">
+          <Select value={repeat} onValueChange={setRepeat}>
+            <SelectTrigger id="convert-repeats" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {repeatPresets.map((p) => (
+                <SelectItem
+                  key={repeatKey(p.frequency, p.interval)}
+                  value={repeatKey(p.frequency, p.interval)}
+                >
+                  {repeatLabel(p.frequency, p.interval)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <Field id="convert-start" label="Starts">
+            <Input
+              id="convert-start"
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+            />
+          </Field>
+          <Field id="convert-end" label="Ends (optional)">
+            <Input
+              id="convert-end"
+              type="date"
+              value={endDate}
+              min={startDate || undefined}
+              onChange={(e) => setEndDate(e.target.value)}
+            />
+          </Field>
+        </div>
+        <ConversionCandidates
+          source={source}
+          candidates={candidates}
+          selected={selected}
+          onToggle={toggle}
+          onToggleAll={() =>
+            setSelected(
+              selected.size === candidates.length
+                ? new Set()
+                : new Set(candidates.map((c) => c.id)),
+            )
+          }
+          onAdd={(t) => {
+            setCandidates((list) => [t, ...list]);
+            setSelected((prev) => new Set(prev).add(t.id));
+          }}
+          isDetecting={isDetecting}
+        />
+      </div>
+    </ResponsiveDialog>
   );
 }

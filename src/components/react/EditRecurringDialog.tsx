@@ -1,76 +1,60 @@
-import { Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ResponsiveDialog } from "@/components/react/shared/ResponsiveDialog";
 import { Button } from "@/components/ui/button";
+
+import { ChoiceCards } from "./recurring/ChoiceCards";
+
+type EditMode = "single" | "series";
 
 interface EditRecurringDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSelectMode: (mode: "single" | "series") => void;
+  onSelectMode: (mode: EditMode) => void;
   itemType: "expense" | "income";
 }
 
+/** Asks whether an edit applies to one booking of a series or to the series. */
 export default function EditRecurringDialog({
   open,
   onOpenChange,
   onSelectMode,
   itemType,
 }: EditRecurringDialogProps) {
-  const [isLoading, setIsLoading] = useState<"single" | "series" | null>(null);
-
-  const handleSelect = async (mode: "single" | "series") => {
-    setIsLoading(mode);
-    try {
-      onSelectMode(mode);
-    } finally {
-      setIsLoading(null);
-    }
-  };
-
-  const disabled = isLoading !== null;
+  const [mode, setMode] = useState<EditMode>("single");
+  useEffect(() => {
+    if (open) setMode("single");
+  }, [open]);
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Edit recurring {itemType}</AlertDialogTitle>
-          <AlertDialogDescription>
-            This {itemType} is part of a recurring series. What would you like to edit?
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <div className="flex flex-col gap-2 py-2">
-          <Button
-            variant="outline"
-            className="justify-start"
-            disabled={disabled}
-            onClick={() => handleSelect("single")}
-          >
-            {isLoading === "single" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Edit this entry only
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Edit recurring ${itemType}`}
+      description="This booking belongs to a series. What should the change apply to?"
+      footer={
+        <>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
           </Button>
-          <Button
-            variant="outline"
-            className="justify-start"
-            disabled={disabled}
-            onClick={() => handleSelect("series")}
-          >
-            {isLoading === "series" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Edit the series
-          </Button>
-        </div>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={disabled}>Cancel</AlertDialogCancel>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+          <Button onClick={() => onSelectMode(mode)}>Continue</Button>
+        </>
+      }
+    >
+      <ChoiceCards
+        label="Apply the change to"
+        idPrefix="edit-scope"
+        value={mode}
+        onChange={setMode}
+        choices={[
+          { value: "single", title: "Only this booking", hint: "The series stays as it is." },
+          {
+            value: "series",
+            title: "The whole series",
+            hint: "Its other bookings change too.",
+          },
+        ]}
+      />
+    </ResponsiveDialog>
   );
 }
