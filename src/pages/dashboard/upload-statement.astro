@@ -1,60 +1,19 @@
 ---
+import PageHeader from "@/components/PageHeader.astro";
 import BankStatementUpload from "@/components/react/BankStatementUpload";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
-
-// Verified user, set by the auth middleware.
-const user = Astro.locals.user;
-const userEmail = user?.email || "User";
 ---
 
 <DashboardLayout
-  variant="focused"
-  title="Upload Statement - Spending Tracker"
+  title="Import Bank Statement - Carrot Tracker"
   description="Upload a bank statement CSV to match and discover expenses automatically."
   keywords={["upload statement", "bank statement", "CSV upload", "expense matching"]}
 >
-  <main class="bg-background min-h-screen">
-    <div class="container mx-auto px-4 py-8">
-      <!-- Header -->
-      <header class="mb-8 flex items-center justify-between">
-        <a
-          href="/dashboard"
-          class="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-sm transition-colors"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="lucide lucide-arrow-left"
-          >
-            <path d="m12 19-7-7 7-7"></path>
-            <path d="M19 12H5"></path>
-          </svg>
-          Back to Dashboard
-        </a>
-        <span class="text-muted-foreground hidden text-sm sm:inline">{userEmail}</span>
-      </header>
-
-      <!-- Page Title -->
-      <div class="text-center">
-        <h1 class="mb-2 text-2xl font-bold tracking-tight sm:text-4xl">Upload Bank Statement</h1>
-        <p class="text-muted-foreground text-base sm:text-lg">
-          Upload a CSV file to match transactions and discover new expenses
-        </p>
-      </div>
-
-      <div class="h-8"></div>
-
-      <div class="mx-auto max-w-3xl md:max-w-2/3">
-        <!-- Bank Statement Upload -->
-        <BankStatementUpload client:load redirectOnSuccess="/dashboard" />
-      </div>
-    </div>
-  </main>
+  <PageHeader
+    title="Import bank statement"
+    description="CSV from N26, Erste or any bank, up to 5 MB. Duplicates are detected for you."
+  />
+  <div class="w-full max-w-3xl">
+    <BankStatementUpload client:load redirectOnSuccess="/dashboard/transactions" />
+  </div>
 </DashboardLayout>

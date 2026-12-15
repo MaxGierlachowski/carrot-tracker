@@ -1,10 +1,11 @@
 ---
+import PageHeader from "@/components/PageHeader.astro";
 import RecurringSeriesList from "@/components/react/RecurringSeriesList";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
 ---
 
 <DashboardLayout
-  title="Recurring"
+  title="Recurring - Carrot Tracker"
   description="Manage your recurring expenses and income series. View linked transactions and update series details."
   keywords={[
     "recurring",
@@ -13,8 +14,11 @@ import DashboardLayout from "@/layouts/DashboardLayout.astro";
     "automatic payments",
     "series management",
   ]}
-  activeTab="tracker"
 >
+  <PageHeader
+    title="Recurring"
+    description="Subscriptions, rent and salary. Future bookings are created automatically."
+  />
   <div transition:animate="slide">
     <RecurringSeriesList client:load />
   </div>
