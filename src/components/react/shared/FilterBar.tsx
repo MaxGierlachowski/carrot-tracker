@@ -118,10 +118,11 @@ export function FilterBar({
           <PopoverTrigger asChild>
             <Button
               variant="ghost"
-              className="h-full min-w-0 flex-1 rounded-none border-x border-border px-3 font-medium"
+              className="h-full min-w-0 flex-1 gap-1.5 rounded-none border-x border-border px-2 font-medium sm:gap-2 sm:px-3"
             >
               <CalendarIcon className="text-muted-foreground" />
-              <span className="truncate">
+              {/* Two short lines on a phone, as in the design ("Dec / 2026"), rather than "A…". */}
+              <span className="min-w-0 text-center text-[13px] leading-[1.1] whitespace-normal sm:truncate sm:text-left sm:text-sm sm:leading-normal">
                 <span className="sr-only">Period: </span>
                 <span className="sm:hidden">{formatRangeLabel(range, { short: true })}</span>
                 <span className="hidden sm:inline">{formatRangeLabel(range)}</span>

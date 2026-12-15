@@ -47,8 +47,10 @@ export function Amount({
       className={cn(
         "inline-flex items-center gap-1 leading-[1.2] whitespace-nowrap tabular-nums",
         sizeClasses[size],
-        kindClasses[kind],
-        tint && kind === "expense" && "text-expense",
+        // A zero carries no sign, so it carries no colour either: a green
+        // "0,00 €" reads as money coming in.
+        value !== 0 && kindClasses[kind],
+        tint && kind === "expense" && value !== 0 && "text-expense",
         className,
       )}
     >

@@ -6,6 +6,7 @@ import { FilterBar } from "@/components/react/shared/FilterBar";
 import { PageHeader } from "@/components/react/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { useFilters } from "@/hooks/useFilters";
+import { useIsDesktop } from "@/hooks/useMediaQuery";
 import { useSummary } from "@/hooks/useSummary";
 import { type SortField, useTransactions } from "@/hooks/useTransactions";
 import { api, errorMessage } from "@/lib/api-client";
@@ -34,6 +35,7 @@ export default function TransactionsPage({
   initialAccountId,
   initialReview = false,
 }: TransactionsPageProps) {
+  const isDesktop = useIsDesktop();
   const filters = useFilters({
     startDate: initialStartDate,
     endDate: initialEndDate,
@@ -112,7 +114,7 @@ export default function TransactionsPage({
           </>
         }
       />
-      <ReviewBanner />
+      <ReviewBanner stacked={!isDesktop} />
       <ListToolbar
         search={search}
         onSearch={setSearch}
