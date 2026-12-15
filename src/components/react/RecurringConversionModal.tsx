@@ -438,15 +438,18 @@ export default function RecurringConversionModal({
                 {searchResults.length > 0 && (
                   <div className="max-h-40 space-y-1 overflow-y-auto">
                     {searchResults.map((t) => (
-                      <div
+                      <button
+                        type="button"
                         key={t.id}
-                        className="hover:bg-accent/50 flex cursor-pointer items-center justify-between gap-2 rounded-md p-2"
+                        className="hover:bg-accent/50 focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between gap-2 rounded-md p-2 text-left focus-visible:ring-2 focus-visible:outline-none"
                         onClick={() => handleAddSearchResult(t)}
                       >
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm">{t.description}</p>
-                          <p className="text-muted-foreground text-xs">{formatDate(t.date)}</p>
-                        </div>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm">{t.description}</span>
+                          <span className="text-muted-foreground block text-xs">
+                            {formatDate(t.date)}
+                          </span>
+                        </span>
                         <span
                           className={cn(
                             "shrink-0 text-sm font-medium",
@@ -458,10 +461,13 @@ export default function RecurringConversionModal({
                           {t.type === "expense" ? "-" : "+"}
                           {formatCurrency(t.amount)}
                         </span>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0">
+                        <span
+                          className="flex h-7 w-7 shrink-0 items-center justify-center"
+                          aria-hidden="true"
+                        >
                           <Plus className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
+                        </span>
+                      </button>
                     ))}
                   </div>
                 )}

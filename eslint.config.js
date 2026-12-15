@@ -1,11 +1,13 @@
 import js from "@eslint/js";
+import { defineConfig } from "eslint/config";
 import prettier from "eslint-config-prettier";
 import astro from "eslint-plugin-astro";
+import jsxA11y from "eslint-plugin-jsx-a11y-x";
 import reactHooks from "eslint-plugin-react-hooks";
 import simpleImportSort from "eslint-plugin-simple-import-sort";
 import tseslint from "typescript-eslint";
 
-export default tseslint.config(
+export default defineConfig(
   {
     ignores: [
       "dist/**",
@@ -18,8 +20,9 @@ export default tseslint.config(
   },
 
   js.configs.recommended,
-  ...tseslint.configs.recommended,
-  ...astro.configs.recommended,
+  tseslint.configs.recommended,
+  astro.configs.recommended,
+  astro.configs["jsx-a11y-recommended"],
 
   {
     plugins: { "simple-import-sort": simpleImportSort },
@@ -28,10 +31,28 @@ export default tseslint.config(
       "simple-import-sort/exports": "error",
       "no-console": ["error", { allow: ["warn", "error"] }],
       "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/consistent-type-imports": [
+        "error",
+        { prefer: "type-imports", fixStyle: "inline-type-imports" },
+      ],
       "@typescript-eslint/no-unused-vars": [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
+    },
+  },
+
+  // Accessibility of JSX in the React islands. Astro templates get the same
+  // rules from eslint-plugin-astro's jsx-a11y config above.
+  {
+    files: ["src/**/*.tsx"],
+    ...jsxA11y.configs.recommended,
+    rules: {
+      ...jsxA11y.configs.recommended.rules,
+      // Plain DOM autoFocus is still an error. Components are exempt: here they
+      // only move focus into a field the user just opened (rename, search,
+      // calendar popover), which is the expected behaviour, not a page-load jump.
+      "jsx-a11y-x/no-autofocus": ["error", { ignoreNonDOM: true }],
     },
   },
 
@@ -72,6 +93,15 @@ export default tseslint.config(
     rules: {
       "no-console": "off",
       "no-control-regex": "off",
+    },
+  },
+
+  // Ambient declarations: a top-level import would turn the file into a module
+  // and stop it augmenting the global App namespace, so import() types stay.
+  {
+    files: ["src/env.d.ts"],
+    rules: {
+      "@typescript-eslint/consistent-type-imports": ["error", { disallowTypeAnnotations: false }],
     },
   },
 

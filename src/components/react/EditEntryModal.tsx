@@ -36,7 +36,11 @@ export default function EditEntryModal({
   return (
     <div className="fixed inset-0 z-50">
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={handleCancel} />
+      <div
+        className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+        aria-hidden="true"
+        onClick={handleCancel}
+      />
 
       {/* Full-screen container */}
       <div className="absolute inset-0 flex items-center justify-center p-4">

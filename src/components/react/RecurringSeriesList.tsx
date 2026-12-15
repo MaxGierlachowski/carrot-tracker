@@ -412,13 +412,17 @@ export default function RecurringSeriesList() {
                     expandedId === s.id && "border-primary/50",
                   )}
                 >
-                  {/* Main row */}
+                  {/* Main row. Clicking anywhere is a mouse shortcut; the chevron
+                      button is the keyboard and screen-reader control. */}
                   <div
+                    role="presentation"
                     className="hover:bg-muted/50 flex cursor-pointer items-center gap-4 p-4"
                     onClick={() => handleToggleExpand(s.id)}
                   >
                     <button
                       type="button"
+                      aria-expanded={expandedId === s.id}
+                      aria-label={`Details for ${s.description}`}
                       className="text-muted-foreground hover:text-foreground shrink-0 transition-colors"
                       onClick={(e) => {
                         e.stopPropagation();

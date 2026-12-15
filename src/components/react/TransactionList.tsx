@@ -14,7 +14,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type KeyboardEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -880,11 +880,18 @@ export default function TransactionList({
                       <div
                         key={`${transaction.type}-${transaction.recurringId || "0"}-${transaction.id}`}
                         className={`flex flex-col gap-2 rounded-lg border p-3 ${transaction.type === "transfer" ? "hover:bg-accent/50 cursor-pointer border-blue-300 dark:border-blue-700" : ""}`}
-                        onClick={
-                          transaction.type === "transfer"
-                            ? () => handleTransferClick(transaction)
-                            : undefined
-                        }
+                        {...(transaction.type === "transfer" && {
+                          role: "button",
+                          tabIndex: 0,
+                          "aria-label": `Transfer details: ${transaction.description}`,
+                          onClick: () => handleTransferClick(transaction),
+                          onKeyDown: (e: KeyboardEvent) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              handleTransferClick(transaction);
+                            }
+                          },
+                        })}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">

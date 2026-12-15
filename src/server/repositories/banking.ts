@@ -268,7 +268,7 @@ export async function upsertAccount(
     syncFrom?: DateString | null;
   },
 ): Promise<BankAccount> {
-  let existing: AccountRecord | null = null;
+  let existing: AccountRecord | null;
   try {
     existing = await adminPb
       .collection("bank_accounts")

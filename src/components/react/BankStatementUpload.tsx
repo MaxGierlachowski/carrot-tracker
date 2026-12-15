@@ -521,9 +521,18 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 
             {/* File Upload */}
             <div
+              role="button"
+              tabIndex={0}
+              aria-label="Choose a CSV file or drop one here"
               onDragOver={handleDragOver}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
               className={cn(
                 "hover:border-primary/50 hover:bg-muted/50 cursor-pointer rounded-lg border-2 border-dashed p-4 text-center transition-colors",
               )}

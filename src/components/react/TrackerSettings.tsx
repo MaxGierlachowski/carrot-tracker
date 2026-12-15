@@ -19,7 +19,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -131,6 +131,7 @@ export default function TrackerSettings({
   const [models, setModels] = useState<string[]>([]);
   const [isLoadingModels, setIsLoadingModels] = useState(false);
   const [modelsPopoverOpen, setModelsPopoverOpen] = useState(false);
+  const modelsListId = useId();
   const [modelQuery, setModelQuery] = useState("");
 
   const [isRecategorizingAll, setIsRecategorizingAll] = useState(false);
@@ -266,7 +267,7 @@ export default function TrackerSettings({
     }
   };
 
-  const handleInvite = async (e: React.FormEvent) => {
+  const handleInvite = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     if (!inviteEmail.trim()) {
@@ -706,6 +707,7 @@ export default function TrackerSettings({
                           type="button"
                           role="combobox"
                           aria-expanded={modelsPopoverOpen}
+                          aria-controls={modelsListId}
                           className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex w-full items-center justify-between rounded-md border px-3 py-2 text-sm focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                           disabled={isLoadingModels}
                         >
@@ -720,6 +722,7 @@ export default function TrackerSettings({
                         </button>
                       </PopoverTrigger>
                       <PopoverContent
+                        id={modelsListId}
                         className="w-[--radix-popover-trigger-width] p-0"
                         align="start"
                       >
