@@ -4,7 +4,8 @@
  * anything (mail scanners follow links), so the email's link lands here and
  * the person accepts with a POST to /api/invitations/confirm.
  */
-import BaseLayout from "@/layouts/BaseLayout.astro";
+import StatusCard from "@/components/StatusCard.astro";
+import AuthLayout from "@/layouts/AuthLayout.astro";
 import { getAdminPb } from "@/server/db/pb";
 import * as invitations from "@/server/repositories/invitations";
 
@@ -23,40 +24,31 @@ if (!invitation) {
   return Astro.redirect(`/invitations/result?${params.toString()}`);
 }
 const trackerName = invitation.trackerName || "a tracker";
+const button =
+  "focus-visible:outline-ring inline-flex h-11 w-full items-center justify-center rounded-md px-5 text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2";
 ---
 
-<BaseLayout title="Join tracker" description="Confirm a Carrot Tracker invitation">
-  <main class="bg-background flex min-h-screen items-center justify-center px-4">
-    <section
-      class="bg-card border-border w-full max-w-md rounded-xl border p-8 text-center shadow-sm"
-      aria-labelledby="confirm-title"
+<AuthLayout
+  title="Join tracker - Carrot Tracker"
+  description="Confirm a Carrot Tracker invitation."
+>
+  <StatusCard tone="info" title={`Join ${trackerName}?`}>
+    <p>
+      You were invited to share the tracker <strong>{trackerName}</strong>. You will see and edit
+      its bookings together with its members.
+    </p>
+    <form slot="actions" method="post" action="/api/invitations/confirm" data-astro-reload>
+      <input type="hidden" name="token" value={token} />
+      <button type="submit" class:list={[button, "bg-primary text-primary-foreground"]}>
+        Accept invitation
+      </button>
+    </form>
+    <a
+      slot="actions"
+      href="/dashboard"
+      class:list={[button, "border-input bg-card hover:bg-muted border"]}
     >
-      <h1 id="confirm-title" class="text-card-foreground mb-3 text-2xl font-bold">
-        Join {trackerName}?
-      </h1>
-      <p class="text-muted-foreground mb-8">
-        You were invited to share the tracker <strong>{trackerName}</strong> on Carrot Tracker.
-      </p>
-      <form
-        method="post"
-        action="/api/invitations/confirm"
-        data-astro-reload
-        class="flex flex-col gap-3"
-      >
-        <input type="hidden" name="token" value={token} />
-        <button
-          type="submit"
-          class="focus-visible:ring-ring bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 items-center justify-center rounded-md px-4 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
-        >
-          Accept invitation
-        </button>
-        <a
-          href="/dashboard"
-          class="focus-visible:ring-ring border-input bg-background hover:bg-accent inline-flex h-10 items-center justify-center rounded-md border px-4 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
-        >
-          Not now
-        </a>
-      </form>
-    </section>
-  </main>
-</BaseLayout>
+      Not now
+    </a>
+  </StatusCard>
+</AuthLayout>
