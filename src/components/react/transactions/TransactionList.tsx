@@ -24,7 +24,6 @@ interface TransactionListProps {
   list: ReturnType<typeof useTransactions>;
   /** `full`: Transactions page, with checkboxes, accounts and month headers. */
   variant?: "full" | "compact";
-  trackerId?: string;
   /** Under the rows on desktop, e.g. pagination or "View all". */
   footer?: ReactNode;
   /** Shown when the list is empty. */
@@ -58,7 +57,6 @@ function aiMeta(row: TransactionRow): ReactNode {
 export function TransactionList({
   list,
   variant = "full",
-  trackerId,
   footer,
   emptyTitle = "No transactions found",
   emptyDescription = "Try another period or filter, or add a transaction.",
@@ -89,7 +87,7 @@ export function TransactionList({
     return <EmptyState icon={Receipt} title={emptyTitle} description={emptyDescription} />;
   }
 
-  const dialogs = <ListDialogs actions={actions} lookups={lookups} trackerId={trackerId} />;
+  const dialogs = <ListDialogs actions={actions} lookups={lookups} />;
 
   if (!isDesktop) {
     return (

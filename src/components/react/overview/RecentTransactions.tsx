@@ -13,11 +13,10 @@ interface RecentTransactionsProps {
   filters: Filters;
   /** The period and account query, carried over to Transactions. */
   query: string;
-  trackerId?: string;
 }
 
 /** The newest bookings of the period, with the AI review hint and a way to all of them. */
-export function RecentTransactions({ filters, query, trackerId }: RecentTransactionsProps) {
+export function RecentTransactions({ filters, query }: RecentTransactionsProps) {
   const isDesktop = useIsDesktop();
   const [type, setType] = useState<TypeFilter>("all");
   const list = useTransactions(
@@ -48,7 +47,7 @@ export function RecentTransactions({ filters, query, trackerId }: RecentTransact
           </Button>
         </div>
         {tabs}
-        <TransactionList list={list} variant="compact" trackerId={trackerId} />
+        <TransactionList list={list} variant="compact" />
         {list.total > list.transactions.length && (
           <Button variant="outline" size="lg" asChild>
             <a href={allHref}>View all {list.total} transactions</a>
@@ -73,7 +72,6 @@ export function RecentTransactions({ filters, query, trackerId }: RecentTransact
       <TransactionList
         list={list}
         variant="compact"
-        trackerId={trackerId}
         footer={
           list.total > 0 && (
             <a

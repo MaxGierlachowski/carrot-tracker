@@ -13,11 +13,10 @@ import type { TransactionActions } from "./useTransactionActions";
 interface ListDialogsProps {
   actions: TransactionActions;
   lookups: ListLookups;
-  trackerId?: string;
 }
 
 /** Renders whichever dialog the list's actions opened. */
-export function ListDialogs({ actions, lookups, trackerId }: ListDialogsProps) {
+export function ListDialogs({ actions, lookups }: ListDialogsProps) {
   const { dialog, close } = actions;
   const onOpenChange = (open: boolean) => {
     if (!open) close();
@@ -48,7 +47,6 @@ export function ListDialogs({ actions, lookups, trackerId }: ListDialogsProps) {
         open={dialog.kind === "convert"}
         onOpenChange={onOpenChange}
         sourceTransaction={dialog.kind === "convert" ? dialog.transaction : null}
-        trackerId={trackerId}
         onSuccess={() => {
           emit("transactions-changed");
           emit("recurring-changed");

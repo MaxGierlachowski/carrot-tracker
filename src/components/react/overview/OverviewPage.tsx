@@ -13,7 +13,6 @@ interface OverviewPageProps {
   initialAccountId?: string | null;
   /** The server-rendered query string, for links that keep the filters. */
   initialSearch: string;
-  trackerId?: string;
 }
 
 /** /dashboard/tracker below the page header: KPIs, two insight cards, recent bookings. */
@@ -22,7 +21,6 @@ export default function OverviewPage({
   initialEndDate,
   initialAccountId,
   initialSearch,
-  trackerId,
 }: OverviewPageProps) {
   const filters = useFilters({
     startDate: initialStartDate,
@@ -39,7 +37,7 @@ export default function OverviewPage({
         <SpendingCard filters={filters} query={query} />
         <ComingUpCard />
       </div>
-      <RecentTransactions filters={filters} query={query} trackerId={trackerId} />
+      <RecentTransactions filters={filters} query={query} />
     </div>
   );
 }

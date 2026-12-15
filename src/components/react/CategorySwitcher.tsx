@@ -1,5 +1,5 @@
 import { Loader2, PlusCircle, Search } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -53,29 +53,28 @@ export default function CategorySwitcher({
     setSelectedIndex(0);
   }, [search]);
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      const totalItems = filtered.length + (showCreateOption ? 1 : 0);
+  // A plain handler: it reads the latest list and handlers on every render, so
+  // memoizing it would only invite stale closures.
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    const totalItems = filtered.length + (showCreateOption ? 1 : 0);
 
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setSelectedIndex((prev) => Math.min(prev + 1, totalItems - 1));
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setSelectedIndex((prev) => Math.max(prev - 1, 0));
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        if (showCreateOption && selectedIndex === filtered.length) {
-          handleCreateNew();
-        } else if (filtered[selectedIndex]) {
-          handleSelect(filtered[selectedIndex]);
-        }
-      } else if (e.key === "Escape") {
-        setOpen(false);
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setSelectedIndex((prev) => Math.min(prev + 1, totalItems - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setSelectedIndex((prev) => Math.max(prev - 1, 0));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (showCreateOption && selectedIndex === filtered.length) {
+        handleCreateNew();
+      } else if (filtered[selectedIndex]) {
+        handleSelect(filtered[selectedIndex]);
       }
-    },
-    [filtered, selectedIndex, showCreateOption],
-  );
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  };
 
   useEffect(() => {
     if (!open || !listRef.current) return;

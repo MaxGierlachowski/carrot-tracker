@@ -41,7 +41,6 @@ const tracker = trackerId ? await trackers.getById(Astro.locals.pb, trackerId) :
       initialEndDate={endDate}
       initialAccountId={accountId}
       initialSearch={Astro.url.search}
-      trackerId={trackerId}
     />
   </div>
 </DashboardLayout>

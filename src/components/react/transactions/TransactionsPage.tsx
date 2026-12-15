@@ -25,7 +25,6 @@ interface TransactionsPageProps {
   initialAccountId?: string | null;
   /** `?review=1`: open on the rows that need a category check. */
   initialReview?: boolean;
-  trackerId?: string;
 }
 
 /** /dashboard/transactions: search, filters, the full list and bulk actions. */
@@ -34,7 +33,6 @@ export default function TransactionsPage({
   initialEndDate,
   initialAccountId,
   initialReview = false,
-  trackerId,
 }: TransactionsPageProps) {
   const filters = useFilters({
     startDate: initialStartDate,
@@ -132,7 +130,7 @@ export default function TransactionsPage({
         />
       </ListToolbar>
       <TypeTabs value={type} onChange={setType} withTransfers className="max-lg:w-full" />
-      <TransactionList list={list} trackerId={trackerId} footer={<Pagination list={list} />} />
+      <TransactionList list={list} footer={<Pagination list={list} />} />
       <div className="lg:hidden">
         <Pagination list={list} />
       </div>

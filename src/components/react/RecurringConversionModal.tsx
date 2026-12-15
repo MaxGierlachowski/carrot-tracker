@@ -28,8 +28,6 @@ interface RecurringConversionModalProps {
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
   sourceTransaction: Transaction | null;
-  /** Kept for existing callers; the active tracker comes from the session. */
-  trackerId?: string;
 }
 
 /** Turns a booking, and earlier bookings like it, into a recurring series. */
