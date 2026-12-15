@@ -5,11 +5,12 @@
  *
  * 1. Fetch bookings since the last sync (with a few days' overlap, because
  *    banks book late) and drop the ones already imported, by the bank's id.
- * 2. Materialize recurring series over that window, then run the same matcher
- *    the CSV import uses. A booking that matches an existing transaction -- a
- *    subscription occurrence, a CSV-imported row, an expense entered by hand
- *    or through Claude -- reconciles it: the row takes the real amount, the
- *    account and the bank id, and stays linked to its series.
+ * 2. Bring recurring series up to date (never past today), then run the same
+ *    matcher the CSV import uses. A booking that matches an existing
+ *    transaction -- a generated subscription occurrence, a CSV-imported row,
+ *    an expense entered by hand or through Claude -- merges into it: the row
+ *    takes the booking's date, amount, text, account and bank id, and keeps
+ *    its category and series.
  * 3. Everything else becomes a new transaction, categorized the way an
  *    unattended import should be (merchant history, AI, merchant, keywords).
  *
@@ -26,19 +27,19 @@ import type { ParsedTransaction } from "@/lib/parsers/types";
 import type { BankSyncResult, Id } from "@/shared/types";
 
 import { requireMembership } from "../../auth";
-import { isUniqueViolation } from "../../db/errors";
 import { getAdminPb, getPbAsUser } from "../../db/pb";
 import * as banking from "../../repositories/banking";
 import * as transactionsRepo from "../../repositories/transactions";
 import { categorizeNewRows } from "../autoCategorize";
-import { matchStatement } from "../matching";
+import { matchStatement, mergeBooking } from "../matching";
 import { lookupOrCreateMerchant } from "../merchants/resolution";
 import { materialize } from "../recurring";
+import { countSuggestions } from "../recurringSuggestions";
 import { type EbTransaction, EnableBankingError, getAllTransactions } from "./enableBanking";
 import { type BankRow, normalizeTransactions } from "./normalize";
 import { shiftDays, syncWindowStart, todayIso } from "./window";
 
-/** The matcher looks this far either side for the counterpart. */
+/** Series are brought up to date this far either side of the bookings. */
 const MATCH_WINDOW_DAYS = 7;
 
 const CURRENCY = "EUR";
@@ -95,19 +96,17 @@ async function importRows(
     const merchant = existing.merchant
       ? null
       : await lookupOrCreateMerchant(adminPb, row.description);
-    try {
-      await transactionsRepo.update(pb, existing.id, {
-        reconciled: true,
-        externalId: row.externalId,
-        amount: row.amount,
-        ...(existing.accountId ? {} : { accountId }),
-        ...(merchant ? { merchantId: merchant.id } : {}),
-      });
-      matched++;
-    } catch (err) {
-      // A concurrent sync already claimed this booking.
-      if (!isUniqueViolation(err)) throw err;
-    }
+    // The booking merges into the row it matched -- a generated recurring
+    // occurrence, an earlier import, a manual entry -- so it is one row, not two.
+    const merged = await mergeBooking(pb, trackerId, existing, {
+      date: row.date,
+      amount: row.amount,
+      description: row.description,
+      externalId: row.externalId,
+      accountId,
+      merchantId: merchant?.id,
+    });
+    if (merged) matched++;
   }
 
   const fresh = result.unmatched.map((u) => bySigned.get(u.csvTransaction)!);
@@ -208,6 +207,8 @@ export interface ConnectionSyncOutcome {
   status: "ok" | "skipped" | "expired" | "error";
   message?: string;
   accounts: BankSyncResult[];
+  /** Recurring payments found in the history that are not a series yet. */
+  recurringSuggestions?: number;
 }
 
 /**
@@ -291,7 +292,13 @@ export async function syncConnection(
       lastSynced: new Date().toISOString(),
       lastError: results.some((r) => r.error) ? "Some accounts failed to sync" : null,
     });
-    return { connectionId, status: "ok", accounts: results };
+    // New bookings may complete a pattern. Only counted: series are never
+    // created without the user accepting a suggestion.
+    const recurringSuggestions = await countSuggestions(pb, conn.trackerId).catch((err) => {
+      console.error("[bank-sync] recurring detection failed:", err);
+      return undefined;
+    });
+    return { connectionId, status: "ok", accounts: results, recurringSuggestions };
   } finally {
     running.delete(connectionId);
   }
