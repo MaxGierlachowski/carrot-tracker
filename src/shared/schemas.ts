@@ -429,3 +429,33 @@ export type BulkTransactionsBody = z.infer<typeof bulkTransactionsBody>;
 export const confirmInvitationBody = z.object({
   token: z.string().trim().min(1).max(200),
 });
+
+// ------------------------------------------------------ AI categorization
+
+export const categorizeBody = z.object({
+  transactionIds: z.array(recordId).min(1).max(500),
+});
+
+/** Confirm the current category of these rows (accepting a suggestion). */
+export const acceptCategoriesBody = z.object({
+  transactionIds: z.array(recordId).min(1).max(500),
+});
+
+export const applySimilarBody = z.object({
+  /** The row the user just corrected; its merchant and category are used. */
+  transactionId: recordId,
+  /** Only count and list the rows that would change. */
+  dryRun: z.boolean().default(false),
+});
+
+export const aiFeedbackBody = z.object({
+  transactionId: recordId,
+  correctedCategory: z.string().trim().min(1).max(100),
+});
+
+export const merchantBackfillBody = z
+  .object({
+    /** Ask the model to identify merchants the brand table does not know. */
+    useAi: z.boolean().default(true),
+  })
+  .default({ useAi: true });

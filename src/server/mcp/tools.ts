@@ -17,10 +17,11 @@ import type { Account, RecurringTemplate, Transaction } from "@/shared/types";
 import { getAdminPb } from "../db/pb";
 import * as accountsRepo from "../repositories/accounts";
 import * as categoriesRepo from "../repositories/categories";
-import { categorizationLog, trips } from "../repositories/misc";
+import { trips } from "../repositories/misc";
 import * as recurringRepo from "../repositories/recurring";
 import * as transactionsRepo from "../repositories/transactions";
-import { categorizeNewRows } from "../services/autoCategorize";
+import { confirmCategories } from "../services/ai/feedback";
+import { categorizeNewRows, logCategoryPicks } from "../services/autoCategorize";
 import {
   convertToRecurring,
   deleteSeries,
@@ -310,9 +311,15 @@ const addTransaction = tool({
       date: txDate,
       category,
       categorySource: a.category ? "manual" : pick!.categorySource,
+      categoryStatus: a.category ? "confirmed" : pick!.categoryStatus,
       accountId: account?.id ?? null,
       merchantId: pick!.merchantId,
     });
+    if (!a.category) {
+      await logCategoryPicks(adminPb, ctx.trackerId, ctx.userId, [
+        { transactionId: created.id, pick: pick! },
+      ]);
+    }
     return { created: compactTransaction(created) };
   },
 });
@@ -368,14 +375,21 @@ const updateTransaction = tool({
       return { updated: compactTransaction(await loadTransaction(ctx, tx.id)), scope: "single" };
     }
 
+    if (category && category !== tx.category) {
+      // Confirms the row, learns a rule for its merchant, logs the correction.
+      await confirmCategories(
+        ctx.pb,
+        await getAdminPb(),
+        ctx.trackerId,
+        [{ id: tx.id, category }],
+        ctx.userId,
+      );
+    }
     const updated = await transactionsRepo.update(ctx.pb, tx.id, {
       ...changes,
       date: a.date,
       categorySource: category && category !== tx.category ? "manual" : undefined,
     });
-    if (category && category !== tx.category) {
-      await categorizationLog.recordCorrection(await getAdminPb(), tx.id, category);
-    }
     return { updated: compactTransaction(updated) };
   },
 });

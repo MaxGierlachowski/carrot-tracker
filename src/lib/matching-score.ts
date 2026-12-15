@@ -4,6 +4,7 @@
  * Free of any backend dependency so the rules stay unit-testable and can be
  * reused wherever a description needs classifying.
  */
+import { foldText } from "./merchantBrands";
 import type { ParsedTransaction } from "./parsers/types";
 
 function levenshteinDistance(str1: string, str2: string): number {
@@ -106,78 +107,279 @@ export function calculateMatchConfidence(
   return Math.round(confidence * 100);
 }
 
-// Category suggestion based on keywords
-const EXPENSE_CATEGORY_KEYWORDS: Record<string, string[]> = {
+// ------------------------------------------------------ keyword suggestion
+
+/**
+ * Keywords per default category, German and English.
+ *
+ * A plain entry must match a whole token, so "gas" does not fire on
+ * "Gasthaus" and "bar" not on "Barzahlung". An entry ending in `*` is a stem
+ * matched anywhere in a token, which is what German compounds need:
+ * "versicherung*" catches "Haftpflichtversicherung", "apotheke*" catches
+ * "Stadtapotheke". Text is folded first (umlauts spelled out), so entries are
+ * written folded too.
+ */
+const EXPENSE_KEYWORDS: Record<string, string[]> = {
   food: [
-    "restaurant",
-    "food",
-    "grocery",
+    "restaurant*",
+    "ristorante",
+    "trattoria",
+    "pizzeria*",
+    "pizza*",
+    "imbiss*",
+    "doener*",
+    "kebab*",
+    "sushi*",
+    "burger*",
+    "bistro*",
     "cafe",
-    "coffee",
-    "starbucks",
-    "mcdonalds",
-    "doordash",
-    "ubereats",
-    "grubhub",
+    "caffe",
+    "coffee*",
+    "kaffee*",
+    "baeckerei*",
+    "backstube*",
+    "konditorei*",
+    "metzgerei*",
+    "fleischerei*",
+    "supermarkt*",
+    "lebensmittel*",
+    "getraenke*",
+    "grocery",
+    "groceries",
+    "food",
+    "gasthaus*",
+    "gasthof*",
+    "wirtshaus*",
+    "brauhaus*",
+    "kantine*",
+    "mensa",
+    "bar",
+    "pub",
+    "eatery",
+    "takeaway",
+    "lieferservice*",
   ],
   transport: [
-    "uber",
-    "lyft",
-    "taxi",
-    "gas",
+    "tankstelle*",
+    "tanken",
+    "kraftstoff*",
     "fuel",
-    "transit",
+    "gas station",
+    "parkhaus*",
+    "parken",
     "parking",
+    "parkschein*",
+    "taxi*",
+    "fahrkarte*",
+    "fahrschein*",
+    "ticket*automat*",
+    "deutschlandticket*",
+    "verkehrsbetrieb*",
+    "verkehrsverbund*",
+    "nahverkehr*",
+    "bahnhof*",
+    "maut*",
+    "vignette*",
     "toll",
-    "mta",
+    "transit",
     "train",
     "bus",
+    "carsharing*",
+    "autowerkstatt*",
+    "werkstatt*",
+    "reifen*",
+    "kfz*",
+    "airline*",
+    "flughafen*",
+    "airport*",
   ],
   shopping: [
-    "amazon",
-    "walmart",
-    "target",
-    "costco",
-    "best buy",
-    "apple",
-    "nike",
-    "adidas",
-    "purchase",
+    "kaufhaus*",
+    "warenhaus*",
+    "baumarkt*",
+    "elektronik*",
+    "moebel*",
+    "buchhandlung*",
+    "drogerie*",
+    "schuh*",
+    "mode",
+    "fashion",
+    "boutique*",
+    "onlineshop*",
+    "shop",
+    "store",
+    "versand*",
+    "marketplace",
   ],
   bills: [
-    "electric",
-    "gas bill",
-    "water",
-    "internet",
-    "phone",
+    "miete",
+    "kaltmiete*",
+    "warmmiete*",
+    "nebenkosten*",
+    "hausgeld*",
+    "strom*",
+    "energie*",
+    "stadtwerke*",
+    "gasversorgung*",
+    "wasser*",
+    "fernwaerme*",
+    "internet*",
+    "mobilfunk*",
+    "telefon*",
+    "versicherung*",
     "insurance",
     "rent",
     "mortgage",
     "utility",
+    "utilities",
+    "electricity",
+    "abonnement*",
+    "abo",
+    "subscription*",
+    "mitgliedsbeitrag*",
+    "beitrag",
+    "rundfunk*",
+    "kredit*",
+    "darlehen*",
+    "rate",
+    "steuer*",
+    "finanzamt*",
+    "kontofuehrung*",
+    "gebuehr*",
   ],
-  entertainment: ["netflix", "spotify", "hulu", "disney", "movie", "theater", "concert", "game"],
-  health: ["pharmacy", "doctor", "hospital", "medical", "gym", "fitness", "health"],
+  entertainment: [
+    "kino*",
+    "cinema*",
+    "theater*",
+    "theatre",
+    "konzert*",
+    "concert*",
+    "museum*",
+    "zoo",
+    "tierpark*",
+    "freizeitpark*",
+    "schwimmbad*",
+    "therme*",
+    "bowling*",
+    "festival*",
+    "tickets",
+    "games",
+    "game",
+    "spiele*",
+    "streaming",
+    "hotel*",
+    "hostel*",
+    "pension",
+    "ferienwohnung*",
+  ],
+  health: [
+    "apotheke*",
+    "pharmacy",
+    "arzt*",
+    "aerzt*",
+    "zahnarzt*",
+    "praxis*",
+    "klinik*",
+    "krankenhaus*",
+    "hospital*",
+    "physiotherap*",
+    "optiker*",
+    "fielmann",
+    "krankenkasse*",
+    "fitness*",
+    "fitnessstudio*",
+    "gym",
+    "yoga*",
+    "doctor",
+    "medical",
+    "health",
+  ],
 };
 
-const INCOME_CATEGORY_KEYWORDS: Record<string, string[]> = {
-  salary: ["salary", "payroll", "wage", "direct deposit"],
-  freelance: ["freelance", "consulting", "contract", "payment received"],
-  investment: ["dividend", "interest", "investment"],
-  refund: ["refund", "rebate", "cashback"],
-  gift: ["gift", "transfer received"],
+const INCOME_KEYWORDS: Record<string, string[]> = {
+  salary: [
+    "gehalt*",
+    "lohn",
+    "loehne",
+    "bezuege*",
+    "entgelt*",
+    "besoldung*",
+    "salary",
+    "payroll",
+    "wage",
+    "wages",
+  ],
+  freelance: ["honorar*", "rechnung*", "invoice", "freelance*", "consulting", "beratung*"],
+  investment: [
+    "zinsen",
+    "zins*",
+    "dividende*",
+    "dividend*",
+    "ausschuettung*",
+    "ertrag*",
+    "kapitalertrag*",
+    "interest",
+    "depot*",
+  ],
+  rental: ["mieteinnahme*", "miete", "untermiete*", "rent"],
+  refund: [
+    "erstattung*",
+    "rueckerstattung*",
+    "rueckzahlung*",
+    "retoure*",
+    "gutschrift*",
+    "storno*",
+    "refund*",
+    "rebate",
+    "cashback",
+    "chargeback",
+  ],
+  gift: ["geschenk*", "gift", "geburtstag*"],
 };
 
+interface CompiledKeyword {
+  category: string;
+  text: string;
+  stem: boolean;
+}
+
+function compile(table: Record<string, string[]>): CompiledKeyword[] {
+  return Object.entries(table).flatMap(([category, words]) =>
+    words.map((w) => ({
+      category,
+      stem: w.endsWith("*"),
+      text: w.replace(/\*$/, "").replace(/\*/g, ""),
+    })),
+  );
+}
+
+const compiledExpense = compile(EXPENSE_KEYWORDS);
+const compiledIncome = compile(INCOME_KEYWORDS);
+
+/** Index of the first token the keyword matches, or -1. */
+function position(tokens: string[], k: CompiledKeyword): number {
+  if (k.stem) return tokens.findIndex((t) => t.includes(k.text));
+  const words = k.text.split(" ");
+  return tokens.findIndex((_, i) => words.every((w, j) => tokens[i + j] === w));
+}
+
+/**
+ * A default category guessed from keywords in the description, or undefined.
+ * The last resort of the categorization pipeline, after rules, history,
+ * the AI and the brand table.
+ */
 export function suggestCategory(description: string, isIncome: boolean): string | undefined {
-  const normalized = description.toLowerCase();
-  const keywords = isIncome ? INCOME_CATEGORY_KEYWORDS : EXPENSE_CATEGORY_KEYWORDS;
+  const folded = foldText(description ?? "");
+  if (!folded) return undefined;
+  const tokens = folded.split(" ");
 
-  for (const [category, words] of Object.entries(keywords)) {
-    for (const word of words) {
-      if (normalized.includes(word)) {
-        return category;
-      }
-    }
+  // The keyword that appears first wins: "Kino am Ostbahnhof" is a cinema,
+  // not a station.
+  let best: { category: string; at: number } | null = null;
+  for (const k of isIncome ? compiledIncome : compiledExpense) {
+    const at = position(tokens, k);
+    if (at >= 0 && (!best || at < best.at)) best = { category: k.category, at };
   }
-
+  if (best) return best.category;
   return undefined;
 }

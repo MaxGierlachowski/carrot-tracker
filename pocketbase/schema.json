@@ -850,6 +850,21 @@
         "type": "text"
       },
       {
+        "autogeneratePattern": "",
+        "help": "",
+        "hidden": false,
+        "id": "text2324736937",
+        "max": 255,
+        "min": 0,
+        "name": "key",
+        "pattern": "",
+        "presentable": false,
+        "primaryKey": false,
+        "required": false,
+        "system": false,
+        "type": "text"
+      },
+      {
         "hidden": false,
         "id": "autodate2990389176",
         "name": "created",
@@ -870,7 +885,10 @@
         "type": "autodate"
       }
     ],
-    "indexes": ["CREATE UNIQUE INDEX `idx_merchants_name` ON `merchants` (`name`)"],
+    "indexes": [
+      "CREATE UNIQUE INDEX `idx_merchants_name` ON `merchants` (`name`)",
+      "CREATE UNIQUE INDEX `idx_merchants_key` ON `merchants` (`key`) WHERE `key` != ''"
+    ],
     "created": "2026-09-09 07:39:45.573Z",
     "updated": "2026-09-09 07:39:45.610Z",
     "system": false
@@ -1295,6 +1313,18 @@
         "required": false,
         "system": false,
         "type": "text"
+      },
+      {
+        "help": "",
+        "hidden": false,
+        "id": "select1961406311",
+        "maxSelect": 1,
+        "name": "category_status",
+        "presentable": false,
+        "required": false,
+        "system": false,
+        "type": "select",
+        "values": ["confirmed", "suggested", "review"]
       },
       {
         "hidden": false,
@@ -1800,6 +1830,33 @@
         "type": "relation"
       },
       {
+        "help": "",
+        "hidden": false,
+        "id": "select1602912115",
+        "maxSelect": 1,
+        "name": "source",
+        "presentable": false,
+        "required": false,
+        "system": false,
+        "type": "select",
+        "values": ["rule", "history", "ai", "brand", "keyword", "fallback"]
+      },
+      {
+        "autogeneratePattern": "",
+        "help": "",
+        "hidden": false,
+        "id": "text2368061442",
+        "max": 255,
+        "min": 0,
+        "name": "merchant_key",
+        "pattern": "",
+        "presentable": false,
+        "primaryKey": false,
+        "required": false,
+        "system": false,
+        "type": "text"
+      },
+      {
         "hidden": false,
         "id": "autodate2990389176",
         "name": "created",
@@ -1817,6 +1874,127 @@
     "created": "2026-09-09 07:39:45.591Z",
     "updated": "2026-09-09 07:39:45.622Z",
     "system": false
+  },
+  {
+    "id": "pbc_1638520437",
+    "name": "category_rules",
+    "type": "base",
+    "system": false,
+    "listRule": "@request.auth.id != \"\" && @collection.tracker_memberships:m.tracker ?= tracker && @collection.tracker_memberships:m.user ?= @request.auth.id",
+    "viewRule": "@request.auth.id != \"\" && @collection.tracker_memberships:m.tracker ?= tracker && @collection.tracker_memberships:m.user ?= @request.auth.id",
+    "createRule": "@request.auth.id != \"\" && @collection.tracker_memberships:m.tracker ?= @request.body.tracker && @collection.tracker_memberships:m.user ?= @request.auth.id",
+    "updateRule": "@request.auth.id != \"\" && @collection.tracker_memberships:m.tracker ?= tracker && @collection.tracker_memberships:m.user ?= @request.auth.id && @request.body.tracker:isset = false",
+    "deleteRule": "@request.auth.id != \"\" && @collection.tracker_memberships:m.tracker ?= tracker && @collection.tracker_memberships:m.user ?= @request.auth.id",
+    "fields": [
+      {
+        "autogeneratePattern": "[a-z0-9]{15}",
+        "help": "",
+        "hidden": false,
+        "id": "text3208210256",
+        "max": 15,
+        "min": 15,
+        "name": "id",
+        "pattern": "^[a-z0-9]+$",
+        "presentable": false,
+        "primaryKey": true,
+        "required": true,
+        "system": true,
+        "type": "text"
+      },
+      {
+        "cascadeDelete": true,
+        "collectionId": "pbc_495274561",
+        "help": "",
+        "hidden": false,
+        "id": "relation2892180143",
+        "maxSelect": 1,
+        "minSelect": 0,
+        "name": "tracker",
+        "presentable": false,
+        "required": true,
+        "system": false,
+        "type": "relation"
+      },
+      {
+        "help": "",
+        "hidden": false,
+        "id": "select2363381545",
+        "maxSelect": 1,
+        "name": "type",
+        "presentable": false,
+        "required": true,
+        "system": false,
+        "type": "select",
+        "values": ["expense", "income"]
+      },
+      {
+        "autogeneratePattern": "",
+        "help": "",
+        "hidden": false,
+        "id": "text2368061442",
+        "max": 255,
+        "min": 0,
+        "name": "merchant_key",
+        "pattern": "",
+        "presentable": false,
+        "primaryKey": false,
+        "required": true,
+        "system": false,
+        "type": "text"
+      },
+      {
+        "autogeneratePattern": "",
+        "help": "",
+        "hidden": false,
+        "id": "text105650625",
+        "max": 100,
+        "min": 0,
+        "name": "category",
+        "pattern": "",
+        "presentable": false,
+        "primaryKey": false,
+        "required": true,
+        "system": false,
+        "type": "text"
+      },
+      {
+        "cascadeDelete": false,
+        "collectionId": "_pb_users_auth_",
+        "help": "",
+        "hidden": false,
+        "id": "relation2375276105",
+        "maxSelect": 1,
+        "minSelect": 0,
+        "name": "user",
+        "presentable": false,
+        "required": false,
+        "system": false,
+        "type": "relation"
+      },
+      {
+        "hidden": false,
+        "id": "autodate2990389176",
+        "name": "created",
+        "onCreate": true,
+        "onUpdate": false,
+        "presentable": false,
+        "system": false,
+        "type": "autodate"
+      },
+      {
+        "hidden": false,
+        "id": "autodate3332085495",
+        "name": "updated",
+        "onCreate": true,
+        "onUpdate": true,
+        "presentable": false,
+        "system": false,
+        "type": "autodate"
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX `idx_category_rules_key` ON `category_rules` (`tracker`, `type`, `merchant_key`)"
+    ]
   },
   {
     "id": "pbc_1388441454",

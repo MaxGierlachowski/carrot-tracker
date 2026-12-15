@@ -4,7 +4,7 @@ import { getAdminPb } from "@/server/db/pb";
 import { badRequest, found, handle, json, parse } from "@/server/http";
 import * as accountsRepo from "@/server/repositories/accounts";
 import * as trackerSettings from "@/server/repositories/trackerSettings";
-import { categorizeRawTransactions } from "@/server/services/ai/categorize";
+import { categorizeNewRowsWithStatus } from "@/server/services/autoCategorize";
 import { matchStatement } from "@/server/services/matching";
 import { resolveMerchant } from "@/server/services/merchants/resolution";
 import { statementUploadFields } from "@/shared/schemas";
@@ -72,37 +72,32 @@ export const POST = handle(async ({ request, locals, cookies }) => {
   const adminPb = await getAdminPb();
   const settings = await trackerSettings.get(adminPb, trackerId);
 
-  let aiSuggestions: Awaited<ReturnType<typeof categorizeRawTransactions>> = [];
-  if (settings.aiEnabled && withMerchants.length) {
-    try {
-      aiSuggestions = await categorizeRawTransactions(
-        locals.pb,
-        adminPb,
-        trackerId,
-        withMerchants.map((r) => ({
-          description: r.csvTransaction.description,
-          amount: Math.abs(r.csvTransaction.amount),
-          date: r.csvTransaction.date,
-          type: r.type,
-        })),
-      );
-    } catch (err) {
-      // The preview is still useful without AI categories.
-      console.error("[statements] AI categorization failed:", err);
-    }
-  }
+  // The same pipeline as every other entry point, over every row. Nothing is
+  // written: merchants are linked when the rows are actually added.
+  const { picks, aiStatus } = await categorizeNewRowsWithStatus(
+    locals.pb,
+    adminPb,
+    trackerId,
+    withMerchants.map((r) => ({
+      description: r.csvTransaction.description,
+      amount: Math.abs(r.csvTransaction.amount),
+      date: r.csvTransaction.date,
+      type: r.type,
+    })),
+    { linkMerchants: false },
+  );
 
-  const suggestionByIndex = new Map(aiSuggestions.map((s) => [s.index, s]));
   const unmatched = withMerchants.map((row, index) => {
-    const suggestion = suggestionByIndex.get(index);
-    return suggestion
-      ? {
-          ...row,
-          suggestedCategory: suggestion.category,
-          aiConfidence: suggestion.confidence,
-          aiReason: suggestion.reason,
-        }
-      : row;
+    const pick = picks[index]!;
+    return {
+      ...row,
+      suggestedCategory: pick.category,
+      categorySource: pick.categorySource,
+      categoryStatus: pick.categoryStatus,
+      ...(pick.decision.source === "ai"
+        ? { aiConfidence: pick.decision.confidence, aiReason: pick.decision.reason }
+        : {}),
+    };
   });
 
   return json({
@@ -112,6 +107,7 @@ export const POST = handle(async ({ request, locals, cookies }) => {
       unmatched,
       errors: parsed.errors ?? [],
       aiEnabled: settings.aiEnabled,
+      aiStatus,
     },
   });
 });

@@ -265,9 +265,15 @@ await upsert({
     { name: "description", type: "text", max: 2000 },
     { name: "website_url", type: "url" },
     { name: "category", type: "text", max: 100 },
+    // Normalized merchant key (src/lib/merchantKey.ts). Identity only: the
+    // category a tracker uses for a merchant lives in category_rules.
+    { name: "key", type: "text", max: 255 },
     ...autodates,
   ],
-  indexes: ["CREATE UNIQUE INDEX `idx_merchants_name` ON `merchants` (`name`)"],
+  indexes: [
+    "CREATE UNIQUE INDEX `idx_merchants_name` ON `merchants` (`name`)",
+    "CREATE UNIQUE INDEX `idx_merchants_key` ON `merchants` (`key`) WHERE `key` != ''",
+  ],
   // Globally readable reference data. Writes go through the server only, so one
   // user cannot edit or delete entries every other user depends on.
   listRule: AUTH,
@@ -357,6 +363,15 @@ await upsert({
     // The bank's remittance information for a synced booking, kept verbatim
     // (trimmed) because the description holds only the counterparty.
     { name: "remittance", type: "text", max: 500 },
+    // confirmed: the user chose it (or a rule they taught). suggested: automatic
+    // with high confidence. review: automatic with low confidence. Empty on
+    // rows older than the field reads as confirmed when manual, else suggested.
+    {
+      name: "category_status",
+      type: "select",
+      values: ["confirmed", "suggested", "review"],
+      maxSelect: 1,
+    },
     ...autodates,
   ],
   indexes: [
@@ -459,6 +474,13 @@ await upsert({
     { name: "ai_model", type: "text", max: 100 },
     { name: "user_corrected_category", type: "text", max: 100 },
     rel("user", "users", { required: true }),
+    {
+      name: "source",
+      type: "select",
+      values: ["rule", "history", "ai", "brand", "keyword", "fallback"],
+      maxSelect: 1,
+    },
+    { name: "merchant_key", type: "text", max: 255 },
     { name: "created", type: "autodate", onCreate: true, onUpdate: false },
   ],
   indexes: [
@@ -471,6 +493,36 @@ await upsert({
   createRule: null,
   updateRule: null,
   deleteRule: null,
+});
+
+// ------------------------------------------------------- category_rules
+// What a tracker taught by correcting a category: merchant key -> category.
+// Written through the user's own client, so the membership rules apply.
+await upsert({
+  name: "category_rules",
+  type: "base",
+  fields: [
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    {
+      name: "type",
+      type: "select",
+      required: true,
+      values: ["expense", "income"],
+      maxSelect: 1,
+    },
+    { name: "merchant_key", type: "text", required: true, max: 255 },
+    { name: "category", type: "text", required: true, max: 100 },
+    rel("user", "users"),
+    ...autodates,
+  ],
+  indexes: [
+    "CREATE UNIQUE INDEX `idx_category_rules_key` ON `category_rules` (`tracker`, `type`, `merchant_key`)",
+  ],
+  listRule: `${AUTH} && ${MEMBER("tracker")}`,
+  viewRule: `${AUTH} && ${MEMBER("tracker")}`,
+  createRule: `${AUTH} && ${MEMBER(body("tracker"))}`,
+  updateRule: `${AUTH} && ${MEMBER("tracker")} && ${body("tracker")}:isset = false`,
+  deleteRule: `${AUTH} && ${MEMBER("tracker")}`,
 });
 
 // ----------------------------------------------------- tracker_settings
@@ -626,6 +678,7 @@ const NAMES = [
   "transfer_links",
   "trips",
   "categorization_log",
+  "category_rules",
   "tracker_settings",
   "api_tokens",
   "bank_connections",

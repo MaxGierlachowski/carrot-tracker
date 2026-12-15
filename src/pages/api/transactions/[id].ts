@@ -2,9 +2,8 @@ import { getAdminPb } from "@/server/db/pb";
 import { found, handle, json, parse, readBody } from "@/server/http";
 import { loadSeries, loadTransaction } from "@/server/loaders";
 import * as accountsRepo from "@/server/repositories/accounts";
-import * as categorizationLog from "@/server/repositories/categorizationLog";
 import * as transactionsRepo from "@/server/repositories/transactions";
-import { onUserCategorized } from "@/server/services/categoryFeedback";
+import { confirmCategories } from "@/server/services/ai/feedback";
 import { deleteSeries, editSeries } from "@/server/services/recurring";
 import type { SeriesMode } from "@/shared/schemas";
 import { seriesMode, updateTransactionBody } from "@/shared/schemas";
@@ -51,19 +50,26 @@ export const PATCH = handle(async (ctx) => {
     });
   }
 
-  const recategorized = Boolean(body.category && body.category !== transaction.category);
+  const isRecategorized = Boolean(body.category && body.category !== transaction.category);
+
+  // Confirms the row, learns a rule for its merchant and logs the correction
+  // for AI accuracy. Runs before the update, which would hide the old category.
+  if (isRecategorized) {
+    await confirmCategories(
+      locals.pb,
+      await getAdminPb(),
+      trackerId,
+      [{ id: transaction.id, category: body.category! }],
+      user.id,
+    );
+  }
+
   const updated = await transactionsRepo.update(locals.pb, transaction.id, {
     ...body,
     // A hand-picked category is authoritative: it must not be overwritten by a
-    // later AI pass or merchant inheritance. Never taken from the client.
-    categorySource: recategorized ? "manual" : undefined,
+    // later AI pass or merchant inheritance.
+    categorySource: isRecategorized ? "manual" : undefined,
   });
-
-  if (recategorized && body.category) {
-    // Record the correction so AI accuracy reflects it.
-    await categorizationLog.recordCorrection(await getAdminPb(), transaction.id, body.category);
-    await onUserCategorized(trackerId, [transaction.id], body.category);
-  }
 
   return json({ data: updated });
 });
