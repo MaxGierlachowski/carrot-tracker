@@ -1,6 +1,7 @@
 ---
-import DashboardHeader from "@/components/DashboardHeader.astro";
-import { FloatingBottomNav } from "@/components/react/FloatingBottomNav";
+import AppSidebar from "@/components/react/shell/AppSidebar";
+import MobileChrome from "@/components/react/shell/MobileChrome";
+import { filterQuery, type NavKey, navKeyForPath } from "@/components/react/shell/nav";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 
 interface Props {
@@ -9,69 +10,72 @@ interface Props {
   image?: string;
   type?: "website" | "article" | "product";
   keywords?: string[];
-  /** Which bottom-nav tab is current. Omitted on `focused` pages. */
-  activeTab?: "tracker" | "statistics" | "trips";
+  /** The highlighted nav item. Defaults to the one the path belongs to. */
+  active?: NavKey | null;
   /**
-   * `full` is the dashboard proper: filter header, action buttons, bottom nav.
-   * `focused` is for a single task -- a form, an import, settings -- where that
-   * chrome is noise and the page supplies its own heading and way back.
+   * `full`: the content fills the inset. `focused`: a single task (a form, an
+   * import), centred in a 640px column.
    */
   variant?: "full" | "focused";
 }
 
-const { title, description, image, type, keywords, activeTab, variant = "full" } = Astro.props;
+const { title, description, image, type, keywords, active, variant = "full" } = Astro.props;
 
-const isFull = variant === "full";
-
-// Verified user, set by the auth middleware.
+// Verified user, set by the auth middleware, which guards every /dashboard page.
 const user = Astro.locals.user;
-const userEmail = user?.email || "User";
-
-// Get current tracker from cookie
-const currentTrackerIdCookie = Astro.cookies.get("current_tracker_id");
-const currentTrackerId: string | null = currentTrackerIdCookie?.value ?? null;
-
-// Get date range from query params for URL-based state
-const startDate = Astro.url.searchParams.get("start_date") || undefined;
-const endDate = Astro.url.searchParams.get("end_date") || undefined;
-const accountId = Astro.url.searchParams.get("account_id") || null;
-
-// Parse dates for DateRangePicker
-const parsedDateRange =
-  startDate && endDate ? { from: new Date(startDate), to: new Date(endDate) } : undefined;
+const shellUser = { email: user?.email ?? "", name: user?.name ?? null };
+const activeKey = active === undefined ? navKeyForPath(Astro.url.pathname) : active;
+const initialQuery = filterQuery(Astro.url.search);
 ---
 
-<BaseLayout title={title} description={description} image={image} type={type} keywords={keywords}>
-  <main class={`bg-background min-h-screen ${isFull ? "pb-24" : ""}`}>
-    <div class="container mx-auto max-w-7xl px-4 py-6 sm:py-8">
-      {
-        /* The header is rendered fresh on every navigation. It used to persist
-          across view transitions, but a persisted element keeps the markup of
-          the page it was first rendered on, so its `activeTab` conditionals
-          never took effect and the tracker actions leaked onto other tabs.
-          Nothing is lost: the filters live in the query string, which the
-          bottom nav carries from tab to tab. */
-      }
-      {
-        isFull && (
-          <DashboardHeader
-            userEmail={userEmail}
-            currentTrackerId={currentTrackerId}
-            accountId={accountId}
-            activeTab={activeTab}
-            parsedDateRange={parsedDateRange}
-          />
-        )
-      }
-
-      <!-- Page content - swaps during view transitions -->
-      <slot />
+<BaseLayout
+  title={title}
+  description={description}
+  image={image}
+  type={type}
+  keywords={keywords}
+  class="bg-background lg:bg-sidebar"
+>
+  <a
+    href="#main"
+    class="focus:bg-card sr-only z-50 rounded-md px-4 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+  >
+    Skip to content
+  </a>
+  <div class="lg:flex lg:min-h-dvh">
+    {/* Persisted across view transitions, so the tracker list and invitations
+        are not refetched on every page. Astro passes each new page's props in,
+        which moves the active item. Each half hydrates only at its breakpoint. */}
+    <aside class="hidden lg:sticky lg:top-0 lg:block lg:h-dvh lg:w-64 lg:shrink-0">
+      <AppSidebar
+        client:media="(min-width: 1024px)"
+        transition:persist="app-sidebar"
+        user={shellUser}
+        active={activeKey}
+        initialQuery={initialQuery}
+      />
+    </aside>
+    <div class="min-w-0 flex-1 lg:py-2 lg:pr-2">
+      <MobileChrome
+        client:media="(max-width: 1023.98px)"
+        transition:persist="mobile-chrome"
+        user={shellUser}
+        active={activeKey}
+        initialQuery={initialQuery}
+      />
+      <main
+        id="main"
+        tabindex="-1"
+        class="bg-background flex flex-col gap-6 px-4 pt-1 pb-[calc(96px+env(safe-area-inset-bottom))] outline-none lg:min-h-[calc(100dvh-16px)] lg:rounded-xl lg:border lg:px-10 lg:py-8"
+      >
+        {variant === "focused" ? (
+          <div class="mx-auto flex w-full max-w-[640px] flex-col gap-5">
+            <slot />
+          </div>
+        ) : (
+          <slot />
+        )}
+      </main>
     </div>
-  </main>
-
-  {
-    isFull && activeTab && (
-      <FloatingBottomNav client:load activeTab={activeTab} transition:persist="bottom-nav" />
-    )
-  }
+  </div>
 </BaseLayout>

@@ -1,30 +1,23 @@
 ---
-import TransactionList from "@/components/react/TransactionList";
+import TransactionsPage from "@/components/react/transactions/TransactionsPage";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
 
-// Get filter params from URL
 const startDate = Astro.url.searchParams.get("start_date") || undefined;
 const endDate = Astro.url.searchParams.get("end_date") || undefined;
 const accountId = Astro.url.searchParams.get("account_id") || null;
-
-// Get tracker ID from cookie
-const currentTrackerIdCookie = Astro.cookies.get("current_tracker_id");
-const trackerId = currentTrackerIdCookie?.value ?? undefined;
+const isReview = Astro.url.searchParams.get("review") === "1";
 ---
 
 <DashboardLayout
-  title="Transactions"
+  title="Transactions - Carrot Tracker"
   description="View and manage all your transactions. Convert similar transactions to recurring series for better expense tracking."
   keywords={["transactions", "expenses", "income", "recurring", "financial history"]}
-  activeTab="tracker"
 >
-  <div transition:animate="slide">
-    <TransactionList
-      client:load
-      startDate={startDate}
-      endDate={endDate}
-      accountId={accountId}
-      trackerId={trackerId}
-    />
-  </div>
+  <TransactionsPage
+    client:load
+    initialStartDate={startDate}
+    initialEndDate={endDate}
+    initialAccountId={accountId}
+    initialReview={isReview}
+  />
 </DashboardLayout>

@@ -1,9 +1,11 @@
 import { Loader2, PlusCircle, Search } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useCategories } from "@/hooks/useCategories";
+import { api, errorMessage } from "@/lib/api-client";
+import { getCategoryLabel } from "@/lib/categories";
 import type { Category } from "@/lib/category-types";
 import { cn } from "@/lib/utils";
 
@@ -51,29 +53,28 @@ export default function CategorySwitcher({
     setSelectedIndex(0);
   }, [search]);
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      const totalItems = filtered.length + (showCreateOption ? 1 : 0);
+  // A plain handler: it reads the latest list and handlers on every render, so
+  // memoizing it would only invite stale closures.
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    const totalItems = filtered.length + (showCreateOption ? 1 : 0);
 
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setSelectedIndex((prev) => Math.min(prev + 1, totalItems - 1));
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setSelectedIndex((prev) => Math.max(prev - 1, 0));
-      } else if (e.key === "Enter") {
-        e.preventDefault();
-        if (showCreateOption && selectedIndex === filtered.length) {
-          handleCreateNew();
-        } else if (filtered[selectedIndex]) {
-          handleSelect(filtered[selectedIndex]);
-        }
-      } else if (e.key === "Escape") {
-        setOpen(false);
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setSelectedIndex((prev) => Math.min(prev + 1, totalItems - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setSelectedIndex((prev) => Math.max(prev - 1, 0));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (showCreateOption && selectedIndex === filtered.length) {
+        handleCreateNew();
+      } else if (filtered[selectedIndex]) {
+        handleSelect(filtered[selectedIndex]);
       }
-    },
-    [filtered, selectedIndex, showCreateOption],
-  );
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  };
 
   useEffect(() => {
     if (!open || !listRef.current) return;
@@ -93,23 +94,11 @@ export default function CategorySwitcher({
     setSaveError(null);
 
     try {
-      const response = await fetch(`/api/transactions/${transactionId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: category.name }),
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        setSaveError(result.error || "Failed to update category");
-        return;
-      }
-
+      await api.patch(`/api/transactions/${transactionId}`, { category: category.name });
       onCategoryChanged(category.name);
       setOpen(false);
-    } catch {
-      setSaveError("Network error");
+    } catch (err) {
+      setSaveError(errorMessage(err, "Failed to update category"));
     } finally {
       setIsSaving(false);
     }
@@ -123,24 +112,11 @@ export default function CategorySwitcher({
 
     try {
       const newCategory = await createCategory(search.trim(), transactionType);
-
-      const response = await fetch(`/api/transactions/${transactionId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: newCategory.name }),
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        setSaveError(result.error || "Failed to update category");
-        return;
-      }
-
+      await api.patch(`/api/transactions/${transactionId}`, { category: newCategory.name });
       onCategoryChanged(newCategory.name);
       setOpen(false);
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Failed to create category");
+      setSaveError(errorMessage(err, "Failed to create category"));
     } finally {
       setIsSaving(false);
     }
@@ -152,10 +128,11 @@ export default function CategorySwitcher({
       <PopoverContent className="w-[260px] p-0" align="start" onKeyDown={handleKeyDown}>
         <div className="border-b p-2">
           <div className="relative">
-            <Search className="text-muted-foreground absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2" />
+            <Search className="absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               ref={searchInputRef}
               placeholder="Search categories..."
+              aria-label="Search categories"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="h-8 pl-8 text-sm"
@@ -165,7 +142,7 @@ export default function CategorySwitcher({
         </div>
 
         {saveError && (
-          <div className="text-destructive bg-destructive/5 border-b px-3 py-2 text-xs">
+          <div className="border-b bg-destructive/5 px-3 py-2 text-xs text-destructive">
             {saveError}
           </div>
         )}
@@ -173,10 +150,10 @@ export default function CategorySwitcher({
         <div ref={listRef} className="max-h-[240px] overflow-y-auto py-1">
           {isLoading ? (
             <div className="flex items-center justify-center py-6">
-              <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
             </div>
           ) : filtered.length === 0 && !showCreateOption ? (
-            <div className="text-muted-foreground px-3 py-6 text-center text-sm">
+            <div className="px-3 py-6 text-center text-sm text-muted-foreground">
               No categories found
             </div>
           ) : (
@@ -197,8 +174,8 @@ export default function CategorySwitcher({
                   disabled={isSaving}
                 >
                   <span>{category.emoji}</span>
-                  <span className="flex-1 capitalize">
-                    {category.name}
+                  <span className="flex-1">
+                    {getCategoryLabel(category.name)}
                     {category.name === currentCategory && " (current)"}
                   </span>
                 </button>
@@ -210,7 +187,7 @@ export default function CategorySwitcher({
                     "flex w-full items-center gap-2 border-t px-3 py-1.5 text-left text-sm transition-colors",
                     selectedIndex === filtered.length
                       ? "bg-accent text-accent-foreground"
-                      : "hover:bg-accent/50 text-primary",
+                      : "text-primary hover:bg-accent/50",
                   )}
                   onClick={handleCreateNew}
                   onMouseEnter={() => setSelectedIndex(filtered.length)}
@@ -225,15 +202,15 @@ export default function CategorySwitcher({
           )}
         </div>
 
-        <div className="text-muted-foreground flex gap-3 border-t px-2 py-1 text-[10px]">
+        <div className="flex gap-3 border-t px-2 py-1 text-xs text-muted-foreground">
           <span>
-            <kbd className="rounded border px-1 text-[10px]">↑↓</kbd> Navigate
+            <kbd className="rounded border px-1 font-mono">↑↓</kbd> Navigate
           </span>
           <span>
-            <kbd className="rounded border px-1 text-[10px]">↵</kbd> Select
+            <kbd className="rounded border px-1 font-mono">↵</kbd> Select
           </span>
           <span>
-            <kbd className="rounded border px-1 text-[10px]">Esc</kbd> Close
+            <kbd className="rounded border px-1 font-mono">Esc</kbd> Close
           </span>
         </div>
       </PopoverContent>

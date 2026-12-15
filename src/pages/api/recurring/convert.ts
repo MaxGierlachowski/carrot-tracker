@@ -12,40 +12,39 @@ const body = createRecurringBody.omit({ type: true }).extend({
   additionalTransactionIds: z.array(recordId).max(200).optional(),
 });
 
-/** Turns an existing one-off transaction into the first occurrence of a series. */
+/**
+ * Turns an existing transaction, and the look-alikes the user picked, into a
+ * recurring series. The rows become its history: no occurrence is generated
+ * for a date one of them already accounts for.
+ */
 export const POST = handle(async ({ request, locals, cookies }) => {
   const user = requireUser(locals);
   const trackerId = getTrackerId(cookies);
   await requireMembership(locals.pb, trackerId, user.id);
 
-  const input = await readBody(request, body as unknown as z.ZodSchema<z.infer<typeof body>>);
-  const transaction = await transactionsRepo.getById(locals.pb, input.transactionId);
-  if (!transaction) throw notFound("Transaction not found");
+  const input = await readBody(request, body);
+  const ids = [...new Set([input.transactionId, ...(input.additionalTransactionIds ?? [])])];
+  // Scoped to the active tracker: the collection rules alone would admit a row
+  // from any tracker the caller belongs to.
+  const rows = await transactionsRepo.listAll(locals.pb, { trackerId, ids }, { expand: false });
+  const transaction = rows.find((r) => r.id === input.transactionId);
+  if (!transaction || rows.length !== ids.length) throw notFound("Transaction not found");
   if (transaction.recurringId) throw badRequest("That transaction is already part of a series");
 
-  const template = await convertToRecurring(locals.pb, transaction.id, {
-    trackerId,
-    userId: user.id,
-    type: transaction.type,
-    description: input.description,
-    amount: input.amount,
-    category: input.category,
-    frequency: input.frequency,
-    startDate: input.startDate,
-    endDate: input.endDate ?? null,
-    accountId: input.accountId ?? transaction.accountId,
-  });
+  const { transactionId: _main, additionalTransactionIds: _extras, ...series } = input;
+  const { template, attached } = await convertToRecurring(
+    locals.pb,
+    {
+      ...series,
+      trackerId,
+      userId: user.id,
+      type: transaction.type,
+      endDate: input.endDate ?? null,
+      accountId: input.accountId ?? transaction.accountId,
+    },
+    rows,
+  );
 
-  // Fold the rows the user matched into the same series, so its history is
-  // complete rather than starting from the one row they happened to click.
-  const extras = (input.additionalTransactionIds ?? []).filter((id) => id !== transaction.id);
-  if (extras.length) {
-    await transactionsRepo.updateWhere(
-      locals.pb,
-      { trackerId, ids: extras },
-      { recurringId: template.id },
-    );
-  }
-
-  return json({ data: template, attached: extras.length }, 201);
+  // `attached` counts the additional rows, as before; the main row is the series' own.
+  return json({ data: template, attached: Math.max(0, attached - 1) }, 201);
 });

@@ -96,11 +96,10 @@ export type TransactionSortField = (typeof transactionSortFields)[number];
 const sortBy = z
   .unknown()
   .optional()
-  .transform(
-    (raw): TransactionSortField =>
-      transactionSortFields.includes(raw as TransactionSortField)
-        ? (raw as TransactionSortField)
-        : "date",
+  .transform((raw): TransactionSortField =>
+    transactionSortFields.includes(raw as TransactionSortField)
+      ? (raw as TransactionSortField)
+      : "date",
   );
 
 /**
@@ -131,9 +130,12 @@ export const transactionQuery = z.object({
   perPage: numeric(50, 1, 100),
   startDate: dateString.optional(),
   endDate: dateString.optional(),
-  type: transactionType.optional(),
+  /** `transfer` keeps only the rows standing in for matched transfer pairs. */
+  type: z.enum(["expense", "income", "transfer"]).optional(),
   category: categoryList,
   search: z.string().max(200).optional(),
+  /** Only rows whose category has this status, e.g. `review`. */
+  categoryStatus: z.enum(["confirmed", "suggested", "review"]).optional(),
   accountId: recordId.optional(),
   aiCategorized: queryFlag,
   sortBy,
@@ -142,6 +144,17 @@ export const transactionQuery = z.object({
 export type TransactionQuery = z.infer<typeof transactionQuery>;
 
 // --------------------------------------------------------------- recurring
+
+export const weekendRoll = z.enum(["none", "following", "preceding"]);
+
+/** Schedule detail beyond frequency; every field optional, defaults keep the old behaviour. */
+export const recurringScheduleFields = {
+  interval: z.number().int().min(1).max(52).optional(),
+  anchorDay: z.number().int().min(1).max(31).nullish(),
+  weekendRoll: weekendRoll.optional(),
+  toleranceDays: z.number().int().min(0).max(15).nullish(),
+  amountTolerance: z.number().min(0).max(99_999_999.99).nullish(),
+};
 
 export const createRecurringBody = z.object({
   type: transactionType,
@@ -152,11 +165,34 @@ export const createRecurringBody = z.object({
   startDate: dateString,
   endDate: dateString.nullish(),
   accountId: recordId.nullish(),
+  ...recurringScheduleFields,
 });
 export type CreateRecurringBody = z.infer<typeof createRecurringBody>;
 
 export const updateRecurringBody = createRecurringBody.partial().omit({ type: true });
 export type UpdateRecurringBody = z.infer<typeof updateRecurringBody>;
+
+// ------------------------------------------- recurring: upcoming and detection
+
+export const upcomingQuery = z.object({
+  days: numeric(30, 1, 366),
+});
+
+export const acceptSuggestionBody = z.object({
+  /** `RecurringSuggestion.id` from GET /api/recurring/suggestions. */
+  id: recordId,
+  description: description.optional(),
+  category: categoryName.optional(),
+  amount: amount.optional(),
+});
+export type AcceptSuggestionBody = z.infer<typeof acceptSuggestionBody>;
+
+export const dismissSuggestionBody = z.object({
+  merchantKey: z.string().trim().min(1).max(200),
+  type: transactionType,
+  amount: z.number().min(0).max(99_999_999.99),
+});
+export type DismissSuggestionBody = z.infer<typeof dismissSuggestionBody>;
 
 // ------------------------------------------------------ trackers, accounts
 
@@ -180,8 +216,11 @@ export const createCategoryBody = z.object({
 
 // -------------------------------------------------------------- invitations
 
+/** Normalised before validation, so pasted addresses with stray spaces pass. */
+const emailAddress = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address"));
+
 export const createInvitationBody = z.object({
-  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+  email: emailAddress,
 });
 
 // --------------------------------------------------------------------- auth
@@ -201,7 +240,7 @@ export const returnTo = z
   });
 
 export const loginBody = z.object({
-  email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+  email: emailAddress,
   password: z.string().min(1, "Password is required"),
   returnTo: returnTo.optional(),
 });
@@ -209,7 +248,7 @@ export type LoginBody = z.infer<typeof loginBody>;
 
 export const signupBody = z
   .object({
-    email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+    email: emailAddress,
     password,
     passwordConfirm: z.string(),
   })
@@ -225,7 +264,10 @@ export const updateTrackerSettingsBody = z.object({
   aiEnabled: z.boolean().optional(),
   aiModel: z.string().max(100).nullish(),
   aiCustomPrompt: z.string().max(5000).nullish(),
-  aiBaseUrl: z.string().url().max(500).nullish(),
+  aiBaseUrl: z
+    .url({ protocol: /^https?$/, message: "Use an http or https URL" })
+    .max(500)
+    .nullish(),
   /** Empty string clears the stored key; omitted leaves it unchanged. */
   aiApiKey: z.string().max(255).optional(),
 });
@@ -269,7 +311,7 @@ export const updateBankAccountBody = z
 export const createTripBody = z.object({
   title: z.string().trim().min(1).max(200),
   description: z.string().max(2000).nullish(),
-  coverPhotoUrl: z.string().url().nullish(),
+  coverPhotoUrl: z.url().nullish(),
   startDate: dateString.nullish(),
   endDate: dateString.nullish(),
 });
@@ -279,3 +321,178 @@ export const updateTripBody = createTripBody.partial();
 export const tripTransactionsBody = z.object({
   transactionIds: z.array(recordId).min(1).max(500),
 });
+
+// =================================================== backend-core additions
+// Query strings, statement import and bulk actions. Kept in one block so
+// parallel edits to this file stay easy to merge.
+
+/**
+ * An optional account filter from a query string. The UI sends the literal
+ * "null" (and sometimes "") for "all accounts", so both mean "no filter".
+ */
+const accountFilter = z
+  .union([recordId, z.literal("null"), z.literal("")])
+  .optional()
+  .transform((v): string | undefined => (v && v !== "null" ? v : undefined));
+
+/** An optional date from a query string; an empty value means "not given". */
+const optionalQueryDate = z
+  .union([dateString, z.literal("")])
+  .optional()
+  .transform((v): string | undefined => v || undefined);
+
+/** `GET /api/summary`. `compare=previous` adds the period just before. */
+export const summaryQuery = z.object({
+  startDate: optionalQueryDate,
+  endDate: optionalQueryDate,
+  accountId: accountFilter,
+  compare: z.enum(["previous"]).optional(),
+});
+
+/** `GET /api/statistics/by-category`. */
+export const periodQuery = z.object({
+  startDate: optionalQueryDate,
+  endDate: optionalQueryDate,
+  accountId: accountFilter,
+});
+
+/** `GET /api/statistics`. */
+export const statisticsQuery = periodQuery.extend({
+  granularity: z.enum(["days", "months"], "granularity must be 'days' or 'months'"),
+});
+
+/** `GET /api/categories`. An unknown type means "both", as it always did. */
+export const categoriesQuery = z.object({
+  type: z
+    .string()
+    .optional()
+    .transform((v) => (v === "expense" || v === "income" ? v : undefined)),
+});
+
+/** `GET /api/tracker-settings/[id]/ai-stats`. */
+export const aiStatsQuery = z.object({
+  days: numeric(30, 1, 365),
+});
+
+/** `DELETE /api/trackers/[id]/members?userId=`. */
+export const removeMemberQuery = z.object({ userId: recordId });
+
+/** `GET /api/trackers/[id]/members`. */
+export const membersQuery = z.object({
+  includeInvitations: z
+    .string()
+    .optional()
+    .transform((v) => v !== "false"),
+});
+
+/** The column mapping the import review screen sends back, as JSON. */
+export const columnMappingSchema = z.object({
+  dateColumn: z.string().min(1).max(200),
+  descriptionColumn: z.string().min(1).max(200),
+  amountColumn: z.string().max(200).optional(),
+  debitColumn: z.string().max(200).optional(),
+  creditColumn: z.string().max(200).optional(),
+  currencyColumn: z.string().max(200).optional(),
+  counterpartyColumn: z.string().max(200).optional(),
+  indicatorColumn: z.string().max(200).optional(),
+});
+
+/** The non-file fields of `POST /api/statements/upload`. */
+export const statementUploadFields = z.object({
+  dateFormat: z
+    .enum(["YYYY-MM-DD", "MM/DD/YYYY", "DD/MM/YYYY", "DD.MM.YYYY"])
+    .optional()
+    .catch(undefined),
+  accountId: recordId.optional().catch(undefined),
+  columnMapping: z
+    .string()
+    .max(5000)
+    .optional()
+    .transform((raw, ctx) => {
+      if (!raw) return undefined;
+      try {
+        return JSON.parse(raw) as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "columnMapping is not valid JSON" });
+        return z.NEVER;
+      }
+    })
+    .pipe(columnMappingSchema.optional()),
+});
+
+/** `POST /api/statements/add-new`. `categorySource` is accepted but ignored. */
+export const addStatementRowsBody = z.object({
+  accountId: recordId.nullish(),
+  transactions: z
+    .array(
+      z.object({
+        type: transactionType,
+        description,
+        amount,
+        date: dateString,
+        category: categoryName,
+        categorySource: categorySource.optional(),
+        /** The row's free text when its description is the counterparty. */
+        remittance: z.string().trim().max(500).optional(),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
+
+/** `POST /api/transactions/bulk`. */
+export const bulkTransactionsBody = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("delete"), ids: z.array(recordId).min(1).max(500) }),
+  z.object({
+    action: z.literal("setCategory"),
+    ids: z.array(recordId).min(1).max(500),
+    value: categoryName,
+  }),
+  z.object({
+    action: z.literal("setAccount"),
+    ids: z.array(recordId).min(1).max(500),
+    /** `null` clears the account. */
+    value: recordId.nullable(),
+  }),
+  z.object({
+    action: z.literal("assignTrip"),
+    ids: z.array(recordId).min(1).max(500),
+    value: recordId,
+  }),
+]);
+export type BulkTransactionsBody = z.infer<typeof bulkTransactionsBody>;
+
+/** `POST /api/invitations/confirm`, from the confirmation page's form. */
+export const confirmInvitationBody = z.object({
+  token: z.string().trim().min(1).max(200),
+});
+
+// ------------------------------------------------------ AI categorization
+
+export const categorizeBody = z.object({
+  transactionIds: z.array(recordId).min(1).max(500),
+});
+
+/** Confirm the current category of these rows (accepting a suggestion). */
+export const acceptCategoriesBody = z.object({
+  transactionIds: z.array(recordId).min(1).max(500),
+});
+
+export const applySimilarBody = z.object({
+  /** The row the user just corrected; its merchant and category are used. */
+  transactionId: recordId,
+  /** Only count and list the rows that would change. */
+  dryRun: z.boolean().default(false),
+});
+
+export const aiFeedbackBody = z.object({
+  transactionId: recordId,
+  correctedCategory: z.string().trim().min(1).max(100),
+});
+
+export const merchantBackfillBody = z
+  .object({
+    /** Ask the model to identify merchants the brand table does not know. */
+    useAi: z.boolean().default(true),
+  })
+  .default({ useAi: true });

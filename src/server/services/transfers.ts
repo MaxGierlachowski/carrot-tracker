@@ -13,11 +13,13 @@ import type PocketBase from "pocketbase";
 import { computeConfidence, dateDifference, descriptionSimilarity } from "@/lib/transfer-scoring";
 import type { Account, Id, Transaction, TransferPair } from "@/shared/types";
 
-import { transferLinks } from "../repositories/misc";
+import * as transferLinks from "../repositories/transferLinks";
 
 /** A pair must be within this many days and score at least this to auto-match. */
 const MAX_DAY_GAP = 2;
 const MIN_CONFIDENCE = 80;
+
+const normalizeIban = (text: string): string => text.replace(/\s+/g, "").toUpperCase();
 
 export interface TransferResult {
   pairs: TransferPair[];
@@ -76,25 +78,43 @@ export async function detectTransfers(
     (t) => t.type === "income" && t.accountId && !spokenFor.has(t.id),
   );
 
+  // Incomes by amount in cents: a pair moves the exact same amount, so each
+  // expense only looks at its own bucket instead of every income (O(n) rather
+  // than O(n^2) on a year of rows).
+  const incomesByCents = new Map<number, Transaction[]>();
+  for (const income of candidateIncomes) {
+    const key = Math.round(income.amount * 100);
+    const bucket = incomesByCents.get(key);
+    if (bucket) bucket.push(income);
+    else incomesByCents.set(key, [income]);
+  }
+  const ibanOf = new Map(
+    accounts.filter((a) => a.iban).map((a) => [a.id, normalizeIban(a.iban!)] as const),
+  );
+
   const claimed = new Set<Id>();
 
   for (const expense of candidateExpenses) {
     let best: { income: Transaction; score: number } | null = null;
 
-    for (const income of candidateIncomes) {
+    for (const income of incomesByCents.get(Math.round(expense.amount * 100)) ?? []) {
       if (claimed.has(income.id)) continue;
       // A transfer moves between two different accounts.
       if (expense.accountId === income.accountId) continue;
-      if (Math.abs(expense.amount - income.amount) > 0.001) continue;
 
       const dayGap = dateDifference(expense.date, income.date);
       if (dayGap > MAX_DAY_GAP) continue;
 
-      const score = computeConfidence(
-        dayGap === 0,
-        dayGap,
-        descriptionSimilarity(expense.description, income.description),
-      );
+      // The receiving account's own IBAN in the booking text is proof enough.
+      const toIban = income.accountId ? ibanOf.get(income.accountId) : undefined;
+      const score =
+        toIban && normalizeIban(expense.description).includes(toIban)
+          ? 100
+          : computeConfidence(
+              dayGap === 0,
+              dayGap,
+              descriptionSimilarity(expense.description, income.description),
+            );
       if (score >= MIN_CONFIDENCE && (!best || score > best.score)) {
         best = { income, score };
       }

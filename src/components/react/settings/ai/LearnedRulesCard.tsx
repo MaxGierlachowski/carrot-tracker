@@ -1,0 +1,95 @@
+import { GraduationCap, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { EmptyState } from "@/components/react/shared/EmptyState";
+import { ErrorState } from "@/components/react/shared/ErrorState";
+import { LoadingSkeleton } from "@/components/react/shared/LoadingSkeleton";
+import { SectionCard } from "@/components/react/shared/SectionCard";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useApi } from "@/hooks/useApi";
+import { useCategories } from "@/hooks/useCategories";
+import { useConfirm } from "@/hooks/useConfirm";
+import { api, errorMessage } from "@/lib/api-client";
+import { getCategoryEmoji } from "@/lib/category-types";
+import { formatDate } from "@/lib/format";
+import type { CategoryRule } from "@/shared/types";
+
+/** Merchant -> category rules learned from the user's corrections, each removable. */
+export function LearnedRulesCard() {
+  const { data, error, isLoading, refetch, setData } = useApi<CategoryRule[]>("/api/ai/rules");
+  const { categories } = useCategories();
+  const { confirm, dialogProps } = useConfirm();
+  const rules = data ?? [];
+
+  const emojiOf = (rule: CategoryRule) =>
+    categories.find((c) => c.name === rule.category && c.type === rule.type)?.emoji ??
+    getCategoryEmoji(rule.category);
+
+  const remove = async (rule: CategoryRule) => {
+    const ok = await confirm({
+      title: `Forget the rule for ${rule.merchantKey}?`,
+      description: "Bookings it already categorized keep their category.",
+      confirmLabel: "Forget rule",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await api.delete(`/api/ai/rules/${rule.id}`);
+      setData((prev) => (prev ?? []).filter((r) => r.id !== rule.id));
+      toast.success("Rule forgotten");
+    } catch (err) {
+      toast.error(errorMessage(err, "The rule could not be removed."));
+    }
+  };
+
+  return (
+    <SectionCard
+      flush
+      title="Learned rules"
+      description="When you change a category, the merchant gets that category from then on."
+      contentClassName="[&>ul>li:first-child]:border-t-0"
+    >
+      {isLoading ? (
+        <LoadingSkeleton count={2} label="Loading rules" />
+      ) : error ? (
+        <ErrorState message={error} onRetry={refetch} className="m-4" />
+      ) : rules.length === 0 ? (
+        <EmptyState
+          icon={GraduationCap}
+          iconKind="ai"
+          title="No rules yet"
+          description="Correct a category on a booking and a rule appears here."
+        />
+      ) : (
+        <ul>
+          {rules.map((rule) => (
+            <li
+              key={rule.id}
+              className="flex min-h-[60px] items-center gap-3 border-t px-5 py-2 text-sm"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{rule.merchantKey}</p>
+                <p className="text-xs text-muted-foreground">Learned {formatDate(rule.updated)}</p>
+              </div>
+              <Badge variant="neutral" className="max-w-[45%]">
+                <span aria-hidden="true">{emojiOf(rule)}</span>
+                <span className="truncate">{rule.category}</span>
+              </Badge>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => remove(rule)}
+                aria-label={`Forget the rule for ${rule.merchantKey}`}
+              >
+                <Trash2 />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ConfirmDialog {...dialogProps} />
+    </SectionCard>
+  );
+}

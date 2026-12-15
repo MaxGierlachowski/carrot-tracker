@@ -1,24 +1,22 @@
-import { z } from "zod";
-
 import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
 import { getAdminPb } from "@/server/db/pb";
 import { handle, json, readBody } from "@/server/http";
-import * as transactionsRepo from "@/server/repositories/transactions";
-import { categorizeTransactions } from "@/server/services/ai/categorize";
-import { recordId } from "@/shared/schemas";
+import { categorizeTransactions } from "@/server/services/ai/pipeline";
+import { categorizeBody } from "@/shared/schemas";
+import type { CategorizationResult, CategorizeResponse } from "@/shared/types";
 
-const body = z.object({ transactionIds: z.array(recordId).min(1).max(100) });
-
-/** Categorizes a specific set of transactions and writes the results back. */
+/**
+ * Categorizes these transactions and writes the results back. Confirmed rows
+ * (set or accepted by the user) are left out of the answer and untouched.
+ */
 export const POST = handle(async ({ request, locals, cookies }) => {
   const user = requireUser(locals);
   const trackerId = getTrackerId(cookies);
   await requireMembership(locals.pb, trackerId, user.id);
 
-  const { transactionIds } = await readBody(request, body);
+  const { transactionIds } = await readBody(request, categorizeBody);
   const adminPb = await getAdminPb();
-
-  const results = await categorizeTransactions(
+  const { rows, decisions, aiStatus } = await categorizeTransactions(
     locals.pb,
     adminPb,
     user.id,
@@ -26,14 +24,17 @@ export const POST = handle(async ({ request, locals, cookies }) => {
     transactionIds,
   );
 
-  // A category the user set by hand is authoritative and is left alone.
-  for (const r of results) {
-    if (r.error || r.categorySource === "manual") continue;
-    await transactionsRepo.update(locals.pb, r.id, {
-      category: r.category,
-      categorySource: r.categorySource,
-    });
-  }
-
-  return json({ data: results });
+  const results: CategorizationResult[] = decisions.map((d, i) => ({
+    id: rows[i]!.id,
+    category: d.category,
+    categorySource: d.categorySource,
+    categoryStatus: d.status,
+    source: d.source,
+    confidence: d.confidence,
+    reason: d.reason,
+    merchantName: d.merchant.key ? d.merchant.name : null,
+    merchantDomain: d.merchant.domain,
+  }));
+  const body: CategorizeResponse = { results, aiStatus };
+  return json({ data: body });
 });

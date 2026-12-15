@@ -10,7 +10,7 @@
  *
  * Spec: https://modelcontextprotocol.io/specification/2025-06-18/basic/transports
  */
-import * as z from "zod/v4";
+import * as z from "zod";
 
 /** Newest first. The client's version is echoed back when we support it. */
 export const SUPPORTED_PROTOCOL_VERSIONS = [

@@ -148,11 +148,13 @@ describe.skipIf(!live)("transactions repository (live PocketBase)", () => {
     }));
 
     const first = await transactions.createMany(pb, rows);
-    expect(first).toEqual({ created: 3, skippedDuplicates: 0 });
+    expect(first).toMatchObject({ created: 3, skippedDuplicates: 0 });
+    expect(first.ids).toHaveLength(3);
+    expect(first.ids.every((id) => typeof id === "string" && id.length === 15)).toBe(true);
 
     // Re-running the same materialization must be a no-op, not an error.
     const second = await transactions.createMany(pb, rows);
-    expect(second).toEqual({ created: 0, skippedDuplicates: 3 });
+    expect(second).toEqual({ created: 0, skippedDuplicates: 3, ids: [null, null, null] });
 
     const existing = await transactions.findExistingOccurrences(
       pb,

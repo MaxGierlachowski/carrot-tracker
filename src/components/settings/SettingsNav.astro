@@ -1,0 +1,50 @@
+---
+import { Landmark, Plug, Sparkles, SunMedium, TriangleAlert, Users, Wallet } from "lucide-react";
+
+import { settingsSections, type SettingsSlug } from "@/components/settings/sections";
+
+interface Props {
+  current: SettingsSlug | null;
+  isOwner: boolean;
+  class?: string;
+}
+
+const { current, isOwner, class: className } = Astro.props;
+const icons = {
+  general: SunMedium,
+  members: Users,
+  accounts: Wallet,
+  bank: Landmark,
+  ai: Sparkles,
+  mcp: Plug,
+  admin: TriangleAlert,
+};
+const sections = settingsSections.filter((s) => isOwner || !s.ownerOnly);
+---
+
+<nav aria-label="Settings" class={className}>
+  <ul class="flex flex-col gap-0.5">
+    {sections.map((section) => {
+      const Icon = icons[section.icon];
+      const isActive = section.slug === current;
+      return (
+        <li>
+          <a
+            href={`/dashboard/settings/${section.slug}`}
+            aria-current={isActive ? "page" : undefined}
+            class:list={[
+              "focus-visible:outline-ring flex h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 lg:h-10",
+              isActive ? "bg-muted font-semibold" : "hover:bg-muted",
+            ]}
+          >
+            <Icon
+              aria-hidden="true"
+              className={`size-4 shrink-0 ${isActive ? "text-brand" : "text-muted-foreground"}`}
+            />
+            {section.label}
+          </a>
+        </li>
+      );
+    })}
+  </ul>
+</nav>

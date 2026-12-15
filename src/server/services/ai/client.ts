@@ -1,53 +1,62 @@
+/**
+ * The OpenAI-compatible client for a tracker, built from the server
+ * environment and the tracker's own AI settings.
+ */
 import OpenAI from "openai";
+import type PocketBase from "pocketbase";
 
-const baseURL = import.meta.env.LITELLM_BASE_URL as string | undefined;
-const apiKey = import.meta.env.LITELLM_API_KEY as string | undefined;
-const defaultModel = (import.meta.env.LITELLM_MODEL || "gpt-4o-mini") as string;
-const defaultTimeout = 180000;
+import { env } from "@/server/env";
+import type { AiStatus, Id } from "@/shared/types";
 
-let defaultClient: OpenAI | null = null;
+import * as trackerSettings from "../../repositories/trackerSettings";
+import { type AiEndpoint, chooseEndpoint } from "./endpoint";
 
-export function getAIClient(overrides?: {
-  baseURL?: string;
-  apiKey?: string;
-  timeout?: number;
-}): OpenAI {
-  if (overrides?.baseURL || overrides?.apiKey) {
-    return new OpenAI({
-      baseURL: overrides.baseURL,
-      apiKey: overrides.apiKey,
-      timeout: overrides.timeout ?? defaultTimeout,
-      maxRetries: 1,
-    });
-  }
+/** Per request. The SDK retries 429s, 5xx and timeouts itself. */
+const REQUEST_TIMEOUT_MS = 60_000;
+const MAX_RETRIES = 2;
 
-  if (!baseURL || !apiKey) {
-    throw new Error(
-      "LiteLLM client not configured. Set LITELLM_BASE_URL and LITELLM_API_KEY environment variables.",
-    );
-  }
+export const serverAi = {
+  baseUrl: env.LITELLM_BASE_URL ?? null,
+  apiKey: env.LITELLM_API_KEY ?? null,
+  model: env.LITELLM_MODEL ?? null,
+};
 
-  if (!defaultClient) {
-    defaultClient = new OpenAI({
-      baseURL,
-      apiKey,
-      timeout: defaultTimeout,
-      maxRetries: 1,
-    });
-  }
-  return defaultClient;
+export function createClient(endpoint: AiEndpoint): OpenAI {
+  return new OpenAI({
+    baseURL: endpoint.baseURL,
+    apiKey: endpoint.apiKey,
+    timeout: REQUEST_TIMEOUT_MS,
+    maxRetries: MAX_RETRIES,
+  });
 }
 
-export function getDefaultModel(): string {
-  return defaultModel;
+export interface TrackerAi {
+  /** Set when AI can run. */
+  client: OpenAI | null;
+  model: string;
+  customInstructions: string | null;
+  /** `disabled` or `not_configured` when `client` is null, else `ok`. */
+  status: AiStatus;
 }
 
-export function isAIConfigured(overrides?: { baseURL?: string; apiKey?: string }): boolean {
-  const effectiveBaseURL = overrides?.baseURL || baseURL;
-  const effectiveApiKey = overrides?.apiKey || apiKey;
-  return !!(effectiveBaseURL && effectiveApiKey);
-}
-
-export function clearAIClient(): void {
-  defaultClient = null;
+/** Whether, where and how this tracker's AI calls run. Superuser read. */
+export async function getTrackerAi(adminPb: PocketBase, trackerId: Id): Promise<TrackerAi> {
+  const record = await trackerSettings.raw(adminPb, trackerId);
+  const model = record?.ai_model || serverAi.model || "";
+  if (!record?.ai_enabled) {
+    return { client: null, model, customInstructions: null, status: "disabled" };
+  }
+  const endpoint = chooseEndpoint(
+    { baseUrl: record.ai_base_url, apiKey: record.ai_api_key, model: record.ai_model },
+    serverAi,
+  );
+  if (!endpoint) {
+    return { client: null, model, customInstructions: null, status: "not_configured" };
+  }
+  return {
+    client: createClient(endpoint),
+    model: endpoint.model,
+    customInstructions: record.ai_custom_prompt || null,
+    status: "ok",
+  };
 }

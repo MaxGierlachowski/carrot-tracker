@@ -8,43 +8,40 @@
 import { z } from "zod";
 
 /**
- * Astro exposes build-time values on import.meta.env and runtime values on
- * process.env; under the Node adapter the latter is what the host sets.
+ * Read from process.env at runtime, never from import.meta.env: since Astro 6
+ * the latter is inlined at build time, which would bake whatever .env the build
+ * machine had into the bundle and ignore what the host sets at runtime.
  *
  * An empty string counts as absent. Deployment UIs commonly pass a variable
  * that was left blank through as "", and treating that as a real value would
  * fail validation and crash the app at boot rather than falling back.
  */
 function read(key: string): string | undefined {
-  const fromMeta = (import.meta.env as Record<string, string | undefined>)[key];
-  const value = fromMeta ?? process.env[key];
+  const value = process.env[key];
   return value && value.trim() ? value.trim() : undefined;
 }
 
 const schema = z.object({
-  POCKETBASE_URL: z.string().url("POCKETBASE_URL must be a URL, e.g. http://pocketbase:8090"),
-  POCKETBASE_ADMIN_EMAIL: z.string().email(),
+  POCKETBASE_URL: z.url("POCKETBASE_URL must be a URL, e.g. http://pocketbase:8090"),
+  POCKETBASE_ADMIN_EMAIL: z.email(),
   POCKETBASE_ADMIN_PASSWORD: z.string().min(8),
 
-  PUBLIC_SITE_URL: z.string().url().default("http://localhost:4321"),
+  PUBLIC_SITE_URL: z.url().default("http://localhost:4321"),
   /** Shown on /privacy and /terms as the operator's contact. Optional. */
-  CONTACT_EMAIL: z.string().email().optional(),
+  CONTACT_EMAIL: z.email().optional(),
 
   RESEND_API_KEY: z.string().optional(),
-  RESEND_FROM_EMAIL: z.string().email().default("noreply@carrot-tracker.app"),
+  RESEND_FROM_EMAIL: z.email().default("noreply@carrot-tracker.app"),
 
-  LITELLM_BASE_URL: z.string().url().optional(),
+  LITELLM_BASE_URL: z.url().optional(),
   LITELLM_API_KEY: z.string().optional(),
   LITELLM_MODEL: z.string().optional(),
 
   // Open banking through Enable Banking. Both unset disables bank sync.
-  ENABLE_BANKING_APP_ID: z
-    .string()
-    .uuid("ENABLE_BANKING_APP_ID must be the application id")
-    .optional(),
+  ENABLE_BANKING_APP_ID: z.uuid("ENABLE_BANKING_APP_ID must be the application id").optional(),
   /** The application's RSA private key: PEM, PEM with literal \n, or base64 of the PEM. */
   ENABLE_BANKING_PRIVATE_KEY: z.string().optional(),
-  ENABLE_BANKING_API_URL: z.string().url().default("https://api.enablebanking.com"),
+  ENABLE_BANKING_API_URL: z.url().default("https://api.enablebanking.com"),
   /** Minutes between automatic syncs. Banks allow about four unattended reads a
    *  day per account under PSD2, hence six hours. 0 turns the scheduler off. */
   BANK_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(0).default(360),

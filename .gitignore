@@ -31,3 +31,9 @@ pnpm-debug.log*
 
 # PocketBase local data
 pocketbase/pb_data/
+
+# test coverage
+coverage/
+
+# visual check output (npm run screenshots)
+screenshots/

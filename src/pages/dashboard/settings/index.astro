@@ -1,0 +1,31 @@
+---
+import { legacyTabs } from "@/components/settings/sections";
+import SettingsPage from "@/components/settings/SettingsPage.astro";
+import * as trackers from "@/server/repositories/trackers";
+
+// The old single page took `?tab=`; the bank callback still sends
+// `?tab=integrations&bank=…`. Forward those to the section route, keeping the
+// rest of the query (the bank result) for the section to read.
+const tab = Astro.url.searchParams.get("tab");
+if (tab) {
+  const params = new URLSearchParams(Astro.url.search);
+  params.delete("tab");
+  const qs = params.toString();
+  return Astro.redirect(`/dashboard/settings/${legacyTabs[tab] ?? "general"}${qs ? `?${qs}` : ""}`);
+}
+
+const user = Astro.locals.user;
+const trackerId = Astro.cookies.get("current_tracker_id")?.value ?? null;
+if (!trackerId || !user) return Astro.redirect("/dashboard");
+const membership = await trackers.getMembership(Astro.locals.pb, trackerId, user.id);
+if (!membership) return Astro.redirect("/dashboard");
+const tracker = await trackers.getById(Astro.locals.pb, trackerId);
+---
+
+<SettingsPage
+  section={null}
+  trackerId={trackerId}
+  trackerName={tracker?.name ?? "My Tracker"}
+  userId={user.id}
+  isOwner={membership.role === "owner"}
+/>

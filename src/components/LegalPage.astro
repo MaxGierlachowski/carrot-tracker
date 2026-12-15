@@ -1,4 +1,5 @@
 ---
+import { CarrotLogo } from "@/components/react/shell/CarrotLogo";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { env } from "@/server/env";
 
@@ -10,38 +11,56 @@ interface Props {
 
 const { title, description, updated } = Astro.props;
 const host = new URL(env.PUBLIC_SITE_URL).host;
+const path = Astro.url.pathname;
 ---
 
-<BaseLayout title={title} description={description}>
-  <main class="bg-background text-foreground min-h-screen px-4 py-12">
-    <article
-      class="mx-auto max-w-2xl space-y-4 text-sm leading-relaxed [&_a]:underline [&_a]:underline-offset-2 [&_h2]:pt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_ul]:space-y-1"
-    >
-      <nav aria-label="Legal" class="text-muted-foreground flex gap-4 text-xs">
-        <a href="/">Carrot Tracker</a>
-        <a href="/privacy">Privacy</a>
-        <a href="/terms">Terms</a>
+<BaseLayout title={`${title} - Carrot Tracker`} description={description} class="bg-background">
+  <div class="text-foreground min-h-dvh px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-16 sm:px-10">
+    <header class="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-4 py-4">
+      <a
+        href="/"
+        class="focus-visible:outline-ring flex items-center gap-2 rounded-md font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        <CarrotLogo className="size-6" />
+        Carrot Tracker
+      </a>
+      <nav aria-label="Legal" class="flex gap-1 text-sm">
+        <a
+          href="/privacy"
+          aria-current={path === "/privacy" ? "page" : undefined}
+          class="hover:bg-muted aria-[current=page]:bg-muted inline-flex h-10 items-center rounded-md px-3 aria-[current=page]:font-semibold"
+        >
+          Privacy
+        </a>
+        <a
+          href="/terms"
+          aria-current={path === "/terms" ? "page" : undefined}
+          class="hover:bg-muted aria-[current=page]:bg-muted inline-flex h-10 items-center rounded-md px-3 aria-[current=page]:font-semibold"
+        >
+          Terms
+        </a>
       </nav>
-      <header class="space-y-1 pt-2">
-        <h1 class="text-2xl font-bold tracking-tight">{title}</h1>
-        <p class="text-muted-foreground text-xs">
-          {host} · last updated {updated}
-        </p>
-      </header>
+    </header>
+    <main
+      id="main"
+      class="bg-card mx-auto mt-6 max-w-2xl rounded-xl border px-5 py-8 text-sm leading-relaxed sm:px-10 [&_a]:underline [&_a]:underline-offset-2 [&_h2]:pt-6 [&_h2]:pb-1 [&_h2]:text-base [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:mt-3 [&_strong]:font-semibold [&_ul]:mt-3 [&_ul]:space-y-1.5"
+    >
+      <h1 class="text-3xl leading-[1.15] font-semibold tracking-[-0.02em]">{title}</h1>
+      <p class="text-muted-foreground mt-1! text-sm">
+        {host} · last updated {updated}
+      </p>
       <slot />
       <h2>Contact</h2>
       <p>
-        {
-          env.CONTACT_EMAIL ? (
-            <>
-              Questions or requests about this instance and your data:{" "}
-              <a href={`mailto:${env.CONTACT_EMAIL}`}>{env.CONTACT_EMAIL}</a>.
-            </>
-          ) : (
-            <>Questions or requests about this instance and your data go to its operator.</>
-          )
-        }
+        {env.CONTACT_EMAIL ? (
+          <>
+            Questions or requests about this instance and your data:{" "}
+            <a href={`mailto:${env.CONTACT_EMAIL}`}>{env.CONTACT_EMAIL}</a>.
+          </>
+        ) : (
+          <>Questions or requests about this instance and your data go to its operator.</>
+        )}
       </p>
-    </article>
-  </main>
+    </main>
+  </div>
 </BaseLayout>

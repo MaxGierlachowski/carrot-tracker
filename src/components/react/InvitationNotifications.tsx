@@ -1,212 +1,145 @@
-import { Bell, Building2, Check, Loader2, Mail, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Bell, Check, Loader2, Mail, X } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
-import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/react/shared/EmptyState";
+import { ResponsiveDialog } from "@/components/react/shared/ResponsiveDialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { api, errorMessage } from "@/lib/api-client";
+import { useInvitations } from "@/hooks/useInvitations";
+import { errorMessage } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
-import type { Invitation } from "@/shared/types";
+import { cn } from "@/lib/utils";
 
-export default function InvitationNotifications() {
-  const [invitations, setInvitations] = useState<Invitation[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isProcessing, setIsProcessing] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  const [processingAction, setProcessingAction] = useState<"accept" | "decline" | null>(null);
+interface InvitationNotificationsProps {
+  /** `sidebar`: a nav row with a count pill. `header`: a round bell with a dot. */
+  variant?: "sidebar" | "header";
+}
 
-  /**
-   * `showLoading` is only for the first load. A poll that flips `isLoading`
-   * swaps the bell for its disabled placeholder every thirty seconds.
-   */
-  const fetchInvitations = useCallback(async ({ showLoading = false } = {}) => {
+/** Invitations to other people's trackers, with Accept and Decline. */
+export default function InvitationNotifications({
+  variant = "sidebar",
+}: InvitationNotificationsProps) {
+  const { invitations, accept, decline } = useInvitations();
+  const [isOpen, setIsOpen] = useState(false);
+  const [pending, setPending] = useState<{ id: string; action: "accept" | "decline" } | null>(null);
+
+  const count = invitations.length;
+  const label = count > 0 ? `Invitations, ${count} new` : "Invitations";
+
+  const respond = async (id: string, action: "accept" | "decline") => {
     try {
-      if (showLoading) setIsLoading(true);
-      const data = await api.get<Invitation[]>("/api/invitations");
-      setInvitations(data || []);
+      setPending({ id, action });
+      if (action === "accept") {
+        await accept(id);
+        // The new tracker and its data are rendered on the server.
+        window.location.reload();
+        return;
+      }
+      await decline(id);
+      toast.success("Invitation declined");
     } catch (err) {
-      console.error("Error fetching invitations:", err);
+      toast.error(errorMessage(err, `Could not ${action} the invitation`));
     } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchInvitations({ showLoading: true });
-
-    // Poll for new invitations, but only while the tab is in front: this
-    // component sits on every dashboard page, and a background tab was costing
-    // a request every thirty seconds that nobody could see. Coming back to the
-    // tab refreshes immediately rather than waiting out the interval.
-    const poll = () => {
-      if (document.visibilityState === "visible") fetchInvitations();
-    };
-    const interval = setInterval(poll, 30000);
-    document.addEventListener("visibilitychange", poll);
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener("visibilitychange", poll);
-    };
-  }, [fetchInvitations]);
-
-  const handleAccept = async (invitationId: string) => {
-    try {
-      setIsProcessing(invitationId);
-      setProcessingAction("accept");
-
-      await api.post(`/api/invitations/${invitationId}/accept`);
-
-      // Refresh invitations
-      await fetchInvitations();
-
-      // Close dialog if no more invitations
-      setInvitations((prev) => {
-        const updated = prev.filter((inv) => inv.id !== invitationId);
-        if (updated.length === 0) {
-          setOpen(false);
-        }
-        return updated;
-      });
-
-      // Reload page to show new tracker data
-      window.location.reload();
-    } catch (err) {
-      console.error("Error accepting invitation:", err);
-      toast.error(errorMessage(err, "Failed to accept invitation"));
-    } finally {
-      setIsProcessing(null);
-      setProcessingAction(null);
+      setPending(null);
     }
   };
 
-  const handleDecline = async (invitationId: string) => {
-    try {
-      setIsProcessing(invitationId);
-      setProcessingAction("decline");
-
-      await api.post(`/api/invitations/${invitationId}/decline`);
-
-      // Refresh invitations
-      await fetchInvitations();
-
-      // Close dialog if no more invitations
-      setInvitations((prev) => {
-        const updated = prev.filter((inv) => inv.id !== invitationId);
-        if (updated.length === 0) {
-          setOpen(false);
-        }
-        return updated;
-      });
-    } catch (err) {
-      console.error("Error declining invitation:", err);
-      toast.error(errorMessage(err, "Failed to decline invitation"));
-    } finally {
-      setIsProcessing(null);
-      setProcessingAction(null);
-    }
-  };
-
-  if (isLoading) {
-    return (
-      <Button variant="ghost" size="icon" className="relative h-9 w-9" disabled>
-        <Bell className="h-5 w-5" />
+  const trigger =
+    variant === "header" ? (
+      <Button
+        variant="ghost"
+        size="icon-lg"
+        aria-label={label}
+        className="relative rounded-full"
+        onClick={() => setIsOpen(true)}
+      >
+        <Bell className="size-5" />
+        {count > 0 && (
+          <span
+            aria-hidden="true"
+            className="absolute top-2.5 right-[11px] size-2 rounded-full bg-brand ring-2 ring-background"
+          />
+        )}
       </Button>
+    ) : (
+      <button
+        type="button"
+        aria-label={label}
+        onClick={() => setIsOpen(true)}
+        className="flex h-10 w-full items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <Bell className="size-4 text-muted-foreground" />
+        <span className="flex-1 text-left">Invitations</span>
+        {count > 0 && (
+          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-soft px-1.5 text-xs font-semibold text-brand-ink tabular-nums">
+            {count}
+          </span>
+        )}
+      </button>
     );
-  }
-
-  if (invitations.length === 0) {
-    return null;
-  }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative h-9 w-9">
-          <Bell className="h-5 w-5" />
-          <Badge
-            className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center p-0 text-xs"
-            variant="destructive"
-          >
-            {invitations.length}
-          </Badge>
-        </Button>
-      </DialogTrigger>
-
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Mail className="h-5 w-5" />
-            Pending Invitations
-          </DialogTitle>
-          <DialogDescription>
-            You have {invitations.length} pending invitation{invitations.length === 1 ? "" : "s"} to
-            join tracker{invitations.length === 1 ? "" : "s"}.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="mt-4 space-y-3">
-          {invitations.map((invitation) => (
-            <Card key={invitation.id}>
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Building2 className="text-primary h-4 w-4" />
-                  {invitation.trackerName}
-                </CardTitle>
-                <CardDescription>
-                  Invited to {invitation.trackerName}
-                  <br />
-                  Expires {formatDate(invitation.expiresAt)}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="flex gap-2">
-                  <Button
-                    variant="default"
-                    size="sm"
-                    className="flex-1"
-                    onClick={() => handleAccept(invitation.id)}
-                    disabled={isProcessing === invitation.id}
-                  >
-                    {isProcessing === invitation.id && processingAction === "accept" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <>
-                        <Check className="mr-2 h-4 w-4" />
-                        Accept
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1"
-                    onClick={() => handleDecline(invitation.id)}
-                    disabled={isProcessing === invitation.id}
-                  >
-                    {isProcessing === invitation.id && processingAction === "decline" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <>
-                        <X className="mr-2 h-4 w-4" />
-                        Decline
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <>
+      {trigger}
+      <ResponsiveDialog
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        title="Invitations"
+        description={
+          count > 0
+            ? `You are invited to ${count === 1 ? "a tracker" : `${count} trackers`}.`
+            : undefined
+        }
+      >
+        {count === 0 ? (
+          <EmptyState
+            icon={Mail}
+            title="No invitations"
+            description="When someone shares a tracker with you, it shows up here."
+          />
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {invitations.map((invitation) => {
+              const isBusy = pending?.id === invitation.id;
+              return (
+                <li
+                  key={invitation.id}
+                  className="flex flex-col gap-3 rounded-lg border bg-card p-4 sm:flex-row sm:items-center"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{invitation.trackerName}</p>
+                    <p className="text-sm text-muted-foreground">
+                      Expires {formatDate(invitation.expiresAt)}
+                    </p>
+                  </div>
+                  <div className={cn("flex gap-2", "max-sm:[&>*]:flex-1")}>
+                    <Button
+                      variant="outline"
+                      disabled={isBusy}
+                      onClick={() => respond(invitation.id, "decline")}
+                    >
+                      {isBusy && pending?.action === "decline" ? (
+                        <Loader2 className="animate-spin" />
+                      ) : (
+                        <X />
+                      )}
+                      Decline
+                    </Button>
+                    <Button disabled={isBusy} onClick={() => respond(invitation.id, "accept")}>
+                      {isBusy && pending?.action === "accept" ? (
+                        <Loader2 className="animate-spin" />
+                      ) : (
+                        <Check />
+                      )}
+                      Accept
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </ResponsiveDialog>
+    </>
   );
 }

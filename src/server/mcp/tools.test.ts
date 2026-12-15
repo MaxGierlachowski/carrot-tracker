@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-// The tools import the PocketBase client factories, which validate the server
-// environment on load; nothing here talks to PocketBase.
+// The tools import the PocketBase client factories and the AI client, which
+// validate the server environment on load; nothing here talks to either.
 vi.mock("../db/pb", () => ({ getAdminPb: vi.fn(), getPbAsUser: vi.fn() }));
+vi.mock("../services/ai/client", () => ({
+  getTrackerAi: vi.fn(),
+  createClient: vi.fn(),
+  serverAi: { baseUrl: null, apiKey: null, model: null },
+}));
 
 const { coreTools } = await import("./tools");
 const { inputJsonSchema } = await import("./protocol");

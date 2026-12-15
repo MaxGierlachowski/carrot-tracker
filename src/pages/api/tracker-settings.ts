@@ -1,7 +1,7 @@
 import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
 import { getAdminPb } from "@/server/db/pb";
 import { handle, json, readBody } from "@/server/http";
-import { trackerSettings } from "@/server/repositories/misc";
+import * as trackerSettings from "@/server/repositories/trackerSettings";
 import { updateTrackerSettingsBody } from "@/shared/schemas";
 
 /**

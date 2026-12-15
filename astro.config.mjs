@@ -1,9 +1,18 @@
 // @ts-check
+import { existsSync } from "node:fs";
+
 import node from "@astrojs/node";
 import react from "@astrojs/react";
 import tailwindcss from "@tailwindcss/vite";
-import AstroPWA from "@vite-pwa/astro";
+import { AstroPWAIntegration } from "@vite-pwa/astro";
 import { defineConfig } from "astro/config";
+
+// Server code reads its configuration from process.env at runtime (see
+// src/server/env.ts): since Astro 6, import.meta.env is inlined at build time,
+// so secrets must not go through it. The dev server does not put .env into
+// process.env, so load it here. Variables already set in the shell win, and
+// production has no .env, so there this is a no-op.
+if (existsSync(".env")) process.loadEnvFile(".env");
 
 /**
  * Hosts this app is served from, as Astro remote patterns. A bare hostname
@@ -68,7 +77,7 @@ export default defineConfig({
 
   integrations: [
     react(),
-    AstroPWA({
+    AstroPWAIntegration({
       // Use 'generateSW' strategy for auto-generated service worker
       strategies: "generateSW",
       registerType: "autoUpdate",
@@ -80,8 +89,8 @@ export default defineConfig({
         description: "Personal finance tracker for expenses and income",
         // theme_color matches the light-mode app background. The JS in BaseLayout
         // updates the <meta name="theme-color"> dynamically for dark mode.
-        theme_color: "#fafafa",
-        background_color: "#fafafa",
+        theme_color: "#fbfaf9",
+        background_color: "#fbfaf9",
         // standalone: keeps status bar and navigation bar visible.
         // We achieve the edge-to-edge look via viewport-fit=cover + gradient overlays
         // in CSS rather than hiding bars with "fullscreen".
@@ -139,8 +148,8 @@ export default defineConfig({
         ],
       },
 
-      // Workbox configuration for service worker caching
-      workbox: {
+      // Workbox configuration for the generated service worker
+      generateSW: {
         // Cache app shell and static assets
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff,woff2}"],
 

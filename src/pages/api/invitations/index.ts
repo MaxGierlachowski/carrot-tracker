@@ -1,6 +1,6 @@
 import { requireUser } from "@/server/auth";
 import { handle, json } from "@/server/http";
-import { invitations } from "@/server/repositories/misc";
+import * as invitations from "@/server/repositories/invitations";
 
 /** Pending invitations addressed to the signed-in user. */
 export const GET = handle(async ({ locals }) => {

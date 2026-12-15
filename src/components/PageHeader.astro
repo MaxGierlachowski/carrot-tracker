@@ -1,0 +1,36 @@
+---
+/**
+ * The page title block: h1, one-line description, actions on the right and an
+ * optional filter row below. React screens use `shared/PageHeader.tsx`, which
+ * renders the same markup.
+ *
+ *   <PageHeader title="Trips" description="…">
+ *     <a slot="actions" …>New trip</a>
+ *     <FilterBar slot="filters" client:idle />
+ *   </PageHeader>
+ */
+interface Props {
+  title: string;
+  description?: string;
+  class?: string;
+}
+
+const { title, description, class: className } = Astro.props;
+const hasActions = Astro.slots.has("actions");
+const hasFilters = Astro.slots.has("filters");
+---
+
+<header class:list={["flex flex-col gap-4", className]}>
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div class="min-w-0">
+      <h1 class="text-3xl leading-[1.15] font-semibold tracking-[-0.02em]">{title}</h1>
+      {description && <p class="text-muted-foreground mt-1 text-sm">{description}</p>}
+    </div>
+    {hasActions && (
+      <div class="flex flex-wrap gap-2 max-lg:w-full">
+        <slot name="actions" />
+      </div>
+    )}
+  </div>
+  {hasFilters && <slot name="filters" />}
+</header>

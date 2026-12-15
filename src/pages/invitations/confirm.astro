@@ -1,0 +1,54 @@
+---
+/**
+ * Confirmation step for an emailed invitation. Opening a link must not change
+ * anything (mail scanners follow links), so the email's link lands here and
+ * the person accepts with a POST to /api/invitations/confirm.
+ */
+import StatusCard from "@/components/StatusCard.astro";
+import AuthLayout from "@/layouts/AuthLayout.astro";
+import { getAdminPb } from "@/server/db/pb";
+import * as invitations from "@/server/repositories/invitations";
+
+const token = Astro.url.searchParams.get("token") ?? "";
+if (!Astro.locals.user) {
+  const returnTo = `/invitations/confirm?token=${encodeURIComponent(token)}`;
+  return Astro.redirect(`/?returnTo=${encodeURIComponent(returnTo)}`);
+}
+
+const invitation = token ? await invitations.findByToken(await getAdminPb(), token) : null;
+if (!invitation) {
+  const params = new URLSearchParams({
+    status: "error",
+    message: "This invitation link is invalid.",
+  });
+  return Astro.redirect(`/invitations/result?${params.toString()}`);
+}
+const trackerName = invitation.trackerName || "a tracker";
+const button =
+  "focus-visible:outline-ring inline-flex h-11 w-full items-center justify-center rounded-md px-5 text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2";
+---
+
+<AuthLayout
+  title="Join tracker - Carrot Tracker"
+  description="Confirm a Carrot Tracker invitation."
+>
+  <StatusCard tone="info" title={`Join ${trackerName}?`}>
+    <p>
+      You were invited to share the tracker <strong>{trackerName}</strong>. You will see and edit
+      its bookings together with its members.
+    </p>
+    <form slot="actions" method="post" action="/api/invitations/confirm" data-astro-reload>
+      <input type="hidden" name="token" value={token} />
+      <button type="submit" class:list={[button, "bg-primary text-primary-foreground"]}>
+        Accept invitation
+      </button>
+    </form>
+    <a
+      slot="actions"
+      href="/dashboard"
+      class:list={[button, "border-input bg-card hover:bg-muted border"]}
+    >
+      Not now
+    </a>
+  </StatusCard>
+</AuthLayout>

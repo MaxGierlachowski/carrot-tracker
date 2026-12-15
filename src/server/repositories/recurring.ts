@@ -1,9 +1,18 @@
 /** Recurring templates. Occurrences live in `transactions` with a `recurring` link. */
 import type PocketBase from "pocketbase";
 
-import type { DateString, Frequency, Id, RecurringTemplate, TransactionType } from "@/shared/types";
+import type {
+  DateString,
+  Frequency,
+  Id,
+  RecurringTemplate,
+  TransactionType,
+  WeekendRoll,
+} from "@/shared/types";
 
+import { isNotFound } from "../db/errors";
 import { and, f, or } from "../db/filter";
+import { findInTracker } from "../db/scoped";
 
 interface RecurringRecord {
   id: string;
@@ -18,6 +27,12 @@ interface RecurringRecord {
   start_date: string;
   end_date: string;
   excluded_dates: unknown;
+  interval?: number;
+  anchor_day?: number;
+  weekend_roll?: WeekendRoll | "";
+  tolerance_days?: number;
+  amount_tolerance?: number;
+  generate_from?: string;
 }
 
 const money = (n: number): number => Math.round(n * 100) / 100;
@@ -34,6 +49,13 @@ function toTemplate(r: RecurringRecord): RecurringTemplate {
     endDate: r.end_date || null,
     excludedDates: Array.isArray(r.excluded_dates) ? (r.excluded_dates as string[]) : [],
     accountId: r.account || null,
+    // Empty or 0 is a template from before these fields: the old behaviour.
+    interval: r.interval || 1,
+    anchorDay: r.anchor_day || null,
+    weekendRoll: r.weekend_roll || "none",
+    toleranceDays: r.tolerance_days || null,
+    amountTolerance: r.amount_tolerance || null,
+    generateFrom: r.generate_from || null,
   };
 }
 
@@ -49,6 +71,12 @@ export interface RecurringInsert {
   endDate?: DateString | null;
   accountId?: Id | null;
   excludedDates?: DateString[];
+  interval?: number;
+  anchorDay?: number | null;
+  weekendRoll?: WeekendRoll;
+  toleranceDays?: number | null;
+  amountTolerance?: number | null;
+  generateFrom?: DateString | null;
 }
 
 export type RecurringPatch = Partial<Omit<RecurringInsert, "trackerId" | "userId" | "type">>;
@@ -70,6 +98,12 @@ function toRecord(
   if (data.endDate !== undefined) out.end_date = data.endDate ?? "";
   if (data.accountId !== undefined) out.account = data.accountId ?? "";
   if (data.excludedDates !== undefined) out.excluded_dates = data.excludedDates;
+  if (data.interval !== undefined) out.interval = data.interval;
+  if (data.anchorDay !== undefined) out.anchor_day = data.anchorDay ?? 0;
+  if (data.weekendRoll !== undefined) out.weekend_roll = data.weekendRoll;
+  if (data.toleranceDays !== undefined) out.tolerance_days = data.toleranceDays ?? 0;
+  if (data.amountTolerance !== undefined) out.amount_tolerance = data.amountTolerance ?? 0;
+  if (data.generateFrom !== undefined) out.generate_from = data.generateFrom ?? "";
   return out;
 }
 
@@ -112,9 +146,19 @@ export async function listActiveInRange(
 export async function getById(pb: PocketBase, id: Id): Promise<RecurringTemplate | null> {
   try {
     return toTemplate(await pb.collection("recurring_templates").getOne<RecurringRecord>(id));
-  } catch {
-    return null;
+  } catch (err) {
+    if (isNotFound(err)) return null;
+    throw err;
   }
+}
+
+export async function getInTracker(
+  pb: PocketBase,
+  trackerId: Id,
+  id: Id,
+): Promise<RecurringTemplate | null> {
+  const rec = await findInTracker<RecurringRecord>(pb, "recurring_templates", trackerId, id);
+  return rec ? toTemplate(rec) : null;
 }
 
 export async function create(pb: PocketBase, data: RecurringInsert): Promise<RecurringTemplate> {

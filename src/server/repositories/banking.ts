@@ -17,6 +17,7 @@ import type {
   Id,
 } from "@/shared/types";
 
+import { isNotFound } from "../db/errors";
 import { f } from "../db/filter";
 
 interface ConnectionRecord {
@@ -143,8 +144,9 @@ export async function getConnectionSecrets(
 ): Promise<ConnectionSecrets | null> {
   try {
     return toSecrets(await adminPb.collection("bank_connections").getOne<ConnectionRecord>(id));
-  } catch {
-    return null;
+  } catch (err) {
+    if (isNotFound(err)) return null;
+    throw err;
   }
 }
 
@@ -159,8 +161,9 @@ export async function findByAuthState(
         f("auth_state = {:state} && status = 'pending'", { state }),
       );
     return toSecrets(rec);
-  } catch {
-    return null;
+  } catch (err) {
+    if (isNotFound(err)) return null;
+    throw err;
   }
 }
 
@@ -198,8 +201,9 @@ export async function getAccountSecrets(
 ): Promise<AccountSecrets | null> {
   try {
     return toAccountSecrets(await adminPb.collection("bank_accounts").getOne<AccountRecord>(id));
-  } catch {
-    return null;
+  } catch (err) {
+    if (isNotFound(err)) return null;
+    throw err;
   }
 }
 
@@ -268,14 +272,15 @@ export async function upsertAccount(
     syncFrom?: DateString | null;
   },
 ): Promise<BankAccount> {
-  let existing: AccountRecord | null = null;
+  let existing: AccountRecord | null;
   try {
     existing = await adminPb
       .collection("bank_accounts")
       .getFirstListItem<AccountRecord>(
         f("connection = {:c} && uid = {:u}", { c: data.connectionId, u: data.uid }),
       );
-  } catch {
+  } catch (err) {
+    if (!isNotFound(err)) throw err;
     existing = null;
   }
 

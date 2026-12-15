@@ -10,25 +10,29 @@
  * record internals (timestamps, expand blocks) are left out.
  */
 import type PocketBase from "pocketbase";
-import * as z from "zod/v4";
+import * as z from "zod";
 
 import type { Account, RecurringTemplate, Transaction } from "@/shared/types";
 
 import { getAdminPb } from "../db/pb";
 import * as accountsRepo from "../repositories/accounts";
 import * as categoriesRepo from "../repositories/categories";
-import { categorizationLog, trips } from "../repositories/misc";
 import * as recurringRepo from "../repositories/recurring";
 import * as transactionsRepo from "../repositories/transactions";
-import { categorizeNewRows } from "../services/autoCategorize";
+import * as trips from "../repositories/trips";
+import { confirmCategories } from "../services/ai/feedback";
+import { categorizeNewRows, logCategoryPicks } from "../services/autoCategorize";
 import {
   convertToRecurring,
   deleteSeries,
   deleteTemplate,
   editSeries,
+  findSimilar,
   materialize,
+  upcoming,
   updateSeries,
 } from "../services/recurring";
+import { listSuggestions } from "../services/recurringSuggestions";
 import { spendingByCategory, summarize } from "../services/reports";
 import { type McpTool, ToolError } from "./protocol";
 
@@ -56,6 +60,16 @@ const money = z
 
 const txType = z.enum(["expense", "income"]);
 const frequency = z.enum(["daily", "weekly", "monthly", "yearly"]);
+
+// ------------------------------------------------------- recurring inputs
+const interval = z
+  .number()
+  .int()
+  .min(1)
+  .max(52)
+  .describe(
+    "Repeat every N periods: weekly + 2 is biweekly, monthly + 3 quarterly, monthly + 6 half-yearly.",
+  );
 
 const scope = z
   .enum(["single", "future", "all"])
@@ -109,6 +123,7 @@ function compactSeries(s: RecurringTemplate, accounts: Account[]) {
     amount: s.amount,
     category: s.category,
     frequency: s.frequency,
+    interval: s.interval,
     startDate: s.startDate,
     endDate: s.endDate,
     account: accounts.find((a) => a.id === s.accountId)?.name ?? null,
@@ -310,9 +325,15 @@ const addTransaction = tool({
       date: txDate,
       category,
       categorySource: a.category ? "manual" : pick!.categorySource,
+      categoryStatus: a.category ? "confirmed" : pick!.categoryStatus,
       accountId: account?.id ?? null,
       merchantId: pick!.merchantId,
     });
+    if (!a.category) {
+      await logCategoryPicks(adminPb, ctx.trackerId, ctx.userId, [
+        { transactionId: created.id, pick: pick! },
+      ]);
+    }
     return { created: compactTransaction(created) };
   },
 });
@@ -368,14 +389,21 @@ const updateTransaction = tool({
       return { updated: compactTransaction(await loadTransaction(ctx, tx.id)), scope: "single" };
     }
 
+    if (category && category !== tx.category) {
+      // Confirms the row, learns a rule for its merchant, logs the correction.
+      await confirmCategories(
+        ctx.pb,
+        await getAdminPb(),
+        ctx.trackerId,
+        [{ id: tx.id, category }],
+        ctx.userId,
+      );
+    }
     const updated = await transactionsRepo.update(ctx.pb, tx.id, {
       ...changes,
       date: a.date,
       categorySource: category && category !== tx.category ? "manual" : undefined,
     });
-    if (category && category !== tx.category) {
-      await categorizationLog.recordCorrection(await getAdminPb(), tx.id, category);
-    }
     return { updated: compactTransaction(updated) };
   },
 });
@@ -469,7 +497,8 @@ const listRecurring = tool({
       (s) => !a.activeOnly || !s.endDate || s.endDate >= now,
     );
     const monthlyCost = (s: RecurringTemplate) =>
-      ({ daily: 30.44, weekly: 4.35, monthly: 1, yearly: 1 / 12 })[s.frequency] * s.amount;
+      (({ daily: 30.44, weekly: 4.35, monthly: 1, yearly: 1 / 12 })[s.frequency] * s.amount) /
+      s.interval;
     const active = series.filter((s) => !s.endDate || s.endDate >= now);
     return {
       series: series.map((s) => compactSeries(s, accounts)),
@@ -487,6 +516,7 @@ const createRecurringInput = z.object({
   amount: money,
   category: z.string(),
   frequency,
+  interval: interval.optional(),
   startDate: date.describe("Date of the first occurrence; later ones repeat from it."),
   endDate: date.optional(),
   account: accountRef.optional(),
@@ -511,6 +541,7 @@ const createRecurring = tool({
       amount: a.amount,
       category,
       frequency: a.frequency,
+      interval: a.interval,
       startDate: a.startDate,
       endDate: a.endDate ?? null,
       accountId: account?.id ?? null,
@@ -526,6 +557,7 @@ const updateRecurringInput = z.object({
   amount: money.optional(),
   category: z.string().optional(),
   frequency: frequency.optional(),
+  interval: interval.optional(),
   startDate: date.optional(),
   endDate: date
     .nullable()
@@ -555,6 +587,7 @@ const updateRecurring = tool({
         amount: a.amount,
         category,
         frequency: a.frequency,
+        interval: a.interval,
         startDate: a.startDate,
         endDate: a.endDate,
         accountId: account?.id,
@@ -601,74 +634,101 @@ const deleteRecurring = tool({
 const convertInput = z.object({
   transactionId: id,
   frequency,
+  interval: interval.optional(),
   includeSimilar: z
     .boolean()
     .default(true)
-    .describe("Also attach earlier transactions with the same description and a similar amount."),
+    .describe("Also attach other payments to the same payee with a similar amount."),
 });
-
-/** Amounts within this fraction count as the same recurring charge. */
-const SIMILAR_AMOUNT_TOLERANCE = 0.15;
 
 const convertToRecurringTool = tool({
   name: "convert_to_recurring",
   title: "Turn a payment into a subscription",
   description:
-    "Makes an existing transaction the start of a recurring series (e.g. a Netflix payment " +
-    "becomes a monthly subscription). Earlier look-alike payments can be attached to it.",
+    "Makes an existing transaction part of a new recurring series (e.g. a Netflix payment " +
+    "becomes a monthly subscription). Look-alike payments to the same payee can be attached; " +
+    "they become the series' history, and no extra rows are generated for dates they cover.",
   input: convertInput,
   async run(args, ctx) {
     const a = args;
     const tx = await loadTransaction(ctx, a.transactionId);
     if (tx.recurringId) throw new ToolError("That transaction already belongs to a series.");
 
-    let similar: Transaction[] = [];
-    if (a.includeSimilar) {
-      const candidates = await transactionsRepo.listAll(
-        ctx.pb,
-        { trackerId: ctx.trackerId, type: tx.type, search: tx.description },
-        { expand: false },
-      );
-      similar = candidates.filter(
-        (t) =>
-          t.id !== tx.id &&
-          !t.recurringId &&
-          Math.abs(t.amount - tx.amount) <= tx.amount * SIMILAR_AMOUNT_TOLERANCE,
-      );
-    }
-
-    const startDate = [tx, ...similar].map((t) => t.date).sort()[0]!;
-    const series = await convertToRecurring(ctx.pb, tx.id, {
-      trackerId: ctx.trackerId,
-      userId: ctx.userId,
-      type: tx.type,
-      description: tx.description,
-      amount: tx.amount,
-      category: tx.category,
-      frequency: a.frequency,
-      startDate,
-      accountId: tx.accountId,
-    });
-    if (similar.length) {
-      await transactionsRepo.updateWhere(
-        ctx.pb,
-        { trackerId: ctx.trackerId, ids: similar.map((t) => t.id) },
-        { recurringId: series.id },
-      );
-    }
+    const similar = a.includeSimilar ? await findSimilar(ctx.pb, ctx.trackerId, tx) : [];
+    const { template, attached } = await convertToRecurring(
+      ctx.pb,
+      {
+        trackerId: ctx.trackerId,
+        userId: ctx.userId,
+        type: tx.type,
+        description: tx.description,
+        amount: tx.amount,
+        category: tx.category,
+        frequency: a.frequency,
+        interval: a.interval,
+        accountId: tx.accountId,
+      },
+      [tx, ...similar],
+    );
     const accounts = await accountsRepo.listForTracker(ctx.pb, ctx.trackerId);
-    return { series: compactSeries(series, accounts), attached: similar.length };
+    return { series: compactSeries(template, accounts), attached: Math.max(0, attached - 1) };
+  },
+});
+
+const upcomingPayments = tool({
+  name: "list_upcoming_payments",
+  title: "Upcoming recurring payments",
+  description:
+    "Recurring payments and incomes expected in the next days, soonest first. These are " +
+    "expectations, not transactions: they are not part of any total until they are booked.",
+  annotations: { readOnlyHint: true },
+  input: z.object({ days: z.number().int().min(1).max(366).default(30) }),
+  async run(args, ctx) {
+    const items = await upcoming(ctx.pb, ctx.trackerId, args.days);
+    return items.map((u) => ({
+      seriesId: u.seriesId,
+      date: u.date,
+      type: u.type,
+      description: u.description,
+      expectedAmount: u.amount,
+      category: u.category,
+      merchant: u.merchant?.name ?? null,
+    }));
+  },
+});
+
+const recurringSuggestions = tool({
+  name: "list_recurring_suggestions",
+  title: "Find recurring payments that are not set up yet",
+  description:
+    "Payments that repeat on a schedule (subscriptions, rent, salary, insurance) found in the " +
+    "last ~15 months but not yet a recurring series. Read-only; to set one up, use " +
+    "convert_to_recurring on one of its transactionIds.",
+  annotations: { readOnlyHint: true },
+  input: z.object({}),
+  async run(_args, ctx) {
+    const items = await listSuggestions(ctx.pb, ctx.trackerId);
+    return items.map((s) => ({
+      description: s.description,
+      type: s.type,
+      cadence: s.cadence,
+      amount: s.amount,
+      confidence: s.confidence,
+      lastDate: s.lastDate,
+      nextExpectedDate: s.nextExpectedDate,
+      transactionIds: s.transactionIds,
+    }));
   },
 });
 
 const listTrips = tool({
   name: "list_trips",
   title: "List trips",
-  description: "The user's trips in this tracker, with how many transactions each holds.",
+  description: "The trips in this tracker, with how many transactions each holds.",
   annotations: { readOnlyHint: true },
   input: z.object({}),
   async run(_args, ctx) {
-    const rows = await trips.listForUser(ctx.pb, ctx.userId, ctx.trackerId);
+    const rows = await trips.listForTracker(ctx.pb, ctx.trackerId, ctx.userId);
     return rows.map((t) => ({
       id: t.id,
       title: t.title,
@@ -693,9 +753,7 @@ const assignToTrip = tool({
   input: assignToTripInput,
   async run(args, ctx) {
     const a = args;
-    const trip = (await trips.listForUser(ctx.pb, ctx.userId, ctx.trackerId)).find(
-      (t) => t.id === a.tripId,
-    );
+    const trip = await trips.getInTracker(ctx.pb, ctx.trackerId, a.tripId, ctx.userId);
     if (!trip) throw new ToolError(`No trip ${a.tripId}.`);
     for (const txId of a.transactionIds) await loadTransaction(ctx, txId);
     const updated = a.remove
@@ -720,6 +778,8 @@ export const coreTools: ReadonlyArray<McpTool<McpContext, z.ZodType>> = [
   updateRecurring,
   deleteRecurring,
   convertToRecurringTool,
+  upcomingPayments,
+  recurringSuggestions,
   listTrips,
   assignToTrip,
 ];

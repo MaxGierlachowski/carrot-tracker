@@ -44,22 +44,19 @@ function getInitials(name: string): string {
 }
 
 /**
- * Generate a deterministic background color based on merchant name
- * Uses HSL color space for consistent, accessible colors
+ * A deterministic background colour for the initials, from the merchant name.
+ *
+ * OKLCH at a fixed lightness of 0.5 keeps every hue at least 5:1 against the
+ * white initials. HSL at 45-55% lightness did not: yellows and greens came out
+ * around 3:1, which failed WCAG AA.
  */
 function getBackgroundColor(name: string): string {
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
     hash = name.charCodeAt(i) + ((hash << 5) - hash);
   }
-
-  // Use hue between 0-360, moderate saturation (50-70%), light lightness (45-55%)
-  // for good contrast in both light and dark modes
   const hue = Math.abs(hash % 360);
-  const saturation = 50 + Math.abs((hash >> 8) % 20);
-  const lightness = 45 + Math.abs((hash >> 16) % 10);
-
-  return `hsl(${hue} ${saturation}% ${lightness}%)`;
+  return `oklch(0.5 0.12 ${hue})`;
 }
 
 export function MerchantIcon({
@@ -92,7 +89,7 @@ export function MerchantIcon({
     <div
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg",
-        "border-border/50 border",
+        "border border-border/50",
         sizeClasses[size],
         className,
       )}
@@ -104,10 +101,10 @@ export function MerchantIcon({
         <>
           {/* Loading state */}
           {isLoading && (
-            <div className="bg-muted/50 absolute inset-0 flex items-center justify-center">
+            <div className="absolute inset-0 flex items-center justify-center bg-muted/50">
               <div
                 className={cn(
-                  "bg-muted-foreground/20 animate-pulse rounded-full",
+                  "animate-pulse rounded-full bg-muted-foreground/20",
                   iconSizeClasses[size],
                 )}
               />

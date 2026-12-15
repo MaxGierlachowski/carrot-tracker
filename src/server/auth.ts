@@ -8,6 +8,7 @@ import type PocketBase from "pocketbase";
 
 import type { AuthUser, TrackerRole } from "@/shared/types";
 
+import { isNotFound } from "./db/errors";
 import { f } from "./db/filter";
 import { badRequest, forbidden, unauthorized } from "./http";
 
@@ -87,7 +88,9 @@ export async function requireMembership(
         f("tracker = {:tracker} && user = {:user}", { tracker: trackerId, user: userId }),
         { fields: "id,tracker,user,role" },
       );
-  } catch {
+  } catch (err) {
+    // Only a miss means "not a member"; an outage must not read as a 403.
+    if (!isNotFound(err)) throw err;
     throw forbidden("You do not have access to this tracker");
   }
 
@@ -95,4 +98,26 @@ export async function requireMembership(
     throw forbidden("Only the tracker owner can do this");
   }
   return membership;
+}
+
+/** What `requireTracker` establishes about a request. */
+export interface TrackerScope {
+  user: AuthUser;
+  trackerId: string;
+  membership: Membership;
+}
+
+/**
+ * The common preamble of a tracker-scoped route in one call: a signed-in user,
+ * the active tracker from its cookie, and their membership of it.
+ */
+export async function requireTracker(
+  locals: ServerLocals,
+  cookies: AstroCookies,
+  opts: { owner?: boolean } = {},
+): Promise<TrackerScope> {
+  const user = requireUser(locals);
+  const trackerId = getTrackerId(cookies);
+  const membership = await requireMembership(locals.pb, trackerId, user.id, opts);
+  return { user, trackerId, membership };
 }

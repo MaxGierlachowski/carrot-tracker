@@ -73,3 +73,18 @@ export function isRuleDenial(err: unknown): boolean {
   const data = err.response?.data as Record<string, unknown> | undefined;
   return !data || Object.keys(data).length === 0;
 }
+
+/**
+ * Resolves to `null` when the record does not exist (or the caller's rules
+ * hide it, which PocketBase also answers with a 404), and rethrows anything
+ * else. Lookups used to catch every error, so an outage or a malformed filter
+ * looked exactly like "not found" and surfaced as a misleading 404.
+ */
+export async function orNull<T>(lookup: Promise<T>): Promise<T | null> {
+  try {
+    return await lookup;
+  } catch (err) {
+    if (isNotFound(err)) return null;
+    throw err;
+  }
+}

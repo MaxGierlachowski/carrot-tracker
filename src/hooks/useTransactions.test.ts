@@ -1,41 +1,69 @@
 import { describe, expect, it } from "vitest";
 
-import type { FilterState } from "@/components/react/TransactionFilters";
+import { currentPage, listParams, pageCount } from "./useTransactions";
 
-import { sameFilters } from "./useTransactions";
-
-const base: FilterState = {
-  search: "",
-  categories: [],
-  sortBy: "date",
-  sortOrder: "desc",
-  dateRange: undefined,
-  aiCategorized: false,
-};
-
-describe("sameFilters", () => {
-  it("treats a fresh copy of the same state as unchanged", () => {
-    expect(sameFilters(base, { ...base, categories: [] })).toBe(true);
+describe("listParams", () => {
+  it("leaves out all accounts and an unset AI filter", () => {
+    expect(listParams({ accountId: null, aiCategorized: false }, 1, 20)).toEqual({
+      accountId: undefined,
+      aiCategorized: undefined,
+      page: 1,
+      perPage: 20,
+    });
   });
 
-  it("compares date ranges by value, not by identity", () => {
-    const range = { from: new Date("2026-01-01"), to: new Date("2026-01-31") };
-    const equal = { from: new Date("2026-01-01"), to: new Date("2026-01-31") };
-    expect(sameFilters({ ...base, dateRange: range }, { ...base, dateRange: equal })).toBe(true);
-    expect(sameFilters({ ...base, dateRange: range }, base)).toBe(false);
+  it("passes the filters through with the page", () => {
+    expect(
+      listParams(
+        {
+          startDate: "2026-12-01",
+          endDate: "2026-12-31",
+          accountId: "aaaaaaaaaaaaaaa",
+          type: "transfer",
+          search: "rewe",
+          categoryStatus: "review",
+          aiCategorized: true,
+          sortBy: "amount",
+          sortOrder: "asc",
+        },
+        3,
+        50,
+      ),
+    ).toEqual({
+      startDate: "2026-12-01",
+      endDate: "2026-12-31",
+      accountId: "aaaaaaaaaaaaaaa",
+      type: "transfer",
+      search: "rewe",
+      categoryStatus: "review",
+      aiCategorized: "true",
+      sortBy: "amount",
+      sortOrder: "asc",
+      page: 3,
+      perPage: 50,
+    });
+  });
+});
+
+describe("currentPage", () => {
+  const key = JSON.stringify({ search: "rewe" });
+
+  it("keeps the page picked for the same query", () => {
+    expect(currentPage({ key, page: 4 }, key)).toBe(4);
   });
 
-  it("notices a changed field", () => {
-    expect(sameFilters(base, { ...base, search: "netflix" })).toBe(false);
-    expect(sameFilters(base, { ...base, sortBy: "amount" })).toBe(false);
-    expect(sameFilters(base, { ...base, sortOrder: "asc" })).toBe(false);
-    expect(sameFilters(base, { ...base, aiCategorized: true })).toBe(false);
+  it("returns to page one when the query changes", () => {
+    expect(currentPage({ key, page: 4 }, JSON.stringify({ search: "lidl" }))).toBe(1);
+  });
+});
+
+describe("pageCount", () => {
+  it("rounds up partial pages", () => {
+    expect(pageCount(41, 20)).toBe(3);
+    expect(pageCount(40, 20)).toBe(2);
   });
 
-  it("compares the category selection element by element", () => {
-    const food = { ...base, categories: ["food"] };
-    expect(sameFilters(food, { ...base, categories: ["food"] })).toBe(true);
-    expect(sameFilters(food, { ...base, categories: ["transport"] })).toBe(false);
-    expect(sameFilters(food, { ...base, categories: ["food", "transport"] })).toBe(false);
+  it("is at least one for an empty list", () => {
+    expect(pageCount(0, 20)).toBe(1);
   });
 });

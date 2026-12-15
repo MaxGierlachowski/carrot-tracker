@@ -8,7 +8,7 @@ trackers for couples.
 
 | Layer     | Choice                                                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Framework | [Astro 5](https://astro.build/) with SSR (Node adapter)                                                                  |
+| Framework | [Astro 7](https://astro.build/) with SSR (Node adapter), Node 24                                                         |
 | UI        | [React 19](https://react.dev/) islands, [shadcn/ui](https://ui.shadcn.com/), [Tailwind CSS v4](https://tailwindcss.com/) |
 | Backend   | Self-hosted [PocketBase](https://pocketbase.io/) (auth + SQLite)                                                         |
 | Language  | TypeScript, strict                                                                                                       |
@@ -18,6 +18,8 @@ The browser never talks to PocketBase directly. React islands call this app's
 collection rules are a second line of defence behind the route checks.
 
 ## Quick start
+
+Needs Node 24 (`.nvmrc`; `nvm use` picks it up) and Docker.
 
 ```bash
 cp .env.example .env          # then fill in the PocketBase admin credentials
@@ -37,6 +39,7 @@ development you can mark the account verified from the PocketBase dashboard at
 npm run dev          # dev server
 npm run ci           # format, lint, typecheck, test, build -- what CI runs
 npm run test         # unit tests (add POCKETBASE_URL to include integration ones)
+npm run test:coverage # unit tests with a v8 coverage report in coverage/
 npm run e2e          # drive a running app end to end
 npm run pb:sync      # apply pocketbase/schema.json
 npm run pb:verify    # assert the collection rules isolate trackers

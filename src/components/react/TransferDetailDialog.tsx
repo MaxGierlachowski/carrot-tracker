@@ -66,7 +66,7 @@ export default function TransferDetailDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ArrowRight className="text-muted-foreground h-5 w-5" />
+            <ArrowRight className="h-5 w-5 text-muted-foreground" />
             Transfer: {pair.fromAccountName} → {pair.toAccountName}
           </DialogTitle>
           <DialogDescription>
@@ -76,13 +76,13 @@ export default function TransferDetailDialog({
 
         <div className="mt-4 space-y-4">
           <div className="grid grid-cols-2 gap-4">
-            <div className="bg-destructive/5 rounded-lg border p-3">
-              <div className="text-destructive mb-2 text-xs font-semibold uppercase">Expense</div>
+            <div className="rounded-lg border bg-destructive/5 p-3">
+              <div className="mb-2 text-xs font-semibold text-destructive uppercase">Expense</div>
               <div className="text-sm font-medium">{pair.expenseDescription}</div>
-              <div className="text-muted-foreground mt-1 text-xs">
+              <div className="mt-1 text-xs text-muted-foreground">
                 {formatDate(pair.expenseDate)}
               </div>
-              <div className="text-muted-foreground mt-0.5 text-xs">
+              <div className="mt-0.5 text-xs text-muted-foreground">
                 From: {pair.fromAccountName}
               </div>
               <Badge variant="secondary" className="mt-2 text-xs">
@@ -90,7 +90,7 @@ export default function TransferDetailDialog({
                   ? expenseCategoryLabels[pair.category]
                   : pair.category}
               </Badge>
-              <div className="text-destructive mt-2 text-sm font-bold">
+              <div className="mt-2 text-sm font-bold text-destructive">
                 -{formatCurrency(pair.amount)}
               </div>
             </div>
@@ -100,11 +100,11 @@ export default function TransferDetailDialog({
                 Income
               </div>
               <div className="text-sm font-medium">{pair.incomeDescription}</div>
-              <div className="text-muted-foreground mt-1 text-xs">
+              <div className="mt-1 text-xs text-muted-foreground">
                 {formatDate(pair.incomeDate)}
               </div>
-              <div className="text-muted-foreground mt-0.5 text-xs">To: {pair.toAccountName}</div>
-              <div className="text-muted-foreground mt-2 text-xs">
+              <div className="mt-0.5 text-xs text-muted-foreground">To: {pair.toAccountName}</div>
+              <div className="mt-2 text-xs text-muted-foreground">
                 Match confidence: {pair.confidence}%
               </div>
               <div className="mt-2 text-sm font-bold text-green-600 dark:text-green-400">
@@ -120,7 +120,7 @@ export default function TransferDetailDialog({
                 size="sm"
                 onClick={handleUnlink}
                 disabled={isUnlinking}
-                className="text-destructive hover:text-destructive gap-1"
+                className="gap-1 text-destructive hover:text-destructive"
               >
                 {isUnlinking ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -133,7 +133,7 @@ export default function TransferDetailDialog({
           )}
 
           {!pair.linkId && (
-            <p className="text-muted-foreground text-center text-xs">
+            <p className="text-center text-xs text-muted-foreground">
               Auto-detected transfer. Save it to keep it linked across refreshes.
             </p>
           )}
