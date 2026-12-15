@@ -23,12 +23,40 @@ const currencyNoDecimals = new Intl.NumberFormat(LOCALE, {
   maximumFractionDigits: 0,
 });
 
-/** `1234.5` -> `1.234,50 €` */
+/** The true minus sign. `Intl` writes a hyphen-minus, which reads as a dash. */
+export const MINUS = "\u2212";
+
+/** `1234.5` -> `1.234,50 €`, `-5` -> `−5,00 €` (U+2212). */
 export function formatCurrency(amount: number, opts: { decimals?: boolean } = {}): string {
   const value = Number.isFinite(amount) ? amount : 0;
-  return opts.decimals === false
-    ? currencyNoDecimals.format(value)
-    : currencyFormatter.format(value);
+  const formatted =
+    opts.decimals === false ? currencyNoDecimals.format(value) : currencyFormatter.format(value);
+  return formatted.replace("-", MINUS);
+}
+
+/** What an amount is, which decides its sign. */
+export type AmountKind = "expense" | "income" | "transfer" | "neutral";
+
+/**
+ * An amount with the sign its kind implies, so meaning never rests on colour.
+ * Expenses and incomes are stored as positive numbers.
+ *
+ * expense `42.9` -> `−42,90 €`, income -> `+42,90 €`, transfer -> `42,90 €`
+ * (no sign; the Amount component adds an arrow), neutral -> signed by value,
+ * with `+` for a positive one.
+ */
+export function formatSignedCurrency(
+  amount: number,
+  kind: AmountKind,
+  opts: { decimals?: boolean } = {},
+): string {
+  const value = Number.isFinite(amount) ? amount : 0;
+  const magnitude = formatCurrency(Math.abs(value), opts);
+  if (kind === "transfer") return magnitude;
+  if (kind === "expense") return value === 0 ? magnitude : `${MINUS}${magnitude}`;
+  if (kind === "income") return value === 0 ? magnitude : `+${magnitude}`;
+  if (value > 0) return `+${magnitude}`;
+  return value < 0 ? `${MINUS}${magnitude}` : magnitude;
 }
 
 /**

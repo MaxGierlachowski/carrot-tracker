@@ -9,10 +9,8 @@ import {
   EyeOff,
   Loader2,
   Mail,
-  Plug,
   RefreshCw,
   Search,
-  Settings,
   Sparkles,
   Trash2,
   User,
@@ -29,7 +27,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useConfirm } from "@/hooks/useConfirm";
 import { api, errorMessage, withQuery } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
@@ -78,23 +76,26 @@ interface TrackerSettingsProps {
   /** The signed-in user, so their own row in the member list can be marked. */
   currentUserId: string;
   isOwner: boolean;
+  /** Which settings route is showing; each renders one section. */
+  section: SettingsSection;
 }
+
+/** The sections behind /dashboard/settings/<section>, except Accounts. */
+export type SettingsSection = "general" | "members" | "bank-sync" | "ai" | "mcp" | "admin";
 
 export default function TrackerSettings({
   trackerId,
   trackerName,
   currentUserId,
   isOwner,
+  section,
 }: TrackerSettingsProps) {
-  const [activeTab, setActiveTab] = useState("general");
   const { confirm, dialogProps } = useConfirm();
 
-  // `?tab=` opens a tab directly; `?bank=` is the result of returning from a
-  // bank's consent page. Both are read once and then dropped from the URL.
+  // `?bank=` is the result of returning from a bank's consent page. Read once,
+  // then dropped from the URL.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const tab = params.get("tab");
-    if (tab) setActiveTab(tab);
     const bank = params.get("bank");
     const bankMessages: Record<string, () => void> = {
       connected: () =>
@@ -104,7 +105,7 @@ export default function TrackerSettings({
       error: () => toast.error("The bank connection could not be completed. Try again."),
     };
     if (bank) bankMessages[bank]?.();
-    if (tab || bank) window.history.replaceState(null, "", window.location.pathname);
+    if (bank) window.history.replaceState(null, "", window.location.pathname);
   }, []);
   const [members, setMembers] = useState<TrackerMember[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
@@ -328,41 +329,7 @@ export default function TrackerSettings({
 
   return (
     <>
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList
-          className={cn(
-            "grid w-full",
-            isOwner ? "grid-cols-5 lg:w-[750px]" : "grid-cols-3 lg:w-[600px]",
-          )}
-        >
-          <TabsTrigger value="general">General</TabsTrigger>
-          <TabsTrigger value="members">
-            Members
-            {invitations.length > 0 && (
-              <Badge variant="secondary" className="ml-2 text-xs">
-                {invitations.length}
-              </Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="integrations">
-            <Plug className="mr-1 h-4 w-4" />
-            <span className="hidden sm:inline">Integrations</span>
-            <span className="sm:hidden">Connect</span>
-          </TabsTrigger>
-          {isOwner && (
-            <TabsTrigger value="ai">
-              <Bot className="mr-1 h-4 w-4" />
-              AI
-            </TabsTrigger>
-          )}
-          {isOwner && (
-            <TabsTrigger value="admin">
-              <Settings className="mr-1 h-4 w-4" />
-              Admin
-            </TabsTrigger>
-          )}
-        </TabsList>
-
+      <Tabs value={section} className="space-y-6">
         <TabsContent value="general" className="space-y-6">
           <Card>
             <CardHeader>
@@ -908,8 +875,11 @@ export default function TrackerSettings({
           </TabsContent>
         )}
 
-        <TabsContent value="integrations" className="space-y-6">
+        <TabsContent value="bank-sync" className="space-y-6">
           <BankConnectionsPanel isOwner={isOwner} />
+        </TabsContent>
+
+        <TabsContent value="mcp" className="space-y-6">
           <ClaudeConnectPanel trackerId={trackerId} trackerName={trackerName} />
         </TabsContent>
 

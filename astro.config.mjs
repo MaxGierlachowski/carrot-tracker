@@ -89,8 +89,8 @@ export default defineConfig({
         description: "Personal finance tracker for expenses and income",
         // theme_color matches the light-mode app background. The JS in BaseLayout
         // updates the <meta name="theme-color"> dynamically for dark mode.
-        theme_color: "#fafafa",
-        background_color: "#fafafa",
+        theme_color: "#fbfaf9",
+        background_color: "#fbfaf9",
         // standalone: keeps status bar and navigation bar visible.
         // We achieve the edge-to-edge look via viewport-fit=cover + gradient overlays
         // in CSS rather than hiding bars with "fullscreen".

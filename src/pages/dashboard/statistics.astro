@@ -1,8 +1,9 @@
 ---
+import PageHeader from "@/components/PageHeader.astro";
+import { FilterBar } from "@/components/react/shared/FilterBar";
 import StatisticsContent from "@/components/react/StatisticsContent";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
 
-// Get filter params from URL
 const startDate = Astro.url.searchParams.get("start_date") || undefined;
 const endDate = Astro.url.searchParams.get("end_date") || undefined;
 const accountId = Astro.url.searchParams.get("account_id") || null;
@@ -12,8 +13,19 @@ const accountId = Astro.url.searchParams.get("account_id") || null;
   title="Statistics - Carrot Tracker"
   description="View your spending patterns over time with detailed statistics and charts."
   keywords={["statistics", "charts", "spending analysis", "financial reports"]}
-  activeTab="statistics"
 >
+  <PageHeader
+    title="Statistics"
+    description="Fixed costs come from series, flexible costs are one-time bookings."
+  >
+    <FilterBar
+      slot="actions"
+      client:load
+      initialStartDate={startDate}
+      initialEndDate={endDate}
+      initialAccountId={accountId}
+    />
+  </PageHeader>
   <div transition:animate="slide">
     <StatisticsContent client:load startDate={startDate} endDate={endDate} accountId={accountId} />
   </div>
