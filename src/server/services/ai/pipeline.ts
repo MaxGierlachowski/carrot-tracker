@@ -13,7 +13,8 @@ import type { AiStatus, DecisionSource, Id } from "@/shared/types";
 
 import * as categoriesRepo from "../../repositories/categories";
 import * as repo from "../../repositories/categorization";
-import { transferLinks } from "../../repositories/misc";
+import * as decisionLog from "../../repositories/categorizationLog";
+import * as transferLinks from "../../repositories/transferLinks";
 import { type MerchantResult, resolveMerchants } from "../merchants/resolution";
 import { getTrackerAi, type TrackerAi } from "./client";
 import {
@@ -173,7 +174,7 @@ async function apply(
     });
   });
   await repo.writeRows(pb, writes);
-  await repo.decisionLog.record(
+  await decisionLog.record(
     adminPb,
     trackerId,
     userId,
@@ -335,7 +336,7 @@ export async function logNewRows(
   userId: Id,
   entries: ReadonlyArray<{ transactionId: Id; decision: Decision }>,
 ): Promise<void> {
-  await repo.decisionLog.record(
+  await decisionLog.record(
     adminPb,
     trackerId,
     userId,

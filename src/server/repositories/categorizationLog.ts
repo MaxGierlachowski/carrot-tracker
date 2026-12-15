@@ -1,26 +1,21 @@
 /**
- * The AI categorization log: what the model suggested for each transaction,
- * and whether the user kept it. Written only with the superuser client.
+ * The categorization log: what the pipeline decided for each transaction
+ * (rule, history, brand, AI, keyword or fallback), and whether the user later
+ * corrected it. AI accuracy is computed from it.
+ *
+ * Writes go through the superuser client and are only made after the caller's
+ * membership was checked; members may read their tracker's entries.
  */
 import type PocketBase from "pocketbase";
 
-import type { Id } from "@/shared/types";
+import type { DecisionSource, Id } from "@/shared/types";
 
-import { orNull } from "../db/errors";
 import { and, chunkIds, f, inList } from "../db/filter";
 
-export interface CategorizationEntry {
-  transactionId: Id;
-  aiCategory: string;
-  aiConfidence: number | null;
-  aiReason: string | null;
-  aiMerchantSuggestion: string | null;
-  aiModel: string | null;
-  userCorrectedCategory: string | null;
-  created: string;
-}
+const COLLECTION = "categorization_log";
+const BATCH = 200;
 
-interface CategorizationRecord {
+interface LogRecord {
   id: string;
   tracker: string;
   transaction: string;
@@ -30,99 +25,169 @@ interface CategorizationRecord {
   ai_merchant_suggestion: string;
   ai_model: string;
   user_corrected_category: string;
+  source: DecisionSource | "";
+  merchant_key: string;
   created: string;
 }
 
-const COLLECTION = "categorization_log";
+export interface LoggedDecision {
+  transactionId: Id;
+  category: string;
+  confidence: number;
+  reason: string;
+  merchantName: string | null;
+  model: string | null;
+  source: DecisionSource;
+  merchantKey: string;
+}
 
-const toEntry = (r: CategorizationRecord): CategorizationEntry => ({
+export interface LogEntry {
+  id: Id;
+  transactionId: Id;
+  category: string;
+  confidence: number | null;
+  reason: string | null;
+  model: string | null;
+  correctedCategory: string | null;
+  /** Null on entries written before the source was recorded. */
+  source: DecisionSource | null;
+  created: string;
+}
+
+export interface Correction {
+  transactionId: Id;
+  userId: Id;
+  previousCategory: string;
+  previousSource: DecisionSource;
+  correctedCategory: string;
+}
+
+const toLogEntry = (r: LogRecord): LogEntry => ({
+  id: r.id,
   transactionId: r.transaction,
-  aiCategory: r.ai_category,
-  aiConfidence: typeof r.ai_confidence === "number" ? r.ai_confidence : null,
-  aiReason: r.ai_reason || null,
-  aiMerchantSuggestion: r.ai_merchant_suggestion || null,
-  aiModel: r.ai_model || null,
-  userCorrectedCategory: r.user_corrected_category || null,
+  category: r.ai_category,
+  confidence: typeof r.ai_confidence === "number" ? r.ai_confidence : null,
+  reason: r.ai_reason || null,
+  model: r.ai_model || null,
+  correctedCategory: r.user_corrected_category || null,
+  source: r.source || null,
   created: r.created,
 });
 
-export async function listForTracker(
+/** Entries by transaction id. Chunked: one OR clause per id would overflow the filter limit. */
+export async function forTransactions(
   pb: PocketBase,
-  trackerId: Id,
-  opts: { since?: string } = {},
-): Promise<CategorizationEntry[]> {
-  const rows = await pb.collection(COLLECTION).getFullList<CategorizationRecord>({
-    filter: and(
-      f("tracker = {:tracker}", { tracker: trackerId }),
-      opts.since ? f("created >= {:since}", { since: opts.since }) : null,
-    ),
-    sort: "-created",
-    batch: 500,
-  });
-  return rows.map(toEntry);
-}
-
-export async function listForTransactions(
-  pb: PocketBase,
-  transactionIds: readonly Id[],
-): Promise<Map<Id, CategorizationEntry>> {
-  const out = new Map<Id, CategorizationEntry>();
-  // Chunked: one OR clause per id would overflow the filter length limit.
-  for (const batch of chunkIds(transactionIds)) {
-    const rows = await pb.collection(COLLECTION).getFullList<CategorizationRecord>({
-      filter: inList("transaction", batch),
+  ids: readonly Id[],
+): Promise<Map<Id, LogEntry>> {
+  const out = new Map<Id, LogEntry>();
+  for (const chunk of chunkIds(ids)) {
+    if (!chunk.length) continue;
+    const rows = await pb.collection(COLLECTION).getFullList<LogRecord>({
+      filter: inList("transaction", chunk),
       batch: 500,
     });
-    for (const r of rows) out.set(r.transaction, toEntry(r));
+    for (const r of rows) out.set(r.transaction, toLogEntry(r));
   }
   return out;
 }
 
-export async function findByTransaction(
-  adminPb: PocketBase,
-  transactionId: Id,
-): Promise<(CategorizationEntry & { id: Id }) | null> {
-  const rec = await orNull(
-    adminPb
-      .collection(COLLECTION)
-      .getFirstListItem<CategorizationRecord>(
-        f("transaction = {:transaction}", { transaction: transactionId }),
-      ),
-  );
-  return rec ? { ...toEntry(rec), id: rec.id } : null;
+export async function listForTracker(
+  pb: PocketBase,
+  trackerId: Id,
+  since?: string,
+): Promise<LogEntry[]> {
+  const rows = await pb.collection(COLLECTION).getFullList<LogRecord>({
+    filter: and(
+      f("tracker = {:tracker}", { tracker: trackerId }),
+      since ? f("created >= {:since}", { since }) : null,
+    ),
+    sort: "-created",
+    batch: 500,
+  });
+  return rows.map(toLogEntry);
 }
 
-/** First write wins: an existing entry keeps the AI's original prediction so
- *  accuracy statistics are not overwritten by a later re-run. */
+/**
+ * Records what was decided for each row. An entry the user already
+ * corrected is left alone, so re-running cannot erase a miss; an
+ * uncorrected one is replaced by the newest decision, which is the one the
+ * user sees and may correct next.
+ */
 export async function record(
   adminPb: PocketBase,
   trackerId: Id,
   userId: Id,
-  entry: Omit<CategorizationEntry, "created">,
+  decisions: readonly LoggedDecision[],
 ): Promise<void> {
-  if (await findByTransaction(adminPb, entry.transactionId)) return;
-  await adminPb.collection(COLLECTION).create({
-    tracker: trackerId,
-    transaction: entry.transactionId,
-    user: userId,
-    ai_category: entry.aiCategory,
-    ai_confidence: entry.aiConfidence ?? 0,
-    ai_reason: entry.aiReason ?? "",
-    ai_merchant_suggestion: entry.aiMerchantSuggestion ?? "",
-    ai_model: entry.aiModel ?? "",
-    user_corrected_category: entry.userCorrectedCategory ?? "",
-  });
+  if (!decisions.length) return;
+  const existing = await forTransactions(
+    adminPb,
+    decisions.map((d) => d.transactionId),
+  );
+
+  for (const chunk of chunkIds(decisions, BATCH)) {
+    const batch = adminPb.createBatch();
+    let queued = 0;
+    for (const d of chunk) {
+      const body = {
+        ai_category: d.category,
+        ai_confidence: Math.min(1, Math.max(0, d.confidence)),
+        ai_reason: d.reason.slice(0, 2000),
+        ai_merchant_suggestion: (d.merchantName ?? "").slice(0, 255),
+        ai_model: d.model ?? "",
+        source: d.source,
+        merchant_key: d.merchantKey.slice(0, 255),
+      };
+      const prior = existing.get(d.transactionId);
+      if (prior?.correctedCategory) continue;
+      if (prior) batch.collection(COLLECTION).update(prior.id, body);
+      else
+        batch.collection(COLLECTION).create({
+          ...body,
+          tracker: trackerId,
+          transaction: d.transactionId,
+          user: userId,
+        });
+      queued++;
+    }
+    if (queued) await batch.send();
+  }
 }
 
-/** Records that the user overrode the AI, which is what feeds accuracy. */
-export async function recordCorrection(
+/**
+ * Marks rows as corrected by the user. A row with no entry yet (created by
+ * a bank sync before logging existed, say) gets one describing what it was
+ * before the correction, so the miss still counts.
+ */
+export async function recordCorrections(
   adminPb: PocketBase,
-  transactionId: Id,
-  correctedCategory: string,
+  trackerId: Id,
+  corrections: readonly Correction[],
 ): Promise<void> {
-  const existing = await findByTransaction(adminPb, transactionId);
-  if (!existing) return;
-  await adminPb
-    .collection(COLLECTION)
-    .update(existing.id, { user_corrected_category: correctedCategory });
+  if (!corrections.length) return;
+  const existing = await forTransactions(
+    adminPb,
+    corrections.map((c) => c.transactionId),
+  );
+  for (const chunk of chunkIds(corrections, BATCH)) {
+    const batch = adminPb.createBatch();
+    for (const c of chunk) {
+      const prior = existing.get(c.transactionId);
+      if (prior) {
+        batch
+          .collection(COLLECTION)
+          .update(prior.id, { user_corrected_category: c.correctedCategory });
+      } else {
+        batch.collection(COLLECTION).create({
+          tracker: trackerId,
+          transaction: c.transactionId,
+          user: c.userId,
+          ai_category: c.previousCategory,
+          source: c.previousSource,
+          user_corrected_category: c.correctedCategory,
+        });
+      }
+    }
+    await batch.send();
+  }
 }

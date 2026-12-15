@@ -13,7 +13,7 @@ import type PocketBase from "pocketbase";
 import { computeConfidence, dateDifference, descriptionSimilarity } from "@/lib/transfer-scoring";
 import type { Account, Id, Transaction, TransferPair } from "@/shared/types";
 
-import { transferLinks } from "../repositories/misc";
+import * as transferLinks from "../repositories/transferLinks";
 
 /** A pair must be within this many days and score at least this to auto-match. */
 const MAX_DAY_GAP = 2;

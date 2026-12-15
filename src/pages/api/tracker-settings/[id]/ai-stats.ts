@@ -1,6 +1,6 @@
 import { requireMembership, requireUser } from "@/server/auth";
 import { handle, json, parse } from "@/server/http";
-import { decisionLog } from "@/server/repositories/categorization";
+import * as decisionLog from "@/server/repositories/categorizationLog";
 import { accuracyStats } from "@/server/services/ai/accuracy";
 import { aiStatsQuery, recordId } from "@/shared/schemas";
 

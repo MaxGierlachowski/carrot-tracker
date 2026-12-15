@@ -8,7 +8,7 @@ import type PocketBase from "pocketbase";
 import { env } from "@/server/env";
 import type { AiStatus, Id } from "@/shared/types";
 
-import { trackerSettings } from "../../repositories/misc";
+import * as trackerSettings from "../../repositories/trackerSettings";
 import { type AiEndpoint, chooseEndpoint } from "./endpoint";
 
 /** Per request. The SDK retries 429s, 5xx and timeouts itself. */

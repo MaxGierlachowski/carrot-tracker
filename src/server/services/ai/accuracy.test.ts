@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import type { LogEntry } from "@/server/repositories/categorization";
+import type { LogEntry } from "@/server/repositories/categorizationLog";
 
 import { accuracyStats } from "./accuracy";
 

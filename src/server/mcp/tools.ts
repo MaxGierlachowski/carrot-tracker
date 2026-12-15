@@ -17,9 +17,9 @@ import type { Account, RecurringTemplate, Transaction } from "@/shared/types";
 import { getAdminPb } from "../db/pb";
 import * as accountsRepo from "../repositories/accounts";
 import * as categoriesRepo from "../repositories/categories";
-import { trips } from "../repositories/misc";
 import * as recurringRepo from "../repositories/recurring";
 import * as transactionsRepo from "../repositories/transactions";
+import * as trips from "../repositories/trips";
 import { confirmCategories } from "../services/ai/feedback";
 import { categorizeNewRows, logCategoryPicks } from "../services/autoCategorize";
 import {

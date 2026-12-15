@@ -21,6 +21,7 @@ import type {
 
 import * as categoriesRepo from "../../repositories/categories";
 import * as repo from "../../repositories/categorization";
+import * as decisionLog from "../../repositories/categorizationLog";
 import { prepare } from "./decide";
 
 /** Best guess of the pipeline source behind a row with no log entry. */
@@ -55,7 +56,7 @@ export async function confirmCategories(
   const rows = await repo.getRows(pb, trackerId, [...wanted.keys()]);
 
   const writes: repo.CategoryWrite[] = [];
-  const corrections: Parameters<typeof repo.decisionLog.recordCorrections>[2][number][] = [];
+  const corrections: decisionLog.Correction[] = [];
   const rules = new Map<
     string,
     { type: repo.CategorizationRow["type"]; merchantKey: string; category: string }
@@ -91,7 +92,7 @@ export async function confirmCategories(
 
   await repo.writeRows(pb, writes);
   for (const rule of rules.values()) await repo.rules.upsert(pb, trackerId, userId, rule);
-  await repo.decisionLog.recordCorrections(adminPb, trackerId, corrections);
+  await decisionLog.recordCorrections(adminPb, trackerId, corrections);
 
   return {
     confirmed: rows.map((r) => r.id),

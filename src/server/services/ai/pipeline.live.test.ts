@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 // Types only: the modules themselves load after the environment check.
 import type * as Repo from "../../repositories/categorization";
+import type * as DecisionLog from "../../repositories/categorizationLog";
 import type * as Backfill from "../merchants/backfill";
 import type * as Feedback from "./feedback";
 import type * as Pipeline from "./pipeline";
@@ -118,6 +119,7 @@ describe.skipIf(!live)("categorization pipeline (live PocketBase)", () => {
   let pipeline: typeof Pipeline;
   let feedback: typeof Feedback;
   let repo: typeof Repo;
+  let decisionLog: typeof DecisionLog;
   let backfill: typeof Backfill;
   const ids: Record<string, string> = {};
 
@@ -128,6 +130,7 @@ describe.skipIf(!live)("categorization pipeline (live PocketBase)", () => {
     pipeline = await import("./pipeline");
     feedback = await import("./feedback");
     repo = await import("../../repositories/categorization");
+    decisionLog = await import("../../repositories/categorizationLog");
     backfill = await import("../merchants/backfill");
 
     alice = await makeUser("alice");
@@ -187,7 +190,7 @@ describe.skipIf(!live)("categorization pipeline (live PocketBase)", () => {
     });
     expect(sperl.merchantId).toBeTruthy();
 
-    const log = await repo.decisionLog.forTransactions(admin, [ids.sperl!, ids.kraus2!]);
+    const log = await decisionLog.forTransactions(admin, [ids.sperl!, ids.kraus2!]);
     expect(log.get(ids.sperl!)).toMatchObject({ source: "ai", model: "fake-model" });
     expect(log.get(ids.kraus2!)).toMatchObject({ source: "history" });
   });
@@ -205,7 +208,7 @@ describe.skipIf(!live)("categorization pipeline (live PocketBase)", () => {
     expect(rules).toEqual([
       expect.objectContaining({ merchantKey: "rewe", category: "groceries" }),
     ]);
-    const log = await repo.decisionLog.forTransactions(admin, [ids.rewe1!]);
+    const log = await decisionLog.forTransactions(admin, [ids.rewe1!]);
     expect(log.get(ids.rewe1!)).toMatchObject({
       category: "other",
       correctedCategory: "groceries",

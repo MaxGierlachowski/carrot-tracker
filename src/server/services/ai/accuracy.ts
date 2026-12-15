@@ -5,7 +5,7 @@
  * are logged too, but counting them would credit the AI with the user's own
  * choices and with guesses it never made.
  */
-import type { LogEntry } from "@/server/repositories/categorization";
+import type { LogEntry } from "@/server/repositories/categorizationLog";
 import type { AiAccuracyPoint, AiAccuracyStats, DecisionSource } from "@/shared/types";
 
 /** Entries written before the source was logged: the old code also logged

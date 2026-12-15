@@ -61,7 +61,7 @@ export const GET = handle(async ({ locals, cookies, url }) => {
   let visible: ListRow[] = all.filter((t) => !hiddenIds.has(t.id));
 
   if (settings.aiEnabled) {
-    const entries = await categorizationLog.listForTransactions(
+    const entries = await categorizationLog.forTransactions(
       locals.pb,
       visible.map((t) => t.id),
     );
@@ -71,9 +71,9 @@ export const GET = handle(async ({ locals, cookies, url }) => {
         ? {
             ...t,
             ai: {
-              confidence: entry.aiConfidence,
-              category: entry.aiCategory,
-              reason: entry.aiReason,
+              confidence: entry.confidence,
+              category: entry.category,
+              reason: entry.reason,
             },
           }
         : t;
