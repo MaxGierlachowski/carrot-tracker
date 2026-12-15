@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { DateString, Frequency } from "@/shared/types";
+import { type Schedule, schedule as makeSchedule } from "@/lib/recurring/schedule";
+import type { Transaction } from "@/shared/types";
 
-import { defaultWindow, offScheduleDates, type Schedule } from "./recurring";
+import { defaultWindow, isRegenerable, offScheduleDates } from "./recurring";
 
 /**
  * The dashboard's default view carries no date filter. Materialization used to
@@ -40,13 +41,8 @@ describe("defaultWindow", () => {
   });
 });
 
-const schedule = (over: Partial<Schedule> = {}): Schedule => ({
-  frequency: "monthly" as Frequency,
-  startDate: "2026-03-15" as DateString,
-  endDate: null,
-  excludedDates: [],
-  ...over,
-});
+const schedule = (over: Partial<Schedule> = {}): Schedule =>
+  makeSchedule({ frequency: "monthly", startDate: "2026-03-15", ...over });
 
 /**
  * Editing a series used to write the template and leave the rows it had already
@@ -113,5 +109,48 @@ describe("offScheduleDates", () => {
   it("follows month-end clamping, so Jan 31 monthly keeps Feb 28", () => {
     const existing = ["2026-01-31", "2026-02-28", "2026-03-31"];
     expect(offScheduleDates(schedule({ startDate: "2026-01-31" }), existing)).toEqual([]);
+  });
+});
+
+describe("isRegenerable", () => {
+  const TODAY = "2026-12-15";
+  const row = (over: Partial<Transaction>): Transaction => ({
+    id: "row000000000001",
+    type: "expense",
+    description: "Netflix",
+    amount: 12.99,
+    category: "entertainment",
+    categorySource: "manual",
+    date: "2026-11-14",
+    reconciled: false,
+    accountId: null,
+    accountName: null,
+    recurringId: "ser000000000001",
+    merchant: null,
+    created: "",
+    updated: "",
+    synced: false,
+    generated: false,
+    ...over,
+  });
+
+  it("a generated, unconfirmed row may be regenerated", () => {
+    expect(isRegenerable(row({ generated: true }), TODAY)).toBe(true);
+  });
+
+  it("a bank row never is, even off the schedule", () => {
+    expect(isRegenerable(row({ synced: true, generated: true }), TODAY)).toBe(false);
+  });
+
+  it("an imported (reconciled) row never is", () => {
+    expect(isRegenerable(row({ reconciled: true, date: "2027-01-14" }), TODAY)).toBe(false);
+  });
+
+  it("a past row from before the generated flag existed is kept", () => {
+    expect(isRegenerable(row({}), TODAY)).toBe(false);
+  });
+
+  it("a legacy projection dated in the future may be regenerated", () => {
+    expect(isRegenerable(row({ date: "2027-02-14" }), TODAY)).toBe(true);
   });
 });
