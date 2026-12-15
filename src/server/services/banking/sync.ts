@@ -1,0 +1,296 @@
+/**
+ * Pulls booked transactions from the bank and folds them into the tracker.
+ *
+ * For each linked bank account:
+ *
+ * 1. Fetch bookings since the last sync (with a few days' overlap, because
+ *    banks book late) and drop the ones already imported, by the bank's id.
+ * 2. Materialize recurring series over that window, then run the same matcher
+ *    the CSV import uses. A booking that matches an existing transaction -- a
+ *    subscription occurrence, a CSV-imported row, an expense entered by hand
+ *    or through Claude -- reconciles it: the row takes the real amount, the
+ *    account and the bank id, and stays linked to its series.
+ * 3. Everything else becomes a new transaction, categorized the way an
+ *    unattended import should be (merchant history, AI, merchant, keywords).
+ *
+ * Transfers between two synced accounts (N26 main account to a Space, say)
+ * need nothing special: both legs land with their account set, and the
+ * existing transfer detection pairs them at read time.
+ *
+ * Runs as the user who gave the consent, so collection rules apply to every
+ * transaction it writes.
+ */
+import type PocketBase from "pocketbase";
+
+import type { ParsedTransaction } from "@/lib/parsers/types";
+import type { BankSyncResult, Id } from "@/shared/types";
+
+import { requireMembership } from "../../auth";
+import { isUniqueViolation } from "../../db/errors";
+import { getAdminPb, getPbAsUser } from "../../db/pb";
+import * as banking from "../../repositories/banking";
+import * as transactionsRepo from "../../repositories/transactions";
+import { categorizeNewRows } from "../autoCategorize";
+import { matchStatement } from "../matching";
+import { lookupOrCreateMerchant } from "../merchants/resolution";
+import { materialize } from "../recurring";
+import { EnableBankingError, getAllTransactions } from "./enableBanking";
+import { type BankRow, normalizeTransactions } from "./normalize";
+import { shiftDays, syncWindowStart, todayIso } from "./window";
+
+/** The matcher looks this far either side for the counterpart. */
+const MATCH_WINDOW_DAYS = 7;
+
+const CURRENCY = "EUR";
+
+/** One sync per connection at a time; the scheduler and a button can race. */
+const running = new Set<Id>();
+
+interface SyncContext {
+  pb: PocketBase;
+  adminPb: PocketBase;
+  trackerId: Id;
+  userId: Id;
+}
+
+async function importRows(
+  ctx: SyncContext,
+  accountId: Id,
+  rows: BankRow[],
+): Promise<{ matched: number; created: number }> {
+  const { pb, adminPb, trackerId, userId } = ctx;
+  if (!rows.length) return { matched: 0, created: 0 };
+
+  const dates = rows.map((r) => r.date).sort();
+  await materialize(
+    pb,
+    trackerId,
+    userId,
+    shiftDays(dates[0]!, -MATCH_WINDOW_DAYS),
+    shiftDays(dates[dates.length - 1]!, MATCH_WINDOW_DAYS),
+  );
+
+  // The matcher speaks the CSV importer's signed-amount shape.
+  const bySigned = new Map<ParsedTransaction, BankRow>();
+  const parsed = rows.map((r) => {
+    const p: ParsedTransaction = {
+      date: r.date,
+      description: r.description,
+      amount: r.type === "income" ? r.amount : -r.amount,
+      currency: r.currency,
+    };
+    bySigned.set(p, r);
+    return p;
+  });
+
+  const result = await matchStatement(pb, trackerId, parsed, accountId, {
+    includeUnassigned: true,
+    onlyUnsynced: true,
+  });
+
+  let matched = 0;
+  for (const m of result.matched) {
+    const row = bySigned.get(m.csvTransaction)!;
+    const existing = m.matched!;
+    const merchant = existing.merchant
+      ? null
+      : await lookupOrCreateMerchant(adminPb, row.description);
+    try {
+      await transactionsRepo.update(pb, existing.id, {
+        reconciled: true,
+        externalId: row.externalId,
+        amount: row.amount,
+        ...(existing.accountId ? {} : { accountId }),
+        ...(merchant ? { merchantId: merchant.id } : {}),
+      });
+      matched++;
+    } catch (err) {
+      // A concurrent sync already claimed this booking.
+      if (!isUniqueViolation(err)) throw err;
+    }
+  }
+
+  const fresh = result.unmatched.map((u) => bySigned.get(u.csvTransaction)!);
+  const picks = await categorizeNewRows(pb, adminPb, trackerId, fresh);
+  const { created } = await transactionsRepo.createMany(
+    pb,
+    fresh.map((row, i) => ({
+      trackerId,
+      userId,
+      type: row.type,
+      description: row.description,
+      amount: row.amount,
+      date: row.date,
+      category: picks[i]!.category,
+      categorySource: picks[i]!.categorySource,
+      merchantId: picks[i]!.merchantId,
+      accountId,
+      reconciled: true,
+      externalId: row.externalId,
+    })),
+  );
+
+  return { matched, created };
+}
+
+async function syncAccount(
+  ctx: SyncContext,
+  account: banking.AccountSecrets,
+): Promise<BankSyncResult> {
+  const result: BankSyncResult = {
+    bankAccountId: account.id,
+    name: account.name,
+    fetched: 0,
+    alreadyImported: 0,
+    matched: 0,
+    created: 0,
+  };
+  const accountId = account.accountId!;
+  const today = todayIso();
+  const from = syncWindowStart(account.syncFrom, account.lastBookingDate, today);
+
+  const raw = await getAllTransactions(account.uid, from, today);
+  const all = normalizeTransactions(raw).filter(
+    (r) => !account.syncFrom || r.date >= account.syncFrom,
+  );
+  const foreign = all.filter((r) => r.currency !== CURRENCY);
+  const rows = all.filter((r) => r.currency === CURRENCY);
+  result.fetched = all.length;
+
+  const known = await transactionsRepo.findExternalIds(
+    ctx.pb,
+    ctx.trackerId,
+    accountId,
+    rows.map((r) => r.externalId),
+  );
+  const fresh = rows.filter((r) => !known.has(r.externalId));
+  result.alreadyImported = rows.length - fresh.length;
+
+  const { matched, created } = await importRows(ctx, accountId, fresh);
+  result.matched = matched;
+  result.created = created;
+
+  const latest = all.reduce<string | null>((max, r) => (!max || r.date > max ? r.date : max), null);
+  await banking.updateAccount(ctx.adminPb, account.id, {
+    lastSynced: new Date().toISOString(),
+    lastBookingDate:
+      latest && (!account.lastBookingDate || latest > account.lastBookingDate)
+        ? latest
+        : account.lastBookingDate,
+    lastError: foreign.length
+      ? `${foreign.length} booking(s) in another currency were skipped`
+      : null,
+  });
+  return result;
+}
+
+export interface ConnectionSyncOutcome {
+  connectionId: Id;
+  status: "ok" | "skipped" | "expired" | "error";
+  message?: string;
+  accounts: BankSyncResult[];
+}
+
+/**
+ * Syncs every enabled, linked account of one connection.
+ *
+ * `onlyAccountId` limits it to one account, used right after the user links an
+ * account so they see its bookings arrive.
+ */
+export async function syncConnection(
+  connectionId: Id,
+  opts: { onlyAccountId?: Id } = {},
+): Promise<ConnectionSyncOutcome> {
+  if (running.has(connectionId)) {
+    return { connectionId, status: "skipped", message: "A sync is already running", accounts: [] };
+  }
+  running.add(connectionId);
+  try {
+    const adminPb = await getAdminPb();
+    const conn = await banking.getConnectionSecrets(adminPb, connectionId);
+    if (!conn) return { connectionId, status: "error", message: "Not found", accounts: [] };
+    if (conn.status !== "active" || !conn.sessionId) {
+      return {
+        connectionId,
+        status: "skipped",
+        message: `Connection is ${conn.status}`,
+        accounts: [],
+      };
+    }
+    if (conn.validUntil && Date.parse(conn.validUntil) < Date.now()) {
+      await banking.updateConnection(adminPb, conn.id, {
+        status: "expired",
+        lastError: "The bank consent has expired. Reconnect to keep syncing.",
+      });
+      return { connectionId, status: "expired", accounts: [] };
+    }
+
+    const pb = await getPbAsUser(conn.userId);
+    try {
+      await requireMembership(pb, conn.trackerId, conn.userId);
+    } catch {
+      await banking.updateConnection(adminPb, conn.id, {
+        status: "error",
+        lastError: "The person who connected this bank no longer has access to the tracker.",
+      });
+      return { connectionId, status: "error", message: "Owner left the tracker", accounts: [] };
+    }
+
+    const ctx: SyncContext = { pb, adminPb, trackerId: conn.trackerId, userId: conn.userId };
+    const accounts = (await banking.listAccountSecrets(adminPb, conn.id)).filter(
+      (a) => a.syncEnabled && a.accountId && (!opts.onlyAccountId || a.id === opts.onlyAccountId),
+    );
+
+    const results: BankSyncResult[] = [];
+    for (const account of accounts) {
+      try {
+        results.push(await syncAccount(ctx, account));
+      } catch (err) {
+        if (err instanceof EnableBankingError && err.isSessionGone) {
+          await banking.updateConnection(adminPb, conn.id, {
+            status: "expired",
+            lastError: "The bank ended the consent. Reconnect to keep syncing.",
+          });
+          return { connectionId, status: "expired", accounts: results };
+        }
+        const message = err instanceof Error ? err.message : "Unknown error";
+        console.error(`[bank-sync] account ${account.id} failed:`, err);
+        await banking.updateAccount(adminPb, account.id, { lastError: message });
+        results.push({
+          bankAccountId: account.id,
+          name: account.name,
+          fetched: 0,
+          alreadyImported: 0,
+          matched: 0,
+          created: 0,
+          error: message,
+        });
+      }
+    }
+
+    await banking.updateConnection(adminPb, conn.id, {
+      lastSynced: new Date().toISOString(),
+      lastError: results.some((r) => r.error) ? "Some accounts failed to sync" : null,
+    });
+    return { connectionId, status: "ok", accounts: results };
+  } finally {
+    running.delete(connectionId);
+  }
+}
+
+/**
+ * Syncs every active connection that has not synced within `minAgeMs`.
+ * The age check keeps restarts and the external cron from spending the banks'
+ * daily allowance of unattended reads.
+ */
+export async function syncDueConnections(minAgeMs: number): Promise<ConnectionSyncOutcome[]> {
+  const adminPb = await getAdminPb();
+  const active = await banking.listActive(adminPb);
+  const outcomes: ConnectionSyncOutcome[] = [];
+  for (const conn of active) {
+    const last = conn.lastSynced ? Date.parse(conn.lastSynced) : 0;
+    if (Date.now() - last < minAgeMs) continue;
+    outcomes.push(await syncConnection(conn.id));
+  }
+  return outcomes;
+}

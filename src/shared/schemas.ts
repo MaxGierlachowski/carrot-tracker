@@ -236,6 +236,32 @@ export const createApiTokenBody = z.object({
   name: z.string().trim().min(1, "Give the token a name").max(100),
 });
 
+// --------------------------------------------------------------- bank sync
+
+export const countryCode = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{2}$/, "Use a two-letter country code");
+
+export const connectBankBody = z.object({
+  bankName: z.string().trim().min(1).max(200),
+  country: countryCode,
+});
+
+export const updateBankAccountBody = z
+  .object({
+    /** Import into this existing account. */
+    accountId: recordId.nullish(),
+    /** Or create a new account with this name and import into it. */
+    createAccountName: z.string().trim().min(1).max(255).optional(),
+    syncEnabled: z.boolean().optional(),
+    syncFrom: dateString.nullish(),
+  })
+  .refine((v) => !(v.accountId && v.createAccountName), {
+    message: "Pick an existing account or a new name, not both",
+  });
+
 // -------------------------------------------------------------------- trips
 
 export const createTripBody = z.object({

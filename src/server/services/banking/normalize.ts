@@ -1,0 +1,122 @@
+/**
+ * Turns Enable Banking transactions into the shape the importer works with.
+ *
+ * Pure, so the awkward parts of bank data -- missing ids, pending rows, the
+ * counterparty living in a different field depending on direction -- are
+ * covered by unit tests rather than discovered against a real account.
+ */
+import { createHash } from "node:crypto";
+
+import type { TransactionType } from "@/shared/types";
+
+import type { EbAccount, EbTransaction } from "./enableBanking";
+
+export interface BankRow {
+  /** Stable per account; the sync's idempotency key. */
+  externalId: string;
+  type: TransactionType;
+  /** Positive magnitude. */
+  amount: number;
+  date: string;
+  /** Who the money went to or came from; what matching and merchants key on. */
+  description: string;
+  currency: string;
+}
+
+const MAX_DESCRIPTION = 200;
+
+const clean = (s: string | null | undefined): string => (s ?? "").replace(/\s+/g, " ").trim();
+
+/**
+ * The counterparty for a debit is the creditor, for a credit the debtor. The
+ * name alone is the description when there is one: matching compares whole
+ * descriptions, and a recurring "Netflix" should match a booking from
+ * "Netflix", not "Netflix · NFLX REF 8823 ...". Remittance text is the
+ * fallback for bookings with no counterparty (card payments at some banks,
+ * fees, interest).
+ */
+export function describe(tx: EbTransaction): string {
+  const party = clean(tx.credit_debit_indicator === "DBIT" ? tx.creditor?.name : tx.debtor?.name);
+  const remittance = clean((tx.remittance_information ?? []).join(" "));
+  const text =
+    party ||
+    remittance ||
+    clean(tx.bank_transaction_code?.description) ||
+    clean(tx.note) ||
+    "Bank transaction";
+  return text.length > MAX_DESCRIPTION ? `${text.slice(0, MAX_DESCRIPTION - 1)}…` : text;
+}
+
+/**
+ * The bank's id for the booking, or a content hash when it gives none. A hash
+ * of date, amount, direction and text is stable across repeated reads, which
+ * is all idempotency needs; two genuinely identical bookings on one day would
+ * collapse, which is the lesser evil next to importing every booking twice.
+ */
+export function externalIdFor(tx: EbTransaction): string {
+  const id = clean(tx.entry_reference) || clean(tx.transaction_id);
+  if (id) return id.slice(0, 255);
+  const fingerprint = [
+    tx.booking_date ?? tx.value_date ?? tx.transaction_date ?? "",
+    tx.transaction_amount.amount,
+    tx.transaction_amount.currency,
+    tx.credit_debit_indicator,
+    clean(tx.creditor?.name),
+    clean(tx.debtor?.name),
+    clean((tx.remittance_information ?? []).join(" ")),
+    clean(tx.reference_number),
+  ].join("|");
+  return `h:${createHash("sha256").update(fingerprint).digest("hex").slice(0, 40)}`;
+}
+
+/** A pending booking can still change or vanish, so only booked ones import. */
+export function isBooked(tx: EbTransaction): boolean {
+  return !tx.status || tx.status === "BOOK";
+}
+
+export function toBankRow(tx: EbTransaction): BankRow | null {
+  const date = tx.booking_date ?? tx.value_date ?? tx.transaction_date;
+  if (!date || !/^\d{4}-\d{2}-\d{2}/.test(date)) return null;
+
+  // Some banks send a signed amount in addition to the indicator.
+  const amount = Math.round(Math.abs(Number(tx.transaction_amount.amount)) * 100) / 100;
+  if (!Number.isFinite(amount) || amount === 0) return null;
+
+  return {
+    externalId: externalIdFor(tx),
+    type: tx.credit_debit_indicator === "CRDT" ? "income" : "expense",
+    amount,
+    date: date.slice(0, 10),
+    description: describe(tx),
+    currency: tx.transaction_amount.currency,
+  };
+}
+
+/** Booked, well-formed rows, deduplicated by external id within the batch. */
+export function normalizeTransactions(txs: readonly EbTransaction[]): BankRow[] {
+  const seen = new Set<string>();
+  const out: BankRow[] = [];
+  for (const tx of txs) {
+    if (!isBooked(tx)) continue;
+    const row = toBankRow(tx);
+    if (!row || seen.has(row.externalId)) continue;
+    seen.add(row.externalId);
+    out.push(row);
+  }
+  return out;
+}
+
+/** A readable name for an account: an N26 Space reports its own name here. */
+export function accountLabel(account: EbAccount): string {
+  return (
+    clean(account.name) ||
+    clean(account.details) ||
+    clean(account.product) ||
+    (account.account_id?.iban ? `…${account.account_id.iban.slice(-4)}` : "Bank account")
+  );
+}
+
+export function accountIban(account: EbAccount): string | null {
+  const iban = account.account_id?.iban?.replace(/\s+/g, "").toUpperCase();
+  return iban || null;
+}

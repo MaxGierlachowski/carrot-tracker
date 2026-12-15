@@ -41,6 +41,7 @@ import type {
 } from "@/shared/types";
 
 import AccuracyTrendChart from "./AccuracyTrendChart";
+import BankConnectionsPanel from "./BankConnectionsPanel";
 import ClaudeConnectPanel from "./ClaudeConnectPanel";
 import MerchantBackfillPanel from "./MerchantBackfillPanel";
 
@@ -87,6 +88,24 @@ export default function TrackerSettings({
 }: TrackerSettingsProps) {
   const [activeTab, setActiveTab] = useState("general");
   const { confirm, dialogProps } = useConfirm();
+
+  // `?tab=` opens a tab directly; `?bank=` is the result of returning from a
+  // bank's consent page. Both are read once and then dropped from the URL.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab");
+    if (tab) setActiveTab(tab);
+    const bank = params.get("bank");
+    const bankMessages: Record<string, () => void> = {
+      connected: () =>
+        toast.success("Bank connected. Choose which account each bank account imports into."),
+      cancelled: () => toast.info("Bank connection cancelled."),
+      invalid: () => toast.error("That bank link was not valid. Start again from here."),
+      error: () => toast.error("The bank connection could not be completed. Try again."),
+    };
+    if (bank) bankMessages[bank]?.();
+    if (tab || bank) window.history.replaceState(null, "", window.location.pathname);
+  }, []);
   const [members, setMembers] = useState<TrackerMember[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [isLoadingMembers, setIsLoadingMembers] = useState(true);
@@ -887,6 +906,7 @@ export default function TrackerSettings({
         )}
 
         <TabsContent value="integrations" className="space-y-6">
+          <BankConnectionsPanel isOwner={isOwner} />
           <ClaudeConnectPanel trackerId={trackerId} trackerName={trackerName} />
         </TabsContent>
 

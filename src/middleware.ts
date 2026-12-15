@@ -2,6 +2,7 @@ import { defineMiddleware } from "astro:middleware";
 
 import { AUTH_COOKIE } from "@/server/auth";
 import { createUserPb } from "@/server/db/pb";
+import { startBankSyncScheduler } from "@/server/services/banking/scheduler";
 import { clearAuthCookie, setAuthCookie, toAuthUser } from "@/server/session";
 
 /** Everything under these prefixes requires a signed-in user. */
@@ -9,16 +10,20 @@ const PROTECTED = ["/dashboard", "/api"];
 
 /**
  * API routes a signed-out visitor should be redirected to sign in for, rather
- * than answered with 401 JSON: they are reached by clicking a link in an email,
- * so the visitor is a person, not a script.
+ * than answered with 401 JSON: they are reached by clicking a link in an email
+ * or by a bank redirecting back, so the visitor is a person, not a script.
  */
-const REDIRECT_INSTEAD_OF_401 = ["/api/invitations/confirm"];
+const REDIRECT_INSTEAD_OF_401 = ["/api/invitations/confirm", "/api/bank/callback"];
 
 /**
  * Reachable without a session cookie. Auth endpoints must work while signed
- * out; the MCP endpoint authenticates with its own access tokens.
+ * out; the MCP endpoint and the bank-sync trigger authenticate with their own
+ * tokens.
  */
-const PUBLIC_API = ["/api/auth/", "/api/mcp"];
+const PUBLIC_API = ["/api/auth/", "/api/mcp", "/api/bank/sync-all"];
+
+// Module scope: runs once, when the server first loads the middleware.
+startBankSyncScheduler();
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const { cookies, url, redirect, locals } = context;
