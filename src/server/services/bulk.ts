@@ -9,10 +9,8 @@ import type PocketBase from "pocketbase";
 import type { BulkTransactionsBody } from "@/shared/schemas";
 import type { BulkResult, Id, Transaction } from "@/shared/types";
 
-import { getAdminPb } from "../db/pb";
 import { notFound } from "../http";
 import * as accounts from "../repositories/accounts";
-import * as categorizationLog from "../repositories/categorizationLog";
 import * as recurring from "../repositories/recurring";
 import * as transactions from "../repositories/transactions";
 import * as trips from "../repositories/trips";
@@ -50,13 +48,10 @@ export async function runBulkAction(
     }
 
     case "setCategory": {
-      const category = body.value;
-      const changed = selection.filter((t) => t.category !== category).map((t) => t.id);
-      // Hand-picked, so authoritative over later AI passes and inheritance.
-      await transactions.updateMany(pb, ids, { category, categorySource: "manual" });
-      const adminPb = await getAdminPb();
-      for (const id of changed) await categorizationLog.recordCorrection(adminPb, id, category);
-      await onUserCategorized(trackerId, ids, category);
+      // Writes the category (source manual where it changed, so later AI
+      // passes and inheritance leave it alone), confirms the rows, learns a
+      // merchant rule and logs corrections of automatic categories.
+      await onUserCategorized(trackerId, ids, body.value, { pb, userId: scope.userId });
       return { action: body.action, affected: ids.length };
     }
 
