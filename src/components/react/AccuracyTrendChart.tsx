@@ -258,10 +258,10 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                         type="monotone"
                         dataKey="accuracy"
                         name="Accuracy"
-                        stroke="#3b82f6"
+                        stroke="var(--ai)"
                         strokeWidth={2}
-                        dot={{ r: 3, fill: "#3b82f6" }}
-                        activeDot={{ r: 5, fill: "#3b82f6" }}
+                        dot={{ r: 3, fill: "var(--ai)" }}
+                        activeDot={{ r: 5, fill: "var(--ai)" }}
                         connectNulls={false}
                       />
                     </LineChart>

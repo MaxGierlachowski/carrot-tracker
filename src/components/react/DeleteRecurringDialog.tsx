@@ -1,16 +1,10 @@
 import { Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ResponsiveDialog } from "@/components/react/shared/ResponsiveDialog";
 import { Button } from "@/components/ui/button";
+
+import { ChoiceCards } from "./recurring/ChoiceCards";
 
 export type DeleteMode = "single" | "all" | "future";
 
@@ -21,68 +15,66 @@ interface DeleteRecurringDialogProps {
   itemType: "expense" | "income";
 }
 
+/** Asks how much of a series to delete with this booking. */
 export default function DeleteRecurringDialog({
   open,
   onOpenChange,
   onConfirm,
   itemType,
 }: DeleteRecurringDialogProps) {
-  const [isLoading, setIsLoading] = useState<DeleteMode | null>(null);
+  const [mode, setMode] = useState<DeleteMode>("single");
+  const [isBusy, setIsBusy] = useState(false);
+  useEffect(() => {
+    if (open) setMode("single");
+  }, [open]);
 
-  const handleConfirm = async (mode: DeleteMode) => {
-    setIsLoading(mode);
+  const confirm = async () => {
+    setIsBusy(true);
     try {
       await onConfirm(mode);
     } finally {
-      setIsLoading(null);
+      setIsBusy(false);
       onOpenChange(false);
     }
   };
 
-  const disabled = isLoading !== null;
-
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete recurring {itemType}</AlertDialogTitle>
-          <AlertDialogDescription>
-            This {itemType} is part of a recurring series. How would you like to delete it?
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <div className="flex flex-col gap-2 py-2">
-          <Button
-            variant="outline"
-            className="justify-start"
-            disabled={disabled}
-            onClick={() => handleConfirm("single")}
-          >
-            {isLoading === "single" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Delete this entry only
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Delete recurring ${itemType}`}
+      description="This booking belongs to a series. What should be deleted?"
+      footer={
+        <>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isBusy}>
+            Cancel
           </Button>
-          <Button
-            variant="outline"
-            className="justify-start"
-            disabled={disabled}
-            onClick={() => handleConfirm("future")}
-          >
-            {isLoading === "future" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Delete this and all future entries
+          <Button variant="destructive" onClick={confirm} disabled={isBusy}>
+            {isBusy && <Loader2 className="animate-spin" />}
+            Delete
           </Button>
-          <Button
-            variant="destructive"
-            className="justify-start"
-            disabled={disabled}
-            onClick={() => handleConfirm("all")}
-          >
-            {isLoading === "all" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Delete all entries in this series
-          </Button>
-        </div>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={disabled}>Cancel</AlertDialogCancel>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        </>
+      }
+    >
+      <ChoiceCards
+        label="Delete"
+        idPrefix="delete-scope"
+        value={mode}
+        onChange={setMode}
+        choices={[
+          { value: "single", title: "Only this booking", hint: "The series goes on." },
+          {
+            value: "future",
+            title: "This and all later bookings",
+            hint: "The series ends before this booking.",
+          },
+          {
+            value: "all",
+            title: "Every booking of the series",
+            hint: "The series and all its bookings are removed.",
+          },
+        ]}
+      />
+    </ResponsiveDialog>
   );
 }

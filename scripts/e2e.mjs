@@ -415,6 +415,14 @@ console.log("\ntrips");
   const dupe = await session.json(`/api/trips/${tripId}`);
   check("re-attaching is a no-op", dupe.body?.data?.transactions?.length === 1);
 
+  const totals = await session.json("/api/trips/totals");
+  const lisbon = totals.body?.data?.find((t) => t.tripId === tripId);
+  check(
+    "trip totals count the linked booking",
+    lisbon?.count === 1 && lisbon.expenses + lisbon.income > 0,
+    JSON.stringify(lisbon),
+  );
+
   await session.json(`/api/trips/${tripId}/transactions`, {
     method: "DELETE",
     body: JSON.stringify({ transactionIds: [expenseId] }),

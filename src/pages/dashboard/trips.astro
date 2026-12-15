@@ -1,6 +1,5 @@
 ---
-import PageHeader from "@/components/PageHeader.astro";
-import { TripsGrid } from "@/components/react/TripsGrid";
+import TripsContent from "@/components/react/trips/TripsContent";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
 ---
 
@@ -9,11 +8,7 @@ import DashboardLayout from "@/layouts/DashboardLayout.astro";
   description="Create and manage your trips. Track expenses and income for each trip with visualizations and spending insights."
   keywords={["trips", "travel", "vacation", "trip tracking", "travel expenses", "trip budget"]}
 >
-  <PageHeader
-    title="Trips"
-    description="Group bookings by trip to see what a holiday really cost."
-  />
   <div transition:animate="slide">
-    <TripsGrid client:load />
+    <TripsContent client:load />
   </div>
 </DashboardLayout>

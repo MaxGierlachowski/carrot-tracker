@@ -118,6 +118,7 @@ describe("formatRangeLabel", () => {
     expect(formatRangeLabel(range("2026-12-01", "2026-12-31"))).toBe("December 2026");
     expect(formatRangeLabel(range("2026-12-01", "2026-12-31"), { short: true })).toBe("Dec 2026");
     expect(formatRangeLabel(range("2026-07-01", "2026-12-31"))).toBe("Jul to Dec 2026");
+    expect(formatRangeLabel(range("2026-07-01", "2026-12-31"), { short: true })).toBe("Jul–Dec");
     expect(formatRangeLabel(range("2026-01-01", "2026-12-31"))).toBe("2026");
   });
 
