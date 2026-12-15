@@ -1,6 +1,7 @@
 import { getAdminPb } from "@/server/db/pb";
-import { handle, json, parse, readBody } from "@/server/http";
+import { found, handle, json, parse, readBody } from "@/server/http";
 import { loadSeries, loadTransaction } from "@/server/loaders";
+import * as accountsRepo from "@/server/repositories/accounts";
 import * as categorizationLog from "@/server/repositories/categorizationLog";
 import * as transactionsRepo from "@/server/repositories/transactions";
 import { onUserCategorized } from "@/server/services/categoryFeedback";
@@ -25,6 +26,13 @@ export const PATCH = handle(async (ctx) => {
   const { user, trackerId, transaction } = await loadTransaction(ctx);
   const body = await readBody(request, updateTransactionBody);
   const mode: SeriesMode = parse(seriesMode, url.searchParams.get("mode") ?? undefined);
+  // The relation would accept any account the caller can see, in any tracker.
+  if (body.accountId) {
+    found(
+      await accountsRepo.getInTracker(locals.pb, trackerId, body.accountId),
+      "Account not found",
+    );
+  }
 
   if (transaction.recurringId && mode !== "single") {
     const template = await loadSeries(locals.pb, trackerId, transaction.recurringId);
