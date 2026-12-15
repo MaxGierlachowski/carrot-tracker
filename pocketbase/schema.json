@@ -2371,6 +2371,36 @@
         "autogeneratePattern": "",
         "help": "",
         "hidden": false,
+        "id": "text1599452923",
+        "max": 100,
+        "min": 0,
+        "name": "custom_name",
+        "pattern": "",
+        "presentable": false,
+        "primaryKey": false,
+        "required": false,
+        "system": false,
+        "type": "text"
+      },
+      {
+        "autogeneratePattern": "",
+        "help": "",
+        "hidden": false,
+        "id": "text1915095946",
+        "max": 255,
+        "min": 0,
+        "name": "details",
+        "pattern": "",
+        "presentable": false,
+        "primaryKey": false,
+        "required": false,
+        "system": false,
+        "type": "text"
+      },
+      {
+        "autogeneratePattern": "",
+        "help": "",
+        "hidden": false,
         "id": "text1767278655",
         "max": 3,
         "min": 0,
@@ -2381,6 +2411,31 @@
         "required": false,
         "system": false,
         "type": "text"
+      },
+      {
+        "help": "",
+        "hidden": false,
+        "id": "number2901680126",
+        "max": null,
+        "min": null,
+        "name": "balance",
+        "onlyInt": false,
+        "presentable": false,
+        "required": false,
+        "system": false,
+        "type": "number"
+      },
+      {
+        "help": "",
+        "hidden": false,
+        "id": "date2080324017",
+        "max": "",
+        "min": "",
+        "name": "balance_at",
+        "presentable": false,
+        "required": false,
+        "system": false,
+        "type": "date"
       },
       {
         "help": "",
@@ -2475,7 +2530,7 @@
       "CREATE INDEX `idx_bank_accounts_tracker` ON `bank_accounts` (`tracker`)"
     ],
     "created": "2026-12-15 07:00:03.424Z",
-    "updated": "2026-12-15 07:00:03.477Z",
+    "updated": "2026-12-15 08:18:54.012Z",
     "system": false
   }
 ]

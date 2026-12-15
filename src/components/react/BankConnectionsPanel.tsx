@@ -1,12 +1,15 @@
 import {
   AlertCircle,
+  Check,
   Landmark,
   Link2,
   Loader2,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
   Trash2,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -20,7 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useConfirm } from "@/hooks/useConfirm";
 import { api, errorMessage, withQuery } from "@/lib/api-client";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type {
   Account,
@@ -97,6 +100,36 @@ function BankAccountRow({
   const [newName, setNewName] = useState(account.name);
   const [syncFrom, setSyncFrom] = useState(account.syncFrom ?? "");
   const [isSaving, setIsSaving] = useState(false);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [draftName, setDraftName] = useState(account.name);
+
+  useEffect(() => {
+    if (!isRenaming) setDraftName(account.name);
+  }, [account.name, isRenaming]);
+
+  const rename = async () => {
+    const next = draftName.trim();
+    setIsSaving(true);
+    try {
+      // Saving the bank's own label, or nothing, goes back to following the bank.
+      await api.patch(`/api/bank/accounts/${account.id}`, {
+        customName: next && next !== account.bankName ? next : null,
+      });
+      setIsRenaming(false);
+      await onSaved();
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const facts = [
+    account.iban ?? "No IBAN",
+    account.details,
+    account.currency,
+    account.lastSynced ? `synced ${formatDateTime(account.lastSynced)}` : null,
+  ].filter(Boolean);
 
   const isDirty = target !== (account.accountId ?? "") || syncFrom !== (account.syncFrom ?? "");
 
@@ -123,14 +156,82 @@ function BankAccountRow({
   return (
     <li className="space-y-3 px-3 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{account.name}</p>
+        <div className="min-w-0 flex-1">
+          {isRenaming ? (
+            <form
+              className="flex items-center gap-1"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void rename();
+              }}
+            >
+              <Input
+                aria-label="Account name"
+                value={draftName}
+                onChange={(e) => setDraftName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setIsRenaming(false);
+                }}
+                maxLength={100}
+                placeholder={account.bankName}
+                className="h-8 max-w-xs"
+                autoFocus
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <Button
+                type="submit"
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8"
+                disabled={isSaving}
+              >
+                {isSaving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Check className="h-4 w-4" />
+                )}
+                <span className="sr-only">Save name</span>
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8"
+                onClick={() => setIsRenaming(false)}
+              >
+                <X className="h-4 w-4" />
+                <span className="sr-only">Cancel renaming</span>
+              </Button>
+            </form>
+          ) : (
+            <div className="flex min-w-0 items-center gap-1">
+              <p className="truncate text-sm font-medium">{account.name}</p>
+              {isOwner && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="text-muted-foreground h-7 w-7 shrink-0"
+                  onClick={() => setIsRenaming(true)}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span className="sr-only">Rename {account.name}</span>
+                </Button>
+              )}
+            </div>
+          )}
           <p className="text-muted-foreground text-xs">
-            {account.iban ?? "No IBAN"}
-            {account.currency ? ` · ${account.currency}` : ""}
-            {account.lastSynced ? ` · synced ${formatDateTime(account.lastSynced)}` : ""}
+            {facts.join(" · ")}
+            {account.customName ? ` · bank calls it “${account.bankName}”` : ""}
           </p>
         </div>
+        {account.balance !== null && (
+          <div className="text-right">
+            <p className="text-sm font-semibold tabular-nums">{formatCurrency(account.balance)}</p>
+            {account.balanceAt && (
+              <p className="text-muted-foreground text-xs">{formatDate(account.balanceAt)}</p>
+            )}
+          </div>
+        )}
         {account.accountId && (
           <div className="flex items-center gap-2">
             <Label htmlFor={`sync-${account.id}`} className="text-xs">

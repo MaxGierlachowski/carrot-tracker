@@ -569,8 +569,14 @@ await upsert({
     rel("account", "accounts"),
     { name: "uid", type: "text", required: true, max: 100, hidden: true },
     { name: "iban", type: "text", max: 34 },
+    // The bank's own label for the account; custom_name, when set, wins.
     { name: "name", type: "text", max: 255 },
+    { name: "custom_name", type: "text", max: 100 },
+    // Product, details and account type the bank reports, for telling accounts apart.
+    { name: "details", type: "text", max: 255 },
     { name: "currency", type: "text", max: 3 },
+    { name: "balance", type: "number" },
+    { name: "balance_at", type: "date" },
     { name: "sync_enabled", type: "bool" },
     // Nothing booked before this is imported, so history that already came in
     // through a CSV upload is not duplicated.

@@ -138,6 +138,14 @@ export interface EbAccount {
   currency?: string;
 }
 
+export interface EbBalance {
+  name?: string;
+  balance_amount: { amount: string; currency: string };
+  balance_type?: string;
+  last_change_date_time?: string | null;
+  reference_date?: string | null;
+}
+
 export interface EbSession {
   session_id: string;
   accounts: EbAccount[];
@@ -211,6 +219,19 @@ export async function deleteSession(sessionId: string): Promise<void> {
 }
 
 /** One page of an account's transactions in a date range (inclusive). */
+/** The bank's current description of one account (product, details, ...). */
+export async function getAccountDetails(accountUid: string): Promise<EbAccount> {
+  return call("GET", `/accounts/${encodeURIComponent(accountUid)}/details`);
+}
+
+export async function getBalances(accountUid: string): Promise<EbBalance[]> {
+  const res = await call<{ balances?: EbBalance[] }>(
+    "GET",
+    `/accounts/${encodeURIComponent(accountUid)}/balances`,
+  );
+  return res.balances ?? [];
+}
+
 export async function getTransactionsPage(
   accountUid: string,
   query: { dateFrom: string; dateTo?: string; continuationKey?: string },

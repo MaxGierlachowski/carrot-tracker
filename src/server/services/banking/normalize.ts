@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 
 import type { TransactionType } from "@/shared/types";
 
-import type { EbAccount, EbTransaction } from "./enableBanking";
+import type { EbAccount, EbBalance, EbTransaction } from "./enableBanking";
 
 export interface BankRow {
   /** Stable per account; the sync's idempotency key. */
@@ -106,14 +106,65 @@ export function normalizeTransactions(txs: readonly EbTransaction[]): BankRow[] 
   return out;
 }
 
-/** A readable name for an account: an N26 Space reports its own name here. */
+/**
+ * A readable name for an account. Under PSD2 `name` is the account holder's
+ * name, the same on every account of one login, so the bank's product name
+ * and its free-text details say more: that is where a Space or a savings
+ * account tells itself apart. The holder name is the last resort.
+ */
 export function accountLabel(account: EbAccount): string {
-  return (
-    clean(account.name) ||
-    clean(account.details) ||
-    clean(account.product) ||
-    (account.account_id?.iban ? `…${account.account_id.iban.slice(-4)}` : "Bank account")
+  const holder = clean(account.name);
+  const distinct = [clean(account.product), clean(account.details)].find(
+    (s) => s && s.toLowerCase() !== holder.toLowerCase(),
   );
+  const iban = account.account_id?.iban?.replace(/\s+/g, "");
+  return distinct || holder || (iban ? `Account …${iban.slice(-4)}` : "Bank account");
+}
+
+/** What else the bank says about the account, beyond its label, for display. */
+export function accountDetails(account: EbAccount): string | null {
+  const label = accountLabel(account).toLowerCase();
+  const kind = account.cash_account_type
+    ? CASH_ACCOUNT_TYPES[account.cash_account_type]
+    : undefined;
+  const parts = [clean(account.product), clean(account.details), kind ?? ""].filter(
+    (s, i, all) => s && s.toLowerCase() !== label && all.indexOf(s) === i,
+  );
+  return parts.length ? parts.join(" · ").slice(0, 255) : null;
+}
+
+/** ISO 20022 cash account type codes, the common ones. */
+const CASH_ACCOUNT_TYPES: Record<string, string> = {
+  CACC: "Current account",
+  SVGS: "Savings",
+  CARD: "Card account",
+  LOAN: "Loan",
+  MOMA: "Money market",
+  TRAS: "Cash trading",
+};
+
+/**
+ * Banks report several balances (booked, available, expected...). Prefer what
+ * the account holder sees in their banking app: the interim available
+ * balance, then the closing ones.
+ */
+const BALANCE_PREFERENCE = ["ITAV", "CLAV", "XPCD", "ITBD", "CLBD", "OPBD", "OTHR"];
+
+export function pickBalance(
+  balances: readonly EbBalance[],
+): { amount: number; currency: string; at: string | null } | null {
+  const usable = balances.filter((b) => Number.isFinite(Number(b.balance_amount?.amount)));
+  if (!usable.length) return null;
+  const rank = (b: EbBalance) => {
+    const i = BALANCE_PREFERENCE.indexOf(b.balance_type ?? "");
+    return i === -1 ? BALANCE_PREFERENCE.length : i;
+  };
+  const best = [...usable].sort((a, b) => rank(a) - rank(b))[0];
+  return {
+    amount: Number(best.balance_amount.amount),
+    currency: best.balance_amount.currency,
+    at: best.last_change_date_time || best.reference_date || null,
+  };
 }
 
 export function accountIban(account: EbAccount): string | null {
