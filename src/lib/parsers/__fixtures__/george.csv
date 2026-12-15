@@ -1,0 +1,4 @@
+﻿Buchungsdatum;Partnername;Partner IBAN;Partner BIC;Partner Kontonummer;Partner Bankcode (BLZ);Betrag;Währung;Buchungs-Info;Buchungsreferenz;Notiz;Valutadatum
+20.12.2025;Wiener Linien GmbH & Co KG;AT131200000000000000;BKAUATWW;;;-365,00;EUR;Jahreskarte 2026;201220251234;;20.12.2025
+22.12.2025;;;;;;-54,20;EUR;POS 54,20 EUR SPAR DANKT 5110 WIEN;221220259876;;22.12.2025
+23.12.2025;Arbeitgeber GmbH;AT483200000012345864;RLNWATWW;;;2.850,00;EUR;Gehalt 12/2025;231220255555;;23.12.2025

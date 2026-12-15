@@ -11,6 +11,7 @@ export interface ParsedTransaction {
   amount: number; // negative = expense, positive = income/transfer
   currency?: string;
   rawText?: string; // original text for debugging
+  remittance?: string; // the free text, when the description is the counterparty
   suggestedCategory?: string; // AI/category suggestion from matcher
   aiConfidence?: number | null; // confidence score 0-1 from AI categorization
   aiReason?: string | null; // explanation from AI categorization
@@ -25,6 +26,10 @@ export interface ColumnMapping {
   debitColumn?: string;
   creditColumn?: string;
   currencyColumn?: string;
+  /** Who the money went to or came from; preferred over the free text. */
+  counterpartyColumn?: string;
+  /** S/H (Soll/Haben) markers giving the sign of an unsigned amount column. */
+  indicatorColumn?: string;
 }
 
 export interface ParsedDocument {
@@ -33,6 +38,9 @@ export interface ParsedDocument {
   detectedMapping?: ColumnMapping;
   rawHeaders?: string[];
   sampleRows?: Record<string, string>[];
+  /** What the file turned out to be, for diagnostics. */
+  delimiter?: string;
+  encoding?: string;
 }
 
 export interface ParseError {

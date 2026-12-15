@@ -56,6 +56,7 @@ export const POST = handle(async ({ request, locals, cookies }) => {
       date: t.date,
       accountId: accountId ?? null,
       merchantId: merchant?.id ?? null,
+      remittance: t.remittance ?? null,
       reconciled: true,
     });
   }

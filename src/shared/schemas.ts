@@ -357,6 +357,7 @@ export const columnMappingSchema = z.object({
   creditColumn: z.string().max(200).optional(),
   currencyColumn: z.string().max(200).optional(),
   counterpartyColumn: z.string().max(200).optional(),
+  indicatorColumn: z.string().max(200).optional(),
 });
 
 /** The non-file fields of `POST /api/statements/upload`. */
@@ -394,6 +395,8 @@ export const addStatementRowsBody = z.object({
         date: dateString,
         category: categoryName,
         categorySource: categorySource.optional(),
+        /** The row's free text when its description is the counterparty. */
+        remittance: z.string().trim().max(500).optional(),
       }),
     )
     .min(1)
