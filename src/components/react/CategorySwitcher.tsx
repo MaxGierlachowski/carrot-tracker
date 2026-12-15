@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useCategories } from "@/hooks/useCategories";
+import { api, errorMessage } from "@/lib/api-client";
+import { getCategoryLabel } from "@/lib/categories";
 import type { Category } from "@/lib/category-types";
 import { cn } from "@/lib/utils";
 
@@ -93,23 +95,11 @@ export default function CategorySwitcher({
     setSaveError(null);
 
     try {
-      const response = await fetch(`/api/transactions/${transactionId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: category.name }),
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        setSaveError(result.error || "Failed to update category");
-        return;
-      }
-
+      await api.patch(`/api/transactions/${transactionId}`, { category: category.name });
       onCategoryChanged(category.name);
       setOpen(false);
-    } catch {
-      setSaveError("Network error");
+    } catch (err) {
+      setSaveError(errorMessage(err, "Failed to update category"));
     } finally {
       setIsSaving(false);
     }
@@ -123,24 +113,11 @@ export default function CategorySwitcher({
 
     try {
       const newCategory = await createCategory(search.trim(), transactionType);
-
-      const response = await fetch(`/api/transactions/${transactionId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: newCategory.name }),
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        setSaveError(result.error || "Failed to update category");
-        return;
-      }
-
+      await api.patch(`/api/transactions/${transactionId}`, { category: newCategory.name });
       onCategoryChanged(newCategory.name);
       setOpen(false);
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Failed to create category");
+      setSaveError(errorMessage(err, "Failed to create category"));
     } finally {
       setIsSaving(false);
     }
@@ -156,6 +133,7 @@ export default function CategorySwitcher({
             <Input
               ref={searchInputRef}
               placeholder="Search categories..."
+              aria-label="Search categories"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="h-8 pl-8 text-sm"
@@ -197,8 +175,8 @@ export default function CategorySwitcher({
                   disabled={isSaving}
                 >
                   <span>{category.emoji}</span>
-                  <span className="flex-1 capitalize">
-                    {category.name}
+                  <span className="flex-1">
+                    {getCategoryLabel(category.name)}
                     {category.name === currentCategory && " (current)"}
                   </span>
                 </button>
@@ -225,15 +203,15 @@ export default function CategorySwitcher({
           )}
         </div>
 
-        <div className="flex gap-3 border-t px-2 py-1 text-[10px] text-muted-foreground">
+        <div className="flex gap-3 border-t px-2 py-1 text-xs text-muted-foreground">
           <span>
-            <kbd className="rounded border px-1 text-[10px]">↑↓</kbd> Navigate
+            <kbd className="rounded border px-1 font-mono">↑↓</kbd> Navigate
           </span>
           <span>
-            <kbd className="rounded border px-1 text-[10px]">↵</kbd> Select
+            <kbd className="rounded border px-1 font-mono">↵</kbd> Select
           </span>
           <span>
-            <kbd className="rounded border px-1 text-[10px]">Esc</kbd> Close
+            <kbd className="rounded border px-1 font-mono">Esc</kbd> Close
           </span>
         </div>
       </PopoverContent>
