@@ -2,20 +2,53 @@
 // Target of the verification link in the sign-up email. PocketBase's default
 // template points at its own dashboard, so the template is overridden to come
 // here instead (see scripts/pb-build-schema.mjs).
+import StatusCard from "@/components/StatusCard.astro";
+import AuthLayout from "@/layouts/AuthLayout.astro";
 import { createUserPb } from "@/server/db/pb";
 
 const token = Astro.url.searchParams.get("token");
 
-let redirectTo = `/?error=${encodeURIComponent("That verification link is invalid or expired.")}`;
-
+let isVerified = false;
 if (token) {
   try {
     await createUserPb().collection("users").confirmVerification(token);
-    redirectTo = "/?verified=1";
+    isVerified = true;
   } catch {
-    // Falls through to the error redirect above.
+    // Shown below as an invalid or expired link.
   }
 }
-
-return Astro.redirect(redirectTo);
+const button =
+  "focus-visible:outline-ring inline-flex h-11 w-full items-center justify-center rounded-md px-5 text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2";
 ---
+
+<AuthLayout
+  title={isVerified ? "Email confirmed - Carrot Tracker" : "Link expired - Carrot Tracker"}
+  description="Confirm the email address of your Carrot Tracker account."
+>
+  {isVerified ? (
+    <StatusCard tone="success" title="Email confirmed">
+      <p>Your account is ready. Sign in to set up your first tracker.</p>
+      <a
+        slot="actions"
+        href="/?verified=1"
+        class:list={[button, "bg-primary text-primary-foreground"]}
+      >
+        Sign in
+      </a>
+    </StatusCard>
+  ) : (
+    <StatusCard tone="error" title="This link does not work">
+      <p>
+        The verification link is invalid or has expired. Sign up again with the same address and a
+        fresh link is sent.
+      </p>
+      <a
+        slot="actions"
+        href="/"
+        class:list={[button, "border-input bg-card hover:bg-muted border"]}
+      >
+        Back to sign in
+      </a>
+    </StatusCard>
+  )}
+</AuthLayout>

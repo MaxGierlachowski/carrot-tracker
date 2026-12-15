@@ -13,7 +13,5 @@ import DashboardLayout from "@/layouts/DashboardLayout.astro";
     title="Import bank statement"
     description="CSV from N26, Erste or any bank, up to 5 MB. Duplicates are detected for you."
   />
-  <div class="w-full max-w-3xl">
-    <BankStatementUpload client:load redirectOnSuccess="/dashboard/transactions" />
-  </div>
+  <BankStatementUpload client:load redirectOnSuccess="/dashboard/transactions" />
 </DashboardLayout>

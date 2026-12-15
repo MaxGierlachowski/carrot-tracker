@@ -1,248 +1,257 @@
-import * as React from "react";
+import { CheckCircle2, MailCheck } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { api, ApiError, errorMessage } from "@/lib/api-client";
 
 interface AuthFormProps {
-  /** Error message from URL (e.g., from auth callback failures) */
+  /** An error passed in the URL, e.g. by a failed verification link. */
   errorMessage?: string;
-  /** URL to redirect to after successful login (e.g., invitation confirmation) */
+  /** Where to go after signing in, e.g. an invitation to confirm. */
   returnTo?: string;
+  /** The user just confirmed their address. */
+  isVerified?: boolean;
 }
 
-export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
-  const [loginEmail, setLoginEmail] = React.useState("");
-  const [loginPassword, setLoginPassword] = React.useState("");
-  const [signupEmail, setSignupEmail] = React.useState("");
-  const [signupPassword, setSignupPassword] = React.useState("");
-  const [signupPasswordRepeat, setSignupPasswordRepeat] = React.useState("");
-  const [loginError, setLoginError] = React.useState(errorMessage || "");
-  const [signupError, setSignupError] = React.useState("");
-  const [signupSuccess, setSignupSuccess] = React.useState(false);
-  const [isLoading, setIsLoading] = React.useState(false);
+type Mode = "signin" | "signup";
 
-  const handleLogin = async (e: React.SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setLoginError("");
-    setIsLoading(true);
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: loginEmail,
-          password: loginPassword,
-          ...(returnTo ? { returnTo } : {}),
-        }),
-      });
-      const result = await response.json();
-
-      if (!response.ok) {
-        setLoginError(result.error ?? "Invalid email or password. Please try again.");
-        return;
+function Notice({ tone, children }: { tone: "success" | "error"; children: React.ReactNode }) {
+  return (
+    <div
+      role={tone === "error" ? "alert" : "status"}
+      className={
+        tone === "error"
+          ? "rounded-lg bg-expense-soft px-3.5 py-3 text-sm font-medium text-expense"
+          : "flex items-start gap-2 rounded-lg bg-income-soft px-3.5 py-3 text-sm text-foreground"
       }
+    >
+      {tone === "success" && (
+        <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-income" />
+      )}
+      <p>{children}</p>
+    </div>
+  );
+}
 
-      // A full navigation, so the server renders the dashboard with the
-      // session cookie the login response just set.
-      window.location.href = result.redirectTo ?? "/dashboard";
-    } catch {
-      setLoginError("An unexpected error occurred. Please try again.");
-    } finally {
-      setIsLoading(false);
+/** Sign in or create an account. Accounts need a verified email before signing in. */
+export default function AuthForm({ errorMessage: urlError, returnTo, isVerified }: AuthFormProps) {
+  const [mode, setMode] = useState<Mode>("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [isBusy, setIsBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(urlError ?? null);
+  const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+
+  const reset = () => {
+    setNotice(null);
+    setFieldError(null);
+  };
+
+  const signIn = async (e: React.SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    reset();
+    setIsBusy(true);
+    try {
+      const { redirectTo } = await api.post<{ redirectTo?: string }>("/api/auth/login", {
+        email,
+        password,
+        ...(returnTo ? { returnTo } : {}),
+      });
+      // A full navigation, so the server renders with the new session cookie.
+      window.location.href = redirectTo ?? "/dashboard";
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "invalid_credentials") {
+        setFieldError({
+          field: "signin-password",
+          message: "Email or password is wrong. Try again or create an account.",
+        });
+      } else {
+        setNotice(errorMessage(err, "Signing in failed. Try again."));
+      }
+      setIsBusy(false);
     }
   };
 
-  const handleSignup = async (e: React.SubmitEvent<HTMLFormElement>) => {
+  const signUp = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setSignupError("");
-    setSignupSuccess(false);
-
-    // Client-side validation
-    if (signupPassword !== signupPasswordRepeat) {
-      setSignupError("Passwords do not match");
-      return;
+    reset();
+    if (!emailPattern.test(email)) {
+      return setFieldError({ field: "signup-email", message: "Enter a valid email address." });
     }
-
-    if (signupPassword.length < 8) {
-      setSignupError("Password must be at least 8 characters");
-      return;
+    if (password.length < 8) {
+      return setFieldError({ field: "signup-password", message: "Use at least 8 characters." });
     }
-
-    // Basic email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(signupEmail)) {
-      setSignupError("Please enter a valid email address");
-      return;
+    if (password !== repeat) {
+      return setFieldError({ field: "signup-repeat", message: "The passwords do not match." });
     }
-
-    setIsLoading(true);
-
+    setIsBusy(true);
     try {
-      const response = await fetch("/api/auth/signup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: signupEmail,
-          password: signupPassword,
-          passwordConfirm: signupPasswordRepeat,
-        }),
-      });
-      const result = await response.json();
-
-      if (!response.ok) {
-        setSignupError(result.error ?? "Could not create the account. Please try again.");
-        return;
-      }
-
-      // The response is deliberately the same whether or not the address was
-      // already taken, so this screen never reveals which.
-      setSignupSuccess(true);
-    } catch {
-      setSignupError("An unexpected error occurred. Please try again.");
+      await api.post("/api/auth/signup", { email, password, passwordConfirm: repeat });
+      // The answer is the same whether or not the address already had an account.
+      setSentTo(email);
+    } catch (err) {
+      setNotice(errorMessage(err, "The account could not be created. Try again."));
     } finally {
-      setIsLoading(false);
+      setIsBusy(false);
     }
   };
+
+  const errorFor = (id: string) => (fieldError?.field === id ? fieldError.message : undefined);
+  const inputProps = (id: string, hasHint = false) => ({
+    id,
+    "aria-invalid": errorFor(id) ? true : undefined,
+    "aria-describedby": errorFor(id) || hasHint ? `${id}-hint` : undefined,
+    disabled: isBusy,
+    className: "lg:h-11 lg:text-base",
+  });
+
+  if (sentTo) {
+    return (
+      <section aria-labelledby="auth-title" className="flex flex-col gap-4">
+        <span className="flex size-12 items-center justify-center rounded-xl bg-income-soft text-income">
+          <MailCheck aria-hidden="true" className="size-[22px]" />
+        </span>
+        <h1 id="auth-title" className="text-3xl leading-[1.15] font-semibold tracking-[-0.02em]">
+          Check your email
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          If an account can be created for <strong className="text-foreground">{sentTo}</strong>, a
+          verification link is on its way. Open it, then sign in here.
+        </p>
+        <Button
+          size="lg"
+          variant="outline"
+          className="w-full"
+          onClick={() => {
+            setSentTo(null);
+            setMode("signin");
+            setPassword("");
+            setRepeat("");
+          }}
+        >
+          Back to sign in
+        </Button>
+      </section>
+    );
+  }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle className="text-2xl font-bold">Spending Tracker</CardTitle>
-          <CardDescription>Sign in to your account or create a new one</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Tabs defaultValue="login" className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="login">Login</TabsTrigger>
-              <TabsTrigger value="signup">Sign Up</TabsTrigger>
-            </TabsList>
+    <section aria-labelledby="auth-title" className="flex flex-col gap-4">
+      <div>
+        <h1 id="auth-title" className="text-3xl leading-[1.15] font-semibold tracking-[-0.02em]">
+          {mode === "signin" ? "Welcome back" : "Create your account"}
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {mode === "signin"
+            ? "Sign in to see your trackers."
+            : "Track spending alone or together. It takes a minute."}
+        </p>
+      </div>
 
-            <TabsContent value="login" className="mt-6">
-              <form onSubmit={handleLogin} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="login-email">Email</Label>
-                  <Input
-                    id="login-email"
-                    type="email"
-                    placeholder="you@example.com"
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                    required
-                    autoComplete="email"
-                    disabled={isLoading}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="login-password">Password</Label>
-                  <Input
-                    id="login-password"
-                    type="password"
-                    placeholder="••••••••"
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    required
-                    autoComplete="current-password"
-                    disabled={isLoading}
-                  />
-                </div>
-                {loginError && (
-                  <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-                    {loginError}
-                  </div>
-                )}
-                <Button type="submit" className="w-full" disabled={isLoading}>
-                  {isLoading ? "Signing in..." : "Sign In"}
-                </Button>
-              </form>
-            </TabsContent>
+      {isVerified && !notice && (
+        <Notice tone="success">Your email is confirmed. Sign in to start.</Notice>
+      )}
+      {notice && <Notice tone="error">{notice}</Notice>}
 
-            <TabsContent value="signup" className="mt-6">
-              {signupSuccess ? (
-                <div className="space-y-4 text-center">
-                  <div className="rounded-md bg-green-500/10 p-4">
-                    <h3 className="font-semibold text-green-700 dark:text-green-400">
-                      Check your email
-                    </h3>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      We've sent a confirmation link to <strong>{signupEmail}</strong>. Please click
-                      the link in the email to activate your account.
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => {
-                      setSignupSuccess(false);
-                      setSignupEmail("");
-                      setSignupPassword("");
-                      setSignupPasswordRepeat("");
-                    }}
-                  >
-                    Back to Sign Up
-                  </Button>
-                </div>
-              ) : (
-                <form onSubmit={handleSignup} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="signup-email">Email</Label>
-                    <Input
-                      id="signup-email"
-                      type="email"
-                      placeholder="you@example.com"
-                      value={signupEmail}
-                      onChange={(e) => setSignupEmail(e.target.value)}
-                      required
-                      autoComplete="email"
-                      disabled={isLoading}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="signup-password">Password</Label>
-                    <Input
-                      id="signup-password"
-                      type="password"
-                      placeholder="••••••••"
-                      value={signupPassword}
-                      onChange={(e) => setSignupPassword(e.target.value)}
-                      required
-                      autoComplete="new-password"
-                      minLength={8}
-                      disabled={isLoading}
-                    />
-                    <p className="text-xs text-muted-foreground">Must be at least 8 characters</p>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="signup-password-repeat">Repeat Password</Label>
-                    <Input
-                      id="signup-password-repeat"
-                      type="password"
-                      placeholder="••••••••"
-                      value={signupPasswordRepeat}
-                      onChange={(e) => setSignupPasswordRepeat(e.target.value)}
-                      required
-                      autoComplete="new-password"
-                      disabled={isLoading}
-                    />
-                  </div>
-                  {signupError && (
-                    <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
-                      {signupError}
-                    </div>
-                  )}
-                  <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading ? "Creating account..." : "Create Account"}
-                  </Button>
-                </form>
-              )}
-            </TabsContent>
-          </Tabs>
-        </CardContent>
-      </Card>
-    </div>
+      <Tabs
+        value={mode}
+        onValueChange={(value) => {
+          setMode(value as Mode);
+          reset();
+        }}
+        className="gap-4"
+      >
+        <TabsList className="flex h-11 w-full lg:h-auto">
+          <TabsTrigger value="signin">Sign in</TabsTrigger>
+          <TabsTrigger value="signup">Create account</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="signin">
+          <form onSubmit={signIn} noValidate className="flex flex-col gap-4">
+            <Field id="signin-email" label="Email" error={errorFor("signin-email")}>
+              <Input
+                {...inputProps("signin-email")}
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </Field>
+            <Field id="signin-password" label="Password" error={errorFor("signin-password")}>
+              <Input
+                {...inputProps("signin-password")}
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </Field>
+            <Button type="submit" size="lg" className="w-full" disabled={isBusy}>
+              {isBusy ? "Signing in…" : "Sign in"}
+            </Button>
+          </form>
+        </TabsContent>
+
+        <TabsContent value="signup">
+          <form onSubmit={signUp} noValidate className="flex flex-col gap-4">
+            <Field id="signup-email" label="Email" error={errorFor("signup-email")}>
+              <Input
+                {...inputProps("signup-email")}
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </Field>
+            <Field
+              id="signup-password"
+              label="Password"
+              hint="At least 8 characters."
+              error={errorFor("signup-password")}
+            >
+              <Input
+                {...inputProps("signup-password", true)}
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </Field>
+            <Field id="signup-repeat" label="Repeat password" error={errorFor("signup-repeat")}>
+              <Input
+                {...inputProps("signup-repeat")}
+                type="password"
+                autoComplete="new-password"
+                value={repeat}
+                onChange={(e) => setRepeat(e.target.value)}
+                required
+              />
+            </Field>
+            <Button type="submit" size="lg" className="w-full" disabled={isBusy}>
+              {isBusy ? "Creating account…" : "Create account"}
+            </Button>
+          </form>
+        </TabsContent>
+      </Tabs>
+
+      <p className="text-center text-sm text-muted-foreground">
+        {mode === "signin"
+          ? "New here? A verification link is sent after sign up."
+          : "We send a verification link before your first sign in."}
+      </p>
+    </section>
   );
 }

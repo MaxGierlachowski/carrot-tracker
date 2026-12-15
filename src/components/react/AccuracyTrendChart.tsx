@@ -1,8 +1,7 @@
-import { AlertCircle, BarChart3, Loader2, Minus, TrendingDown, TrendingUp } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { LineChart as LineChartIcon } from "lucide-react";
+import { useState } from "react";
 import {
   CartesianGrid,
-  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -11,271 +10,125 @@ import {
   YAxis,
 } from "recharts";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { api, errorMessage } from "@/lib/api-client";
-import { LOCALE } from "@/lib/format";
-import { cn } from "@/lib/utils";
-
-/** One day of AI categorizations, as `ai-stats` reports it. */
-interface DailyPoint {
-  date: string;
-  total: number;
-  correct: number;
-  accuracy: number;
-  averageConfidence: number;
-}
-
-interface AIStatsResponse {
-  series: DailyPoint[];
-  summary: {
-    total: number;
-    correct: number;
-    accuracy: number;
-    averageConfidence: number;
-  };
-}
+import { EmptyState } from "@/components/react/shared/EmptyState";
+import { ErrorState } from "@/components/react/shared/ErrorState";
+import { LoadingSkeleton } from "@/components/react/shared/LoadingSkeleton";
+import { SectionCard } from "@/components/react/shared/SectionCard";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useApi } from "@/hooks/useApi";
+import { formatDateLabel, formatPercent } from "@/lib/format";
+import type { AiAccuracyStats } from "@/shared/types";
 
 interface AccuracyTrendChartProps {
   trackerId: string;
 }
 
-function formatChartDate(isoDate: string, days: number): string {
-  const d = new Date(isoDate);
-  if (days <= 7) return d.toLocaleDateString(LOCALE, { weekday: "short" });
-  if (days <= 30) return d.toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
-  return d.toLocaleDateString(LOCALE, { month: "short", day: "numeric" });
-}
+const periods = [7, 30, 90] as const;
 
-const PERIOD_OPTIONS = [
-  { label: "7d", value: 7 },
-  { label: "30d", value: 30 },
-  { label: "90d", value: 90 },
-] as const;
-
-function AccuracyBadge({ accuracy }: { accuracy: number | null }) {
-  if (accuracy === null) return null;
-
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <Badge
-      className={cn(
-        "text-xs font-medium",
-        accuracy >= 80
-          ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
-          : accuracy >= 60
-            ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400"
-            : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
-      )}
-    >
-      {accuracy.toFixed(1)}%
-    </Badge>
+    <div className="flex flex-col gap-1 rounded-lg border px-3 py-2.5">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+    </div>
   );
 }
 
+/** How often the AI's category was kept, per day, with the period's totals. */
 export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProps) {
   const [days, setDays] = useState<number>(30);
-  const [data, setData] = useState<AIStatsResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error, isLoading, refetch } = useApi<AiAccuracyStats>(
+    `/api/tracker-settings/${trackerId}/ai-stats`,
+    { params: { days } },
+  );
 
-  const fetchStats = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-
-      setData(
-        await api.get<AIStatsResponse>(`/api/tracker-settings/${trackerId}/ai-stats`, { days }),
-      );
-    } catch (err) {
-      setError(errorMessage(err, "Failed to load stats"));
-      setData(null);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [trackerId, days]);
-
-  useEffect(() => {
-    fetchStats();
-  }, [fetchStats]);
-
-  const chartData = (data?.series ?? [])
+  const points = (data?.series ?? [])
     .filter((d) => d.total > 0)
-    .map((d) => ({
-      date: formatChartDate(d.date, days),
-      accuracy: d.accuracy,
-      categorized: d.total,
-    }));
-
-  const hasData = data !== null && data.summary.total > 0;
-  // Anything the user did not correct counts as an accepted suggestion, so a
-  // corrected one is the difference.
-  const hasAccuracyData = data !== null && data.summary.total - data.summary.correct > 0;
-  const chartHasLines = chartData.some((d) => d.accuracy !== undefined);
-
-  const TrendIcon = !hasAccuracyData
-    ? Minus
-    : (data?.summary.accuracy ?? 0) >= 80
-      ? TrendingUp
-      : (data?.summary.accuracy ?? 0) >= 60
-        ? Minus
-        : TrendingDown;
+    .map((d) => ({ label: formatDateLabel(d.date.slice(0, 10), "days"), accuracy: d.accuracy }));
+  const s = data?.summary;
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <div className="space-y-1.5">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <BarChart3 className="h-5 w-5" />
-              AI Accuracy
-            </CardTitle>
-            <CardDescription>
-              How often the AI categorization matches user corrections.
-            </CardDescription>
-          </div>
-          <div className="flex gap-1">
-            {PERIOD_OPTIONS.map((opt) => (
-              <Button
-                key={opt.value}
-                variant={days === opt.value ? "default" : "outline"}
-                size="sm"
-                onClick={() => setDays(opt.value)}
-                disabled={isLoading}
-              >
-                {opt.label}
-              </Button>
-            ))}
-          </div>
+    <SectionCard
+      title="Accuracy trend"
+      description="Share of AI categories you kept, per day."
+      action={
+        <ToggleGroup
+          type="single"
+          value={String(days)}
+          onValueChange={(v) => v && setDays(Number(v))}
+          aria-label="Period"
+          className="inline-flex gap-0.5 rounded-lg bg-muted p-[3px] text-sm font-medium"
+        >
+          {periods.map((p) => (
+            <ToggleGroupItem key={p} value={String(p)} aria-label={`Last ${p} days`}>
+              {p}d
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      }
+    >
+      {isLoading ? (
+        <LoadingSkeleton variant="text" count={4} label="Loading accuracy" />
+      ) : error ? (
+        <ErrorState message={error} onRetry={refetch} />
+      ) : !s || s.total === 0 ? (
+        <EmptyState
+          icon={LineChartIcon}
+          iconKind="ai"
+          title="No AI categorizations yet"
+          description="The trend appears once the model has categorized bookings."
+        />
+      ) : (
+        <div className="flex flex-col gap-4">
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Stat label="Categorized" value={String(s.total)} />
+            <Stat label="Changed by you" value={String(s.corrected)} />
+            <Stat label="Kept" value={`${Math.round(s.accuracy)}%`} />
+            <Stat label="Avg. confidence" value={formatPercent(s.averageConfidence)} />
+          </dl>
+          <figure
+            aria-label={`Kept ${Math.round(s.accuracy)}% over the last ${days} days`}
+            className="h-[220px]"
+          >
+            <ResponsiveContainer width="100%" height={220} minWidth={0}>
+              <LineChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+                <CartesianGrid vertical={false} stroke="var(--border)" />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                  axisLine={false}
+                  tickLine={false}
+                  interval="preserveStartEnd"
+                />
+                <YAxis
+                  domain={[0, 100]}
+                  tickFormatter={(v: number) => `${v}%`}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--popover)",
+                    border: "1px solid var(--border)",
+                    borderRadius: 8,
+                    color: "var(--popover-foreground)",
+                  }}
+                  formatter={(value) => [`${Number(value).toFixed(1)}%`, "Kept"]}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="accuracy"
+                  stroke="var(--ai)"
+                  strokeWidth={2}
+                  dot={{ r: 3, fill: "var(--ai)" }}
+                  activeDot={{ r: 5 }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </figure>
         </div>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {isLoading && (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
-        )}
-
-        {error && !isLoading && (
-          <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/30 dark:text-red-400">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            {error}
-          </div>
-        )}
-
-        {!isLoading && !error && !hasData && (
-          <div className="flex flex-col items-center gap-2 py-12 text-muted-foreground">
-            <BarChart3 className="h-10 w-10 opacity-30" />
-            <p className="text-sm">No AI categorization data yet.</p>
-            <p className="text-xs">Data will appear after transactions are categorized with AI.</p>
-          </div>
-        )}
-
-        {!isLoading && !error && hasData && (
-          <>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <div className="rounded-lg border p-3">
-                <p className="text-xs text-muted-foreground">Categorized</p>
-                <p className="text-xl font-semibold">{data!.summary.total}</p>
-              </div>
-              <div className="rounded-lg border p-3">
-                <p className="text-xs text-muted-foreground">Corrected</p>
-                <p className="text-xl font-semibold">
-                  {data!.summary.total - data!.summary.correct}
-                </p>
-              </div>
-              <div className="rounded-lg border p-3">
-                <p className="text-xs text-muted-foreground">AI Correct</p>
-                <p className="text-xl font-semibold text-green-600 dark:text-green-400">
-                  {data!.summary.correct}
-                </p>
-              </div>
-              <div className="rounded-lg border p-3">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-xs text-muted-foreground">Accuracy</p>
-                  <TrendIcon className="h-3 w-3 text-muted-foreground" />
-                </div>
-                <p
-                  className={cn(
-                    "text-xl font-semibold",
-                    data!.summary.accuracy >= 80
-                      ? "text-green-600 dark:text-green-400"
-                      : data!.summary.accuracy >= 60
-                        ? "text-yellow-600 dark:text-yellow-400"
-                        : "text-destructive",
-                  )}
-                >
-                  {`${data!.summary.accuracy}%`}
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="text-xs">
-                  Avg confidence: {(data!.summary.averageConfidence * 100).toFixed(0)}%
-                </Badge>
-                {hasAccuracyData && <AccuracyBadge accuracy={data!.summary.accuracy} />}
-              </div>
-
-              <div className="h-[250px]">
-                {chartHasLines ? (
-                  // An explicit pixel height: with height="100%" recharts
-                  // measures -1 on the first render and warns in the console.
-                  <ResponsiveContainer width="100%" height={250} minWidth={0}>
-                    <LineChart data={chartData}>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                      <XAxis
-                        dataKey="date"
-                        stroke="currentColor"
-                        className="text-xs text-muted-foreground"
-                        interval="preserveStartEnd"
-                      />
-                      <YAxis
-                        domain={[0, 100]}
-                        tickFormatter={(v: number) => `${v}%`}
-                        stroke="currentColor"
-                        className="text-xs text-muted-foreground"
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          // Tailwind v4 tokens are complete oklch colours, so
-                          // they go in bare: hsl(var(--card)) renders black.
-                          backgroundColor: "var(--card)",
-                          border: "1px solid var(--border)",
-                          borderRadius: "6px",
-                        }}
-                        labelStyle={{ color: "var(--foreground)" }}
-                        formatter={(value, name) => {
-                          const n = Number(value);
-                          if (name === "accuracy" && !isNaN(n))
-                            return [`${n.toFixed(1)}%`, "Accuracy"];
-                          return [value, name];
-                        }}
-                      />
-                      <Legend />
-                      <Line
-                        type="monotone"
-                        dataKey="accuracy"
-                        name="Accuracy"
-                        stroke="var(--ai)"
-                        strokeWidth={2}
-                        dot={{ r: 3, fill: "var(--ai)" }}
-                        activeDot={{ r: 5, fill: "var(--ai)" }}
-                        connectNulls={false}
-                      />
-                    </LineChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                    No corrections yet — accuracy data will appear after users review categories.
-                  </div>
-                )}
-              </div>
-            </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
+      )}
+    </SectionCard>
   );
 }
