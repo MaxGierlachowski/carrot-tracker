@@ -1,15 +1,21 @@
 # PocketBase has no official image, so build from the pinned release binary.
-FROM alpine:3.20
+#
+# The release zip is fetched with ADD rather than wget in a RUN step: the
+# builder downloads it, so no package install is needed (busybox already has
+# unzip and wget, and the base image ships the CA bundle), and the build works
+# wherever the builder can reach GitHub, including sandboxes whose RUN steps
+# have no network.
+FROM alpine:3.25 AS fetch
 
 ARG PB_VERSION=0.40.3
 ARG TARGETARCH
 
-RUN apk add --no-cache ca-certificates unzip wget \
-  && wget -q -O /tmp/pb.zip \
-     "https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/pocketbase_${PB_VERSION}_linux_${TARGETARCH}.zip" \
-  && unzip -q /tmp/pb.zip -d /pb/ \
-  && rm /tmp/pb.zip \
-  && apk del unzip wget
+ADD https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/pocketbase_${PB_VERSION}_linux_${TARGETARCH}.zip /tmp/pb.zip
+RUN unzip -q /tmp/pb.zip pocketbase -d /pb/
+
+FROM alpine:3.25
+
+COPY --from=fetch /pb/pocketbase /pb/pocketbase
 
 WORKDIR /pb
 EXPOSE 8090
