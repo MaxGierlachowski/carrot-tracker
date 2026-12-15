@@ -521,3 +521,14 @@ export interface RecurringSuggestion {
   nextExpectedDate: DateString | null;
   transactionIds: Id[];
 }
+
+// ---------------------------------------------------------------- trips: totals
+
+/** GET /api/trips/totals: what each trip's linked bookings add up to. */
+export interface TripTotals {
+  tripId: Id;
+  /** Linked bookings in this tracker. */
+  count: number;
+  expenses: number;
+  income: number;
+}
