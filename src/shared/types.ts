@@ -257,6 +257,8 @@ export interface BankSyncResult {
   /** Bookings recognised as an existing transaction, e.g. a subscription payment. */
   matched: number;
   created: number;
+  /** Set when the bank would not go back as far as asked: the earliest date it did. */
+  limitedFrom?: string;
   error?: string;
 }
 
