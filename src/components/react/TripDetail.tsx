@@ -365,20 +365,23 @@ export function TripDetail({ tripId }: TripDetailProps) {
 
   const fetchAvailableTransactions = useCallback(async () => {
     try {
-      const [expensesRes, incomesRes] = await Promise.all([
-        fetch("/api/expenses"),
-        fetch("/api/incomes"),
-      ]);
-
-      const expensesData = expensesRes.ok ? await expensesRes.json() : { data: [] };
-      const incomesData = incomesRes.ok ? await incomesRes.json() : { data: [] };
+      // The list answers `{ data, total, page, ... }`, which the client does
+      // not unwrap. Newest first, one full page per type.
+      const listOf = (type: "expense" | "income") =>
+        api.get<{ data: Transaction[] }>("/api/transactions", {
+          type,
+          perPage: 100,
+          sortBy: "date",
+          sortOrder: "desc",
+        });
+      const [expensesPage, incomesPage] = await Promise.all([listOf("expense"), listOf("income")]);
 
       // Anything already on the trip is not offered again.
       const linked = new Set(data?.trip.transactionIds ?? []);
 
       setAvailableTransactions({
-        expenses: (expensesData.data || []).filter((e: Expense) => !linked.has(e.id)),
-        incomes: (incomesData.data || []).filter((i: Income) => !linked.has(i.id)),
+        expenses: expensesPage.data.filter((e: Expense) => !linked.has(e.id)),
+        incomes: incomesPage.data.filter((i: Income) => !linked.has(i.id)),
       });
     } catch (err) {
       console.error("Error fetching available transactions:", err);
