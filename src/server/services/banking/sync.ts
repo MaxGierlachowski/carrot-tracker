@@ -123,6 +123,7 @@ async function importRows(
       date: row.date,
       category: picks[i]!.category,
       categorySource: picks[i]!.categorySource,
+      categoryStatus: picks[i]!.categoryStatus,
       merchantId: picks[i]!.merchantId,
       accountId,
       reconciled: true,

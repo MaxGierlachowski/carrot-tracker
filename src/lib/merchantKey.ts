@@ -406,20 +406,24 @@ export function merchantKey(description: string): string {
   return identifyMerchant(description).key;
 }
 
-function trigrams(text: string): Set<string> {
+/** Character trigrams of folded text, for fuzzy merchant comparison. */
+export function trigramSet(text: string): Set<string> {
   const padded = `  ${foldText(text)} `;
   const out = new Set<string>();
   for (let i = 0; i + 3 <= padded.length; i++) out.add(padded.slice(i, i + 3));
   return out;
 }
 
+/** Jaccard similarity of two trigram sets, 0..1. */
+export function setSimilarity(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
+  let shared = 0;
+  for (const t of a) if (b.has(t)) shared++;
+  const union = a.size + b.size - shared;
+  return union ? shared / union : 0;
+}
+
 /** Jaccard similarity of character trigrams, 0..1. Cheap fuzzy matching. */
 export function trigramSimilarity(a: string, b: string): number {
   if (!a || !b) return 0;
-  const ta = trigrams(a);
-  const tb = trigrams(b);
-  let shared = 0;
-  for (const t of ta) if (tb.has(t)) shared++;
-  const union = ta.size + tb.size - shared;
-  return union ? shared / union : 0;
+  return setSimilarity(trigramSet(a), trigramSet(b));
 }

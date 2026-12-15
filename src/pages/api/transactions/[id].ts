@@ -1,9 +1,9 @@
 import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
 import { getAdminPb } from "@/server/db/pb";
 import { badRequest, handle, json, notFound, parse, readBody } from "@/server/http";
-import { categorizationLog } from "@/server/repositories/misc";
 import * as recurringRepo from "@/server/repositories/recurring";
 import * as transactionsRepo from "@/server/repositories/transactions";
+import { confirmCategories } from "@/server/services/ai/feedback";
 import { deleteSeries, editSeries } from "@/server/services/recurring";
 import type { SeriesMode } from "@/shared/schemas";
 import { seriesMode, updateTransactionBody } from "@/shared/schemas";
@@ -72,18 +72,26 @@ export const PATCH = handle(async ({ params, request, locals, cookies, url }) =>
     return json({ data: await transactionsRepo.getById(locals.pb, transaction.id) });
   }
 
+  const isRecategorized = Boolean(body.category && body.category !== transaction.category);
+
+  // Confirms the row, learns a rule for its merchant and logs the correction
+  // for AI accuracy. Runs before the update, which would hide the old category.
+  if (isRecategorized) {
+    await confirmCategories(
+      locals.pb,
+      await getAdminPb(),
+      trackerId,
+      [{ id: transaction.id, category: body.category! }],
+      user.id,
+    );
+  }
+
   const updated = await transactionsRepo.update(locals.pb, transaction.id, {
     ...body,
     // A hand-picked category is authoritative: it must not be overwritten by a
     // later AI pass or merchant inheritance.
-    categorySource: body.category && body.category !== transaction.category ? "manual" : undefined,
+    categorySource: isRecategorized ? "manual" : undefined,
   });
-
-  // Record the correction so AI accuracy reflects it.
-  if (body.category && body.category !== transaction.category) {
-    const adminPb = await getAdminPb();
-    await categorizationLog.recordCorrection(adminPb, transaction.id, body.category);
-  }
 
   return json({ data: updated });
 });

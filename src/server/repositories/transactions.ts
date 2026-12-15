@@ -12,6 +12,7 @@ import type PocketBase from "pocketbase";
 
 import type {
   CategorySource,
+  CategoryStatus,
   DateString,
   Id,
   Page,
@@ -39,6 +40,8 @@ interface TransactionRecord {
   amount: number;
   category: string;
   category_source: CategorySource;
+  /** Empty on rows older than the field; see `statusOf`. */
+  category_status?: CategoryStatus | "";
   transaction_date: string;
   reconciled: boolean;
   recurring: string;
@@ -61,6 +64,8 @@ export interface TransactionInsert {
   category: string;
   date: DateString;
   categorySource?: CategorySource;
+  /** Derived from `categorySource` when omitted: manual -> confirmed. */
+  categoryStatus?: CategoryStatus;
   accountId?: Id | null;
   recurringId?: Id | null;
   merchantId?: Id | null;
@@ -119,6 +124,12 @@ export function sortExpression(
   return field === "created" ? `${sign}created` : `${sign}${field},-created`;
 }
 
+/** A user-made category is confirmed; anything older and automatic, suggested. */
+function statusOf(r: TransactionRecord): CategoryStatus {
+  if (r.category_status) return r.category_status;
+  return r.category_source === "manual" ? "confirmed" : "suggested";
+}
+
 function toTransaction(r: TransactionRecord): Transaction {
   return {
     id: r.id,
@@ -127,6 +138,7 @@ function toTransaction(r: TransactionRecord): Transaction {
     amount: money(r.amount),
     category: r.category,
     categorySource: r.category_source,
+    categoryStatus: statusOf(r),
     date: r.transaction_date,
     reconciled: Boolean(r.reconciled),
     accountId: r.account || null,
@@ -168,6 +180,14 @@ function toRecord(
   if (data.category !== undefined) out.category = data.category;
   if (data.date !== undefined) out.transaction_date = data.date;
   if (data.categorySource !== undefined) out.category_source = data.categorySource;
+  const source = data.categorySource ?? (isCreate ? "manual" : undefined);
+  if (data.categoryStatus !== undefined) out.category_status = data.categoryStatus;
+  else if (source === "manual") {
+    // A category the user chose needs no review, whoever writes it.
+    out.category_status = "confirmed";
+  } else if (source) {
+    out.category_status = "suggested";
+  }
   if (data.reconciled !== undefined) out.reconciled = data.reconciled;
   // PocketBase represents "no relation" as empty string, not null.
   if (data.accountId !== undefined) out.account = data.accountId ?? "";

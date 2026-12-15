@@ -30,6 +30,7 @@ import type { EditMode } from "@/lib/edit-types";
 import { emit } from "@/lib/events";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type {
+  CategorizeResponse,
   TrackerSettings,
   Transaction as WireTransaction,
   TransactionType,
@@ -371,11 +372,15 @@ export default function TransactionList({
       .filter((t: Transaction) => t.type !== "transfer")
       .map((t) => t.id);
     try {
-      const results = await api.post<Array<{ categorySource: string }>>("/api/ai/categorize", {
+      const { results, aiStatus } = await api.post<CategorizeResponse>("/api/ai/categorize", {
         transactionIds,
       });
-      const byAi = results.filter((r) => r.categorySource === "ai").length;
-      setRecategorizeMessage(`Categorized ${byAi} with AI, ${results.length - byAi} by keyword.`);
+      const byAi = results.filter((r) => r.source === "ai").length;
+      setRecategorizeMessage(
+        aiStatus === "failed"
+          ? `AI unavailable: ${results.length} categorized without it and marked for review.`
+          : `Categorized ${byAi} with AI, ${results.length - byAi} from rules, history or keywords.`,
+      );
       await fetchTransactions();
     } catch (err) {
       setRecategorizeMessage(errorMessage(err, "Re-categorization failed"));
