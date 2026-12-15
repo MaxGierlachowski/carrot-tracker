@@ -1,0 +1,71 @@
+---
+import PageHeader from "@/components/PageHeader.astro";
+import AccountsManager from "@/components/react/AccountsManager";
+import TrackerSettings from "@/components/react/TrackerSettings";
+import { type SettingsSlug } from "@/components/settings/sections";
+import SettingsNav from "@/components/settings/SettingsNav.astro";
+import DashboardLayout from "@/layouts/DashboardLayout.astro";
+
+/**
+ * The shared settings layout: header, the section nav and one section. On
+ * mobile the nav is the landing list at /dashboard/settings, and each section
+ * page shows a way back instead.
+ */
+interface Props {
+  /** null: the landing page (the nav alone on mobile, General on desktop). */
+  section: SettingsSlug | null;
+  trackerId: string;
+  trackerName: string;
+  userId: string;
+  isOwner: boolean;
+}
+
+const { section, trackerId, trackerName, userId, isOwner } = Astro.props;
+const shown = section ?? "general";
+const ownerOnly = (shown === "ai" || shown === "admin") && !isOwner;
+---
+
+<DashboardLayout
+  title="Settings - Carrot Tracker"
+  description="Manage your tracker settings, members, accounts and integrations."
+  keywords={["tracker settings", "members", "invitations", "sharing"]}
+  active={shown === "bank-sync" && section ? "bank" : "settings"}
+>
+  {section && (
+    <a
+      href="/dashboard/settings"
+      class="text-muted-foreground hover:text-foreground focus-visible:outline-ring -mb-2 inline-flex h-11 w-fit items-center gap-1 text-sm focus-visible:outline-2 lg:hidden"
+    >
+      <span aria-hidden="true">‹</span> Settings
+    </a>
+  )}
+  <PageHeader
+    title="Settings"
+    description={`${trackerName} · you are ${isOwner ? "the owner" : "a member"}`}
+  />
+  <div class="grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
+    <SettingsNav
+      current={section ?? "general"}
+      isOwner={isOwner}
+      class:list={[section && "max-lg:hidden"]}
+    />
+    <div class:list={["flex min-w-0 flex-col gap-4", !section && "max-lg:hidden"]}>
+      {ownerOnly ? (
+        <p class="bg-muted rounded-xl px-4 py-3.5 text-sm">
+          Only the owner of {trackerName} can change this section.
+        </p>
+      ) : shown === "accounts" ? (
+        <AccountsManager client:load />
+      ) : (
+        <TrackerSettings
+          client:load
+          section={shown}
+          trackerId={trackerId}
+          trackerName={trackerName}
+          currentUserId={userId}
+          isOwner={isOwner}
+        />
+      )}
+    </div>
+  </div>
+</DashboardLayout>
