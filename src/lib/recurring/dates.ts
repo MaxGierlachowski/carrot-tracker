@@ -1,30 +1,16 @@
 /**
- * Date-only arithmetic on `YYYY-MM-DD` strings.
+ * Calendar helpers for recurring schedules on `YYYY-MM-DD` strings. Day
+ * shifts and day differences come from `../dates` (`shiftDays`,
+ * `daysBetween`), the one implementation the whole app uses.
  *
  * Everything runs in UTC so a server in another timezone, or a DST switch,
  * cannot shift a day. Pure and relative-import only, so the maintenance
  * scripts can load it with tsx.
  */
 
-const DAY_MS = 86_400_000;
-
 function toUtc(date: string): number {
   const [y, m, d] = date.split("-").map(Number) as [number, number, number];
   return Date.UTC(y, m - 1, d);
-}
-
-function fromUtc(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10);
-}
-
-/** `date` moved by `days` (negative moves back). */
-export function addDays(date: string, days: number): string {
-  return fromUtc(toUtc(date) + days * DAY_MS);
-}
-
-/** Whole days from `a` to `b`: positive when `b` is later. */
-export function daysBetween(a: string, b: string): number {
-  return Math.round((toUtc(b) - toUtc(a)) / DAY_MS);
 }
 
 export function daysInMonth(year: number, month: number): number {

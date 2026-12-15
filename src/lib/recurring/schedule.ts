@@ -5,7 +5,8 @@
  * says which dates fall inside. Turning those dates into rows is the job of
  * `@/server/services/recurring`.
  */
-import { addDays, clampedDate, daysBetween, parts, weekday } from "./dates";
+import { daysBetween, shiftDays } from "../dates";
+import { clampedDate, parts, weekday } from "./dates";
 
 export type Frequency = "daily" | "weekly" | "monthly" | "yearly";
 
@@ -78,9 +79,9 @@ function nominalDate(s: Schedule, n: number): string {
   const anchor = s.anchorDay ?? start.day;
   switch (s.frequency) {
     case "daily":
-      return addDays(s.startDate, step);
+      return shiftDays(s.startDate, step);
     case "weekly":
-      return addDays(s.startDate, step * 7);
+      return shiftDays(s.startDate, step * 7);
     case "monthly":
       return clampedDate(start.year, start.month + step, anchor);
     case "yearly":
@@ -92,8 +93,8 @@ function roll(date: string, how: WeekendRoll): string {
   if (how === "none") return date;
   const day = weekday(date);
   if (day !== 0 && day !== 6) return date;
-  if (how === "following") return addDays(date, day === 6 ? 2 : 1);
-  return addDays(date, day === 6 ? -1 : -2);
+  if (how === "following") return shiftDays(date, day === 6 ? 2 : 1);
+  return shiftDays(date, day === 6 ? -1 : -2);
 }
 
 /**
@@ -115,7 +116,7 @@ export function computeOccurrences(s: Schedule, rangeStart: string, rangeEnd: st
   let n = gap > 0 ? Math.floor(gap / minPeriodDays(s.frequency, interval)) : 0;
 
   // The roll moves a date by at most two days, so look slightly past the end.
-  const stopAfter = addDays(rangeEnd, 3);
+  const stopAfter = shiftDays(rangeEnd, 3);
   for (; ; n++) {
     const nominal = nominalDate(s, n);
     if (nominal > stopAfter) break;
@@ -163,6 +164,6 @@ export function uncoveredOccurrences(
 
 /** The first occurrence strictly after `date`. */
 export function nextOccurrence(s: Schedule, date: string): string | null {
-  const horizon = addDays(date, Math.ceil(periodDays(s.frequency, s.interval) * 2) + 3);
-  return computeOccurrences(s, addDays(date, 1), horizon)[0] ?? null;
+  const horizon = shiftDays(date, Math.ceil(periodDays(s.frequency, s.interval) * 2) + 3);
+  return computeOccurrences(s, shiftDays(date, 1), horizon)[0] ?? null;
 }

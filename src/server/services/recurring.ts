@@ -18,7 +18,8 @@
  */
 import type PocketBase from "pocketbase";
 
-import { addDays, daysBetween, minDate } from "@/lib/recurring/dates";
+import { daysBetween, shiftDays } from "@/lib/dates";
+import { minDate } from "@/lib/recurring/dates";
 import { assign, type Booking, type Expectation, matchScore } from "@/lib/recurring/match";
 import { seriesAmountBand } from "@/lib/recurring/match";
 import { keySimilarity, merchantKey } from "@/lib/recurring/merchantKey";
@@ -175,8 +176,8 @@ export async function materializeTemplates(
   const rows = await transactionsRepo.listSeriesRows(
     pb,
     templates.map((t) => t.id),
-    addDays(startDate, -COVERAGE_PAD_DAYS),
-    addDays(end, COVERAGE_PAD_DAYS),
+    shiftDays(startDate, -COVERAGE_PAD_DAYS),
+    shiftDays(end, COVERAGE_PAD_DAYS),
   );
 
   const due: Array<{ template: RecurringTemplate; date: DateString }> = [];
@@ -187,7 +188,7 @@ export async function materializeTemplates(
     // to one of them is not mistaken for this range's payment.
     const occurrences = computeOccurrences(
       toSchedule(template),
-      addDays(startDate, -2 * tolerance),
+      shiftDays(startDate, -2 * tolerance),
       end,
     );
     const open = uncoveredOccurrences(
@@ -251,8 +252,8 @@ async function linkLooseRows(
       pb,
       {
         trackerId,
-        startDate: addDays(dates[0]!, -7),
-        endDate: addDays(dates[dates.length - 1]!, 7),
+        startDate: shiftDays(dates[0]!, -7),
+        endDate: shiftDays(dates[dates.length - 1]!, 7),
       },
       // A series first expanded over a whole year reads a year of rows once.
       { expand: false, limit: LOOSE_ROW_LIMIT },
@@ -312,14 +313,14 @@ export async function upcoming(
   days: number,
   today = todayIso(),
 ): Promise<UpcomingPayment[]> {
-  const end = addDays(today, days);
+  const end = shiftDays(today, days);
   const templates = await recurringRepo.listActiveInRange(pb, trackerId, today, end);
   if (!templates.length) return [];
 
   const rows = await transactionsRepo.listSeriesRows(
     pb,
     templates.map((t) => t.id),
-    addDays(today, -COVERAGE_PAD_DAYS),
+    shiftDays(today, -COVERAGE_PAD_DAYS),
     today,
   );
 
@@ -327,7 +328,7 @@ export async function upcoming(
   for (const t of templates) {
     const tolerance = seriesTolerance(t);
     const own = rows.filter((r) => r.recurringId === t.id);
-    const occurrences = computeOccurrences(toSchedule(t), addDays(today, -2 * tolerance), end);
+    const occurrences = computeOccurrences(toSchedule(t), shiftDays(today, -2 * tolerance), end);
     const open = uncoveredOccurrences(
       occurrences,
       own.map((r) => r.date),
@@ -354,7 +355,7 @@ export async function upcoming(
 }
 
 /** The day before `date`, used when splitting a series. */
-const previousDay = (date: DateString): DateString => addDays(date, -1);
+const previousDay = (date: DateString): DateString => shiftDays(date, -1);
 
 export interface EditSeriesInput {
   description?: string;
@@ -741,7 +742,7 @@ export async function convertToRecurring(
     ...input,
     startDate,
     excludedDates: [],
-    generateFrom: latest && latest >= startDate ? addDays(latest, 1) : null,
+    generateFrom: latest && latest >= startDate ? shiftDays(latest, 1) : null,
   });
 
   let attached = 0;

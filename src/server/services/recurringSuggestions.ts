@@ -8,7 +8,7 @@
  */
 import type PocketBase from "pocketbase";
 
-import { addDays } from "@/lib/recurring/dates";
+import { shiftDays } from "@/lib/dates";
 import { detectRecurring } from "@/lib/recurring/detect";
 import type { Id, RecurringSuggestion, RecurringTemplate } from "@/shared/types";
 
@@ -34,7 +34,7 @@ export async function listSuggestions(
   const [rows, accounts, series, dismissed] = await Promise.all([
     transactionsRepo.listAll(
       pb,
-      { trackerId, startDate: addDays(today, -LOOKBACK_DAYS), endDate: today },
+      { trackerId, startDate: shiftDays(today, -LOOKBACK_DAYS), endDate: today },
       { expand: false, limit: MAX_ROWS },
     ),
     accountsRepo.listForTracker(pb, trackerId),
@@ -50,7 +50,7 @@ export async function listSuggestions(
 }
 
 const activeSeries = (series: RecurringTemplate[], today: string) =>
-  series.filter((s) => !s.endDate || s.endDate >= addDays(today, -LOOKBACK_DAYS));
+  series.filter((s) => !s.endDate || s.endDate >= shiftDays(today, -LOOKBACK_DAYS));
 
 export async function countSuggestions(pb: PocketBase, trackerId: Id): Promise<number> {
   return (await listSuggestions(pb, trackerId)).length;

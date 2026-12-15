@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { addDays } from "./dates";
+import { shiftDays } from "../dates";
 import { detectRecurring, type DetectRow } from "./detect";
 
 const TODAY = "2026-12-15";
@@ -67,7 +67,7 @@ describe("detectRecurring", () => {
 
   test("a biweekly salary", () => {
     const rows = Array.from({ length: 10 }, (_, i) =>
-      row(addDays("2026-08-07", i * 14), 1450, "Gehalt Muster GmbH", {
+      row(shiftDays("2026-08-07", i * 14), 1450, "Gehalt Muster GmbH", {
         type: "income",
         category: "salary",
       }),
@@ -103,7 +103,7 @@ describe("detectRecurring", () => {
     const gaps = [2, 5, 3, 7, 1, 4, 6, 2, 3, 8, 2];
     let date = "2026-10-01";
     const rows = amounts.map((amount, i) => {
-      if (i) date = addDays(date, gaps[i - 1]!);
+      if (i) date = shiftDays(date, gaps[i - 1]!);
       return row(date, amount, "Kartenzahlung REWE SAGT DANKE 4711", { category: "food" });
     });
     expect(detectRecurring(rows, { today: TODAY })).toEqual([]);
@@ -111,7 +111,7 @@ describe("detectRecurring", () => {
 
   test("a weekly shop with varying amounts is not a subscription", () => {
     const rows = Array.from({ length: 12 }, (_, i) =>
-      row(addDays("2026-09-05", i * 7), 40 + ((i * 17) % 35), "BILLA DANKT 0815"),
+      row(shiftDays("2026-09-05", i * 7), 40 + ((i * 17) % 35), "BILLA DANKT 0815"),
     );
     expect(detectRecurring(rows, { today: TODAY })).toEqual([]);
   });

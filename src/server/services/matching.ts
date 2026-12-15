@@ -15,9 +15,9 @@
  */
 import type PocketBase from "pocketbase";
 
+import { shiftDays } from "@/lib/dates";
 import { suggestCategory } from "@/lib/matching-score";
 import type { ParsedTransaction } from "@/lib/parsers/types";
-import { addDays } from "@/lib/recurring/dates";
 import {
   assign,
   type Booking,
@@ -80,7 +80,7 @@ async function expectationsFor(
     ? await transactionsRepo.listSeriesRows(
         pb,
         seriesIds,
-        addDays(dates[0]!, -HISTORY_DAYS),
+        shiftDays(dates[0]!, -HISTORY_DAYS),
         dates[dates.length - 1]!,
       )
     : [];
@@ -128,8 +128,8 @@ export async function matchStatement(
       pb,
       {
         trackerId,
-        startDate: addDays(dates[0]!, -PLAIN_TOLERANCE_DAYS),
-        endDate: addDays(dates[dates.length - 1]!, PLAIN_TOLERANCE_DAYS),
+        startDate: shiftDays(dates[0]!, -PLAIN_TOLERANCE_DAYS),
+        endDate: shiftDays(dates[dates.length - 1]!, PLAIN_TOLERANCE_DAYS),
         accountId: widen ? undefined : accountId,
         synced: opts.onlyUnsynced ? false : undefined,
       },
@@ -248,7 +248,7 @@ async function followPriceChange(
   if (!template || Math.abs(template.amount - amount) < 0.005) return;
   const later = await transactionsRepo.listAll(
     pb,
-    { trackerId, recurringId: seriesId, startDate: addDays(date, 1) },
+    { trackerId, recurringId: seriesId, startDate: shiftDays(date, 1) },
     { expand: false },
   );
   if (later.some((t) => t.synced || t.reconciled)) return;

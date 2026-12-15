@@ -11,8 +11,9 @@
 import PocketBase from "pocketbase";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { shiftDays } from "@/lib/dates";
 import type { ParsedTransaction } from "@/lib/parsers/types";
-import { addDays, parts } from "@/lib/recurring/dates";
+import { parts } from "@/lib/recurring/dates";
 import type { RecurringTemplate, Transaction } from "@/shared/types";
 
 import * as recurringRepo from "../repositories/recurring";
@@ -140,7 +141,7 @@ describe.skipIf(!live)("recurring reconciliation (live PocketBase)", () => {
     const t = await series();
     await materialize(pb, trackerId, userId);
     const projected = (await rowsOf(t)).find((r) => r.date === monthsAgo(1, 14))!;
-    const bookingDate = addDays(projected.date, 2);
+    const bookingDate = shiftDays(projected.date, 2);
 
     const booking: ParsedTransaction = {
       date: bookingDate,
@@ -228,7 +229,7 @@ describe.skipIf(!live)("recurring reconciliation (live PocketBase)", () => {
     // One occurrence was booked by the bank, two days off the grid.
     const target = before[1]!;
     await mergeBooking(pb, trackerId, target, {
-      date: addDays(target.date, 2),
+      date: shiftDays(target.date, 2),
       amount: 12.99,
       description: "NETFLIX",
       externalId: "nflx-keep",
@@ -272,21 +273,21 @@ describe.skipIf(!live)("recurring reconciliation (live PocketBase)", () => {
       description: "Miete Wohnung Dauerauftrag",
       amount: 850,
       category: "housing",
-      date: addDays(TODAY, 20),
+      date: shiftDays(TODAY, 20),
     });
     const summary = await summarize(pb, { trackerId, userId });
     expect(summary.totalExpenses).toBe(10);
     const ranged = await summarize(pb, {
       trackerId,
       userId,
-      startDate: addDays(TODAY, -5),
-      endDate: addDays(TODAY, 40),
+      startDate: shiftDays(TODAY, -5),
+      endDate: shiftDays(TODAY, 40),
     });
     expect(ranged.totalExpenses).toBe(10);
   });
 
   it("upcoming lists future occurrences and skips one already paid early", async () => {
-    const due = addDays(TODAY, 3);
+    const due = shiftDays(TODAY, 3);
     const t = await series({
       description: "Miete Wohnung Dauerauftrag",
       amount: 850,
@@ -304,8 +305,8 @@ describe.skipIf(!live)("recurring reconciliation (live PocketBase)", () => {
   });
 
   it("an early booking without a series is linked when its occurrence comes due", async () => {
-    const t = await series({ startDate: addDays(TODAY, -1) });
-    const early = await bankRow(addDays(TODAY, -3), "NETFLIX.COM");
+    const t = await series({ startDate: shiftDays(TODAY, -1) });
+    const early = await bankRow(shiftDays(TODAY, -3), "NETFLIX.COM");
     await materialize(pb, trackerId, userId);
     const rows = await rowsOf(t);
     expect(rows.map((r) => r.id)).toEqual([early.id]);

@@ -7,7 +7,7 @@
  * hand, or a row from an earlier import. Each expectation carries its own date
  * window and amount band, so a series can be lenient where a one-off row is not.
  */
-import { daysBetween } from "./dates";
+import { daysBetween } from "../dates";
 import { bestKeySimilarity, merchantKey } from "./merchantKey";
 
 type Direction = "expense" | "income";

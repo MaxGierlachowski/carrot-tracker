@@ -6,7 +6,8 @@
  * suggestion when its gaps fit a cadence -- weekly up to yearly -- and its
  * amounts stay within a band. Nothing here writes; the caller decides.
  */
-import { addDays, daysBetween, parts } from "./dates";
+import { daysBetween, shiftDays } from "../dates";
+import { parts } from "./dates";
 import { keySimilarity, merchantKey } from "./merchantKey";
 import { type Frequency, nextOccurrence, schedule } from "./schedule";
 
@@ -172,7 +173,7 @@ function evaluate(rows: DetectRow[], key: string, today: string): Suggestion | n
   });
   // The next date after the latest payment's own slot: a payment that came a
   // few days early has already covered the nominal date right after it.
-  const nextExpectedDate = nextOccurrence(s, addDays(last.date, cadence.slack));
+  const nextExpectedDate = nextOccurrence(s, shiftDays(last.date, cadence.slack));
 
   const regularity = fits / gaps.length;
   const stability = 1 - range / allowed;
