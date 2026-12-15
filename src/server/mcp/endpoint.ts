@@ -7,8 +7,8 @@
  * clients such as claude.ai custom connectors that only take a URL.
  */
 import { requireMembership } from "../auth";
-import { getAdminPb, getPbAsUser } from "../db/pb";
 import { isPbError } from "../db/errors";
+import { getAdminPb, getPbAsUser } from "../db/pb";
 import * as apiTokens from "../repositories/apiTokens";
 import { createMcpServer } from "./protocol";
 import { coreTools, type McpContext } from "./tools";
