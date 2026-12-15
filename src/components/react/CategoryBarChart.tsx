@@ -91,7 +91,7 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
         <CardContent>
           <div className="flex items-center justify-center py-8">
             <div className="flex items-center gap-2">
-              <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
               <span className="text-muted-foreground">Loading category breakdown...</span>
             </div>
           </div>
@@ -123,8 +123,8 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
         </CardHeader>
         <CardContent>
           <div className="flex flex-col items-center justify-center gap-4 py-8">
-            <PieChart className="text-muted-foreground h-12 w-12" />
-            <div className="text-muted-foreground text-center">
+            <PieChart className="h-12 w-12 text-muted-foreground" />
+            <div className="text-center text-muted-foreground">
               <p>No spending data for the selected period.</p>
               <p className="mt-1 text-sm">Try adjusting your date range or account filter.</p>
             </div>
@@ -138,7 +138,7 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
     <Card>
       <CardHeader>
         <CardTitle className="text-lg">Spending by Category</CardTitle>
-        <p className="text-muted-foreground text-sm">Total: {formatCurrency(data.total)}</p>
+        <p className="text-sm text-muted-foreground">Total: {formatCurrency(data.total)}</p>
       </CardHeader>
       <CardContent>
         <div className="h-[300px]">
@@ -155,13 +155,13 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
                 type="number"
                 tickFormatter={(value) => formatCurrency(Number(value ?? 0), { decimals: false })}
                 stroke="currentColor"
-                className="text-muted-foreground text-xs"
+                className="text-xs text-muted-foreground"
               />
               <YAxis
                 type="category"
                 dataKey="label"
                 stroke="currentColor"
-                className="text-muted-foreground text-xs"
+                className="text-xs text-muted-foreground"
                 width={120}
               />
               <Tooltip
@@ -196,7 +196,7 @@ export default function CategoryBarChart({ startDate, endDate, accountId }: Cate
                   backgroundColor: CATEGORY_COLORS[item.category] ?? CATEGORY_COLORS.other,
                 }}
               />
-              <span className="text-muted-foreground text-xs">
+              <span className="text-xs text-muted-foreground">
                 {getCategoryLabel(item.category)}
               </span>
               <span className="ml-auto text-xs font-medium">{item.percentage}%</span>

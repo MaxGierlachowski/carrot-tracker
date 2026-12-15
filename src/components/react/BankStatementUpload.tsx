@@ -482,7 +482,7 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col space-y-4">
         {error && (
-          <div className="bg-destructive/10 border-destructive/20 text-destructive flex items-center gap-2 rounded-md border px-4 py-3 text-sm">
+          <div className="flex items-center gap-2 rounded-md border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             <AlertCircle className="h-4 w-4" />
             {error}
           </div>
@@ -493,7 +493,7 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
             {/* Account Selection */}
             <div className="space-y-2">
               <Label htmlFor="statement-account" className="flex items-center gap-2">
-                <Wallet className="text-muted-foreground h-4 w-4" />
+                <Wallet className="h-4 w-4 text-muted-foreground" />
                 Target Account
               </Label>
               <Select
@@ -514,7 +514,7 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-xs text-muted-foreground">
                 All imported transactions will be assigned to this account
               </p>
             </div>
@@ -534,7 +534,7 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
                 }
               }}
               className={cn(
-                "hover:border-primary/50 hover:bg-muted/50 cursor-pointer rounded-lg border-2 border-dashed p-4 text-center transition-colors",
+                "cursor-pointer rounded-lg border-2 border-dashed p-4 text-center transition-colors hover:border-primary/50 hover:bg-muted/50",
               )}
             >
               <input
@@ -545,10 +545,10 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
                 className="hidden"
                 aria-label="Upload CSV file"
               />
-              <Upload className="text-muted-foreground mx-auto mb-3 h-8 w-8" aria-hidden="true" />
+              <Upload className="mx-auto mb-3 h-8 w-8 text-muted-foreground" aria-hidden="true" />
               <div className="space-y-1">
                 <p className="text-sm font-medium">Click or drag to upload</p>
-                <p className="text-muted-foreground text-xs">CSV (MAX. 5MB)</p>
+                <p className="text-xs text-muted-foreground">CSV (MAX. 5MB)</p>
               </div>
             </div>
           </div>
@@ -560,7 +560,7 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
           uploadState.type === "categorizing") && (
           <div className="rounded-lg border p-4 text-center">
             <Loader2
-              className="text-primary mx-auto mb-3 h-8 w-8 animate-spin"
+              className="mx-auto mb-3 h-8 w-8 animate-spin text-primary"
               aria-hidden="true"
             />
             <p className="text-sm font-medium">
@@ -570,7 +570,7 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
               {uploadState.type === "saving" && "Saving transactions..."}
             </p>
             {uploadState.type === "categorizing" && (
-              <p className="text-muted-foreground mt-1 text-xs">
+              <p className="mt-1 text-xs text-muted-foreground">
                 AI is assigning categories to your transactions
               </p>
             )}
@@ -579,12 +579,12 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 
         {uploadedFile && uploadState.type !== "idle" && uploadState.type !== "uploading" && (
           <div className="flex min-h-0 flex-1 flex-col space-y-3">
-            <div className="bg-muted flex shrink-0 items-center justify-between rounded-lg p-3">
+            <div className="flex shrink-0 items-center justify-between rounded-lg bg-muted p-3">
               <div className="flex min-w-0 flex-1 items-center gap-2">
-                <FileText className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden="true" />
+                <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{uploadedFile.name}</p>
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-xs text-muted-foreground">
                     {(uploadedFile.size / 1024).toFixed(2)} KB
                   </p>
                 </div>
@@ -674,13 +674,13 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
                                     </div>
                                     {match.merchant &&
                                       match.merchant.name !== match.csvTransaction.description && (
-                                        <div className="text-muted-foreground max-w-[120px] truncate text-[10px]">
+                                        <div className="max-w-[120px] truncate text-[10px] text-muted-foreground">
                                           → {match.merchant.name}
                                         </div>
                                       )}
                                   </div>
                                 </div>
-                                <div className="text-muted-foreground mt-0.5 text-xs">
+                                <div className="mt-0.5 text-xs text-muted-foreground">
                                   {formatDate(match.csvTransaction.date)}
                                 </div>
                               </TableCell>
@@ -800,13 +800,13 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
                                     </div>
                                     {transaction.merchant &&
                                       transaction.merchant.name !== transaction.description && (
-                                        <div className="text-muted-foreground max-w-[120px] truncate text-[10px]">
+                                        <div className="max-w-[120px] truncate text-[10px] text-muted-foreground">
                                           → {transaction.merchant.name}
                                         </div>
                                       )}
                                   </div>
                                 </div>
-                                <div className="text-muted-foreground mt-0.5 text-xs">
+                                <div className="mt-0.5 text-xs text-muted-foreground">
                                   {formatDate(transaction.date)}
                                 </div>
                               </TableCell>
@@ -900,13 +900,13 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
                                     </div>
                                     {transaction.merchant &&
                                       transaction.merchant.name !== transaction.description && (
-                                        <div className="text-muted-foreground max-w-[120px] truncate text-[10px]">
+                                        <div className="max-w-[120px] truncate text-[10px] text-muted-foreground">
                                           → {transaction.merchant.name}
                                         </div>
                                       )}
                                   </div>
                                 </div>
-                                <div className="text-muted-foreground mt-0.5 text-xs">
+                                <div className="mt-0.5 text-xs text-muted-foreground">
                                   {formatDate(transaction.date)}
                                 </div>
                               </TableCell>
@@ -945,7 +945,7 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
 
                 <TabsContent value="errors" className="flex min-h-0 flex-1 flex-col space-y-3">
                   {uploadState.results.errors.length === 0 ? (
-                    <div className="text-muted-foreground rounded-lg border p-4 text-center text-sm">
+                    <div className="rounded-lg border p-4 text-center text-sm text-muted-foreground">
                       No errors — all rows parsed successfully.
                     </div>
                   ) : (
@@ -962,19 +962,19 @@ export default function BankStatementUpload({ redirectOnSuccess }: BankStatement
                           {uploadState.results.errors.map((error, idx) => (
                             <TableRow key={idx}>
                               <TableCell className="py-2 text-xs">{error.row}</TableCell>
-                              <TableCell className="text-destructive py-2 text-xs">
+                              <TableCell className="py-2 text-xs text-destructive">
                                 <div className="flex items-center gap-1">
                                   <AlertCircle className="h-3 w-3 shrink-0" />
                                   {error.message}
                                 </div>
                                 {error.column && (
-                                  <div className="text-muted-foreground mt-0.5 text-[10px]">
+                                  <div className="mt-0.5 text-[10px] text-muted-foreground">
                                     Column: {error.column}
                                   </div>
                                 )}
                               </TableCell>
                               <TableCell
-                                className="text-muted-foreground max-w-[200px] truncate py-2 text-xs"
+                                className="max-w-[200px] truncate py-2 text-xs text-muted-foreground"
                                 title={error.rawData}
                               >
                                 {error.rawData || "—"}

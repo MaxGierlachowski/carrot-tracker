@@ -78,7 +78,7 @@ export default function DeleteConfirmationDialog({
       <AlertDialogContent className="sm:max-w-[450px]">
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center gap-2">
-            <AlertTriangle className="text-destructive h-5 w-5" />
+            <AlertTriangle className="h-5 w-5 text-destructive" />
             Delete {transaction.type === "expense" ? "Expense" : "Income"}?
           </AlertDialogTitle>
           <AlertDialogDescription asChild>
@@ -86,7 +86,7 @@ export default function DeleteConfirmationDialog({
               <p>Are you sure you want to delete this transaction? This action cannot be undone.</p>
 
               {/* Transaction details */}
-              <div className="bg-muted rounded-md p-3 text-sm">
+              <div className="rounded-md bg-muted p-3 text-sm">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Description:</span>
                   <span className="font-medium">{transaction.description}</span>
@@ -119,7 +119,7 @@ export default function DeleteConfirmationDialog({
               )}
 
               {error && (
-                <div className="bg-destructive/10 border-destructive/20 text-destructive rounded-md border px-3 py-2 text-sm">
+                <div className="rounded-md border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
                   {error}
                 </div>
               )}

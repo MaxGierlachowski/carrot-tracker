@@ -122,8 +122,8 @@ export default function MerchantBackfillPanel({ className }: MerchantBackfillPan
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Expenses and incomes are one collection, so this is a single count. */}
-        <div className="bg-muted rounded-lg p-3">
-          <div className="text-muted-foreground mb-1 flex items-center gap-2 text-sm">
+        <div className="rounded-lg bg-muted p-3">
+          <div className="mb-1 flex items-center gap-2 text-sm text-muted-foreground">
             <Database className="h-4 w-4" />
             <span>Transactions</span>
           </div>
@@ -135,7 +135,7 @@ export default function MerchantBackfillPanel({ className }: MerchantBackfillPan
                 {status?.remaining ?? 0}
               </span>
             )}
-            <span className="text-muted-foreground text-sm font-normal">
+            <span className="text-sm font-normal text-muted-foreground">
               /{status?.total ?? 0} still need a merchant
             </span>
           </div>
@@ -171,7 +171,7 @@ export default function MerchantBackfillPanel({ className }: MerchantBackfillPan
 
         {isRunning && (
           <div className="flex items-center justify-center py-4">
-            <div className="text-muted-foreground flex items-center gap-2">
+            <div className="flex items-center gap-2 text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
               <span>Processing batch...</span>
             </div>
@@ -195,7 +195,7 @@ export default function MerchantBackfillPanel({ className }: MerchantBackfillPan
 
         {/* Current Batch Results */}
         {batchResult && !isRunning && (
-          <div className="bg-muted space-y-3 rounded-lg p-4">
+          <div className="space-y-3 rounded-lg bg-muted p-4">
             <p className="text-sm font-medium">Last Batch Results</p>
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="flex items-center gap-2">
@@ -207,12 +207,12 @@ export default function MerchantBackfillPanel({ className }: MerchantBackfillPan
                 <span className="font-medium text-green-600">{batchResult.updated}</span>
               </div>
               <div className="flex items-center gap-2">
-                <Store className="text-muted-foreground h-3.5 w-3.5" />
+                <Store className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="text-muted-foreground">New Merchants:</span>
                 <span className="font-medium">{batchResult.newMerchants}</span>
               </div>
               <div className="flex items-center gap-2">
-                <Image className="text-muted-foreground h-3.5 w-3.5" />
+                <Image className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="text-muted-foreground">Logos Fetched:</span>
                 <span className="font-medium">{batchResult.logosFetched}</span>
               </div>
@@ -238,23 +238,23 @@ export default function MerchantBackfillPanel({ className }: MerchantBackfillPan
             <p className="mb-3 text-sm font-medium">Total Progress</p>
             <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-5">
               <div>
-                <p className="text-muted-foreground text-xs">Processed</p>
+                <p className="text-xs text-muted-foreground">Processed</p>
                 <p className="text-xl font-semibold">{totalStats.totalProcessed}</p>
               </div>
               <div>
-                <p className="text-muted-foreground text-xs">Updated</p>
+                <p className="text-xs text-muted-foreground">Updated</p>
                 <p className="text-xl font-semibold text-green-600">{totalStats.totalUpdated}</p>
               </div>
               <div>
-                <p className="text-muted-foreground text-xs">Failed</p>
+                <p className="text-xs text-muted-foreground">Failed</p>
                 <p className="text-xl font-semibold text-red-600">{totalStats.totalFailed}</p>
               </div>
               <div>
-                <p className="text-muted-foreground text-xs">New Merchants</p>
+                <p className="text-xs text-muted-foreground">New Merchants</p>
                 <p className="text-xl font-semibold">{totalStats.totalNewMerchants}</p>
               </div>
               <div>
-                <p className="text-muted-foreground text-xs">Logos</p>
+                <p className="text-xs text-muted-foreground">Logos</p>
                 <p className="text-xl font-semibold">{totalStats.totalLogosFetched}</p>
               </div>
             </div>

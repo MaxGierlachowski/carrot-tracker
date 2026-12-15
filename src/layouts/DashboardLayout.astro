@@ -44,34 +44,28 @@ const parsedDateRange =
 <BaseLayout title={title} description={description} image={image} type={type} keywords={keywords}>
   <main class={`bg-background min-h-screen ${isFull ? "pb-24" : ""}`}>
     <div class="container mx-auto max-w-7xl px-4 py-6 sm:py-8">
-      {
-        /* The header is rendered fresh on every navigation. It used to persist
+      {/* The header is rendered fresh on every navigation. It used to persist
           across view transitions, but a persisted element keeps the markup of
           the page it was first rendered on, so its `activeTab` conditionals
           never took effect and the tracker actions leaked onto other tabs.
           Nothing is lost: the filters live in the query string, which the
-          bottom nav carries from tab to tab. */
-      }
-      {
-        isFull && (
-          <DashboardHeader
-            userEmail={userEmail}
-            currentTrackerId={currentTrackerId}
-            accountId={accountId}
-            activeTab={activeTab}
-            parsedDateRange={parsedDateRange}
-          />
-        )
-      }
+          bottom nav carries from tab to tab. */}
+      {isFull && (
+        <DashboardHeader
+          userEmail={userEmail}
+          currentTrackerId={currentTrackerId}
+          accountId={accountId}
+          activeTab={activeTab}
+          parsedDateRange={parsedDateRange}
+        />
+      )}
 
       <!-- Page content - swaps during view transitions -->
       <slot />
     </div>
   </main>
 
-  {
-    isFull && activeTab && (
-      <FloatingBottomNav client:load activeTab={activeTab} transition:persist="bottom-nav" />
-    )
-  }
+  {isFull && activeTab && (
+    <FloatingBottomNav client:load activeTab={activeTab} transition:persist="bottom-nav" />
+  )}
 </BaseLayout>

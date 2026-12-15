@@ -118,13 +118,13 @@ function LinkDialog({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl gap-0 overflow-hidden p-0">
         {/* Fixed Header */}
-        <div className="bg-background border-b px-6 pt-6 pb-4">
+        <div className="border-b bg-background px-6 pt-6 pb-4">
           <DialogHeader className="space-y-2">
             <div className="flex items-center justify-between">
               <DialogTitle>{title}</DialogTitle>
               <button
                 onClick={onClose}
-                className="hover:bg-muted rounded-full p-1 transition-colors"
+                className="rounded-full p-1 transition-colors hover:bg-muted"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -134,7 +134,7 @@ function LinkDialog({
 
           {/* Fixed Search Bar */}
           <div className="relative mt-4">
-            <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+            <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search by description..."
               value={searchQuery}
@@ -147,7 +147,7 @@ function LinkDialog({
         {/* Scrollable Content */}
         <div className="max-h-[400px] overflow-y-auto px-6 py-4">
           {filteredItems.length === 0 ? (
-            <p className="text-muted-foreground py-8 text-center">
+            <p className="py-8 text-center text-muted-foreground">
               {searchQuery ? "No matching items found." : emptyMessage}
             </p>
           ) : (
@@ -157,7 +157,7 @@ function LinkDialog({
                 return (
                   <div
                     key={item.id}
-                    className="hover:bg-muted/50 flex items-center space-x-3 rounded-lg border p-3 transition-colors"
+                    className="flex items-center space-x-3 rounded-lg border p-3 transition-colors hover:bg-muted/50"
                   >
                     <Checkbox
                       checked={selectedIds.includes(item.id)}
@@ -165,7 +165,7 @@ function LinkDialog({
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{item.description}</p>
-                      <div className="text-muted-foreground flex items-center gap-2 text-sm">
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Badge variant="secondary">{item.category}</Badge>
                         <span>{formatDate(date)}</span>
                       </div>
@@ -186,7 +186,7 @@ function LinkDialog({
         </div>
 
         {/* Fixed Footer */}
-        <div className="bg-background flex justify-end gap-2 border-t px-6 py-4">
+        <div className="flex justify-end gap-2 border-t bg-background px-6 py-4">
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
@@ -265,7 +265,7 @@ function EditTripDialog({ isOpen, trip, onClose, onSaved }: EditTripDialogProps)
           <DialogDescription>Update the trip details, cover photo and dates.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
-          {error && <p className="text-destructive text-sm">{error}</p>}
+          {error && <p className="text-sm text-destructive">{error}</p>}
 
           <div className="space-y-2">
             <Label htmlFor="edit-trip-title">Trip Title *</Label>
@@ -501,7 +501,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
       </div>
     );
   }
@@ -511,7 +511,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
       <div className="flex min-h-screen flex-col items-center justify-center p-4">
         <a
           href="/dashboard/trips"
-          className="text-muted-foreground hover:text-foreground mb-4 inline-flex items-center text-sm"
+          className="mb-4 inline-flex items-center text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="mr-1 h-4 w-4" />
           Back to Trips
@@ -530,7 +530,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
   const incomes = data.transactions.filter((t) => t.type === "income");
 
   return (
-    <div className="bg-background min-h-screen">
+    <div className="min-h-screen bg-background">
       {/* Full-screen Header with Cover Image */}
       <div className="relative h-[50vh] min-h-[400px] w-full overflow-hidden">
         {/* Background Image */}
@@ -541,8 +541,8 @@ export function TripDetail({ tripId }: TripDetailProps) {
             className="absolute inset-0 h-full w-full object-cover"
           />
         ) : (
-          <div className="from-primary/30 to-primary/10 absolute inset-0 flex items-center justify-center bg-gradient-to-br">
-            <Plane className="text-primary/30 h-24 w-24" />
+          <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary/30 to-primary/10">
+            <Plane className="h-24 w-24 text-primary/30" />
           </div>
         )}
 
@@ -590,27 +590,27 @@ export function TripDetail({ tripId }: TripDetailProps) {
           <CardContent className="p-6">
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-6">
               <div>
-                <p className="text-muted-foreground mb-1 text-sm">Start Date</p>
+                <p className="mb-1 text-sm text-muted-foreground">Start Date</p>
                 <p className="flex items-center gap-1 font-medium">
-                  <Calendar className="text-muted-foreground h-4 w-4" />
+                  <Calendar className="h-4 w-4 text-muted-foreground" />
                   {formatDate(trip.startDate)}
                 </p>
               </div>
               <div>
-                <p className="text-muted-foreground mb-1 text-sm">End Date</p>
+                <p className="mb-1 text-sm text-muted-foreground">End Date</p>
                 <p className="flex items-center gap-1 font-medium">
-                  <Calendar className="text-muted-foreground h-4 w-4" />
+                  <Calendar className="h-4 w-4 text-muted-foreground" />
                   {formatDate(trip.endDate)}
                 </p>
               </div>
               <div>
-                <p className="text-muted-foreground mb-1 text-sm">Expenses</p>
+                <p className="mb-1 text-sm text-muted-foreground">Expenses</p>
                 <p className="font-medium text-red-500">
                   {formatCurrency(stats?.totalExpenses ?? 0)}
                 </p>
               </div>
               <div>
-                <p className="text-muted-foreground mb-1 text-sm">Income</p>
+                <p className="mb-1 text-sm text-muted-foreground">Income</p>
                 <p className="font-medium text-green-500">
                   {formatCurrency(stats?.totalIncome ?? 0)}
                 </p>
@@ -620,7 +620,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
             {/* Net Amount */}
             <div className="mt-4 border-t pt-4">
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground text-sm">Net Amount</span>
+                <span className="text-sm text-muted-foreground">Net Amount</span>
                 <span
                   className={cn(
                     "text-xl font-bold",
@@ -764,7 +764,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
                     <CardContent className="flex items-center justify-between p-4">
                       <div>
                         <p className="font-medium">{expense.description}</p>
-                        <div className="text-muted-foreground flex items-center gap-2 text-sm">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
                           <Badge variant="secondary">{expense.category}</Badge>
                           <span>{formatDate(expense.date)}</span>
                         </div>
@@ -819,7 +819,7 @@ export function TripDetail({ tripId }: TripDetailProps) {
                     <CardContent className="flex items-center justify-between p-4">
                       <div>
                         <p className="font-medium">{income.description}</p>
-                        <div className="text-muted-foreground flex items-center gap-2 text-sm">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
                           <Badge variant="secondary">{income.category}</Badge>
                           <span>{formatDate(income.date)}</span>
                         </div>

@@ -15,18 +15,21 @@ import LegalPage from "@/components/LegalPage.astro";
 
   <h2>What is stored</h2>
   <ul>
-    <li><strong>Your account:</strong> email address, display name and a hashed password.</li>
     <li>
-      <strong>What you enter or import:</strong> transactions, accounts, categories, recurring payments,
-      trips, and the rows of CSV bank statements you import (the file itself is not kept).
+      <strong>Your account:</strong> email address, display name and a hashed password.
     </li>
     <li>
-      <strong>Bank data, only if you connect a bank:</strong> the name, IBAN and currency of each account
-      you choose to share, and its booked transactions (date, amount, counterparty and payment reference),
-      plus how long your consent is valid.
+      <strong>What you enter or import:</strong> transactions, accounts, categories, recurring
+      payments, trips, and the rows of CSV bank statements you import (the file itself is not kept).
     </li>
     <li>
-      <strong>Access tokens</strong> you create for Claude: only a hash is stored, never the token itself.
+      <strong>Bank data, only if you connect a bank:</strong> the name, IBAN and currency of each
+      account you choose to share, and its booked transactions (date, amount, counterparty and
+      payment reference), plus how long your consent is valid.
+    </li>
+    <li>
+      <strong>Access tokens</strong> you create for Claude: only a hash is stored, never the token
+      itself.
     </li>
   </ul>
   <p>Everything is stored in a database on the operator's own server.</p>
@@ -36,11 +39,12 @@ import LegalPage from "@/components/LegalPage.astro";
     <li>
       <strong>Enable Banking Oy</strong>, a licensed account information service provider, connects
       to your bank when you choose to. You approve access at your bank yourself. Access is
-      read-only: Carrot Tracker cannot initiate payments. Their <a
-        href="https://enablebanking.com/terms/">end-user terms</a
-      > apply to that connection.
+      read-only: Carrot Tracker cannot initiate payments. Their{" "}
+      <a href="https://enablebanking.com/terms/">end-user terms</a> apply to that connection.
     </li>
-    <li><strong>Resend</strong> delivers invitation emails; it receives the invitee's address.</li>
+    <li>
+      <strong>Resend</strong> delivers invitation emails; it receives the invitee's address.
+    </li>
     <li>
       <strong>AI categorization</strong>, only if a tracker owner turns it on: the description,
       amount, date and type of a transaction are sent to the configured AI provider to suggest a

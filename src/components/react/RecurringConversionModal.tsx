@@ -232,16 +232,16 @@ export default function RecurringConversionModal({
         </DialogHeader>
 
         {error && (
-          <div className="bg-destructive/10 border-destructive/20 text-destructive mb-4 rounded-md border px-4 py-3 text-sm">
+          <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
             {error}
           </div>
         )}
 
         <div className="space-y-6 py-4">
           {/* Source Transaction Info */}
-          <div className="bg-muted/50 rounded-lg border p-4">
+          <div className="rounded-lg border bg-muted/50 p-4">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-muted-foreground text-sm font-medium">Source Transaction</span>
+              <span className="text-sm font-medium text-muted-foreground">Source Transaction</span>
               <Badge variant={sourceTransaction.type === "expense" ? "destructive" : "default"}>
                 {sourceTransaction.type === "expense" ? "Expense" : "Income"}
               </Badge>
@@ -249,7 +249,7 @@ export default function RecurringConversionModal({
             <div className="flex items-center justify-between">
               <div>
                 <p className="font-medium">{sourceTransaction.description}</p>
-                <p className="text-muted-foreground text-sm">
+                <p className="text-sm text-muted-foreground">
                   {formatDate(sourceTransaction.date)}
                 </p>
               </div>
@@ -299,7 +299,7 @@ export default function RecurringConversionModal({
               <div>
                 <Label htmlFor="startDate">Start Date</Label>
                 <div className="relative">
-                  <Calendar className="text-muted-foreground absolute top-2.5 left-3 h-4 w-4" />
+                  <Calendar className="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="startDate"
                     type="date"
@@ -312,7 +312,7 @@ export default function RecurringConversionModal({
               <div>
                 <Label htmlFor="endDate">End Date (Optional)</Label>
                 <div className="relative">
-                  <Calendar className="text-muted-foreground absolute top-2.5 left-3 h-4 w-4" />
+                  <Calendar className="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="endDate"
                     type="date"
@@ -340,12 +340,12 @@ export default function RecurringConversionModal({
             </div>
 
             {isDetecting ? (
-              <div className="text-muted-foreground py-8 text-center">
+              <div className="py-8 text-center text-muted-foreground">
                 <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin" />
                 <p>Detecting similar transactions...</p>
               </div>
             ) : similarTransactions.length === 0 && !isSearchOpen ? (
-              <div className="text-muted-foreground rounded-lg border py-6 text-center">
+              <div className="rounded-lg border py-6 text-center text-muted-foreground">
                 <p>No similar transactions found.</p>
                 <p className="mt-1 text-sm">Only the source transaction will be linked.</p>
               </div>
@@ -365,7 +365,7 @@ export default function RecurringConversionModal({
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{transaction.description}</p>
-                      <p className="text-muted-foreground text-xs">
+                      <p className="text-xs text-muted-foreground">
                         {formatDate(transaction.date)}
                       </p>
                     </div>
@@ -402,7 +402,7 @@ export default function RecurringConversionModal({
               <div className="mt-3 space-y-2 rounded-lg border p-3">
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1">
-                    <Search className="text-muted-foreground absolute top-2.5 left-2.5 h-4 w-4" />
+                    <Search className="absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
                     <Input
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
@@ -441,12 +441,12 @@ export default function RecurringConversionModal({
                       <button
                         type="button"
                         key={t.id}
-                        className="hover:bg-accent/50 focus-visible:ring-ring flex w-full cursor-pointer items-center justify-between gap-2 rounded-md p-2 text-left focus-visible:ring-2 focus-visible:outline-none"
+                        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md p-2 text-left hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         onClick={() => handleAddSearchResult(t)}
                       >
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm">{t.description}</span>
-                          <span className="text-muted-foreground block text-xs">
+                          <span className="block text-xs text-muted-foreground">
                             {formatDate(t.date)}
                           </span>
                         </span>
@@ -473,7 +473,7 @@ export default function RecurringConversionModal({
                 )}
 
                 {!isSearching && searchQuery && searchResults.length === 0 && (
-                  <p className="text-muted-foreground py-2 text-center text-xs">
+                  <p className="py-2 text-center text-xs text-muted-foreground">
                     No matching transactions found.
                   </p>
                 )}

@@ -144,7 +144,7 @@ export default function EditTransactionModal({
           <DialogTitle>
             Edit {transaction.type === "expense" ? "Expense" : "Income"}
             {isRecurring && (
-              <span className="text-muted-foreground ml-2 text-sm font-normal">(Recurring)</span>
+              <span className="ml-2 text-sm font-normal text-muted-foreground">(Recurring)</span>
             )}
           </DialogTitle>
           <DialogDescription>Update the transaction details below.</DialogDescription>
@@ -153,7 +153,7 @@ export default function EditTransactionModal({
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           {/* Feedback messages */}
           {error && (
-            <div className="bg-destructive/10 border-destructive/20 text-destructive rounded-md border px-4 py-3 text-sm">
+            <div className="rounded-md border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
               {error}
             </div>
           )}

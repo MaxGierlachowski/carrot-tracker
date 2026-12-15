@@ -421,7 +421,7 @@ export default function TransactionForm({
         <CardContent className="flex flex-1 flex-col">
           {/* Feedback messages */}
           {error && (
-            <div className="bg-destructive/10 border-destructive/20 text-destructive mb-4 rounded-md border px-4 py-3 text-sm">
+            <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
               {error}
             </div>
           )}
@@ -433,7 +433,7 @@ export default function TransactionForm({
 
           {/* Series scope selector for recurring edits */}
           {showSeriesScope && (
-            <div className="bg-muted/50 border-border mb-6 rounded-lg border p-4">
+            <div className="mb-6 rounded-lg border border-border bg-muted/50 p-4">
               <Label className="mb-3 block text-sm font-medium">Apply changes to:</Label>
               <RadioGroup
                 value={seriesScope}
@@ -660,7 +660,7 @@ export default function TransactionForm({
                   </div>
                 </div>
                 {!canEditSchedule && (
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-xs text-muted-foreground">
                     How often this repeats and when it starts or ends belong to the whole series.
                     Choose &ldquo;All events in series&rdquo; above to change them.
                   </p>
@@ -687,7 +687,7 @@ export default function TransactionForm({
                           onCheckedChange={setHasEndDate}
                           disabled={!canEditSchedule}
                         />
-                        <Label htmlFor="has-end-date" className="text-muted-foreground text-xs">
+                        <Label htmlFor="has-end-date" className="text-xs text-muted-foreground">
                           Set end date
                         </Label>
                       </div>

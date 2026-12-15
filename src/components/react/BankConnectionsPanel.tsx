@@ -213,7 +213,7 @@ function BankAccountRow({
                 <Button
                   size="icon"
                   variant="ghost"
-                  className="text-muted-foreground h-7 w-7 shrink-0"
+                  className="h-7 w-7 shrink-0 text-muted-foreground"
                   onClick={() => setIsRenaming(true)}
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -222,7 +222,7 @@ function BankAccountRow({
               )}
             </div>
           )}
-          <p className="text-muted-foreground text-xs">
+          <p className="text-xs text-muted-foreground">
             {facts.join(" · ")}
             {account.customName ? ` · bank calls it “${account.bankName}”` : ""}
           </p>
@@ -231,7 +231,7 @@ function BankAccountRow({
           <div className="text-right">
             <p className="text-sm font-semibold tabular-nums">{formatCurrency(account.balance)}</p>
             {account.balanceAt && (
-              <p className="text-muted-foreground text-xs">{formatDate(account.balanceAt)}</p>
+              <p className="text-xs text-muted-foreground">{formatDate(account.balanceAt)}</p>
             )}
           </div>
         )}
@@ -251,7 +251,7 @@ function BankAccountRow({
       </div>
 
       {account.lastError && (
-        <p className="text-destructive flex items-start gap-1 text-xs">
+        <p className="flex items-start gap-1 text-xs text-destructive">
           <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
           {account.lastError}
         </p>
@@ -267,7 +267,7 @@ function BankAccountRow({
               id={`target-${account.id}`}
               value={target}
               onChange={(e) => setTarget(e.target.value)}
-              className="border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-1 focus-visible:outline-none"
+              className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
             >
               <option value="">Don’t import</option>
               {accounts.map((a) => (
@@ -430,20 +430,20 @@ export default function BankConnectionsPanel({ isOwner }: BankConnectionsPanelPr
       </CardHeader>
       <CardContent className="space-y-6">
         {isLoading ? (
-          <div className="text-muted-foreground flex items-center gap-2 text-sm">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading…
           </div>
         ) : loadError ? (
-          <p className="text-destructive text-sm">{loadError}</p>
+          <p className="text-sm text-destructive">{loadError}</p>
         ) : !isConfigured ? (
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             Bank sync is not set up on this server yet. Set <code>ENABLE_BANKING_APP_ID</code> and{" "}
             <code>ENABLE_BANKING_PRIVATE_KEY</code> (see docs/BANK_SYNC.md).
           </p>
         ) : (
           <>
             {connections.length === 0 && !isPicking && (
-              <p className="text-muted-foreground text-sm">No bank connected yet.</p>
+              <p className="text-sm text-muted-foreground">No bank connected yet.</p>
             )}
 
             {connections.map((c) => {
@@ -462,7 +462,7 @@ export default function BankConnectionsPanel({ isOwner }: BankConnectionsPanelPr
                           {c.status}
                         </Badge>
                       </div>
-                      <p className="text-muted-foreground text-xs">
+                      <p className="text-xs text-muted-foreground">
                         {c.lastSynced
                           ? `Last sync ${formatDateTime(c.lastSynced)}`
                           : "Not synced yet"}
@@ -512,13 +512,13 @@ export default function BankConnectionsPanel({ isOwner }: BankConnectionsPanelPr
                     </div>
                   </div>
                   {c.lastError && (
-                    <p className="text-destructive flex items-start gap-1 px-3 pt-2 text-xs">
+                    <p className="flex items-start gap-1 px-3 pt-2 text-xs text-destructive">
                       <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
                       {c.lastError}
                     </p>
                   )}
                   {c.accounts.length ? (
-                    <ul className="divide-border divide-y">
+                    <ul className="divide-y divide-border">
                       {c.accounts.map((a) => (
                         <BankAccountRow
                           key={a.id}
@@ -530,7 +530,7 @@ export default function BankConnectionsPanel({ isOwner }: BankConnectionsPanelPr
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-muted-foreground px-3 py-2 text-xs">
+                    <p className="px-3 py-2 text-xs text-muted-foreground">
                       The bank shared no accounts.
                     </p>
                   )}
@@ -546,7 +546,7 @@ export default function BankConnectionsPanel({ isOwner }: BankConnectionsPanelPr
                       aria-label="Country"
                       value={country}
                       onChange={(e) => setCountry(e.target.value)}
-                      className="border-input bg-background focus-visible:ring-ring h-9 rounded-md border px-3 text-sm focus-visible:ring-1 focus-visible:outline-none"
+                      className="h-9 rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
                     >
                       {COUNTRIES.map((c) => (
                         <option key={c.code} value={c.code}>
@@ -555,7 +555,7 @@ export default function BankConnectionsPanel({ isOwner }: BankConnectionsPanelPr
                       ))}
                     </select>
                     <div className="relative flex-1">
-                      <Search className="text-muted-foreground absolute top-2.5 left-2.5 h-4 w-4" />
+                      <Search className="absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
                         aria-label="Search banks"
                         placeholder="Search, e.g. N26, Erste"
@@ -569,7 +569,7 @@ export default function BankConnectionsPanel({ isOwner }: BankConnectionsPanelPr
                     </Button>
                   </div>
                   {isLoadingBanks ? (
-                    <div className="text-muted-foreground flex items-center gap-2 text-sm">
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Loader2 className="h-4 w-4 animate-spin" /> Loading banks…
                     </div>
                   ) : (
@@ -580,12 +580,12 @@ export default function BankConnectionsPanel({ isOwner }: BankConnectionsPanelPr
                             type="button"
                             onClick={() => connect(b)}
                             disabled={connectingBank !== null}
-                            className="hover:bg-accent focus-visible:ring-ring flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm focus-visible:ring-1 focus-visible:outline-none disabled:opacity-50"
+                            className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
                           >
                             {b.logo ? (
                               <img src={b.logo} alt="" className="h-6 w-6 rounded object-contain" />
                             ) : (
-                              <Landmark className="text-muted-foreground h-6 w-6" />
+                              <Landmark className="h-6 w-6 text-muted-foreground" />
                             )}
                             <span className="flex-1">{b.name}</span>
                             {b.beta && (
@@ -600,11 +600,11 @@ export default function BankConnectionsPanel({ isOwner }: BankConnectionsPanelPr
                         </li>
                       ))}
                       {!filteredBanks.length && (
-                        <li className="text-muted-foreground px-2 text-sm">No bank found.</li>
+                        <li className="px-2 text-sm text-muted-foreground">No bank found.</li>
                       )}
                     </ul>
                   )}
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-xs text-muted-foreground">
                     You will log in at your bank and approve read access. Carrot Tracker never sees
                     your banking password.
                   </p>

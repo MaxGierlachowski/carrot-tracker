@@ -356,7 +356,7 @@ export default function RecurringSeriesList() {
         <CardContent>
           {/* Search */}
           <div className="relative mb-4">
-            <Search className="text-muted-foreground absolute top-2.5 left-3 h-4 w-4" />
+            <Search className="absolute top-2.5 left-3 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search recurring series..."
               value={searchQuery}
@@ -377,15 +377,15 @@ export default function RecurringSeriesList() {
 
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
-              <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
-              <span className="text-muted-foreground ml-2">Loading series...</span>
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              <span className="ml-2 text-muted-foreground">Loading series...</span>
             </div>
           ) : error ? (
-            <div className="bg-destructive/10 border-destructive/20 text-destructive rounded-md border px-4 py-3 text-sm">
+            <div className="rounded-md border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
               {error}
             </div>
           ) : filteredSeries.length === 0 ? (
-            <div className="text-muted-foreground py-12 text-center">
+            <div className="py-12 text-center text-muted-foreground">
               <Repeat className="mx-auto mb-4 h-12 w-12 opacity-20" />
               <p className="text-lg font-medium">
                 {searchQuery ? "No matches found" : "No recurring series yet"}
@@ -416,14 +416,14 @@ export default function RecurringSeriesList() {
                       button is the keyboard and screen-reader control. */}
                   <div
                     role="presentation"
-                    className="hover:bg-muted/50 flex cursor-pointer items-center gap-4 p-4"
+                    className="flex cursor-pointer items-center gap-4 p-4 hover:bg-muted/50"
                     onClick={() => handleToggleExpand(s.id)}
                   >
                     <button
                       type="button"
                       aria-expanded={expandedId === s.id}
                       aria-label={`Details for ${s.description}`}
-                      className="text-muted-foreground hover:text-foreground shrink-0 transition-colors"
+                      className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleToggleExpand(s.id);
@@ -446,7 +446,7 @@ export default function RecurringSeriesList() {
                           {s.type === "expense" ? "Expense" : "Income"}
                         </Badge>
                       </div>
-                      <div className="text-muted-foreground mt-1 flex items-center gap-2 text-sm">
+                      <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
                         <Badge variant="secondary" className="text-xs">
                           {getCategoryLabel(s.category, s.type)}
                         </Badge>
@@ -478,7 +478,7 @@ export default function RecurringSeriesList() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="text-muted-foreground hover:text-primary h-8 w-8"
+                        className="h-8 w-8 text-muted-foreground hover:text-primary"
                         onClick={(e) => {
                           e.stopPropagation();
                           openDialog(draftFromSeries(s));
@@ -490,7 +490,7 @@ export default function RecurringSeriesList() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="text-muted-foreground hover:text-destructive h-8 w-8"
+                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
                         onClick={(e) => {
                           e.stopPropagation();
                           handleDelete(s);
@@ -509,28 +509,28 @@ export default function RecurringSeriesList() {
 
                   {/* Expanded details */}
                   {expandedId === s.id && (
-                    <div className="bg-muted/30 border-t px-4 py-4">
+                    <div className="border-t bg-muted/30 px-4 py-4">
                       <h4 className="mb-3 flex items-center gap-2 text-sm font-medium">
                         <Link className="h-4 w-4" />
                         Linked Transactions ({s.transactions?.length || 0})
                       </h4>
                       {s.transactions === undefined ? (
-                        <div className="text-muted-foreground flex items-center gap-2 text-sm">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
                           <Loader2 className="h-4 w-4 animate-spin" />
                           Loading transactions...
                         </div>
                       ) : s.transactions.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">No linked transactions.</p>
+                        <p className="text-sm text-muted-foreground">No linked transactions.</p>
                       ) : (
                         <div className="space-y-2">
                           {s.transactions.map((t) => (
                             <div
                               key={t.id}
-                              className="bg-background flex items-center justify-between rounded px-3 py-2 text-sm"
+                              className="flex items-center justify-between rounded bg-background px-3 py-2 text-sm"
                             >
                               <div>
                                 <p className="font-medium">{t.description}</p>
-                                <p className="text-muted-foreground text-xs">
+                                <p className="text-xs text-muted-foreground">
                                   {formatDate(t.date)}
                                 </p>
                               </div>
@@ -575,7 +575,7 @@ export default function RecurringSeriesList() {
           </DialogHeader>
 
           {editError && (
-            <div className="bg-destructive/10 border-destructive/20 text-destructive rounded-md border px-4 py-3 text-sm">
+            <div className="rounded-md border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
               {editError}
             </div>
           )}

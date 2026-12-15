@@ -345,14 +345,14 @@ export default function AccountSwitcher({
     return (
       <div className="flex items-center gap-2 py-2">
         <Loader2 className="h-4 w-4 animate-spin" />
-        <span className="text-muted-foreground text-sm">Loading accounts...</span>
+        <span className="text-sm text-muted-foreground">Loading accounts...</span>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="text-destructive flex items-center gap-2 py-2">
+      <div className="flex items-center gap-2 py-2 text-destructive">
         <Building2 className="h-4 w-4" />
         <span className="text-sm">Error loading accounts</span>
       </div>
@@ -362,7 +362,7 @@ export default function AccountSwitcher({
   if (accounts.length === 0) {
     return (
       <div className="flex items-center justify-between py-2">
-        <span className="text-muted-foreground text-sm">No accounts</span>
+        <span className="text-sm text-muted-foreground">No accounts</span>
         <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
           <DialogTrigger asChild>
             <Button variant="outline" size="sm" className="gap-1">
@@ -398,7 +398,7 @@ export default function AccountSwitcher({
                     onChange={(e) => setNewAccountIban(e.target.value)}
                     disabled={isCreating}
                   />
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-xs text-muted-foreground">
                     Used for automatic matching when uploading bank statements.
                   </p>
                 </div>
@@ -427,7 +427,7 @@ export default function AccountSwitcher({
   return (
     <div className="flex items-center gap-2">
       <Select value={currentAccount?.id ?? ALL_ACCOUNTS_VALUE} onValueChange={handleAccountChange}>
-        <SelectTrigger className="bg-muted/50 h-9 w-[200px]">
+        <SelectTrigger className="h-9 w-[200px] bg-muted/50">
           <SelectValue placeholder="Select account" />
         </SelectTrigger>
         <SelectContent>
@@ -518,7 +518,7 @@ export default function AccountSwitcher({
                   onChange={(e) => setNewAccountIban(e.target.value)}
                   disabled={isCreating}
                 />
-                <p className="text-muted-foreground text-xs">
+                <p className="text-xs text-muted-foreground">
                   Used for automatic matching when uploading bank statements.
                 </p>
               </div>
@@ -569,7 +569,7 @@ export default function AccountSwitcher({
                   onChange={(e) => setEditIban(e.target.value)}
                   disabled={isEditing}
                 />
-                <p className="text-muted-foreground text-xs">
+                <p className="text-xs text-muted-foreground">
                   Used for automatic matching when uploading bank statements.
                 </p>
               </div>
@@ -596,7 +596,7 @@ export default function AccountSwitcher({
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="text-destructive flex items-center gap-2">
+            <DialogTitle className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="h-5 w-5" />
               Delete Account
             </DialogTitle>

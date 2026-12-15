@@ -93,7 +93,7 @@ export default function ColumnMapping({
         <CardTitle>Map CSV Columns</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
-        <p className="text-muted-foreground text-sm">
+        <p className="text-sm text-muted-foreground">
           {detectedMapping
             ? "We detected the columns in your CSV file. Please verify the mapping is correct, or adjust if needed."
             : "We could not work out which column is which. Please pick them below."}
@@ -101,7 +101,7 @@ export default function ColumnMapping({
 
         {errors.length > 0 && (
           <div
-            className="bg-destructive/10 border-destructive/20 text-destructive space-y-1 rounded-md border px-4 py-3 text-sm"
+            className="space-y-1 rounded-md border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive"
             aria-label="Parse errors"
           >
             <p className="font-medium">
@@ -180,7 +180,7 @@ export default function ColumnMapping({
 
         {/* Validation message */}
         {!validMapping && (
-          <p className="text-destructive text-sm">
+          <p className="text-sm text-destructive">
             Please select Date and Description columns, plus either an Amount column OR Debit/Credit
             columns.
           </p>

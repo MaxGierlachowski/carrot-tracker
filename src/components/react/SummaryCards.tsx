@@ -58,22 +58,22 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
           <CardTitle className="text-sm font-medium">Total Spent</CardTitle>
           {/* The app is single-currency EUR; a dollar glyph contradicted every
               amount under it. */}
-          <Euro className="text-muted-foreground h-4 w-4" />
+          <Euro className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <div className="flex items-center gap-2">
-              <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
-              <span className="text-muted-foreground text-sm">Loading...</span>
+              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">Loading...</span>
             </div>
           ) : error ? (
-            <div className="text-destructive text-sm">{error}</div>
+            <div className="text-sm text-destructive">{error}</div>
           ) : (
             <>
               <div className="text-2xl font-bold text-red-600 dark:text-red-400">
                 {formatCurrency(summary?.totalExpenses ?? 0)}
               </div>
-              <p className="text-muted-foreground mt-1 text-xs">{periodLabel}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{periodLabel}</p>
             </>
           )}
         </CardContent>
@@ -82,22 +82,22 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-medium">Income</CardTitle>
-          <TrendingUp className="text-muted-foreground h-4 w-4" />
+          <TrendingUp className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <div className="flex items-center gap-2">
-              <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
-              <span className="text-muted-foreground text-sm">Loading...</span>
+              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">Loading...</span>
             </div>
           ) : error ? (
-            <div className="text-destructive text-sm">{error}</div>
+            <div className="text-sm text-destructive">{error}</div>
           ) : (
             <>
               <div className="text-2xl font-bold text-green-600 dark:text-green-400">
                 {formatCurrency(summary?.totalIncome ?? 0)}
               </div>
-              <p className="text-muted-foreground mt-1 text-xs">{periodLabel}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{periodLabel}</p>
             </>
           )}
         </CardContent>
@@ -106,22 +106,22 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-medium">Transferred</CardTitle>
-          <ArrowLeftRight className="text-muted-foreground h-4 w-4" />
+          <ArrowLeftRight className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <div className="flex items-center gap-2">
-              <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
-              <span className="text-muted-foreground text-sm">Loading...</span>
+              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">Loading...</span>
             </div>
           ) : error ? (
-            <div className="text-destructive text-sm">{error}</div>
+            <div className="text-sm text-destructive">{error}</div>
           ) : (
             <>
               <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
                 {formatCurrency(summary?.transferAmount ?? 0)}
               </div>
-              <p className="text-muted-foreground mt-1 text-xs">{periodLabel}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{periodLabel}</p>
             </>
           )}
         </CardContent>
@@ -131,19 +131,19 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-medium">Remaining</CardTitle>
           {isPositiveRemaining ? (
-            <TrendingUp className="text-muted-foreground h-4 w-4" />
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
           ) : (
-            <TrendingDown className="text-muted-foreground h-4 w-4" />
+            <TrendingDown className="h-4 w-4 text-muted-foreground" />
           )}
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <div className="flex items-center gap-2">
-              <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
-              <span className="text-muted-foreground text-sm">Loading...</span>
+              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">Loading...</span>
             </div>
           ) : error ? (
-            <div className="text-destructive text-sm">{error}</div>
+            <div className="text-sm text-destructive">{error}</div>
           ) : (
             <>
               <div
@@ -155,7 +155,7 @@ export default function SummaryCards({ startDate, endDate, accountId }: SummaryC
               >
                 {formatCurrency(summary?.balance ?? 0)}
               </div>
-              <p className="text-muted-foreground mt-1 text-xs">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {isPositiveRemaining ? "Available" : "Over budget"}
               </p>
             </>

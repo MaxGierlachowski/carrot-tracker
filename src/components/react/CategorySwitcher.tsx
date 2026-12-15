@@ -152,7 +152,7 @@ export default function CategorySwitcher({
       <PopoverContent className="w-[260px] p-0" align="start" onKeyDown={handleKeyDown}>
         <div className="border-b p-2">
           <div className="relative">
-            <Search className="text-muted-foreground absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2" />
+            <Search className="absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               ref={searchInputRef}
               placeholder="Search categories..."
@@ -165,7 +165,7 @@ export default function CategorySwitcher({
         </div>
 
         {saveError && (
-          <div className="text-destructive bg-destructive/5 border-b px-3 py-2 text-xs">
+          <div className="border-b bg-destructive/5 px-3 py-2 text-xs text-destructive">
             {saveError}
           </div>
         )}
@@ -173,10 +173,10 @@ export default function CategorySwitcher({
         <div ref={listRef} className="max-h-[240px] overflow-y-auto py-1">
           {isLoading ? (
             <div className="flex items-center justify-center py-6">
-              <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
+              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
             </div>
           ) : filtered.length === 0 && !showCreateOption ? (
-            <div className="text-muted-foreground px-3 py-6 text-center text-sm">
+            <div className="px-3 py-6 text-center text-sm text-muted-foreground">
               No categories found
             </div>
           ) : (
@@ -210,7 +210,7 @@ export default function CategorySwitcher({
                     "flex w-full items-center gap-2 border-t px-3 py-1.5 text-left text-sm transition-colors",
                     selectedIndex === filtered.length
                       ? "bg-accent text-accent-foreground"
-                      : "hover:bg-accent/50 text-primary",
+                      : "text-primary hover:bg-accent/50",
                   )}
                   onClick={handleCreateNew}
                   onMouseEnter={() => setSelectedIndex(filtered.length)}
@@ -225,7 +225,7 @@ export default function CategorySwitcher({
           )}
         </div>
 
-        <div className="text-muted-foreground flex gap-3 border-t px-2 py-1 text-[10px]">
+        <div className="flex gap-3 border-t px-2 py-1 text-[10px] text-muted-foreground">
           <span>
             <kbd className="rounded border px-1 text-[10px]">↑↓</kbd> Navigate
           </span>

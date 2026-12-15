@@ -169,7 +169,7 @@ export default function TrackerSwitcher({
               disabled={isCreating}
               maxLength={100}
             />
-            {createError && <p className="text-destructive text-sm">{createError}</p>}
+            {createError && <p className="text-sm text-destructive">{createError}</p>}
           </div>
           <DialogFooter>
             <Button
@@ -204,7 +204,7 @@ export default function TrackerSwitcher({
 
   if (error) {
     return (
-      <Button variant="ghost" size="sm" onClick={fetchTrackers} className="text-destructive gap-2">
+      <Button variant="ghost" size="sm" onClick={fetchTrackers} className="gap-2 text-destructive">
         <Building2 className="h-4 w-4" />
         <span className="hidden sm:inline">Error</span>
       </Button>
@@ -248,21 +248,21 @@ export default function TrackerSwitcher({
             >
               {currentTracker.role === "owner" ? "Owner" : "Member"}
             </Badge>
-            <ChevronDown className="text-muted-foreground h-4 w-4 shrink-0" />
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
             {isSwitching && <Loader2 className="h-4 w-4 shrink-0 animate-spin" />}
           </Button>
         </PopoverTrigger>
 
         <PopoverContent className="w-72 p-0" align="start">
           <div className="border-b p-3">
-            <p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">
+            <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
               Current Tracker
             </p>
             <div className="mt-2 flex items-center gap-2">
-              <Building2 className="text-primary h-5 w-5" />
+              <Building2 className="h-5 w-5 text-primary" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{currentTracker.name}</p>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-xs text-muted-foreground">
                   {currentTracker.role === "owner" ? "Your tracker" : "Shared with you"}
                 </p>
               </div>
@@ -273,7 +273,7 @@ export default function TrackerSwitcher({
             {/* Own Trackers Section */}
             {ownTrackers.length > 0 && (
               <div className="p-2">
-                <p className="text-muted-foreground px-2 py-1.5 text-xs font-medium">
+                <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
                   Your Trackers
                 </p>
                 {ownTrackers.map((tracker) => (
@@ -288,10 +288,10 @@ export default function TrackerSwitcher({
                       tracker.id === currentTracker.id && "bg-accent/50",
                     )}
                   >
-                    <User className="text-muted-foreground h-4 w-4 shrink-0" />
+                    <User className="h-4 w-4 shrink-0 text-muted-foreground" />
                     <span className="flex-1 truncate text-left">{tracker.name}</span>
                     {tracker.id === currentTracker.id && (
-                      <Check className="text-primary h-4 w-4 shrink-0" />
+                      <Check className="h-4 w-4 shrink-0 text-primary" />
                     )}
                     <Badge variant="outline" className="h-4 shrink-0 px-1.5 py-0 text-[10px]">
                       Owner
@@ -304,7 +304,7 @@ export default function TrackerSwitcher({
             {/* Shared Trackers Section */}
             {sharedTrackers.length > 0 && (
               <div className={cn("p-2", ownTrackers.length > 0 && "border-t")}>
-                <p className="text-muted-foreground px-2 py-1.5 text-xs font-medium">
+                <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
                   Shared With You
                 </p>
                 {sharedTrackers.map((tracker) => (
@@ -319,10 +319,10 @@ export default function TrackerSwitcher({
                       tracker.id === currentTracker.id && "bg-accent/50",
                     )}
                   >
-                    <Users className="text-muted-foreground h-4 w-4 shrink-0" />
+                    <Users className="h-4 w-4 shrink-0 text-muted-foreground" />
                     <span className="flex-1 truncate text-left">{tracker.name}</span>
                     {tracker.id === currentTracker.id && (
-                      <Check className="text-primary h-4 w-4 shrink-0" />
+                      <Check className="h-4 w-4 shrink-0 text-primary" />
                     )}
                     <Badge variant="secondary" className="h-4 shrink-0 px-1.5 py-0 text-[10px]">
                       Member

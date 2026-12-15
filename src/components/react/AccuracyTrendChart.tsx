@@ -152,7 +152,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
       <CardContent className="space-y-6">
         {isLoading && (
           <div className="flex items-center justify-center py-12">
-            <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         )}
 
@@ -164,7 +164,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
         )}
 
         {!isLoading && !error && !hasData && (
-          <div className="text-muted-foreground flex flex-col items-center gap-2 py-12">
+          <div className="flex flex-col items-center gap-2 py-12 text-muted-foreground">
             <BarChart3 className="h-10 w-10 opacity-30" />
             <p className="text-sm">No AI categorization data yet.</p>
             <p className="text-xs">Data will appear after transactions are categorized with AI.</p>
@@ -175,25 +175,25 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
           <>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <div className="rounded-lg border p-3">
-                <p className="text-muted-foreground text-xs">Categorized</p>
+                <p className="text-xs text-muted-foreground">Categorized</p>
                 <p className="text-xl font-semibold">{data!.summary.total}</p>
               </div>
               <div className="rounded-lg border p-3">
-                <p className="text-muted-foreground text-xs">Corrected</p>
+                <p className="text-xs text-muted-foreground">Corrected</p>
                 <p className="text-xl font-semibold">
                   {data!.summary.total - data!.summary.correct}
                 </p>
               </div>
               <div className="rounded-lg border p-3">
-                <p className="text-muted-foreground text-xs">AI Correct</p>
+                <p className="text-xs text-muted-foreground">AI Correct</p>
                 <p className="text-xl font-semibold text-green-600 dark:text-green-400">
                   {data!.summary.correct}
                 </p>
               </div>
               <div className="rounded-lg border p-3">
                 <div className="flex items-center gap-1.5">
-                  <p className="text-muted-foreground text-xs">Accuracy</p>
-                  <TrendIcon className="text-muted-foreground h-3 w-3" />
+                  <p className="text-xs text-muted-foreground">Accuracy</p>
+                  <TrendIcon className="h-3 w-3 text-muted-foreground" />
                 </div>
                 <p
                   className={cn(
@@ -228,14 +228,14 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                       <XAxis
                         dataKey="date"
                         stroke="currentColor"
-                        className="text-muted-foreground text-xs"
+                        className="text-xs text-muted-foreground"
                         interval="preserveStartEnd"
                       />
                       <YAxis
                         domain={[0, 100]}
                         tickFormatter={(v: number) => `${v}%`}
                         stroke="currentColor"
-                        className="text-muted-foreground text-xs"
+                        className="text-xs text-muted-foreground"
                       />
                       <Tooltip
                         contentStyle={{
@@ -267,7 +267,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                     </LineChart>
                   </ResponsiveContainer>
                 ) : (
-                  <div className="text-muted-foreground flex h-full items-center justify-center text-sm">
+                  <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
                     No corrections yet — accuracy data will appear after users review categories.
                   </div>
                 )}

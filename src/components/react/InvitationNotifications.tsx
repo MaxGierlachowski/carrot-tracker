@@ -158,7 +158,7 @@ export default function InvitationNotifications() {
             <Card key={invitation.id}>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Building2 className="text-primary h-4 w-4" />
+                  <Building2 className="h-4 w-4 text-primary" />
                   {invitation.trackerName}
                 </CardTitle>
                 <CardDescription>

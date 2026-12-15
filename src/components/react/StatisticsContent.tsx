@@ -170,7 +170,7 @@ export default function StatisticsContent({
     return (
       <div className="flex items-center justify-center py-12">
         <div className="flex items-center gap-2">
-          <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           <span className="text-muted-foreground">Loading statistics...</span>
         </div>
       </div>
@@ -188,7 +188,7 @@ export default function StatisticsContent({
   // Naming the window is the point: without it the "last 12 months" default
   // reads as all time and quietly contradicts the tracker's all-time totals.
   const periodNote = (
-    <p className="text-muted-foreground text-sm" aria-live="polite">
+    <p className="text-sm text-muted-foreground" aria-live="polite">
       {isDefaultPeriod ? `Last 12 months: ${periodLabel}` : periodLabel}
       {isDefaultPeriod && (
         <span className="ml-1">— pick a date range in the header to change it.</span>
@@ -199,7 +199,7 @@ export default function StatisticsContent({
   if (!hasAnyData) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-12">
-        <div className="text-muted-foreground text-center">
+        <div className="text-center text-muted-foreground">
           <p>No data available for the selected period.</p>
           {periodNote}
           <p className="mt-1 text-sm">Try adjusting your date range or account filter.</p>
@@ -214,7 +214,7 @@ export default function StatisticsContent({
       <div className="flex flex-wrap items-center justify-between gap-2">
         {periodNote}
         <div className="flex items-center gap-2">
-          <span className="text-muted-foreground text-sm">Group by:</span>
+          <span className="text-sm text-muted-foreground">Group by:</span>
           <Select
             value={granularity}
             onValueChange={(value) => setGranularity(value as Granularity)}
@@ -232,7 +232,7 @@ export default function StatisticsContent({
 
       {/* Summary Cards - Static Costs */}
       <div className="space-y-2">
-        <h3 className="text-muted-foreground text-lg font-semibold">Static Costs (Recurring)</h3>
+        <h3 className="text-lg font-semibold text-muted-foreground">Static Costs (Recurring)</h3>
         <div className="grid gap-4 md:grid-cols-2">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -243,7 +243,7 @@ export default function StatisticsContent({
               <div className="text-2xl font-bold text-red-600 dark:text-red-400">
                 {formatCurrency(staticTotalExpenses)}
               </div>
-              <p className="text-muted-foreground mt-1 text-xs">Recurring expenses</p>
+              <p className="mt-1 text-xs text-muted-foreground">Recurring expenses</p>
             </CardContent>
           </Card>
 
@@ -256,7 +256,7 @@ export default function StatisticsContent({
               <div className="text-2xl font-bold text-green-600 dark:text-green-400">
                 {formatCurrency(staticTotalIncome)}
               </div>
-              <p className="text-muted-foreground mt-1 text-xs">Recurring income</p>
+              <p className="mt-1 text-xs text-muted-foreground">Recurring income</p>
             </CardContent>
           </Card>
         </div>
@@ -279,14 +279,14 @@ export default function StatisticsContent({
                     dataKey="date"
                     tickFormatter={(value) => formatDateLabel(value, granularity)}
                     stroke="currentColor"
-                    className="text-muted-foreground text-xs"
+                    className="text-xs text-muted-foreground"
                   />
                   <YAxis
                     tickFormatter={(value) =>
                       formatCurrency(Number(value ?? 0), { decimals: false })
                     }
                     stroke="currentColor"
-                    className="text-muted-foreground text-xs"
+                    className="text-xs text-muted-foreground"
                   />
                   <Tooltip
                     contentStyle={{
@@ -331,7 +331,7 @@ export default function StatisticsContent({
 
       {/* Summary Cards - Dynamic Costs */}
       <div className="space-y-2 pt-4">
-        <h3 className="text-muted-foreground text-lg font-semibold">Dynamic Costs (One-time)</h3>
+        <h3 className="text-lg font-semibold text-muted-foreground">Dynamic Costs (One-time)</h3>
         <div className="grid gap-4 md:grid-cols-2">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -342,7 +342,7 @@ export default function StatisticsContent({
               <div className="text-2xl font-bold text-orange-600 dark:text-orange-400">
                 {formatCurrency(dynamicTotalExpenses)}
               </div>
-              <p className="text-muted-foreground mt-1 text-xs">One-time expenses</p>
+              <p className="mt-1 text-xs text-muted-foreground">One-time expenses</p>
             </CardContent>
           </Card>
 
@@ -355,7 +355,7 @@ export default function StatisticsContent({
               <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">
                 {formatCurrency(dynamicTotalIncome)}
               </div>
-              <p className="text-muted-foreground mt-1 text-xs">One-time income</p>
+              <p className="mt-1 text-xs text-muted-foreground">One-time income</p>
             </CardContent>
           </Card>
         </div>
@@ -378,14 +378,14 @@ export default function StatisticsContent({
                     dataKey="date"
                     tickFormatter={(value) => formatDateLabel(value, granularity)}
                     stroke="currentColor"
-                    className="text-muted-foreground text-xs"
+                    className="text-xs text-muted-foreground"
                   />
                   <YAxis
                     tickFormatter={(value) =>
                       formatCurrency(Number(value ?? 0), { decimals: false })
                     }
                     stroke="currentColor"
-                    className="text-muted-foreground text-xs"
+                    className="text-xs text-muted-foreground"
                   />
                   <Tooltip
                     contentStyle={{

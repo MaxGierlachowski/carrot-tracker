@@ -45,10 +45,7 @@ export const conflict = (m: string, code?: string) => new HttpError(409, m, code
  * Typed off the schema's *output*, so a schema that coerces or defaults hands
  * back the resolved value rather than the raw request shape.
  */
-export async function readBody<S extends ZodType>(
-  request: Request,
-  schema: S,
-): Promise<output<S>> {
+export async function readBody<S extends ZodType>(request: Request, schema: S): Promise<output<S>> {
   let raw: unknown;
   try {
     raw = await request.json();

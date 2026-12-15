@@ -96,11 +96,10 @@ export type TransactionSortField = (typeof transactionSortFields)[number];
 const sortBy = z
   .unknown()
   .optional()
-  .transform(
-    (raw): TransactionSortField =>
-      transactionSortFields.includes(raw as TransactionSortField)
-        ? (raw as TransactionSortField)
-        : "date",
+  .transform((raw): TransactionSortField =>
+    transactionSortFields.includes(raw as TransactionSortField)
+      ? (raw as TransactionSortField)
+      : "date",
   );
 
 /**

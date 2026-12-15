@@ -92,7 +92,7 @@ export function MerchantIcon({
     <div
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg",
-        "border-border/50 border",
+        "border border-border/50",
         sizeClasses[size],
         className,
       )}
@@ -104,10 +104,10 @@ export function MerchantIcon({
         <>
           {/* Loading state */}
           {isLoading && (
-            <div className="bg-muted/50 absolute inset-0 flex items-center justify-center">
+            <div className="absolute inset-0 flex items-center justify-center bg-muted/50">
               <div
                 className={cn(
-                  "bg-muted-foreground/20 animate-pulse rounded-full",
+                  "animate-pulse rounded-full bg-muted-foreground/20",
                   iconSizeClasses[size],
                 )}
               />

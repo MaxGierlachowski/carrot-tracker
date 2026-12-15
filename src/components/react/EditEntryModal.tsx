@@ -44,12 +44,12 @@ export default function EditEntryModal({
 
       {/* Full-screen container */}
       <div className="absolute inset-0 flex items-center justify-center p-4">
-        <div className="bg-background relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg shadow-2xl">
+        <div className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg bg-background shadow-2xl">
           {/* Close button */}
           <Button
             variant="ghost"
             size="icon"
-            className="hover:bg-muted absolute top-4 right-4 z-10 h-10 w-10 rounded-full"
+            className="absolute top-4 right-4 z-10 h-10 w-10 rounded-full hover:bg-muted"
             onClick={handleCancel}
             aria-label="Close"
           >

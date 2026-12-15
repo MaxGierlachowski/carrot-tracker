@@ -502,7 +502,7 @@ export default function TransactionList({
             <div
               className={`mb-4 flex items-center gap-2 rounded-md px-4 py-3 text-sm ${
                 recategorizeMessage.includes("failed")
-                  ? "bg-destructive/10 border-destructive/20 text-destructive border"
+                  ? "border border-destructive/20 bg-destructive/10 text-destructive"
                   : "border border-green-200 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-950 dark:text-green-300"
               }`}
             >
@@ -523,7 +523,7 @@ export default function TransactionList({
             </div>
           )}
           {undoToast && (
-            <div className="bg-primary/10 border-primary/20 mb-4 flex items-center gap-2 rounded-md border px-4 py-2 text-sm">
+            <div className="mb-4 flex items-center gap-2 rounded-md border border-primary/20 bg-primary/10 px-4 py-2 text-sm">
               <span>
                 Category changed to{" "}
                 <span className="font-medium">
@@ -585,15 +585,15 @@ export default function TransactionList({
           )}
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
-              <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
-              <span className="text-muted-foreground ml-2">Loading transactions...</span>
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              <span className="ml-2 text-muted-foreground">Loading transactions...</span>
             </div>
           ) : error ? (
-            <div className="bg-destructive/10 border-destructive/20 text-destructive rounded-md border px-4 py-3 text-sm">
+            <div className="rounded-md border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
               {error}
             </div>
           ) : transactions.length === 0 ? (
-            <div className="text-muted-foreground py-12 text-center">
+            <div className="py-12 text-center text-muted-foreground">
               <p className="text-lg font-medium">
                 {filter === "all" ? "No transactions found" : `No ${filter} found`}
               </p>
@@ -608,7 +608,7 @@ export default function TransactionList({
               {sortedKeys.map((monthKey) => (
                 <div key={monthKey}>
                   {/* Month header */}
-                  <h3 className="text-muted-foreground mb-3 px-1 text-sm font-semibold">
+                  <h3 className="mb-3 px-1 text-sm font-semibold text-muted-foreground">
                     {formatMonthHeader(monthKey)}
                   </h3>
 
@@ -617,30 +617,30 @@ export default function TransactionList({
                     <table className="w-full">
                       <thead>
                         <tr className="border-b">
-                          <th className="text-muted-foreground px-2 py-2 text-left text-sm font-medium">
+                          <th className="px-2 py-2 text-left text-sm font-medium text-muted-foreground">
                             Date
                           </th>
                           {showAccountColumn && (
-                            <th className="text-muted-foreground px-2 py-2 text-left text-sm font-medium">
+                            <th className="px-2 py-2 text-left text-sm font-medium text-muted-foreground">
                               Account
                             </th>
                           )}
-                          <th className="text-muted-foreground px-2 py-2 text-left text-sm font-medium">
+                          <th className="px-2 py-2 text-left text-sm font-medium text-muted-foreground">
                             Description
                           </th>
-                          <th className="text-muted-foreground px-2 py-2 text-left text-sm font-medium">
+                          <th className="px-2 py-2 text-left text-sm font-medium text-muted-foreground">
                             Merchant
                           </th>
-                          <th className="text-muted-foreground px-2 py-2 text-left text-sm font-medium">
+                          <th className="px-2 py-2 text-left text-sm font-medium text-muted-foreground">
                             Category
                           </th>
-                          <th className="text-muted-foreground px-2 py-2 text-left text-sm font-medium">
+                          <th className="px-2 py-2 text-left text-sm font-medium text-muted-foreground">
                             Confidence
                           </th>
-                          <th className="text-muted-foreground px-2 py-2 text-left text-sm font-medium">
+                          <th className="px-2 py-2 text-left text-sm font-medium text-muted-foreground">
                             Type
                           </th>
-                          <th className="text-muted-foreground px-2 py-2 text-right text-sm font-medium">
+                          <th className="px-2 py-2 text-right text-sm font-medium text-muted-foreground">
                             Amount
                           </th>
                           <th className="w-[100px]"></th>
@@ -650,7 +650,7 @@ export default function TransactionList({
                         {groupedTransactions[monthKey].map((transaction) => (
                           <tr
                             key={`${transaction.type}-${transaction.recurringId || "0"}-${transaction.id}`}
-                            className={`border-b last:border-0 ${transaction.type === "transfer" ? "hover:bg-accent/50 cursor-pointer" : ""}`}
+                            className={`border-b last:border-0 ${transaction.type === "transfer" ? "cursor-pointer hover:bg-accent/50" : ""}`}
                             onClick={
                               transaction.type === "transfer"
                                 ? () => handleTransferClick(transaction)
@@ -669,7 +669,7 @@ export default function TransactionList({
                                         transaction.accountName ||
                                         "-"}
                                     </Badge>
-                                    <ArrowLeftRight className="text-muted-foreground h-3 w-3" />
+                                    <ArrowLeftRight className="h-3 w-3 text-muted-foreground" />
                                     <Badge variant="outline" className="text-xs">
                                       {transaction.transferPair?.toAccountName || "-"}
                                     </Badge>
@@ -686,9 +686,9 @@ export default function TransactionList({
                             <td className="px-2 py-3">
                               {transaction.type === "transfer" ? (
                                 <div className="flex items-center gap-1.5">
-                                  <ArrowLeftRight className="text-muted-foreground h-4 w-4 shrink-0" />
+                                  <ArrowLeftRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                                   <span className="font-medium">{transaction.description}</span>
-                                  <ExternalLink className="text-muted-foreground h-3 w-3 shrink-0" />
+                                  <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground" />
                                 </div>
                               ) : (
                                 transaction.description
@@ -696,7 +696,7 @@ export default function TransactionList({
                             </td>
                             <td className="px-2 py-3">
                               {transaction.type === "transfer" ? (
-                                <span className="text-muted-foreground text-sm">-</span>
+                                <span className="text-sm text-muted-foreground">-</span>
                               ) : transaction.merchant ? (
                                 <div className="flex items-center gap-2">
                                   <MerchantIcon
@@ -707,7 +707,7 @@ export default function TransactionList({
                                   <span className="text-sm">{transaction.merchant.name}</span>
                                 </div>
                               ) : (
-                                <span className="text-muted-foreground text-sm">-</span>
+                                <span className="text-sm text-muted-foreground">-</span>
                               )}
                             </td>
                             <td className="px-2 py-3">
@@ -723,7 +723,7 @@ export default function TransactionList({
                                   >
                                     <Badge
                                       variant="secondary"
-                                      className="hover:bg-secondary/80 cursor-pointer transition-colors"
+                                      className="cursor-pointer transition-colors hover:bg-secondary/80"
                                     >
                                       {getCategoryEmoji(transaction.category)}{" "}
                                       {getCategoryLabel(transaction)}
@@ -775,7 +775,7 @@ export default function TransactionList({
                                   {Math.round(transaction.ai?.confidence * 100)}%
                                 </span>
                               ) : (
-                                <span className="text-muted-foreground text-sm">-</span>
+                                <span className="text-sm text-muted-foreground">-</span>
                               )}
                             </td>
                             <td className="px-2 py-3">
@@ -817,7 +817,7 @@ export default function TransactionList({
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="text-muted-foreground hover:text-primary h-8 w-8"
+                                    className="h-8 w-8 text-muted-foreground hover:text-primary"
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       handleTransferClick(transaction);
@@ -834,7 +834,7 @@ export default function TransactionList({
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="text-muted-foreground hover:text-primary h-8 w-8"
+                                      className="h-8 w-8 text-muted-foreground hover:text-primary"
                                       onClick={() => handleConvertClick(transaction)}
                                       aria-label={`Convert ${transaction.description} to recurring`}
                                       title="Convert to recurring"
@@ -845,7 +845,7 @@ export default function TransactionList({
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="text-muted-foreground hover:text-primary h-8 w-8"
+                                    className="h-8 w-8 text-muted-foreground hover:text-primary"
                                     onClick={() => handleEditClick(transaction)}
                                     aria-label={`Edit ${transaction.description}`}
                                   >
@@ -854,7 +854,7 @@ export default function TransactionList({
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="text-muted-foreground hover:text-destructive h-8 w-8"
+                                    className="h-8 w-8 text-muted-foreground hover:text-destructive"
                                     onClick={() => handleDeleteClick(transaction)}
                                     disabled={deletingId === transaction.id}
                                     aria-label={`Delete ${transaction.description}`}
@@ -879,7 +879,7 @@ export default function TransactionList({
                     {groupedTransactions[monthKey].map((transaction) => (
                       <div
                         key={`${transaction.type}-${transaction.recurringId || "0"}-${transaction.id}`}
-                        className={`flex flex-col gap-2 rounded-lg border p-3 ${transaction.type === "transfer" ? "hover:bg-accent/50 cursor-pointer border-blue-300 dark:border-blue-700" : ""}`}
+                        className={`flex flex-col gap-2 rounded-lg border p-3 ${transaction.type === "transfer" ? "cursor-pointer border-blue-300 hover:bg-accent/50 dark:border-blue-700" : ""}`}
                         {...(transaction.type === "transfer" && {
                           role: "button",
                           tabIndex: 0,
@@ -897,12 +897,12 @@ export default function TransactionList({
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium">
                               {transaction.type === "transfer" && (
-                                <ArrowLeftRight className="text-muted-foreground mr-1 inline-block h-3.5 w-3.5" />
+                                <ArrowLeftRight className="mr-1 inline-block h-3.5 w-3.5 text-muted-foreground" />
                               )}
                               {transaction.description}
                             </p>
                             {transaction.type === "transfer" ? (
-                              <p className="text-muted-foreground mt-0.5 text-xs">
+                              <p className="mt-0.5 text-xs text-muted-foreground">
                                 {transaction.transferPair?.fromAccountName} →{" "}
                                 {transaction.transferPair?.toAccountName}
                               </p>
@@ -913,12 +913,12 @@ export default function TransactionList({
                                   logoUrl={transaction.merchant.logoUrl}
                                   size="sm"
                                 />
-                                <span className="text-muted-foreground text-xs">
+                                <span className="text-xs text-muted-foreground">
                                   {transaction.merchant.name}
                                 </span>
                               </div>
                             ) : null}
-                            <p className="text-muted-foreground mt-0.5 text-xs">
+                            <p className="mt-0.5 text-xs text-muted-foreground">
                               {formatDate(transaction.date)}
                             </p>
                             {showAccountColumn &&
@@ -961,7 +961,7 @@ export default function TransactionList({
                               >
                                 <Badge
                                   variant="secondary"
-                                  className="hover:bg-secondary/80 cursor-pointer text-xs transition-colors"
+                                  className="cursor-pointer text-xs transition-colors hover:bg-secondary/80"
                                 >
                                   {getCategoryEmoji(transaction.category)}{" "}
                                   {getCategoryLabel(transaction)}
@@ -1034,7 +1034,7 @@ export default function TransactionList({
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="text-muted-foreground hover:text-primary h-8 w-8"
+                                  className="h-8 w-8 text-muted-foreground hover:text-primary"
                                   onClick={() => handleConvertClick(transaction)}
                                   aria-label={`Convert ${transaction.description} to recurring`}
                                   title="Convert to recurring"
@@ -1045,7 +1045,7 @@ export default function TransactionList({
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="text-muted-foreground hover:text-primary h-8 w-8"
+                                className="h-8 w-8 text-muted-foreground hover:text-primary"
                                 onClick={() => handleEditClick(transaction)}
                                 aria-label={`Edit ${transaction.description}`}
                               >
@@ -1054,7 +1054,7 @@ export default function TransactionList({
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="text-muted-foreground hover:text-destructive h-8 w-8"
+                                className="h-8 w-8 text-muted-foreground hover:text-destructive"
                                 onClick={() => handleDeleteClick(transaction)}
                                 disabled={deletingId === transaction.id}
                                 aria-label={`Delete ${transaction.description}`}
@@ -1087,7 +1087,7 @@ export default function TransactionList({
                     <ChevronLeft className="h-4 w-4" />
                     Previous
                   </Button>
-                  <span className="text-muted-foreground text-sm">
+                  <span className="text-sm text-muted-foreground">
                     Page {currentPage} of {totalPages}
                   </span>
                   <Button

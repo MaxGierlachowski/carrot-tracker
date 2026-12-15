@@ -48,8 +48,8 @@ function TripCard({ trip, onDelete }: TripCardProps) {
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
           ) : (
-            <div className="from-primary/20 to-primary/5 flex h-full w-full items-center justify-center bg-gradient-to-br">
-              <Plane className="text-primary/30 h-16 w-16" />
+            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/20 to-primary/5">
+              <Plane className="h-16 w-16 text-primary/30" />
             </div>
           )}
           <div
@@ -72,10 +72,10 @@ function TripCard({ trip, onDelete }: TripCardProps) {
         <CardContent className="p-4">
           <h3 className="mb-1 truncate text-lg font-semibold">{trip.title}</h3>
           {trip.description && (
-            <p className="text-muted-foreground mb-2 line-clamp-2 text-sm">{trip.description}</p>
+            <p className="mb-2 line-clamp-2 text-sm text-muted-foreground">{trip.description}</p>
           )}
           {(startDate || endDate) && (
-            <div className="text-muted-foreground flex items-center gap-1 text-xs">
+            <div className="flex items-center gap-1 text-xs text-muted-foreground">
               <Calendar className="h-3 w-3" />
               <span>
                 {startDate && endDate ? `${startDate} - ${endDate}` : startDate || endDate}
@@ -174,7 +174,7 @@ export function TripsGrid() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="border-primary h-8 w-8 animate-spin rounded-full border-b-2" />
+        <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
       </div>
     );
   }
@@ -278,9 +278,9 @@ export function TripsGrid() {
         {trips.length === 0 ? (
           <Card className="py-12">
             <CardContent className="text-center">
-              <Plane className="text-muted-foreground/50 mx-auto mb-4 h-16 w-16" />
+              <Plane className="mx-auto mb-4 h-16 w-16 text-muted-foreground/50" />
               <h3 className="mb-2 text-lg font-medium">No trips yet</h3>
-              <p className="text-muted-foreground mb-4">
+              <p className="mb-4 text-muted-foreground">
                 Create your first trip to start tracking travel expenses.
               </p>
               <Button onClick={() => setIsCreateDialogOpen(true)}>

@@ -154,7 +154,7 @@ export default function TransactionFilters({
       <div className="flex flex-col gap-3 sm:flex-row">
         {/* Search */}
         <div className="relative flex-1">
-          <Search className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search transactions..."
             value={searchInput}
@@ -278,7 +278,7 @@ export default function TransactionFilters({
           {searchInput && (
             <Badge variant="secondary" className="gap-1">
               Search: {searchInput}
-              <button onClick={clearSearch} className="hover:text-destructive ml-1">
+              <button onClick={clearSearch} className="ml-1 hover:text-destructive">
                 <X className="h-3 w-3" />
               </button>
             </Badge>
@@ -286,7 +286,7 @@ export default function TransactionFilters({
           {selectedCategories.map((cat) => (
             <Badge key={cat} variant="secondary" className="gap-1">
               {allCategories.find((c) => c.value === cat)?.label || cat}
-              <button onClick={() => toggleCategory(cat)} className="hover:text-destructive ml-1">
+              <button onClick={() => toggleCategory(cat)} className="ml-1 hover:text-destructive">
                 <X className="h-3 w-3" />
               </button>
             </Badge>
@@ -296,7 +296,7 @@ export default function TransactionFilters({
               {sortOptions.find((o) => o.value === sortValue)?.label}
               <button
                 onClick={() => setSortValue(defaultSort)}
-                className="hover:text-destructive ml-1"
+                className="ml-1 hover:text-destructive"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -307,7 +307,7 @@ export default function TransactionFilters({
               AI categorized
               <button
                 onClick={() => setAiCategorized(false)}
-                className="hover:text-destructive ml-1"
+                className="ml-1 hover:text-destructive"
               >
                 <X className="h-3 w-3" />
               </button>

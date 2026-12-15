@@ -126,7 +126,7 @@ export function FloatingBottomNav({
           isVisible ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0",
         )}
       >
-        <nav className="bg-background/80 border-border/50 flex h-14 items-center gap-1 rounded-full border px-2 shadow-xl backdrop-blur-xl">
+        <nav className="flex h-14 items-center gap-1 rounded-full border border-border/50 bg-background/80 px-2 shadow-xl backdrop-blur-xl">
           {useClientNav && navigate ? (
             <>
               <button

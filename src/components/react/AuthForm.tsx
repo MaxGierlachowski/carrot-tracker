@@ -109,7 +109,7 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
   };
 
   return (
-    <div className="bg-background flex min-h-screen items-center justify-center px-4">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl font-bold">Spending Tracker</CardTitle>
@@ -151,7 +151,7 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
                   />
                 </div>
                 {loginError && (
-                  <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
+                  <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
                     {loginError}
                   </div>
                 )}
@@ -168,7 +168,7 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
                     <h3 className="font-semibold text-green-700 dark:text-green-400">
                       Check your email
                     </h3>
-                    <p className="text-muted-foreground mt-2 text-sm">
+                    <p className="mt-2 text-sm text-muted-foreground">
                       We've sent a confirmation link to <strong>{signupEmail}</strong>. Please click
                       the link in the email to activate your account.
                     </p>
@@ -214,7 +214,7 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
                       minLength={8}
                       disabled={isLoading}
                     />
-                    <p className="text-muted-foreground text-xs">Must be at least 8 characters</p>
+                    <p className="text-xs text-muted-foreground">Must be at least 8 characters</p>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="signup-password-repeat">Repeat Password</Label>
@@ -230,7 +230,7 @@ export default function AuthForm({ errorMessage, returnTo }: AuthFormProps) {
                     />
                   </div>
                   {signupError && (
-                    <div className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
+                    <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
                       {signupError}
                     </div>
                   )}

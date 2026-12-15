@@ -123,15 +123,15 @@ export function DateRangePicker({ dateRange, onDateRangeChange, className }: Dat
               "border-input bg-background hover:bg-accent hover:text-accent-foreground",
             )}
           >
-            <CalendarIcon className="text-muted-foreground mr-3 h-4 w-4 shrink-0" />
+            <CalendarIcon className="mr-3 h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="flex-1 truncate">{displayText}</span>
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
           <div className="flex flex-col sm:flex-row">
             {/* Presets Sidebar */}
-            <div className="bg-muted/30 space-y-1 border-b p-3 sm:border-r sm:border-b-0">
-              <p className="text-muted-foreground mb-2 px-2 text-xs font-semibold">Presets</p>
+            <div className="space-y-1 border-b bg-muted/30 p-3 sm:border-r sm:border-b-0">
+              <p className="mb-2 px-2 text-xs font-semibold text-muted-foreground">Presets</p>
               <div className="flex flex-wrap gap-1 sm:flex-col">
                 {presets.map((preset) => (
                   <Button

@@ -372,15 +372,15 @@ export default function TrackerSettings({
             <CardContent className="space-y-4">
               <div>
                 <p className="text-sm font-medium">Tracker Name</p>
-                <p className="text-muted-foreground text-sm">{trackerName}</p>
+                <p className="text-sm text-muted-foreground">{trackerName}</p>
               </div>
 
               <div className="flex items-center gap-3">
-                <div className="bg-primary/10 flex h-10 w-10 items-center justify-center rounded-full">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
                   {isOwner ? (
-                    <Crown className="text-primary h-5 w-5" />
+                    <Crown className="h-5 w-5 text-primary" />
                   ) : (
-                    <User className="text-primary h-5 w-5" />
+                    <User className="h-5 w-5 text-primary" />
                   )}
                 </div>
                 <div>
@@ -391,17 +391,17 @@ export default function TrackerSettings({
                 </div>
               </div>
 
-              <div className="bg-muted rounded-lg p-4">
+              <div className="rounded-lg bg-muted p-4">
                 {/* The copy used to promise the owner could "delete this tracker".
                     No rename or delete route exists, so it said something the app
                     cannot do. */}
-                <p className="text-muted-foreground text-sm">
+                <p className="text-sm text-muted-foreground">
                   {isOwner
                     ? "As the owner, you can invite members, manage access, and configure AI for this tracker."
                     : "As a member, you can view and add expenses and incomes to this tracker."}
                 </p>
                 {isOwner && (
-                  <p className="text-muted-foreground mt-2 text-sm">
+                  <p className="mt-2 text-sm text-muted-foreground">
                     Renaming and deleting a tracker are not available yet.
                   </p>
                 )}
@@ -445,7 +445,7 @@ export default function TrackerSettings({
                 </form>
 
                 {inviteError && (
-                  <div className="text-destructive mt-3 flex items-center gap-2 text-sm">
+                  <div className="mt-3 flex items-center gap-2 text-sm text-destructive">
                     <AlertCircle className="h-4 w-4" />
                     {inviteError}
                   </div>
@@ -472,10 +472,10 @@ export default function TrackerSettings({
             <CardContent>
               {isLoadingMembers ? (
                 <div className="flex items-center justify-center py-8">
-                  <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                 </div>
               ) : members.length === 0 ? (
-                <p className="text-muted-foreground py-8 text-center text-sm">No members yet.</p>
+                <p className="py-8 text-center text-sm text-muted-foreground">No members yet.</p>
               ) : (
                 <div className="space-y-3">
                   {members.map((member) => (
@@ -484,21 +484,21 @@ export default function TrackerSettings({
                       className="flex items-center justify-between rounded-lg border p-3"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="bg-primary/10 flex h-9 w-9 items-center justify-center rounded-full">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10">
                           {member.role === "owner" ? (
-                            <Crown className="text-primary h-4 w-4" />
+                            <Crown className="h-4 w-4 text-primary" />
                           ) : (
-                            <User className="text-muted-foreground h-4 w-4" />
+                            <User className="h-4 w-4 text-muted-foreground" />
                           )}
                         </div>
                         <div>
                           <p className="text-sm font-medium">
                             {member.name?.trim() || member.email}
                             {member.userId === currentUserId && (
-                              <span className="text-muted-foreground font-normal"> (You)</span>
+                              <span className="font-normal text-muted-foreground"> (You)</span>
                             )}
                           </p>
-                          <p className="text-muted-foreground text-xs">
+                          <p className="text-xs text-muted-foreground">
                             {member.name?.trim() ? `${member.email} • ` : ""}
                             Joined {formatDate(member.joined)}
                           </p>
@@ -512,7 +512,7 @@ export default function TrackerSettings({
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="text-destructive h-8 w-8"
+                            className="h-8 w-8 text-destructive"
                             onClick={() => handleRemoveMember(member.userId)}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -546,12 +546,12 @@ export default function TrackerSettings({
                       )}
                     >
                       <div className="flex items-center gap-3">
-                        <div className="bg-muted flex h-9 w-9 items-center justify-center rounded-full">
-                          <Mail className="text-muted-foreground h-4 w-4" />
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-muted">
+                          <Mail className="h-4 w-4 text-muted-foreground" />
                         </div>
                         <div>
                           <p className="text-sm font-medium">{invitation.invitedEmail}</p>
-                          <p className="text-muted-foreground text-xs">
+                          <p className="text-xs text-muted-foreground">
                             Expires {formatDate(invitation.expiresAt)}
                             {isExpired(invitation.expiresAt) && " • Expired"}
                           </p>
@@ -560,7 +560,7 @@ export default function TrackerSettings({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="text-destructive h-8 w-8"
+                        className="h-8 w-8 text-destructive"
                         onClick={() => handleRevokeInvitation(invitation.id)}
                       >
                         <X className="h-4 w-4" />
@@ -588,7 +588,7 @@ export default function TrackerSettings({
               </CardHeader>
               <CardContent className="space-y-6">
                 {aiSaveError && (
-                  <div className="text-destructive flex items-center gap-2 text-sm">
+                  <div className="flex items-center gap-2 text-sm text-destructive">
                     <AlertCircle className="h-4 w-4" />
                     {aiSaveError}
                   </div>
@@ -604,7 +604,7 @@ export default function TrackerSettings({
                 <div className="flex items-start justify-between gap-4">
                   <div className="space-y-1.5">
                     <h3 className="text-sm font-semibold">Enable AI Categorization</h3>
-                    <p className="text-muted-foreground max-w-2xl text-sm">
+                    <p className="max-w-2xl text-sm text-muted-foreground">
                       When enabled, newly uploaded transactions will be automatically categorized
                       using AI. You must configure a LiteLLM connection below.
                     </p>
@@ -626,7 +626,7 @@ export default function TrackerSettings({
                     <label htmlFor="ai-base-url" className="text-sm font-semibold">
                       LiteLLM Base URL
                     </label>
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-sm text-muted-foreground">
                       The base URL of your LiteLLM proxy (e.g. http://localhost:4000/v1). Leave
                       empty to use the server default.
                     </p>
@@ -648,7 +648,7 @@ export default function TrackerSettings({
                     <label htmlFor="ai-api-key" className="text-sm font-semibold">
                       LiteLLM API Key
                     </label>
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-sm text-muted-foreground">
                       The API key for your LiteLLM proxy. This value is stored securely. Leave empty
                       to use the server default.
                     </p>
@@ -671,7 +671,7 @@ export default function TrackerSettings({
                       <button
                         type="button"
                         onClick={() => setShowApiKey(!showApiKey)}
-                        className="text-muted-foreground hover:text-foreground absolute top-1/2 right-3 -translate-y-1/2"
+                        className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                         tabIndex={-1}
                         aria-label={showApiKey ? "Hide API key" : "Show API key"}
                       >
@@ -683,14 +683,14 @@ export default function TrackerSettings({
 
                 <div className="space-y-1.5">
                   <p className="text-sm font-semibold">AI Model</p>
-                  <p className="text-muted-foreground text-sm">
+                  <p className="text-sm text-muted-foreground">
                     Select the model used for AI categorization.
                   </p>
 
                   {!hasExistingApiKey ? (
-                    <div className="bg-muted/50 flex items-center gap-2 rounded-md border px-3 py-2">
-                      <Search className="text-muted-foreground h-4 w-4 shrink-0" />
-                      <p className="text-muted-foreground text-sm">Save settings to fetch models</p>
+                    <div className="flex items-center gap-2 rounded-md border bg-muted/50 px-3 py-2">
+                      <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <p className="text-sm text-muted-foreground">Save settings to fetch models</p>
                     </div>
                   ) : (
                     <Popover
@@ -708,16 +708,16 @@ export default function TrackerSettings({
                           role="combobox"
                           aria-expanded={modelsPopoverOpen}
                           aria-controls={modelsListId}
-                          className="border-input bg-background ring-offset-background placeholder:text-muted-foreground focus:ring-ring flex w-full items-center justify-between rounded-md border px-3 py-2 text-sm focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                          className="flex w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                           disabled={isLoadingModels}
                         >
                           <span className={aiSettings.aiModel ? "" : "text-muted-foreground"}>
                             {aiSettings.aiModel || "Select a model..."}
                           </span>
                           {isLoadingModels ? (
-                            <Loader2 className="text-muted-foreground h-4 w-4 shrink-0 animate-spin" />
+                            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
                           ) : (
-                            <ChevronsUpDown className="text-muted-foreground h-4 w-4 shrink-0" />
+                            <ChevronsUpDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                           )}
                         </button>
                       </PopoverTrigger>
@@ -727,7 +727,7 @@ export default function TrackerSettings({
                         align="start"
                       >
                         <div className="flex items-center border-b px-3">
-                          <Search className="text-muted-foreground h-4 w-4 shrink-0" />
+                          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
                           <Input
                             placeholder="Type to search or create model..."
                             value={modelQuery}
@@ -735,16 +735,16 @@ export default function TrackerSettings({
                             className="h-9 border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0"
                           />
                           {isLoadingModels && (
-                            <Loader2 className="text-muted-foreground h-4 w-4 shrink-0 animate-spin" />
+                            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
                           )}
                         </div>
                         <div className="max-h-60 overflow-y-auto p-1">
                           {isLoadingModels ? (
                             <div className="flex items-center justify-center py-6">
-                              <Loader2 className="text-muted-foreground h-5 w-5 animate-spin" />
+                              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                             </div>
                           ) : models.length === 0 ? (
-                            <p className="text-muted-foreground py-6 text-center text-sm">
+                            <p className="py-6 text-center text-sm text-muted-foreground">
                               No models available
                             </p>
                           ) : (
@@ -755,13 +755,13 @@ export default function TrackerSettings({
                               if (filtered.length === 0) {
                                 return (
                                   <div className="py-2">
-                                    <p className="text-muted-foreground px-2 py-1 text-sm">
+                                    <p className="px-2 py-1 text-sm text-muted-foreground">
                                       No matching models
                                     </p>
                                     {modelQuery.trim() && (
                                       <button
                                         type="button"
-                                        className="hover:bg-accent hover:text-accent-foreground flex w-full items-center rounded-sm px-2 py-1.5 text-sm"
+                                        className="flex w-full items-center rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground"
                                         onClick={() => {
                                           setAiSettings((prev) => ({
                                             ...prev,
@@ -792,7 +792,7 @@ export default function TrackerSettings({
                                   key={m}
                                   type="button"
                                   className={cn(
-                                    "hover:bg-accent hover:text-accent-foreground flex w-full items-center rounded-sm px-2 py-1.5 text-sm",
+                                    "flex w-full items-center rounded-sm px-2 py-1.5 text-sm hover:bg-accent hover:text-accent-foreground",
                                     aiSettings.aiModel === m && "bg-accent text-accent-foreground",
                                   )}
                                   onClick={() => {
@@ -818,7 +818,7 @@ export default function TrackerSettings({
                         <div className="border-t p-2">
                           <button
                             type="button"
-                            className="text-muted-foreground hover:bg-accent hover:text-accent-foreground flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-xs"
+                            className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                             onClick={() => {
                               setModelsPopoverOpen(false);
                               fetchModels();
@@ -878,7 +878,7 @@ export default function TrackerSettings({
                 )}
 
                 {isRecategorizingAll && (
-                  <div className="text-muted-foreground flex items-center gap-2 text-sm">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" />
                     <span>
                       {recategorizeAllProgress

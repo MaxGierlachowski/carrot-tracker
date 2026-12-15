@@ -37,9 +37,9 @@ function CopyField({ label, value }: { label: string; value: string }) {
   };
   return (
     <div className="space-y-1">
-      <Label className="text-muted-foreground text-xs">{label}</Label>
+      <Label className="text-xs text-muted-foreground">{label}</Label>
       <div className="flex gap-2">
-        <code className="bg-muted flex-1 overflow-x-auto rounded-md px-3 py-2 font-mono text-xs whitespace-nowrap">
+        <code className="flex-1 overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs whitespace-nowrap">
           {value}
         </code>
         <Button
@@ -156,7 +156,7 @@ export default function ClaudeConnectPanel({ trackerId, trackerName }: ClaudeCon
 
         {created && created.token.trackerId === trackerId && (
           <div
-            className="border-primary/40 bg-primary/5 space-y-3 rounded-lg border p-4"
+            className="space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-4"
             role="status"
           >
             <p className="text-sm font-medium">
@@ -172,7 +172,7 @@ export default function ClaudeConnectPanel({ trackerId, trackerName }: ClaudeCon
               label="claude.ai / Claude Desktop → Settings → Connectors → Add custom connector (URL)"
               value={`${endpoint}/${created.secret}`}
             />
-            <p className="text-muted-foreground text-xs">
+            <p className="text-xs text-muted-foreground">
               The connector URL contains the token, so treat the whole URL like a password.
             </p>
           </div>
@@ -181,29 +181,29 @@ export default function ClaudeConnectPanel({ trackerId, trackerName }: ClaudeCon
         <div className="space-y-2">
           <h3 className="text-sm font-medium">Your tokens</h3>
           {isLoading ? (
-            <div className="text-muted-foreground flex items-center gap-2 text-sm">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> Loading…
             </div>
           ) : loadError ? (
-            <p className="text-destructive text-sm">{loadError}</p>
+            <p className="text-sm text-destructive">{loadError}</p>
           ) : tokens.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No tokens yet.</p>
+            <p className="text-sm text-muted-foreground">No tokens yet.</p>
           ) : (
-            <ul className="divide-border divide-y rounded-md border">
+            <ul className="divide-y divide-border rounded-md border">
               {tokens.map((t) => (
                 <li key={t.id} className="flex items-center justify-between gap-3 px-3 py-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <KeyRound className="text-muted-foreground h-4 w-4 shrink-0" />
+                      <KeyRound className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <span className="truncate text-sm font-medium">{t.name}</span>
-                      <code className="text-muted-foreground text-xs">{t.prefix}…</code>
+                      <code className="text-xs text-muted-foreground">{t.prefix}…</code>
                       {t.trackerId !== trackerId && (
                         <Badge variant="outline" className="text-xs">
                           other tracker
                         </Badge>
                       )}
                     </div>
-                    <p className="text-muted-foreground text-xs">
+                    <p className="text-xs text-muted-foreground">
                       Created {formatDate(t.created)} ·{" "}
                       {t.lastUsed ? `last used ${formatDate(t.lastUsed)}` : "never used"}
                     </p>
