@@ -1,7 +1,9 @@
 import type OpenAI from "openai";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { AiStatus } from "@/shared/types";
+
+import type { JevConfig } from "./jev";
 
 // The client module validates the server environment on load.
 vi.mock("./client", () => ({ getTrackerAi: vi.fn(), createClient: vi.fn(), serverAi: {} }));
@@ -46,8 +48,10 @@ const rows = [
 function ai(
   create: ((body: Record<string, unknown>) => Promise<unknown>) | null,
   status: AiStatus = "ok",
+  jev: JevConfig | null = null,
 ) {
   return {
+    jev,
     client: create
       ? ({ chat: { completions: { create: vi.fn(create) } } } as unknown as OpenAI)
       : null,
@@ -141,6 +145,102 @@ describe("decide", () => {
     const out = await decide(knowledge, rows.slice(0, 2), ai(create));
     expect(create).not.toHaveBeenCalled();
     expect(out.aiStatus).toBe("skipped");
+  });
+});
+
+describe("decide with Jev", () => {
+  const jev: JevConfig = {
+    apiKey: "k",
+    model: "jev-latest",
+    baseUrl: "https://jev.example",
+    retryDelayMs: 0,
+  };
+  const litellm = async (body: Record<string, unknown>) => {
+    const prompt = (body.messages as Array<{ content: string }>)[1]!.content;
+    const ids = [...prompt.matchAll(/^(\d+)\. type:/gm)].map((m) => Number(m[1]));
+    const results = ids.map((id) => ({
+      id,
+      category: "health",
+      confidence: 0.9,
+      merchant: null,
+      domain: null,
+      reason: "x",
+    }));
+    return { choices: [{ message: { content: JSON.stringify({ results }) } }] };
+  };
+  const jevAnswer = (choice: string, confidence: number) =>
+    new Response(
+      JSON.stringify({ model: "jev-latest", answers: { category: { choice, confidence } } }),
+    );
+
+  beforeEach(() => void vi.spyOn(console, "warn").mockImplementation(() => {}));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  test("Jev answers the open rows and LiteLLM is not asked", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jevAnswer("bills", 0.95)),
+    );
+    const create = vi.fn(litellm);
+    const out = await decide(knowledge, rows, ai(create, "ok", jev));
+    expect(create).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(out.aiStatus).toBe("ok");
+    expect(out.decisions.find((d) => d.ref === "nothing")).toMatchObject({
+      source: "ai",
+      category: "bills",
+      status: "suggested",
+      model: "typesafe/jev-latest",
+    });
+  });
+
+  test("rows Jev cannot answer go to LiteLLM", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) =>
+        String(init.body).includes("Hans Meier")
+          ? new Response("{}", { status: 500 })
+          : jevAnswer("bills", 0.95),
+      ),
+    );
+    const out = await decide(knowledge, rows, ai(litellm, "ok", jev));
+    expect(out.aiStatus).toBe("ok");
+    expect(out.decisions.find((d) => d.ref === "nothing")).toMatchObject({
+      source: "ai",
+      category: "health",
+      model: "test-model",
+    });
+    expect(out.decisions.find((d) => d.ref === "brand")).toMatchObject({
+      model: "typesafe/jev-latest",
+    });
+  });
+
+  test("Jev alone failing: rows fall back and need review", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: 503 })),
+    );
+    const out = await decide(knowledge, rows, ai(null, "ok", jev));
+    expect(out.aiStatus).toBe("failed");
+    expect(out.decisions.find((d) => d.ref === "brand")).toMatchObject({
+      source: "brand",
+      status: "review",
+    });
+  });
+
+  test("an unsure Jev answer needs review", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jevAnswer("bills", 0.4)),
+    );
+    const out = await decide(knowledge, rows, ai(null, "ok", jev));
+    expect(out.decisions.find((d) => d.ref === "nothing")).toMatchObject({
+      source: "ai",
+      status: "review",
+    });
   });
 });
 

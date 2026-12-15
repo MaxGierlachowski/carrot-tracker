@@ -46,6 +46,7 @@ const fakeModel = {
 
 vi.mock("./client", () => ({
   getTrackerAi: vi.fn(async () => ({
+    jev: null,
     client: fakeModel,
     model: "fake-model",
     customInstructions: null,

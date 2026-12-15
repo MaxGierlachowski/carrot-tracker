@@ -77,17 +77,18 @@ that commit's schema**.
 
 Environment variables to set per Dokploy environment:
 
-| Variable                                               | Notes                                                                      |
-| ------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `POCKETBASE_URL`                                       | Internal URL of the PocketBase service                                     |
-| `POCKETBASE_ADMIN_EMAIL` / `POCKETBASE_ADMIN_PASSWORD` | A superuser on that instance                                               |
-| `PUBLIC_SITE_URL`                                      | Also becomes PocketBase's `appURL`, which the verification email link uses |
-| `PB_SYNC_ON_BOOT`                                      | `true` to sync on deploy; `false` to leave the instance untouched          |
-| `PB_SYNC_SMTP`                                         | Only set to `true` to have the sync configure SMTP from `RESEND_API_KEY`   |
-| `PB_SYNC_BACKUP`                                       | `false` skips the pre-deploy backup; see below. Leave unset in production  |
-| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`                  | Invitation email                                                           |
-| `LITELLM_BASE_URL`, `LITELLM_API_KEY`, `LITELLM_MODEL` | AI categorization defaults                                                 |
-| `ALLOWED_HOSTS`                                        | **Build argument.** Hosts the app is served from; see below                |
+| Variable                                                  | Notes                                                                      |
+| --------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `POCKETBASE_URL`                                          | Internal URL of the PocketBase service                                     |
+| `POCKETBASE_ADMIN_EMAIL` / `POCKETBASE_ADMIN_PASSWORD`    | A superuser on that instance                                               |
+| `PUBLIC_SITE_URL`                                         | Also becomes PocketBase's `appURL`, which the verification email link uses |
+| `PB_SYNC_ON_BOOT`                                         | `true` to sync on deploy; `false` to leave the instance untouched          |
+| `PB_SYNC_SMTP`                                            | Only set to `true` to have the sync configure SMTP from `RESEND_API_KEY`   |
+| `PB_SYNC_BACKUP`                                          | `false` skips the pre-deploy backup; see below. Leave unset in production  |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`                     | Invitation email                                                           |
+| `LITELLM_BASE_URL`, `LITELLM_API_KEY`, `LITELLM_MODEL`    | AI categorization defaults                                                 |
+| `TYPESAFE_API_KEY`, `TYPESAFE_MODEL`, `TYPESAFE_BASE_URL` | Optional. With a key, Jev categorizes and LiteLLM is the fallback          |
+| `ALLOWED_HOSTS`                                           | **Build argument.** Hosts the app is served from; see below                |
 
 ### Backups before schema changes
 

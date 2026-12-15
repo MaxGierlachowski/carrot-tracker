@@ -37,6 +37,12 @@ const schema = z.object({
   LITELLM_API_KEY: z.string().optional(),
   LITELLM_MODEL: z.string().optional(),
 
+  // TypeSafe's Jev decision model. With a key set it categorizes instead of
+  // LiteLLM, which then only answers the rows Jev could not.
+  TYPESAFE_API_KEY: z.string().optional(),
+  TYPESAFE_MODEL: z.string().default("jev-latest"),
+  TYPESAFE_BASE_URL: z.url().default("https://api.typesafe.ai"),
+
   // Open banking through Enable Banking. Both unset disables bank sync.
   ENABLE_BANKING_APP_ID: z.uuid("ENABLE_BANKING_APP_ID must be the application id").optional(),
   /** The application's RSA private key: PEM, PEM with literal \n, or base64 of the PEM. */
