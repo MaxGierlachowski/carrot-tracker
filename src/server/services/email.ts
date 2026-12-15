@@ -7,6 +7,8 @@
  */
 import { Resend } from "resend";
 
+import { formatDate } from "@/lib/format";
+
 import { env } from "../env";
 
 export interface EmailOptions {
@@ -94,11 +96,7 @@ export function invitationEmailHtml(options: TrackerInvitationEmailOptions): str
   const trackerName = escapeHtml(options.trackerName);
   const inviterName = escapeHtml(options.inviterName);
   const inviterEmail = escapeHtml(options.inviterEmail);
-  const expirationDate = new Date(options.expiresAt).toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+  const expirationDate = formatDate(options.expiresAt, "long");
 
   return `
 <!DOCTYPE html>

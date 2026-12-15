@@ -8,7 +8,14 @@
  * visitor's browser happened to prefer.
  */
 
-/** The app is single-locale and single-currency for now. Change both here. */
+import { format } from "date-fns";
+
+/**
+ * Amounts follow German conventions (`1.234,50 €`), as the design does; dates
+ * follow the English UI copy (`14 Dec 2026`). Dates use date-fns patterns
+ * rather than `Intl` en-GB, which abbreviates September as "Sept" while every
+ * other label in the app (date-fns, the design) says "Sep".
+ */
 export const LOCALE = "de-DE";
 export const CURRENCY = "EUR";
 
@@ -96,25 +103,10 @@ export function toDateString(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-const shortDate = new Intl.DateTimeFormat(LOCALE, {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-});
-
-const longDate = new Intl.DateTimeFormat(LOCALE, {
-  year: "numeric",
-  month: "long",
-  day: "numeric",
-});
-
-const monthYear = new Intl.DateTimeFormat(LOCALE, { year: "numeric", month: "short" });
-
-const dayMonth = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short" });
-
 /**
- * `2026-03-05` -> `5. März 2026`. A full timestamp renders as its date part.
- * An absent or unparseable date renders as an empty string.
+ * `2026-03-05` -> `5 Mar 2026`, or `5 March 2026` with `long`. A full
+ * timestamp renders as its date part. An absent or unparseable date renders
+ * as an empty string.
  */
 export function formatDate(
   value: string | Date | null | undefined,
@@ -123,23 +115,23 @@ export function formatDate(
   if (!value) return "";
   const date = typeof value === "string" ? parseApiDate(value) : value;
   if (Number.isNaN(date.getTime())) return "";
-  return style === "long" ? longDate.format(date) : shortDate.format(date);
+  return format(date, style === "long" ? "d MMMM yyyy" : "d MMM yyyy");
 }
 
-/** Axis and grouping labels: `Mär 2026` for a month, `5. Mär` for a day. */
+/** Axis and grouping labels: `Mar 2026` for a month, `5 Mar` for a day. */
 export function formatDateLabel(value: string, granularity: "days" | "months"): string {
   if (granularity === "months") {
     const [y, m] = value.split("-").map(Number);
-    return monthYear.format(new Date(y ?? 1970, (m ?? 1) - 1, 1));
+    return format(new Date(y ?? 1970, (m ?? 1) - 1, 1), "MMM yyyy");
   }
-  return dayMonth.format(parseDateString(value));
+  return format(parseDateString(value), "d MMM");
 }
 
-/** A timestamp from the API, rendered with the time of day. */
+/** A timestamp from the API with the time of day: `5 Mar 2026, 14:05`. */
 export function formatDateTime(value: string): string {
   const date = parseApiDate(value);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short" }).format(date);
+  return format(date, "d MMM yyyy, HH:mm");
 }
 
 /** `0.87` -> `87%` */

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatCurrency,
   formatDate,
+  formatDateLabel,
   formatDateTime,
   formatSignedCurrency,
   MINUS,
@@ -76,9 +77,11 @@ describe("formatDate", () => {
   it("formats a date-only string without shifting the day", () => {
     // The naive `new Date("2026-03-05")` parses as UTC and renders 4 March for
     // anyone west of Greenwich, so this must stay local-midnight parsing.
-    expect(formatDate("2026-03-05")).toBe("5. März 2026");
-    expect(formatDate("2026-03-05", "long")).toBe("5. März 2026");
-    expect(formatDate("2026-09-12")).toBe("12. Sept. 2026");
+    expect(formatDate("2026-03-05")).toBe("5 Mar 2026");
+    expect(formatDate("2026-03-05", "long")).toBe("5 March 2026");
+    // English like the UI copy, and "Sep" like every other label, not en-GB's "Sept".
+    expect(formatDate("2026-09-12")).toBe("12 Sep 2026");
+    expect(formatDate("2026-12-14")).toBe("14 Dec 2026");
   });
 
   it("formats a PocketBase timestamp instead of returning an empty string", () => {
@@ -95,7 +98,7 @@ describe("formatDate", () => {
   });
 
   it("accepts a Date", () => {
-    expect(formatDate(new Date(2026, 2, 5))).toBe("5. März 2026");
+    expect(formatDate(new Date(2026, 2, 5))).toBe("5 Mar 2026");
   });
 
   it("renders nothing for an absent or unparseable value", () => {
@@ -106,9 +109,20 @@ describe("formatDate", () => {
   });
 });
 
+describe("formatDateLabel", () => {
+  it("labels a day and a month in English", () => {
+    expect(formatDateLabel("2026-12-14", "days")).toBe("14 Dec");
+    expect(formatDateLabel("2026-09", "months")).toBe("Sep 2026");
+  });
+});
+
 describe("formatDateTime", () => {
   it("accepts a PocketBase timestamp", () => {
     expect(formatDateTime("2026-09-12 10:00:00.000Z")).not.toBe("");
+  });
+
+  it("renders the date in English with a 24-hour time", () => {
+    expect(formatDateTime("2026-12-14T09:05:00")).toBe("14 Dec 2026, 09:05");
   });
 
   it("renders nothing for an unparseable value", () => {

@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Amount } from "@/components/react/shared/Amount";
@@ -17,12 +18,8 @@ interface BucketDetailProps {
 }
 
 function bucketTitle(bucket: ChartBucket, granularity: Granularity): string {
-  const options: Intl.DateTimeFormatOptions =
-    granularity === "months"
-      ? { month: "long", year: "numeric" }
-      : { weekday: "short", day: "numeric", month: "short", year: "numeric" };
   const date = parseDateString(granularity === "months" ? `${bucket.key}-01` : bucket.key);
-  const title = date.toLocaleDateString("en-GB", options);
+  const title = format(date, granularity === "months" ? "MMMM yyyy" : "EEE d MMM yyyy");
   return bucket.isOngoing ? `${title} (so far)` : title;
 }
 
