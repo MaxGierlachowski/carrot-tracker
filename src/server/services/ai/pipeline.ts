@@ -313,6 +313,13 @@ export async function categorizeAll(
 
   // Confirmed rows were never fetched; they count as skipped too.
   result.skipped += Math.max(0, allRows - unconfirmed);
+  // Counts only, so the deploy logs show which provider ran without any booking text.
+  // warn because the lint rule allows only warn and error on the server.
+  console.warn(
+    `[ai] categorize-all: provider=${ai.jev ? "jev" : ai.client ? "litellm" : "none"} ` +
+      `status=${result.aiStatus} processed=${result.processed} updated=${result.updated} ` +
+      `ai=${result.bySource.ai} review=${result.needsReview}`,
+  );
   return result;
 }
 

@@ -324,7 +324,7 @@ export function AiModelCard({ trackerId }: AiModelCardProps) {
               </Button>
             </div>
           </form>
-          <CategorizeAllStrip trackerId={trackerId} />
+          <CategorizeAllStrip trackerId={trackerId} isAiEnabled={saved.aiEnabled} />
         </div>
       )}
     </SectionCard>
