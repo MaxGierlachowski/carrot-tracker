@@ -14,6 +14,7 @@ import type * as Repo from "../../repositories/categorization";
 import type * as DecisionLog from "../../repositories/categorizationLog";
 import type * as Backfill from "../merchants/backfill";
 import type * as Feedback from "./feedback";
+import type * as Groups from "./groups";
 import type * as Pipeline from "./pipeline";
 
 const URL = process.env.POCKETBASE_URL;
@@ -118,6 +119,7 @@ describe.skipIf(!live)("categorization pipeline (live PocketBase)", () => {
   let alice: Awaited<ReturnType<typeof makeUser>>;
   let bob: Awaited<ReturnType<typeof makeUser>>;
   let pipeline: typeof Pipeline;
+  let groups: typeof Groups;
   let feedback: typeof Feedback;
   let repo: typeof Repo;
   let decisionLog: typeof DecisionLog;
@@ -129,6 +131,7 @@ describe.skipIf(!live)("categorization pipeline (live PocketBase)", () => {
     admin.autoCancellation(false);
     await admin.collection("_superusers").authWithPassword(EMAIL!, PASSWORD!);
     pipeline = await import("./pipeline");
+    groups = await import("./groups");
     feedback = await import("./feedback");
     repo = await import("../../repositories/categorization");
     decisionLog = await import("../../repositories/categorizationLog");
@@ -313,5 +316,25 @@ describe.skipIf(!live)("categorization pipeline (live PocketBase)", () => {
       fetchImpl,
     });
     expect(again.updated).toBe(0);
+  });
+  it("open groups list only unconfirmed rows of this tracker", async () => {
+    const open = await groups.listOpenGroups(alice.pb, alice.trackerId);
+    const confirmed = new Set(
+      (await repo.listConfirmed(alice.pb, alice.trackerId)).map((r) => r.id),
+    );
+    for (const g of open) {
+      expect(g.ids.some((id) => confirmed.has(id))).toBe(false);
+      expect(g.count).toBe(g.ids.length);
+    }
+  });
+
+  it("a fresh categorize-all decides confirmed rows anew", async () => {
+    const result = await pipeline.categorizeAll(alice.pb, admin, alice.userId, alice.trackerId, {
+      fresh: true,
+    });
+    expect(result.processed).toBe(7);
+    expect(result.skipped).toBe(0);
+    expect(result.bySource.rule).toBe(0);
+    expect(result.bySource.history).toBe(0);
   });
 });

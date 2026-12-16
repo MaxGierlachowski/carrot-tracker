@@ -2,6 +2,7 @@ import { BarChart3 } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useApi } from "@/hooks/useApi";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
@@ -37,12 +38,14 @@ export function CategorizeAllStrip({ trackerId, isAiEnabled }: CategorizeAllStri
   );
   const [isRunning, setIsRunning] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [isConfirmingFresh, setIsConfirmingFresh] = useState(false);
 
-  const run = async () => {
+  const run = async (fresh: boolean) => {
+    setIsConfirmingFresh(false);
     setIsRunning(true);
     setResult(null);
     try {
-      const response = await api.post<CategorizeAllResponse>("/api/ai/categorize-all");
+      const response = await api.post<CategorizeAllResponse>("/api/ai/categorize-all", { fresh });
       setResult({ ok: response.aiStatus !== "failed", text: describe(response) });
       emit("transactions-changed");
       void refetch();
@@ -82,15 +85,35 @@ export function CategorizeAllStrip({ trackerId, isAiEnabled }: CategorizeAllStri
           </p>
         )}
       </div>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={run}
-        disabled={isRunning || !isAiEnabled}
-        aria-describedby={isAiEnabled ? undefined : "categorize-all-hint"}
-      >
-        {isRunning ? "Working…" : "Re-categorize all"}
-      </Button>
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => run(false)}
+          disabled={isRunning || !isAiEnabled}
+          aria-describedby={isAiEnabled ? undefined : "categorize-all-hint"}
+        >
+          {isRunning ? "Working…" : "Re-categorize all"}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setIsConfirmingFresh(true)}
+          disabled={isRunning || !isAiEnabled}
+          aria-describedby={isAiEnabled ? undefined : "categorize-all-hint"}
+        >
+          Start fresh
+        </Button>
+      </div>
+      <ConfirmDialog
+        open={isConfirmingFresh}
+        onOpenChange={setIsConfirmingFresh}
+        title="Re-categorize everything from scratch?"
+        description="The AI decides every booking again, including the categories you set yourself and those set by learned rules. Your learned rules stay saved and still apply to new bookings. Rows the AI is unsure about are marked for review."
+        confirmLabel="Start fresh"
+        destructive
+        onConfirm={() => run(true)}
+      />
     </div>
   );
 }

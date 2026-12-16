@@ -27,7 +27,8 @@ export const EXPENSE_CATEGORY_RULES: Record<ExpenseCategory, string> = {
     "Miete, Nebenkosten, Strom, Gas, Wasser, Internet, Handy, Versicherungen, Rundfunkbeitrag, Abos und Streaming (Netflix, Spotify, Vodafone, Telekom)",
   entertainment: "Kino, Konzerte, Events, Spiele, Hobbys, Freizeit, Hotels, Urlaub",
   health: "Apotheke, Arzt, Zahnarzt, Krankenkasse, Optiker, Fitnessstudio, Sport",
-  other: "nothing else fits, or the row is a transfer between own accounts or to a person",
+  other:
+    "last resort only: a transfer between own accounts or to a person, or a row no other category fits even as a rough guess",
 };
 
 export const INCOME_CATEGORY_RULES: Record<IncomeCategory, string> = {
@@ -38,7 +39,7 @@ export const INCOME_CATEGORY_RULES: Record<IncomeCategory, string> = {
   business: "business revenue and sales",
   gift: "money from friends or family, presents, cashback",
   refund: "Erstattung, Rückzahlung, Retoure, chargebacks, reimbursements",
-  other: "any income that fits nothing else",
+  other: "last resort only: income no other category fits even as a rough guess",
 };
 
 /** A category the model may answer with. */
@@ -142,6 +143,7 @@ ${categoryLines(categories, "income")}
 7. merchant is the merchant's common brand name (e.g. "REWE", "Netflix"), or null for a private person or when unclear.
 8. domain is the merchant's main website domain (e.g. "rewe.de"), or null when you are not sure it exists.
 9. reason is at most ten words.
+10. "other" is the last resort. When a row plausibly fits another category, answer that category with a lower confidence instead of "other".
 ${custom}
 ## Output
 A JSON object {"results": [{"id", "category", "confidence", "merchant", "domain", "reason"}]}, one entry per row, id being the row number.
