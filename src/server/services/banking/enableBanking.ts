@@ -176,7 +176,8 @@ export interface EbTransaction {
   creditor_account?: { iban?: string } | null;
   debtor_account?: { iban?: string } | null;
   remittance_information?: string[] | null;
-  bank_transaction_code?: { description?: string } | null;
+  /** ISO 20022 family and sub-family, e.g. N26 sends MCRD / DAJT. */
+  bank_transaction_code?: { description?: string; code?: string; sub_code?: string } | null;
   reference_number?: string | null;
   note?: string | null;
 }

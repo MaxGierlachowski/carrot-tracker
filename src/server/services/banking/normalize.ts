@@ -86,6 +86,20 @@ export function isBooked(tx: EbTransaction): boolean {
   return !tx.status || tx.status === "BOOK";
 }
 
+/**
+ * N26 reports a released card hold (an expired or cancelled authorisation, or
+ * the unused part of one) as a booked credit with ISO code PMNT-MCRD-DAJT. The
+ * hold it releases is hidden from the API once settled, so the credit alone
+ * would show up as income that never reached the account. Real card refunds
+ * carry PMNT-MCRD-OTHR and still import.
+ * https://github.com/n26/psd2-tpp-docs/blob/main/doc/assets/openapi/additional_api_spec.md
+ */
+export function isReleasedHold(tx: EbTransaction): boolean {
+  const code = tx.bank_transaction_code;
+  const text = [code?.code, code?.sub_code, code?.description].map(clean).join(" ");
+  return /(^|[\s-])DAJT($|[\s-])/i.test(text);
+}
+
 export function toBankRow(tx: EbTransaction): BankRow | null {
   const date = tx.booking_date ?? tx.value_date ?? tx.transaction_date;
   if (!date || !/^\d{4}-\d{2}-\d{2}/.test(date)) return null;
@@ -110,7 +124,7 @@ export function normalizeTransactions(txs: readonly EbTransaction[]): BankRow[] 
   const seen = new Set<string>();
   const out: BankRow[] = [];
   for (const tx of txs) {
-    if (!isBooked(tx)) continue;
+    if (!isBooked(tx) || isReleasedHold(tx)) continue;
     const row = toBankRow(tx);
     if (!row || seen.has(row.externalId)) continue;
     seen.add(row.externalId);
