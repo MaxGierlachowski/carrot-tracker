@@ -36,7 +36,7 @@ import { lookupOrCreateMerchant } from "../merchants/resolution";
 import { materialize } from "../recurring";
 import { countSuggestions } from "../recurringSuggestions";
 import { type EbTransaction, EnableBankingError, getAllTransactions } from "./enableBanking";
-import { type BankRow, normalizeTransactions } from "./normalize";
+import { type BankRow, isReleasedHold, normalizeTransactions } from "./normalize";
 import { shiftDays, syncWindowStart, todayIso } from "./window";
 
 /** Series are brought up to date this far either side of the bookings. */
@@ -199,6 +199,12 @@ async function syncAccount(
     // rather than failing on every sync from now on.
     raw = await getAllTransactions(account.uid, from, today, "longest");
     isLimited = true;
+  }
+  const releasedHolds = raw.filter(isReleasedHold).length;
+  if (releasedHolds) {
+    console.warn(
+      `[bank-sync] account ${account.id}: skipped ${releasedHolds} released card hold(s)`,
+    );
   }
   const all = normalizeTransactions(raw).filter(
     (r) => !account.syncFrom || r.date >= account.syncFrom,
