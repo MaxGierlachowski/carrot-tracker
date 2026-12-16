@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   ArrowUpRight,
+  ListPlus,
   MoreHorizontal,
   Pencil,
   Plane,
@@ -20,7 +21,8 @@ import type { TransactionRow } from "@/hooks/useTransactions";
 
 import { rowName } from "./rowInfo";
 
-export type RowAction = "edit" | "transfer" | "convert" | "changeType" | "assignTrip" | "delete";
+export type RowAction =
+  "edit" | "transfer" | "convert" | "assignSeries" | "changeType" | "assignTrip" | "delete";
 
 interface RowMenuProps {
   row: TransactionRow;
@@ -67,6 +69,10 @@ export function RowMenu({ row, onAction }: RowMenuProps) {
                 Convert to recurring
               </DropdownMenuItem>
             )}
+            <DropdownMenuItem className={itemClass} onSelect={() => onAction("assignSeries")}>
+              <ListPlus />
+              {row.recurringId ? "Move to another series" : "Add to existing series"}
+            </DropdownMenuItem>
             <DropdownMenuItem className={itemClass} onSelect={() => onAction("changeType")}>
               <ArrowUpRight />
               Change to {row.type === "expense" ? "income" : "expense"}

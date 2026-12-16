@@ -15,6 +15,7 @@ import * as z from "zod";
 import type { Account, RecurringTemplate, Transaction } from "@/shared/types";
 
 import { getAdminPb } from "../db/pb";
+import { HttpError } from "../http";
 import * as accountsRepo from "../repositories/accounts";
 import * as categoriesRepo from "../repositories/categories";
 import * as recurringRepo from "../repositories/recurring";
@@ -23,12 +24,14 @@ import * as trips from "../repositories/trips";
 import { confirmCategories } from "../services/ai/feedback";
 import { categorizeNewRows, logCategoryPicks } from "../services/autoCategorize";
 import {
+  assignToSeries,
   convertToRecurring,
   deleteSeries,
   deleteTemplate,
   editSeries,
   findSimilar,
   materialize,
+  mergeSeries,
   upcoming,
   updateSeries,
 } from "../services/recurring";
@@ -127,7 +130,18 @@ function compactSeries(s: RecurringTemplate, accounts: Account[]) {
     startDate: s.startDate,
     endDate: s.endDate,
     account: accounts.find((a) => a.id === s.accountId)?.name ?? null,
+    ...(s.aliases.length ? { alsoKnownAs: s.aliases } : {}),
   };
+}
+
+/** A service's deliberate refusal (wrong direction, date taken) reads as a tool error. */
+async function asTool<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (err) {
+    if (err instanceof HttpError && err.status < 500) throw new ToolError(err.message);
+    throw err;
+  }
 }
 
 async function resolveAccount(ctx: McpContext, ref: string | undefined): Promise<Account | null> {
@@ -675,6 +689,51 @@ const convertToRecurringTool = tool({
   },
 });
 
+const addToRecurring = tool({
+  name: "add_to_recurring",
+  title: "Add a payment to a subscription",
+  description:
+    "Adds an existing transaction to an existing recurring series when it was not recognised " +
+    "automatically (e.g. the bank used another name). The placeholder the series generated " +
+    "for that payment is removed so nothing counts twice, and the payee name is remembered " +
+    "so future bookings under it match.",
+  annotations: { idempotentHint: true },
+  input: z.object({ transactionId: id, seriesId: id }),
+  async run(args, ctx) {
+    const tx = await loadTransaction(ctx, args.transactionId);
+    const series = await loadSeries(ctx, args.seriesId);
+    const { replaced } = await asTool(assignToSeries(ctx.pb, ctx.trackerId, tx, series));
+    return { series: series.description, replacedPlaceholders: replaced };
+  },
+});
+
+const mergeRecurring = tool({
+  name: "merge_recurring",
+  title: "Merge two subscriptions",
+  description:
+    "Merges one recurring series into another when both are the same payment (e.g. a renamed " +
+    "subscription). All bookings move to keepSeriesId, generated placeholders that would " +
+    "double count a payment are removed, and mergeSeriesId is deleted. Confirm with the user " +
+    "first.",
+  annotations: { destructiveHint: true },
+  input: z.object({
+    keepSeriesId: id.describe("The series that stays."),
+    mergeSeriesId: id.describe("The series merged into it and then deleted."),
+  }),
+  async run(args, ctx) {
+    const keep = await loadSeries(ctx, args.keepSeriesId);
+    const source = await loadSeries(ctx, args.mergeSeriesId);
+    const result = await asTool(mergeSeries(ctx.pb, ctx.trackerId, keep, source));
+    const accounts = await accountsRepo.listForTracker(ctx.pb, ctx.trackerId);
+    return {
+      series: compactSeries(result.template, accounts),
+      moved: result.moved,
+      removedPlaceholders: result.removed,
+      keptAsOneOffs: result.detached,
+    };
+  },
+});
+
 const upcomingPayments = tool({
   name: "list_upcoming_payments",
   title: "Upcoming recurring payments",
@@ -778,6 +837,8 @@ export const coreTools: ReadonlyArray<McpTool<McpContext, z.ZodType>> = [
   updateRecurring,
   deleteRecurring,
   convertToRecurringTool,
+  addToRecurring,
+  mergeRecurring,
   upcomingPayments,
   recurringSuggestions,
   listTrips,

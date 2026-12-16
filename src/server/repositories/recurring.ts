@@ -33,6 +33,7 @@ interface RecurringRecord {
   tolerance_days?: number;
   amount_tolerance?: number;
   generate_from?: string;
+  aliases?: unknown;
 }
 
 const money = (n: number): number => Math.round(n * 100) / 100;
@@ -56,6 +57,7 @@ function toTemplate(r: RecurringRecord): RecurringTemplate {
     toleranceDays: r.tolerance_days || null,
     amountTolerance: r.amount_tolerance || null,
     generateFrom: r.generate_from || null,
+    aliases: Array.isArray(r.aliases) ? (r.aliases as string[]) : [],
   };
 }
 
@@ -77,6 +79,7 @@ export interface RecurringInsert {
   toleranceDays?: number | null;
   amountTolerance?: number | null;
   generateFrom?: DateString | null;
+  aliases?: string[];
 }
 
 export type RecurringPatch = Partial<Omit<RecurringInsert, "trackerId" | "userId" | "type">>;
@@ -104,6 +107,7 @@ function toRecord(
   if (data.toleranceDays !== undefined) out.tolerance_days = data.toleranceDays ?? 0;
   if (data.amountTolerance !== undefined) out.amount_tolerance = data.amountTolerance ?? 0;
   if (data.generateFrom !== undefined) out.generate_from = data.generateFrom ?? "";
+  if (data.aliases !== undefined) out.aliases = data.aliases;
   return out;
 }
 
