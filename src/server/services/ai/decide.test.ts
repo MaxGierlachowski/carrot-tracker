@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  avoidOther,
   byBrand,
   byFallback,
   byHistory,
@@ -8,6 +9,7 @@ import {
   byRule,
   CategoryIndex,
   type ConfirmedRow,
+  decision,
   ExamplePicker,
   indexHistory,
   indexRules,
@@ -182,5 +184,26 @@ describe("ExamplePicker", () => {
 
   test("unrelated merchants get no examples", () => {
     expect(picker.pick([row("Zahnarztpraxis Dr. Weiss")])).toEqual([]);
+  });
+});
+
+describe("avoidOther", () => {
+  test("keeps an AI answer that is not other", () => {
+    const r = row("Kartenzahlung REWE Markt GmbH");
+    const ai = decision(r, "ai", "shopping", 0.9, "AI");
+    expect(avoidOther(ai, r, defaults)).toBe(ai);
+  });
+
+  test("prefers the brand table over other, flagged for review", () => {
+    const r = row("Kartenzahlung REWE Markt GmbH");
+    const d = avoidOther(decision(r, "ai", "other", 0.9, "AI"), r, defaults);
+    expect(d.category).not.toBe("other");
+    expect(d.status).toBe("review");
+  });
+
+  test("keeps other when nothing knows better", () => {
+    const r = row("Max Mustermann");
+    const ai = decision(r, "ai", "other", 0.7, "AI");
+    expect(avoidOther(ai, r, defaults).category).toBe("other");
   });
 });

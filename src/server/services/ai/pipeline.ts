@@ -6,10 +6,12 @@
  * Per row, first answer wins: rule, history, AI, brand, keyword, fallback
  * (see decide.ts). The AI is the tracker's chosen provider (see resolve.ts):
  * Jev with LiteLLM answering the rows Jev could not, or LiteLLM alone.
- * Confirmed rows -- the user's own choices -- are never re-categorized.
+ * Confirmed rows -- the user's own choices -- are only re-categorized by a
+ * fresh categorize-all the user asks for.
  */
 import type PocketBase from "pocketbase";
 
+import { badRequest } from "@/server/http";
 import type { AiStatus, DecisionSource, Id } from "@/shared/types";
 
 import * as categoriesRepo from "../../repositories/categories";
@@ -19,6 +21,7 @@ import * as transferLinks from "../../repositories/transferLinks";
 import { type MerchantResult, resolveMerchants } from "../merchants/resolution";
 import { getTrackerAi, type TrackerAi } from "./client";
 import {
+  avoidOther,
   byHistory,
   byRule,
   CategoryIndex,
@@ -44,6 +47,20 @@ export interface Knowledge {
   rules: RuleIndex;
   history: HistoryIndex;
   examples: ExamplePicker;
+}
+
+/**
+ * The same tracker with nothing learned: no rules, no history, no examples.
+ * A fresh run decides every row anew instead of repeating earlier choices.
+ */
+export async function loadBlankKnowledge(pb: PocketBase, trackerId: Id): Promise<Knowledge> {
+  const categories = await categoriesRepo.listForTracker(pb, trackerId);
+  return {
+    categories: new CategoryIndex(categories),
+    rules: indexRules([]),
+    history: indexHistory([]),
+    examples: new ExamplePicker([]),
+  };
 }
 
 export async function loadKnowledge(pb: PocketBase, trackerId: Id): Promise<Knowledge> {
@@ -126,7 +143,7 @@ export async function decide(
     for (const row of open) {
       const answered = outcome.decisions.get(row.ref);
       if (answered) {
-        settled.set(row.ref, answered);
+        settled.set(row.ref, avoidOther(answered, row, knowledge.categories));
         continue;
       }
       // The model was asked and gave nothing: whatever the row gets now is
@@ -261,20 +278,28 @@ const PAGE_SIZE = 200;
 
 /**
  * Re-categorizes every unconfirmed row of the tracker, a page at a time.
- * Confirmed rows and transfer legs are skipped. Synchronous: a tracker with
- * thousands of rows and AI on takes a while.
+ * Transfer legs are always skipped. Confirmed rows are skipped too, unless
+ * `fresh` is set: then every row is decided anew, ignoring learned rules and
+ * earlier choices, which stay stored. Synchronous: a tracker with thousands of
+ * rows and AI on takes a while.
  */
 export async function categorizeAll(
   pb: PocketBase,
   adminPb: PocketBase,
   userId: Id,
   trackerId: Id,
+  opts: { fresh?: boolean } = {},
 ): Promise<CategorizeAllResult> {
+  const fresh = opts.fresh === true;
   const [knowledge, ai, links] = await Promise.all([
-    loadKnowledge(pb, trackerId),
+    fresh ? loadBlankKnowledge(pb, trackerId) : loadKnowledge(pb, trackerId),
     getTrackerAi(adminPb, trackerId),
     transferLinks.listForTracker(pb, trackerId),
   ]);
+  // Without a model, a fresh run would only throw away the user's choices.
+  if (fresh && !canAsk(ai)) {
+    throw badRequest("Turn on AI categorization before re-categorizing everything");
+  }
   const transferLegs = new Set(
     links.filter((l) => l.status === "active").flatMap((l) => [l.expenseId, l.incomeId]),
   );
@@ -292,7 +317,7 @@ export async function categorizeAll(
   let unconfirmed = 0;
   for (let page = 1; ; page++) {
     const { rows, totalPages, total } = await repo.pageRows(pb, trackerId, page, PAGE_SIZE, {
-      unconfirmedOnly: true,
+      unconfirmedOnly: !fresh,
     });
     if (page === 1) unconfirmed = total;
     const targets = rows.filter((r) => !transferLegs.has(r.id));
@@ -316,7 +341,7 @@ export async function categorizeAll(
   // Counts only, so the deploy logs show which provider ran without any booking text.
   // warn because the lint rule allows only warn and error on the server.
   console.warn(
-    `[ai] categorize-all: provider=${ai.jev ? "jev" : ai.client ? "litellm" : "none"} ` +
+    `[ai] categorize-all: provider=${ai.jev ? "jev" : ai.client ? "litellm" : "none"} fresh=${fresh} ` +
       `status=${result.aiStatus} processed=${result.processed} updated=${result.updated} ` +
       `ai=${result.bySource.ai} review=${result.needsReview}`,
   );
