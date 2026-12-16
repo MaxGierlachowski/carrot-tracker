@@ -88,16 +88,47 @@ export function isBooked(tx: EbTransaction): boolean {
 
 /**
  * N26 reports a released card hold (an expired or cancelled authorisation, or
- * the unused part of one) as a booked credit with ISO code PMNT-MCRD-DAJT. The
- * hold it releases is hidden from the API once settled, so the credit alone
- * would show up as income that never reached the account. Real card refunds
- * carry PMNT-MCRD-OTHR and still import.
+ * the unused part of one) as a booked credit with ISO code PMNT-MCRD-DAJT and
+ * the same entry reference as the hold. Hold and release only ever cancel
+ * out: neither is on the statement. Real card refunds carry PMNT-MCRD-OTHR.
  * https://github.com/n26/psd2-tpp-docs/blob/main/doc/assets/openapi/additional_api_spec.md
  */
 export function isReleasedHold(tx: EbTransaction): boolean {
   const code = tx.bank_transaction_code;
   const text = [code?.code, code?.sub_code, code?.description].map(clean).join(" ");
   return /(^|[\s-])DAJT($|[\s-])/i.test(text);
+}
+
+const toCents = (amount: string) => Math.round(Math.abs(Number(amount)) * 100);
+
+export interface HeldAmount {
+  hold: number;
+  /** The hold minus what was released, 0 when nothing is left. */
+  remainder: number;
+}
+
+/**
+ * Released card holds by bank id, in euros. Only holds whose release is in the
+ * same batch are listed.
+ */
+export function heldRemainders(txs: readonly EbTransaction[]): Map<string, HeldAmount> {
+  const released = new Map<string, number>();
+  for (const tx of txs) {
+    if (!isBooked(tx) || !isReleasedHold(tx)) continue;
+    const id = externalIdFor(tx);
+    released.set(id, (released.get(id) ?? 0) + toCents(tx.transaction_amount.amount));
+  }
+  const remainders = new Map<string, HeldAmount>();
+  for (const tx of txs) {
+    const id = externalIdFor(tx);
+    if (!released.has(id) || tx.credit_debit_indicator !== "DBIT" || isReleasedHold(tx)) continue;
+    const hold = toCents(tx.transaction_amount.amount);
+    remainders.set(id, {
+      hold: hold / 100,
+      remainder: Math.max(0, hold - released.get(id)!) / 100,
+    });
+  }
+  return remainders;
 }
 
 export function toBankRow(tx: EbTransaction): BankRow | null {
@@ -119,8 +150,12 @@ export function toBankRow(tx: EbTransaction): BankRow | null {
   };
 }
 
-/** Booked, well-formed rows, deduplicated by external id within the batch. */
+/**
+ * Booked, well-formed rows, deduplicated by external id within the batch, with
+ * released card holds netted out.
+ */
 export function normalizeTransactions(txs: readonly EbTransaction[]): BankRow[] {
+  const remainders = heldRemainders(txs);
   const seen = new Set<string>();
   const out: BankRow[] = [];
   for (const tx of txs) {
@@ -128,7 +163,10 @@ export function normalizeTransactions(txs: readonly EbTransaction[]): BankRow[] 
     const row = toBankRow(tx);
     if (!row || seen.has(row.externalId)) continue;
     seen.add(row.externalId);
-    out.push(row);
+    // A card hold counts only with what its release left of it.
+    const held = remainders.get(row.externalId);
+    if (held?.remainder === 0) continue;
+    out.push(held ? { ...row, amount: held.remainder } : row);
   }
   return out;
 }

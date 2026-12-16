@@ -6,6 +6,7 @@ import {
   accountLabel,
   describe,
   externalIdFor,
+  heldRemainders,
   isReleasedHold,
   normalizeTransactions,
   pickBalance,
@@ -121,6 +122,39 @@ group("bank transaction normalization", () => {
       { ...base, entry_reference: "CHARGE", bank_transaction_code: { sub_code: "POSD" } },
     ]);
     expect(rows.map((r) => r.externalId)).toEqual(["REFUND", "CHARGE"]);
+  });
+
+  it("nets a released card hold against the hold with the same bank id", () => {
+    const released = { code: "MCRD", sub_code: "DAJT" };
+    const hold = (id: string, amount: string): EbTransaction => ({
+      ...base,
+      entry_reference: id,
+      transaction_amount: { amount, currency: "EUR" },
+      bank_transaction_code: { code: "MCRD", sub_code: "UPCT" },
+    });
+    const release = (id: string, amount: string): EbTransaction => ({
+      ...hold(id, amount),
+      credit_debit_indicator: "CRDT",
+      bank_transaction_code: released,
+    });
+    const txs = [
+      release("FULL", "36.08"),
+      hold("FULL", "36.08"),
+      hold("PART", "50.00"),
+      release("PART", "12.50"),
+      hold("OPEN", "18.71"),
+    ];
+
+    expect(heldRemainders(txs)).toEqual(
+      new Map([
+        ["FULL", { hold: 36.08, remainder: 0 }],
+        ["PART", { hold: 50, remainder: 37.5 }],
+      ]),
+    );
+    expect(normalizeTransactions(txs).map((r) => [r.externalId, r.amount])).toEqual([
+      ["PART", 37.5],
+      ["OPEN", 18.71],
+    ]);
   });
 
   it("names an account by its product or details before the holder name", () => {
