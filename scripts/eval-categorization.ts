@@ -8,10 +8,11 @@
  *
  * Needs POCKETBASE_URL, POCKETBASE_ADMIN_EMAIL and POCKETBASE_ADMIN_PASSWORD.
  * With --llm (or --provider) the model is evaluated too, on the rows the
- * deterministic layers leave open: LiteLLM by default (LITELLM_BASE_URL /
- * LITELLM_API_KEY / LITELLM_MODEL), or Jev with --provider jev
- * (TYPESAFE_API_KEY / TYPESAFE_MODEL / TYPESAFE_BASE_URL). Run it once per
- * provider to compare them on the same rows.
+ * deterministic layers leave open: the provider the tracker's AI settings
+ * choose, with the tracker's own keys and models, the environment
+ * (LITELLM_* and TYPESAFE_*) as the default, as in the app. --provider
+ * litellm|jev overrides the choice; run it once per provider to compare them
+ * on the same rows.
  *
  * Ground truth is every row the user categorized (category_source manual, or
  * category_status confirmed). Each row is predicted leave-one-out: its own
@@ -23,6 +24,7 @@ import OpenAI from "openai";
 import PocketBase from "pocketbase";
 
 import { identifyMerchant } from "../src/lib/merchantKey";
+import { decryptSecret, keysFrom } from "../src/server/secrets";
 import {
   byBrand,
   byKeyword,
@@ -39,12 +41,18 @@ import {
 } from "../src/server/services/ai/decide";
 import { askJev } from "../src/server/services/ai/jev";
 import { type AiOutcome, askModel } from "../src/server/services/ai/llm";
-import type { DecisionSource, TransactionType } from "../src/shared/types";
+import {
+  resolveAi,
+  type ServerProviders,
+  type TrackerProviders,
+} from "../src/server/services/ai/resolve";
+import type { AiProvider, DecisionSource, TransactionType } from "../src/shared/types";
 
 interface Args {
   tracker: string;
   llm: boolean;
-  provider: "litellm" | "jev";
+  /** Null: the tracker's own choice. */
+  provider: AiProvider | null;
   llmLimit: number;
 }
 
@@ -54,11 +62,11 @@ function parseArgs(argv: string[]): Args {
     return i >= 0 ? argv[i + 1] : undefined;
   };
   const tracker = get("--tracker");
-  const provider = get("--provider") ?? "litellm";
+  const provider = get("--provider") ?? null;
   if (
     !tracker ||
     !/^[a-z0-9]{15}$/.test(tracker) ||
-    (provider !== "litellm" && provider !== "jev")
+    (provider !== null && provider !== "litellm" && provider !== "jev")
   ) {
     console.error(
       "usage: eval-categorization.ts --tracker <15-char id> [--llm] [--provider litellm|jev] [--llm-limit N]",
@@ -235,7 +243,7 @@ async function main() {
     else open.push(row);
   }
 
-  const ask = args.llm ? aiFor(args.provider) : null;
+  const ask = args.llm ? aiFor(args.provider, await trackerAi(pb, args.tracker)) : null;
   let aiNote = "AI not evaluated (pass --llm or --provider)";
   if (ask && "missing" in ask) {
     aiNote = `AI skipped: ${ask.missing} not set`;
@@ -289,24 +297,77 @@ type Ask = (
   examples: ExamplePicker,
 ) => Promise<AiOutcome>;
 
-/** The model to evaluate, from the environment, or which variable is missing. */
-function aiFor(provider: Args["provider"]): { label: string; run: Ask } | { missing: string } {
+interface SettingsRecord {
+  ai_provider?: string;
+  ai_base_url?: string;
+  ai_api_key?: string;
+  ai_model?: string;
+  jev_api_key?: string;
+  jev_model?: string;
+}
+
+/** The tracker's AI settings with its keys decrypted, as the app reads them. */
+async function trackerAi(pb: PocketBase, tracker: string): Promise<TrackerProviders> {
+  const r = await pb
+    .collection("tracker_settings")
+    .getFirstListItem<SettingsRecord>(pb.filter("tracker = {:t}", { t: tracker }))
+    .catch(() => ({}) as SettingsRecord);
+  const keys = keysFrom(process.env);
+  const reveal = (stored?: string) => (stored ? decryptSecret(stored, keys) : null);
+  const provider = r.ai_provider === "litellm" || r.ai_provider === "jev" ? r.ai_provider : "auto";
+  return {
+    provider,
+    litellm: {
+      baseUrl: r.ai_base_url || null,
+      apiKey: reveal(r.ai_api_key),
+      model: r.ai_model || null,
+    },
+    jev: { apiKey: reveal(r.jev_api_key), model: r.jev_model || null },
+  };
+}
+
+const server: ServerProviders = {
+  litellm: {
+    baseUrl: process.env.LITELLM_BASE_URL || null,
+    apiKey: process.env.LITELLM_API_KEY || null,
+    model: process.env.LITELLM_MODEL || null,
+  },
+  jev: {
+    apiKey: process.env.TYPESAFE_API_KEY || null,
+    model: process.env.TYPESAFE_MODEL || "jev-latest",
+    baseUrl: process.env.TYPESAFE_BASE_URL || "https://api.typesafe.ai",
+  },
+};
+
+/** The model to evaluate: `--provider`, else the tracker's choice; or what is missing. */
+function aiFor(
+  override: Args["provider"],
+  tracker: TrackerProviders,
+): { label: string; run: Ask } | { missing: string } {
+  const resolved = resolveAi({ ...tracker, provider: override ?? tracker.provider }, server);
+  const provider = override ?? resolved.primary;
   if (provider === "jev") {
-    const apiKey = process.env.TYPESAFE_API_KEY;
-    if (!apiKey) return { missing: "TYPESAFE_API_KEY" };
-    const config = {
-      apiKey,
-      model: process.env.TYPESAFE_MODEL || "jev-latest",
-      baseUrl: process.env.TYPESAFE_BASE_URL || "https://api.typesafe.ai",
+    if (!resolved.jev) return { missing: "a Jev key (tracker settings or TYPESAFE_API_KEY)" };
+    const { config, keySource } = resolved.jev;
+    return {
+      label: `jev ${config.model}, ${keySource} key`,
+      run: (...a) => askJev(config, ...a),
     };
-    return { label: `jev ${config.model}`, run: (...a) => askJev(config, ...a) };
   }
-  const baseURL = process.env.LITELLM_BASE_URL;
-  const apiKey = process.env.LITELLM_API_KEY;
-  if (!baseURL || !apiKey) return { missing: "LITELLM_BASE_URL and LITELLM_API_KEY" };
-  const model = process.env.LITELLM_MODEL || "gpt-4o-mini";
-  const client = new OpenAI({ baseURL, apiKey, timeout: 60_000, maxRetries: 2 });
-  return { label: `litellm ${model}`, run: (...a) => askModel({ client, model }, ...a) };
+  if (!resolved.litellm) {
+    return { missing: "a LiteLLM endpoint (tracker settings or LITELLM_BASE_URL/LITELLM_API_KEY)" };
+  }
+  const { endpoint, keySource } = resolved.litellm;
+  const client = new OpenAI({
+    baseURL: endpoint.baseURL,
+    apiKey: endpoint.apiKey,
+    timeout: 60_000,
+    maxRetries: 2,
+  });
+  return {
+    label: `litellm ${endpoint.model}, ${keySource} key`,
+    run: (...a) => askModel({ client, model: endpoint.model }, ...a),
+  };
 }
 
 main().catch((err) => {

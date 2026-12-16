@@ -4,8 +4,8 @@
  * sync and MCP (via autoCategorize.ts).
  *
  * Per row, first answer wins: rule, history, AI, brand, keyword, fallback
- * (see decide.ts). The AI is Jev when the server has a TypeSafe key, with
- * LiteLLM answering the rows Jev could not; otherwise LiteLLM alone.
+ * (see decide.ts). The AI is the tracker's chosen provider (see resolve.ts):
+ * Jev with LiteLLM answering the rows Jev could not, or LiteLLM alone.
  * Confirmed rows -- the user's own choices -- are never re-categorized.
  */
 import type PocketBase from "pocketbase";

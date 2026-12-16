@@ -484,15 +484,47 @@ console.log("\nsettings and secrets");
 {
   await session.json("/api/tracker-settings", {
     method: "PATCH",
-    body: JSON.stringify({ aiEnabled: true, aiApiKey: "sk-super-secret", aiModel: "gpt-4o-mini" }),
+    body: JSON.stringify({
+      aiEnabled: true,
+      aiApiKey: "sk-super-secret",
+      aiModel: "gpt-4o-mini",
+      aiProvider: "jev",
+      jevApiKey: "jev-super-secret-9876",
+    }),
   });
   const settings = await session.json("/api/tracker-settings");
   check("settings saved", settings.body?.data?.aiModel === "gpt-4o-mini");
   check("the API key is never returned", settings.body?.data?.aiApiKey === undefined);
   check("only its presence is reported", settings.body?.data?.hasApiKey === true);
+  check("the Jev key shows only its last four", settings.body?.data?.jevKeyHint === "••••9876");
+  check(
+    "the active provider and key source are reported",
+    settings.body?.data?.active?.provider === "jev" &&
+      settings.body?.data?.active?.keySource === "tracker",
+  );
+  await session.json("/api/tracker-settings", {
+    method: "PATCH",
+    body: JSON.stringify({ jevApiKey: "", aiProvider: "auto" }),
+  });
+  const kept = await session.json("/api/tracker-settings");
+  check("an empty key field keeps the stored key", kept.body?.data?.hasJevKey === true);
+  const removed = await session.json("/api/tracker-settings", {
+    method: "PATCH",
+    body: JSON.stringify({ removeJevKey: true }),
+  });
+  check("remove key clears it", removed.body?.data?.hasJevKey === false);
+  const test = await session.json("/api/ai/test-connection", {
+    method: "POST",
+    body: JSON.stringify({ provider: "litellm", baseUrl: "https://evil.example/v1" }),
+  });
+  check(
+    "test connection refuses the server key for a foreign base URL",
+    test.body?.data?.ok === false && !JSON.stringify(test.body).includes("sk-super-secret"),
+  );
   check(
     "no secret leaks anywhere in the response",
-    !JSON.stringify(settings.body).includes("sk-super-secret"),
+    !JSON.stringify(settings.body).includes("sk-super-secret") &&
+      !JSON.stringify(settings.body).includes("jev-super-secret"),
   );
 }
 
@@ -930,7 +962,12 @@ console.log("\nresponse shapes");
   );
 
   const models = await session.json("/api/models");
-  check("models: a flat list of ids", Array.isArray(models.body?.data));
+  check(
+    "models: a list of ids and an error or null",
+    Array.isArray(models.body?.data?.models) && "error" in (models.body?.data ?? {}),
+  );
+  const jevModels = await session.json("/api/models?provider=jev");
+  check("jev models: the same shape", Array.isArray(jevModels.body?.data?.models));
 
   const aiStats = await session.json(`/api/tracker-settings/${trackerId}/ai-stats?days=30`);
   check(

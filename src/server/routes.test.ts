@@ -167,6 +167,7 @@ describe.skipIf(!live)("API routes (live PocketBase)", () => {
       leave: await import("@/pages/api/trackers/[id]/leave"),
       addNew: await import("@/pages/api/statements/add-new"),
       summary: await import("@/pages/api/summary"),
+      settings: await import("@/pages/api/tracker-settings"),
     } as unknown as Record<string, Record<string, APIRoute>>;
 
     alice = await makeUser("alice");
@@ -467,6 +468,64 @@ describe.skipIf(!live)("API routes (live PocketBase)", () => {
       });
       expect(owner.status).toBe(400);
       expect(owner.body?.code).toBe("owner_cannot_leave");
+    });
+  });
+  describe("AI settings", () => {
+    const record = () =>
+      admin.collection("tracker_settings").getFirstListItem(`tracker = "${other}"`);
+    const save = (as: TestUser, body: unknown) =>
+      call(routes.settings!.PATCH!, { as, tracker: other, body, method: "PATCH" });
+
+    it("encrypts keys at rest and only ever answers a masked hint", async () => {
+      const res = await save(alice, {
+        aiProvider: "jev",
+        aiApiKey: "sk-litellm-secret-1111",
+        jevApiKey: "jev-secret-2222",
+        jevModel: "jev-1",
+      });
+      expect(res.status).toBe(200);
+      expect(res.body?.data).toMatchObject({
+        aiProvider: "jev",
+        jevModel: "jev-1",
+        hasApiKey: true,
+        apiKeyHint: "••••1111",
+        hasJevKey: true,
+        jevKeyHint: "••••2222",
+        active: { provider: "jev", keySource: "tracker", model: "jev-1" },
+      });
+      expect(JSON.stringify(res.body)).not.toMatch(/secret/);
+      const rec = await record();
+      expect(rec.ai_api_key).toMatch(/^enc:v1:/);
+      expect(rec.jev_api_key).toMatch(/^enc:v1:/);
+      expect(rec.jev_api_key).not.toContain("jev-secret");
+    });
+
+    it("keeps a stored key when the field is sent empty, clears it on request", async () => {
+      await save(alice, { jevApiKey: "jev-secret-3333" });
+      const kept = await save(alice, { jevApiKey: "", jevModel: "jev-2" });
+      expect(kept.body?.data).toMatchObject({ hasJevKey: true, jevKeyHint: "••••3333" });
+      const removed = await save(alice, { removeJevKey: true });
+      expect(removed.body?.data).toMatchObject({ hasJevKey: false, jevKeyHint: null });
+      expect((await record()).jev_api_key).toBe("");
+    });
+
+    it("reads a legacy clear-text key and encrypts it on the next save", async () => {
+      const rec = await record();
+      await admin.collection("tracker_settings").update(rec.id, { ai_api_key: "sk-legacy-4444" });
+      const read = await call(routes.settings!.GET!, { as: alice, tracker: other });
+      expect(read.body?.data).toMatchObject({ hasApiKey: true, apiKeyHint: "••••4444" });
+      await save(alice, { aiModel: "gpt-x" });
+      expect((await record()).ai_api_key).toMatch(/^enc:v1:/);
+    });
+
+    it("lets only owners change them", async () => {
+      const res = await call(routes.settings!.PATCH!, {
+        as: bob,
+        tracker: shared,
+        body: { aiProvider: "litellm", aiApiKey: "sk-bob" },
+        method: "PATCH",
+      });
+      expect(res.status).toBe(403);
     });
   });
 });

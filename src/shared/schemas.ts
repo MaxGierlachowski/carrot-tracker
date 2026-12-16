@@ -260,16 +260,37 @@ export type SignupBody = z.infer<typeof signupBody>;
 
 // ----------------------------------------------------------------- settings
 
+export const aiProviderChoice = z.enum(["auto", "litellm", "jev"]);
+export const aiProviderName = z.enum(["litellm", "jev"]);
+
+const apiKey = z.string().trim().max(255);
+const aiBaseUrl = z
+  .url({ protocol: /^https?$/, message: "Use an http or https URL" })
+  .max(500)
+  .nullish();
+
 export const updateTrackerSettingsBody = z.object({
   aiEnabled: z.boolean().optional(),
+  aiProvider: aiProviderChoice.optional(),
   aiModel: z.string().max(100).nullish(),
   aiCustomPrompt: z.string().max(5000).nullish(),
-  aiBaseUrl: z
-    .url({ protocol: /^https?$/, message: "Use an http or https URL" })
-    .max(500)
-    .nullish(),
-  /** Empty string clears the stored key; omitted leaves it unchanged. */
-  aiApiKey: z.string().max(255).optional(),
+  aiBaseUrl,
+  /** Empty or omitted keeps the stored key; `removeApiKey` clears it. */
+  aiApiKey: apiKey.optional(),
+  removeApiKey: z.boolean().optional(),
+  jevModel: z.string().max(100).nullish(),
+  jevApiKey: apiKey.optional(),
+  removeJevKey: z.boolean().optional(),
+});
+
+export const modelsQuery = z.object({ provider: aiProviderName.default("litellm") });
+
+/** Unsaved values from the form win over the stored ones; an empty key keeps the stored key. */
+export const testConnectionBody = z.object({
+  provider: aiProviderName,
+  baseUrl: aiBaseUrl,
+  apiKey: apiKey.optional(),
+  model: z.string().max(100).nullish(),
 });
 
 // --------------------------------------------------------------- api tokens
