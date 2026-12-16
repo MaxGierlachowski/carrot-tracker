@@ -252,7 +252,7 @@ console.log("\ncategory rules");
 }
 
 console.log("\nsecrets");
-await denied("member cannot read tracker_settings (holds ai_api_key)", () =>
+await denied("member cannot read tracker_settings (holds the AI keys)", () =>
   users.alice.pb.collection("tracker_settings").getList(1, 1),
 );
 {
@@ -260,12 +260,18 @@ await denied("member cannot read tracker_settings (holds ai_api_key)", () =>
     tracker: tracker.id,
     ai_enabled: true,
     ai_api_key: "sk-secret-value",
+    ai_provider: "jev",
+    jev_api_key: "jev-secret-value",
   });
   const readBack = await admin.collection("tracker_settings").getOne(settings.id);
   // The superuser client must still see it: that is how the AI service loads
   // the per-tracker key. `hidden: true` only masks it from ordinary clients,
   // and members cannot reach this collection at all (asserted above).
   check("superuser client can read ai_api_key", readBack.ai_api_key === "sk-secret-value");
+  check("superuser client can read jev_api_key", readBack.jev_api_key === "jev-secret-value");
+  await denied("member cannot write the settings record", () =>
+    users.alice.pb.collection("tracker_settings").update(settings.id, { ai_provider: "litellm" }),
+  );
   await denied("member cannot read the settings record directly", () =>
     users.alice.pb.collection("tracker_settings").getOne(settings.id),
   );

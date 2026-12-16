@@ -4,8 +4,8 @@
  * sync and MCP (via autoCategorize.ts).
  *
  * Per row, first answer wins: rule, history, AI, brand, keyword, fallback
- * (see decide.ts). The AI is Jev when the server has a TypeSafe key, with
- * LiteLLM answering the rows Jev could not; otherwise LiteLLM alone.
+ * (see decide.ts). The AI is the tracker's chosen provider (see resolve.ts):
+ * Jev with LiteLLM answering the rows Jev could not, or LiteLLM alone.
  * Confirmed rows -- the user's own choices -- are never re-categorized.
  */
 import type PocketBase from "pocketbase";
@@ -313,6 +313,13 @@ export async function categorizeAll(
 
   // Confirmed rows were never fetched; they count as skipped too.
   result.skipped += Math.max(0, allRows - unconfirmed);
+  // Counts only, so the deploy logs show which provider ran without any booking text.
+  // warn because the lint rule allows only warn and error on the server.
+  console.warn(
+    `[ai] categorize-all: provider=${ai.jev ? "jev" : ai.client ? "litellm" : "none"} ` +
+      `status=${result.aiStatus} processed=${result.processed} updated=${result.updated} ` +
+      `ai=${result.bySource.ai} review=${result.needsReview}`,
+  );
   return result;
 }
 

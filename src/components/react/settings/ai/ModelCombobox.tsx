@@ -11,6 +11,9 @@ interface ModelComboboxProps {
   models: string[];
   isLoading: boolean;
   disabled?: boolean;
+  /** What an empty value means, e.g. "Server default (gpt-4o-mini)". */
+  defaultLabel?: string;
+  ariaDescribedBy?: string;
   onChange: (model: string) => void;
   onRefresh: () => void;
 }
@@ -25,6 +28,8 @@ export function ModelCombobox({
   models,
   isLoading,
   disabled,
+  defaultLabel = "Server default",
+  ariaDescribedBy,
   onChange,
   onRefresh,
 }: ModelComboboxProps) {
@@ -53,11 +58,12 @@ export function ModelCombobox({
           role="combobox"
           aria-expanded={isOpen}
           aria-controls={listId}
+          aria-describedby={ariaDescribedBy}
           disabled={disabled}
           className="flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:h-10 sm:text-sm"
         >
           <span className={cn("truncate", !value && "text-muted-foreground")}>
-            {value || "Server default"}
+            {value || defaultLabel}
           </span>
           <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         </button>
@@ -74,7 +80,7 @@ export function ModelCombobox({
           <li>
             <button type="button" className={option} onClick={() => choose("")}>
               <Check aria-hidden="true" className={cn("size-4", value && "invisible")} />
-              Server default
+              {defaultLabel}
             </button>
           </li>
           {isLoading && (
