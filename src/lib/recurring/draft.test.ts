@@ -20,6 +20,7 @@ const series: RecurringTemplate = {
   toleranceDays: null,
   amountTolerance: 2,
   generateFrom: null,
+  aliases: [],
 };
 
 const valid = { ...emptyDraft("expense", new Date(2026, 11, 15)), description: "Rent" };

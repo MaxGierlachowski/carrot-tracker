@@ -1071,6 +1071,17 @@
       {
         "help": "",
         "hidden": false,
+        "id": "json3912646137",
+        "maxSize": 20000,
+        "name": "aliases",
+        "presentable": false,
+        "required": false,
+        "system": false,
+        "type": "json"
+      },
+      {
+        "help": "",
+        "hidden": false,
         "id": "number432467915",
         "max": 52,
         "min": 0,

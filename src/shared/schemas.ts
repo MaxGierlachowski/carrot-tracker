@@ -172,6 +172,14 @@ export type CreateRecurringBody = z.infer<typeof createRecurringBody>;
 export const updateRecurringBody = createRecurringBody.partial().omit({ type: true });
 export type UpdateRecurringBody = z.infer<typeof updateRecurringBody>;
 
+/** Merges the series in the path into `targetId`, which survives. */
+export const mergeRecurringBody = z.object({ targetId: recordId });
+export type MergeRecurringBody = z.infer<typeof mergeRecurringBody>;
+
+/** Adds an existing transaction to the series in the path. */
+export const assignRecurringBody = z.object({ transactionId: recordId });
+export type AssignRecurringBody = z.infer<typeof assignRecurringBody>;
+
 // ------------------------------------------- recurring: upcoming and detection
 
 export const upcomingQuery = z.object({
