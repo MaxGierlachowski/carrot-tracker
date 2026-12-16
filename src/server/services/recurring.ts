@@ -23,6 +23,7 @@ import { keySimilarity, merchantKey } from "@/lib/merchantKey";
 import { minDate } from "@/lib/recurring/dates";
 import { assign, type Booking, type Expectation, matchScore } from "@/lib/recurring/match";
 import { seriesAmountBand } from "@/lib/recurring/match";
+import { placeholderFor, planMerge, withAliases } from "@/lib/recurring/merge";
 import {
   computeOccurrences,
   type Schedule,
@@ -39,6 +40,7 @@ import type {
 } from "@/shared/types";
 
 import { isUniqueViolation } from "../db/errors";
+import { badRequest, conflict } from "../http";
 import * as recurringRepo from "../repositories/recurring";
 import * as transactionsRepo from "../repositories/transactions";
 import { todayIso } from "./banking/window";
@@ -110,7 +112,11 @@ export function seriesExpectation(
     date,
     amount: t.amount,
     type: t.type,
-    descriptions: [t.description, ...new Set(posted.slice(-3).map((h) => h.description))],
+    descriptions: [
+      t.description,
+      ...t.aliases,
+      ...new Set(posted.slice(-3).map((h) => h.description)),
+    ],
     toleranceDays: seriesTolerance(t),
     amountBand: seriesAmountBand(
       t.amount,
@@ -788,4 +794,154 @@ export async function findSimilar(
         ? keySimilarity(merchantKey(t.description), key) >= 0.8
         : t.description === source.description),
   );
+}
+
+/** The scheduled date a booking on `date` pays: the nearest within the tolerance. */
+function nearestOccurrence(t: RecurringTemplate, date: DateString): DateString | null {
+  const tolerance = seriesTolerance(t);
+  const dates = computeOccurrences(
+    toSchedule(t),
+    shiftDays(date, -tolerance),
+    shiftDays(date, tolerance),
+  );
+  return (
+    dates.sort((a, b) => Math.abs(daysBetween(a, date)) - Math.abs(daysBetween(b, date)))[0] ?? null
+  );
+}
+
+export interface AssignResult {
+  /** Generated placeholders the booking replaced, so it is not counted twice. */
+  replaced: number;
+}
+
+/**
+ * Adds a booking the matcher missed to a series. The placeholder the series
+ * generated for that payment goes, the booking takes the series' category
+ * unless the user chose one, and its payee name is remembered so the next
+ * booking under that name matches on its own.
+ *
+ * A booking taken from another series leaves that one's occurrence excluded,
+ * so it is not generated again there.
+ */
+export async function assignToSeries(
+  pb: PocketBase,
+  trackerId: Id,
+  row: Transaction,
+  template: RecurringTemplate,
+): Promise<AssignResult> {
+  if (row.recurringId === template.id) return { replaced: 0 };
+  if (row.type !== template.type) {
+    throw badRequest(`An ${row.type} cannot join an ${template.type} series`);
+  }
+
+  const tolerance = seriesTolerance(template);
+  const rows = await transactionsRepo.listAll(
+    pb,
+    {
+      trackerId,
+      recurringId: template.id,
+      startDate: shiftDays(row.date, -tolerance),
+      endDate: shiftDays(row.date, tolerance),
+    },
+    { expand: false },
+  );
+  const placeholder = placeholderFor(rows, row.date, tolerance);
+  if (rows.some((r) => r.date === row.date && r.id !== placeholder?.id)) {
+    throw conflict(`${template.description} already has a booking on ${row.date}`);
+  }
+  if (placeholder) await transactionsRepo.remove(pb, placeholder.id);
+
+  await transactionsRepo.update(pb, row.id, {
+    recurringId: template.id,
+    ...(row.categorySource === "manual" ? {} : { category: template.category }),
+  });
+
+  const previous = row.recurringId
+    ? await recurringRepo.getInTracker(pb, trackerId, row.recurringId)
+    : null;
+  if (previous) {
+    const occurrence = nearestOccurrence(previous, row.date);
+    if (occurrence) await recurringRepo.excludeDate(pb, previous.id, occurrence);
+  }
+
+  const aliases = withAliases(template.description, template.aliases, [row.description]);
+  if (aliases.length !== template.aliases.length) {
+    await recurringRepo.update(pb, template.id, { aliases });
+  }
+  return { replaced: placeholder ? 1 : 0 };
+}
+
+export interface MergeResult {
+  template: RecurringTemplate;
+  /** Rows of the merged series now in the surviving one. */
+  moved: number;
+  /** Placeholders dropped because a row of the other series already paid them. */
+  removed: number;
+  /** Real bookings whose date the survivor already held; kept as single bookings. */
+  detached: number;
+}
+
+/**
+ * Merges `source` into `keep`: two series that are the same payment under
+ * different names, or one that a price change or new bank text split in two.
+ *
+ * Every real booking survives. A generated placeholder that stands for a
+ * payment the other series booked is removed, so nothing counts twice. The
+ * survivor stretches over both date ranges without generating anything for
+ * the past, learns the merged series' names, and the merged series is
+ * deleted only once none of its rows is left on it.
+ */
+export async function mergeSeries(
+  pb: PocketBase,
+  trackerId: Id,
+  keep: RecurringTemplate,
+  source: RecurringTemplate,
+): Promise<MergeResult> {
+  if (keep.id === source.id) throw badRequest("Pick two different series");
+  if (keep.type !== source.type) throw badRequest("Only series of the same direction merge");
+
+  const [keepRows, sourceRows] = await Promise.all(
+    [keep.id, source.id].map((recurringId) =>
+      transactionsRepo.listAll(pb, { trackerId, recurringId }, { expand: false }),
+    ),
+  );
+  const plan = planMerge(keepRows!, sourceRows!, seriesTolerance(keep));
+  const byId = new Map(sourceRows!.map((r) => [r.id, r]));
+
+  await removeIds(pb, trackerId, plan.remove);
+  await updateIds(pb, trackerId, plan.detach, { recurringId: null });
+  // Rows that carried the merged series' category take the survivor's; a
+  // category the user set on one booking stays.
+  const recategorize = plan.move.filter((id) => byId.get(id)!.category === source.category);
+  const keepCategory = plan.move.filter((id) => byId.get(id)!.category !== source.category);
+  await updateIds(pb, trackerId, recategorize, {
+    recurringId: keep.id,
+    category: keep.category,
+  });
+  await updateIds(pb, trackerId, keepCategory, { recurringId: keep.id });
+
+  // Deleting a series cascades to its rows: never while one is still on it.
+  const left = await transactionsRepo.count(pb, { trackerId, recurringId: source.id });
+  if (left > 0) throw conflict("Some bookings could not be moved; nothing was deleted");
+
+  const patch: recurringRepo.RecurringPatch = {
+    aliases: withAliases(keep.description, keep.aliases, [source.description, ...source.aliases]),
+  };
+  if (source.startDate < keep.startDate) {
+    patch.startDate = source.startDate;
+    // The merged series' rows are that history; nothing new for it.
+    patch.generateFrom = keep.generateFrom ?? keep.startDate;
+  }
+  if (keep.endDate && (!source.endDate || source.endDate > keep.endDate)) {
+    patch.endDate = source.endDate;
+  }
+  const template = await recurringRepo.update(pb, keep.id, patch);
+  await recurringRepo.remove(pb, source.id);
+
+  return {
+    template,
+    moved: plan.move.length,
+    removed: plan.remove.length,
+    detached: plan.detach.length,
+  };
 }

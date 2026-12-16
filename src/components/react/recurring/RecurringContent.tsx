@@ -1,5 +1,6 @@
 import { Plus, Repeat } from "lucide-react";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 
 import { EmptyState } from "@/components/react/shared/EmptyState";
 import { ErrorState } from "@/components/react/shared/ErrorState";
@@ -9,7 +10,9 @@ import { Button } from "@/components/ui/button";
 import { useAccounts } from "@/hooks/useAccounts";
 import { useCategories } from "@/hooks/useCategories";
 import { useRecurringSeries, useUpcomingPayments } from "@/hooks/useRecurring";
+import { api } from "@/lib/api-client";
 import { getCategoryLabel } from "@/lib/categories";
+import { emit } from "@/lib/events";
 import { toDateString } from "@/lib/format";
 import { draftFromSeries, emptyDraft, type SeriesDraft } from "@/lib/recurring/draft";
 import { isSeriesActive } from "@/lib/recurring/summary";
@@ -19,6 +22,7 @@ import { EndSeriesDialog } from "./EndSeriesDialog";
 import { RecurringKpis } from "./RecurringKpis";
 import { SeriesFormDialog } from "./SeriesFormDialog";
 import { type SeriesContext, SeriesGroup } from "./SeriesGroup";
+import { SeriesPickerDialog } from "./SeriesPickerDialog";
 import { SeriesToolbar, type StatusFilter } from "./SeriesToolbar";
 import { SuggestionsBanner } from "./SuggestionsBanner";
 import { UpcomingPayments } from "./UpcomingPayments";
@@ -33,6 +37,7 @@ export default function RecurringContent() {
   const [status, setStatus] = useState<StatusFilter>("active");
   const [draft, setDraft] = useState<SeriesDraft | null>(null);
   const [ending, setEnding] = useState<RecurringTemplate | null>(null);
+  const [merging, setMerging] = useState<RecurringTemplate | null>(null);
 
   const today = toDateString(new Date());
 
@@ -44,6 +49,7 @@ export default function RecurringContent() {
       merchantOf: (id) => upcoming.find((u) => u.seriesId === id)?.merchant ?? null,
       onEdit: (s) => setDraft(draftFromSeries(s)),
       onEnd: setEnding,
+      onMerge: setMerging,
     }),
     [today, accounts, categories, upcoming],
   );
@@ -130,6 +136,28 @@ export default function RecurringContent() {
         accounts={accounts}
       />
       <EndSeriesDialog series={ending} today={today} onOpenChange={() => setEnding(null)} />
+      <SeriesPickerDialog
+        open={merging !== null}
+        onOpenChange={(open) => !open && setMerging(null)}
+        title={merging ? `Merge ${merging.description} into…` : ""}
+        description="Its bookings move to the series you pick and it is removed. A payment both series counted stays once, and bookings under its name are recognised from now on."
+        confirmLabel="Merge"
+        options={series.filter((s) => s.type === merging?.type && s.id !== merging?.id)}
+        onConfirm={async (targetId) => {
+          if (!merging) return;
+          const result = await api.post<{ moved: number; removed: number }>(
+            `/api/recurring/${merging.id}/merge`,
+            { targetId },
+          );
+          emit("recurring-changed");
+          emit("transactions-changed");
+          const target = series.find((s) => s.id === targetId)?.description ?? "the series";
+          toast.success(
+            `Merged into ${target}: ${result.moved} bookings moved` +
+              (result.removed ? `, ${result.removed} duplicates removed` : ""),
+          );
+        }}
+      />
     </div>
   );
 }
