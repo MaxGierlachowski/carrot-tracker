@@ -6,6 +6,7 @@ import {
   accountLabel,
   describe,
   externalIdFor,
+  isReleasedHold,
   normalizeTransactions,
   pickBalance,
   remittanceOf,
@@ -93,6 +94,33 @@ group("bank transaction normalization", () => {
       { ...base, entry_reference: "E4" },
     ]);
     expect(rows.map((r) => r.externalId)).toEqual(["E1", "E4"]);
+  });
+
+  it("skips released card holds but keeps real card refunds", () => {
+    const credit: EbTransaction = {
+      ...base,
+      credit_debit_indicator: "CRDT",
+      remittance_information: ["UBR* PENDING.UBER.COM"],
+    };
+    const released = { description: "", code: "MCRD", sub_code: "DAJT" };
+    expect(isReleasedHold({ ...credit, bank_transaction_code: released })).toBe(true);
+    expect(
+      isReleasedHold({ ...credit, bank_transaction_code: { description: "PMNT-MCRD-DAJT" } }),
+    ).toBe(true);
+    expect(
+      isReleasedHold({ ...credit, bank_transaction_code: { code: "MCRD", sub_code: "OTHR" } }),
+    ).toBe(false);
+    expect(
+      isReleasedHold({ ...credit, bank_transaction_code: { description: "Adjustment" } }),
+    ).toBe(false);
+    expect(isReleasedHold(credit)).toBe(false);
+
+    const rows = normalizeTransactions([
+      { ...credit, entry_reference: "HOLD", bank_transaction_code: released },
+      { ...credit, entry_reference: "REFUND", bank_transaction_code: { sub_code: "OTHR" } },
+      { ...base, entry_reference: "CHARGE", bank_transaction_code: { sub_code: "POSD" } },
+    ]);
+    expect(rows.map((r) => r.externalId)).toEqual(["REFUND", "CHARGE"]);
   });
 
   it("names an account by its product or details before the holder name", () => {
