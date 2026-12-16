@@ -457,6 +457,34 @@ async function listIds(pb: PocketBase, filter: TransactionFilter): Promise<Id[]>
   return rows.map((r) => r.id);
 }
 
+/** The imported expenses of the account carrying these bank ids. */
+export async function findExpensesByExternalIds(
+  pb: PocketBase,
+  trackerId: Id,
+  accountId: Id,
+  externalIds: readonly string[],
+): Promise<{ id: Id; externalId: string; amount: number }[]> {
+  const out: { id: Id; externalId: string; amount: number }[] = [];
+  for (const batch of chunkIds(externalIds, 50)) {
+    if (!batch.length) continue;
+    const rows = await pb
+      .collection(COLLECTION)
+      .getFullList<{ id: string; external_id: string; amount: number }>({
+        filter: and(
+          f("tracker = {:tracker} && account = {:account} && type = 'expense'", {
+            tracker: trackerId,
+            account: accountId,
+          }),
+          inList("external_id", batch),
+        ),
+        fields: "id,external_id,amount",
+        batch: 500,
+      });
+    out.push(...rows.map((r) => ({ id: r.id, externalId: r.external_id, amount: r.amount })));
+  }
+  return out;
+}
+
 /** Which of these bank ids are already imported into the account. */
 export async function findExternalIds(
   pb: PocketBase,
