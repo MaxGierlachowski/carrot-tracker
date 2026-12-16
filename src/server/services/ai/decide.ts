@@ -217,6 +217,16 @@ export function withoutAi(row: PreparedRow, valid: CategoryIndex, reason?: strin
   return byBrand(row, valid) ?? byKeyword(row, valid) ?? byFallback(row, reason);
 }
 
+/**
+ * "other" is the last resort: when the AI settled on it but the brand table or
+ * a keyword knows better, that guess wins, flagged for review.
+ */
+export function avoidOther(ai: Decision, row: PreparedRow, valid: CategoryIndex): Decision {
+  if (ai.category !== "other") return ai;
+  const better = byBrand(row, valid) ?? byKeyword(row, valid);
+  return better ? { ...better, status: "review" } : ai;
+}
+
 // -------------------------------------------------------------- categories
 
 /** Which category names exist for each type in this tracker. */
