@@ -12,6 +12,7 @@ export interface SeriesContext {
   merchantOf: (seriesId: string) => MerchantSummary | null;
   onEdit: (series: RecurringTemplate) => void;
   onEnd: (series: RecurringTemplate) => void;
+  onMerge: (series: RecurringTemplate) => void;
 }
 
 interface SeriesGroupProps {

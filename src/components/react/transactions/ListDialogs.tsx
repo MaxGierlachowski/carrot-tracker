@@ -6,6 +6,7 @@ import type { ListLookups } from "@/hooks/useListLookups";
 import { emit } from "@/lib/events";
 import type { TransactionType } from "@/shared/types";
 
+import { AssignSeriesDialog } from "./AssignSeriesDialog";
 import { BulkValueDialog } from "./BulkValueDialog";
 import { EditTransactionDialog } from "./EditTransactionDialog";
 import type { TransactionActions } from "./useTransactionActions";
@@ -52,6 +53,9 @@ export function ListDialogs({ actions, lookups }: ListDialogsProps) {
           emit("recurring-changed");
         }}
       />
+      {dialog.kind === "assignSeries" && (
+        <AssignSeriesDialog transaction={dialog.transaction} onOpenChange={onOpenChange} />
+      )}
       <TransferDetailDialog
         open={dialog.kind === "transfer"}
         onOpenChange={onOpenChange}

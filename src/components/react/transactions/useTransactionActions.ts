@@ -17,6 +17,7 @@ export type ListDialog =
   | { kind: "edit"; transaction: Transaction }
   | { kind: "deleteSeries"; transaction: Transaction }
   | { kind: "convert"; transaction: Transaction }
+  | { kind: "assignSeries"; transaction: Transaction }
   | { kind: "transfer"; pair: TransferPair }
   | { kind: "bulk"; action: ValueAction; rows: TransactionRow[] };
 
@@ -144,6 +145,7 @@ export function useTransactionActions({ onBulkDone }: { onBulkDone?: () => void 
       if (!transaction) return;
       if (action === "edit") open({ kind: "edit", transaction });
       if (action === "convert") open({ kind: "convert", transaction });
+      if (action === "assignSeries") open({ kind: "assignSeries", transaction });
       if (action === "assignTrip") open({ kind: "bulk", action: "assignTrip", rows: [row] });
       if (action === "changeType") void changeType(transaction);
       if (action === "delete") void deleteOne(transaction);

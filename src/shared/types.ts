@@ -117,6 +117,8 @@ export interface RecurringTemplate {
   amountTolerance: number | null;
   /** No occurrence before this date is generated (history recorded by real rows). */
   generateFrom: DateString | null;
+  /** Other payee names this series goes by, e.g. of a series merged into it. */
+  aliases: string[];
 }
 
 export type WeekendRoll = "none" | "following" | "preceding";

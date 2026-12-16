@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { ArrowUpRight, ChevronUp, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ArrowUpRight, ChevronUp, Merge, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { Amount } from "@/components/react/shared/Amount";
@@ -147,6 +147,10 @@ function SeriesMenu({ series, context }: SeriesRowProps) {
         <DropdownMenuItem onSelect={() => context.onEdit(series)}>
           <Pencil />
           Edit series
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => context.onMerge(series)}>
+          <Merge />
+          Merge into another series
         </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onSelect={() => context.onEnd(series)}>
           <Trash2 />
