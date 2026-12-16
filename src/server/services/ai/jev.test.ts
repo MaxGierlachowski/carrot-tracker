@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { CategoryIndex, ExamplePicker, prepare } from "./decide";
-import { askJev, type JevConfig, type JevRequest } from "./jev";
+import { askJev, type JevConfig, type JevRequest, runnerUpForOther } from "./jev";
 
 const config: JevConfig = {
   apiKey: "ts-key",
@@ -184,5 +184,32 @@ describe("askJev", () => {
     const out = await askJev(config, rows, categories, examples);
     expect(out.decisions.size).toBe(15);
     expect(peak).toBe(6);
+  });
+});
+
+describe("runnerUpForOther", () => {
+  const criteria = { food: "", bills: "", other: "" };
+
+  test("takes the best real category Jev gave a fair chance", () => {
+    const pick = runnerUpForOther(
+      { choice: "other", probabilities: { other: 0.5, food: 0.3, bills: 0.2 } },
+      criteria,
+    );
+    expect(pick).toMatchObject({ choice: "food", confidence: 0.3 });
+  });
+
+  test("ignores noise and names outside the criteria", () => {
+    expect(
+      runnerUpForOther(
+        { choice: "other", probabilities: { other: 0.9, food: 0.05, travel: 0.4 } },
+        criteria,
+      ),
+    ).toBeNull();
+  });
+
+  test("leaves a real choice alone", () => {
+    expect(
+      runnerUpForOther({ choice: "food", probabilities: { bills: 0.4 } }, criteria),
+    ).toBeNull();
   });
 });
