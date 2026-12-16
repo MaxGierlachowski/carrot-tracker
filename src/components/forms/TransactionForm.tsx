@@ -7,14 +7,14 @@ import { AmountField } from "@/components/forms/fields/AmountField";
 import { CategoryChips } from "@/components/forms/fields/CategoryChips";
 import { CategorySelect } from "@/components/forms/fields/CategorySelect";
 import { RecurrenceFields } from "@/components/forms/fields/RecurrenceFields";
-import { saveDraft } from "@/components/forms/saveDraft";
-import { draftProblem, useTransactionDraft } from "@/components/forms/useTransactionDraft";
 import { ErrorState } from "@/components/react/shared/ErrorState";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useAccounts } from "@/hooks/useAccounts";
-import { errorMessage } from "@/lib/api-client";
+import { api, errorMessage } from "@/lib/api-client";
+import { emit } from "@/lib/events";
+import { draftProblem, saveDraft, useTransactionDraft } from "@/lib/transactionDraft";
 import { cn } from "@/lib/utils";
 import type { TransactionType } from "@/shared/types";
 
@@ -55,7 +55,9 @@ export default function TransactionForm({
     setIsSaving(true);
     setError(null);
     try {
-      await saveDraft(type, draft);
+      const saved = await saveDraft(api, type, draft);
+      if (saved === "series") emit("recurring-changed");
+      emit("transactions-changed");
       toast.success(
         draft.isRecurring
           ? `Recurring ${noun} added`

@@ -1,5 +1,6 @@
 import { ArrowLeftRight } from "lucide-react";
 
+import { amountKindText, expenseTint } from "@/lib/design/variants";
 import { type AmountKind, formatSignedCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -23,13 +24,6 @@ const sizeClasses: Record<AmountSize, string> = {
   hero: "text-3xl font-bold tracking-[-0.03em]",
 };
 
-const kindClasses: Record<AmountKind, string> = {
-  expense: "",
-  income: "text-income",
-  transfer: "text-transfer",
-  neutral: "",
-};
-
 /**
  * A money amount: always signed (true minus U+2212), tabular figures, coloured
  * by kind. A transfer carries an arrow instead of a sign.
@@ -49,8 +43,8 @@ export function Amount({
         sizeClasses[size],
         // A zero carries no sign, so it carries no colour either: a green
         // "0,00 €" reads as money coming in.
-        value !== 0 && kindClasses[kind],
-        tint && kind === "expense" && value !== 0 && "text-expense",
+        value !== 0 && amountKindText[kind],
+        tint && kind === "expense" && value !== 0 && expenseTint,
         className,
       )}
     >

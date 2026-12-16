@@ -10,6 +10,7 @@ import { useListLookups } from "@/hooks/useListLookups";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 import { useSelection } from "@/hooks/useSelection";
 import type { TransactionRow, useTransactions } from "@/hooks/useTransactions";
+import { compactSubLine } from "@/lib/rowDisplay";
 
 import { BulkBar } from "./BulkBar";
 import { CategoryCell } from "./CategoryCell";
@@ -71,13 +72,7 @@ export function TransactionList({
   const actions = useTransactionActions({ onBulkDone: selection.clear });
   const selectedRows = rows.filter((r) => selection.selected.has(r.id));
 
-  /** `🛒 Groceries · N26 Main`: on mobile the category moves into the sub line. */
-  const mobileSubLine = (row: TransactionRow): string => {
-    if (row.type === "transfer") return subLine(row, lookups, false);
-    const category = lookups.categoryOf(row.category);
-    const context = row.recurringId ? "Recurring" : row.accountName;
-    return [`${category.emoji} ${category.label}`, context].filter(Boolean).join(" · ");
-  };
+  const mobileSubLine = (row: TransactionRow) => compactSubLine(row, lookups.categoryOf);
 
   if (list.isLoading)
     return <LoadingSkeleton count={isFull ? 8 : 6} label="Loading transactions" />;

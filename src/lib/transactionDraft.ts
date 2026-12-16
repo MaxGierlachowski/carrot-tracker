@@ -1,8 +1,13 @@
+/**
+ * The add-transaction form's state, validation and save, shared by the web
+ * form and the native app's Add screen so both record a booking the same way.
+ */
 import { useReducer } from "react";
 
 import { parseAmountInput } from "@/lib/amountInput";
+import type { ApiClient } from "@/lib/api-client";
 import { toDateString } from "@/lib/format";
-import type { Frequency } from "@/shared/types";
+import type { Frequency, RecurringTemplate, Transaction, TransactionType } from "@/shared/types";
 
 /** What the add form holds before it is saved. */
 export interface TransactionDraft {
@@ -43,7 +48,7 @@ export function emptyDraft(): TransactionDraft {
   };
 }
 
-function draftReducer(draft: TransactionDraft, event: DraftEvent): TransactionDraft {
+export function draftReducer(draft: TransactionDraft, event: DraftEvent): TransactionDraft {
   if (event.type === "next") return { ...draft, amount: "", description: "", category: "" };
   return { ...draft, [event.field]: event.value };
 }
@@ -72,4 +77,51 @@ export function draftProblem(draft: TransactionDraft, hasAccounts: boolean): str
     if (draft.endDate && draft.endDate < draft.date) return "The end cannot be before the start.";
   }
   return null;
+}
+
+/** The fallback a row gets until the pipeline picks a category. */
+const pendingCategory = "other";
+
+/**
+ * Saves the draft as a booking or, when it repeats, as a series (whose
+ * bookings materialize as their dates come). A booking without a category is
+ * handed to the categorization pipeline right after. Answers what was made.
+ */
+export async function saveDraft(
+  client: ApiClient,
+  type: TransactionType,
+  draft: TransactionDraft,
+): Promise<"series" | "transaction"> {
+  const common = {
+    type,
+    description: draft.description.trim(),
+    amount: parseAmountInput(draft.amount),
+    category: draft.category || pendingCategory,
+    accountId: draft.accountId || null,
+  };
+
+  if (draft.isRecurring) {
+    await client.post<RecurringTemplate>("/api/recurring", {
+      ...common,
+      frequency: draft.frequency,
+      interval: Number(draft.interval),
+      startDate: draft.date,
+      endDate: draft.endDate || null,
+    });
+    return "series";
+  }
+
+  const created = await client.post<Transaction>("/api/transactions", {
+    ...common,
+    date: draft.date,
+    categorySource: draft.category ? "manual" : "keyword",
+  });
+  if (!draft.category) {
+    try {
+      await client.post("/api/ai/categorize", { transactionIds: [created.id] });
+    } catch {
+      // The booking is saved; it keeps "Other" and can be categorized later.
+    }
+  }
+  return "transaction";
 }

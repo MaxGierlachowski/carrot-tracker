@@ -20,7 +20,12 @@ npm run format       # Prettier write; format:check verifies
 npm run test         # Vitest (src/**/*.test.ts)
 npm run test:coverage # Vitest with a v8 coverage report in coverage/
 npm run ci           # format:check + lint + typecheck + test + build
+npm run tokens       # regenerate the web and native stylesheets from the design tokens
 ```
+
+The native app lives in `app/` (Expo, its own `package.json`); see
+`app/README.md`. Run `cd app && npm run ci` when you touch `app/`, `src/lib/`
+or `src/shared/`, since the app compiles and tests that shared code too.
 
 `npm run ci` is what GitHub Actions runs (`.github/workflows/ci.yml`); run it before opening a PR.
 
@@ -52,7 +57,8 @@ src/
     *.astro         # Astro components (static/layout)
   hooks/            # Custom React hooks
   layouts/          # Page layouts
-  lib/              # Pure, client-safe helpers (no backend imports)
+  lib/              # Pure, client-safe helpers, shared with app/: no DOM, window or Node
+    design/         # Design tokens (single source of every colour) and shared tone classes
   pages/            # File-based routing
     api/            # REST API routes
     auth/           # Verification landing page and signout
@@ -66,6 +72,7 @@ src/
     env.ts          # Validated server environment
   shared/           # Wire types and zod schemas, used by routes and components
   middleware.ts     # Auth middleware
+app/                # Native Expo app (Android APK). Shares src/lib, src/shared and the tokens
 pocketbase/         # Dockerfile + schema.json
 scripts/            # Schema sync, verification, e2e
 ```
@@ -112,6 +119,11 @@ Formatting is enforced by Prettier (`.prettierrc`) -- run `npm run format`, do n
 - Use `cn()` from `@/lib/utils` for all dynamic className merging.
 - Use shadcn/ui primitives from `@/components/ui/` -- install via `npx shadcn@latest add [component]`.
 - Use design token classes (`bg-background`, `text-foreground`, `border-border`), never hardcoded colors.
+- Colours are defined only in `src/lib/design/tokens.ts`. After changing one, run `npm run tokens`;
+  a test fails while `src/styles/tokens.css` or `app/src/theme.css` is stale.
+- Code in `src/lib` and `src/shared` also runs in the native app. Keep browser-only code
+  (DOM, `window`, `localStorage`) behind a function the app does not call, or in
+  `src/components` / `src/hooks`.
 - Support dark mode (`.dark` class variant via `tw-animate-css`).
 - Cross-component communication via `window.dispatchEvent(new CustomEvent("event-name"))`.
 - Icons from `lucide-react`.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { currentPage, listParams, pageCount } from "./useTransactions";
+import { currentPage, listParams, pageCount } from "./transactionQuery";
 
 describe("listParams", () => {
   it("leaves out all accounts and an unset AI filter", () => {

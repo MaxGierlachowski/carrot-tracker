@@ -1,7 +1,10 @@
 import type { ListLookups } from "@/hooks/useListLookups";
 import type { TransactionRow } from "@/hooks/useTransactions";
+import { transferRoute } from "@/lib/rowDisplay";
 import { frequencyLabel } from "@/lib/transactionDisplay";
 import type { Transaction } from "@/shared/types";
+
+export { transferRoute };
 
 export function isTransfer(row: TransactionRow): boolean {
   return row.type === "transfer";
@@ -10,12 +13,6 @@ export function isTransfer(row: TransactionRow): boolean {
 /** A real transaction, as dialogs and the API expect it. Transfer rows are not. */
 export function asTransaction(row: TransactionRow): Transaction | null {
   return row.type === "transfer" ? null : (row as Transaction);
-}
-
-/** `N26 Main → N26 Savings` for a transfer. */
-export function transferRoute(row: TransactionRow): string {
-  const pair = row.transferPair;
-  return `${pair?.fromAccountName ?? "Unknown account"} → ${pair?.toAccountName ?? "Unknown account"}`;
 }
 
 /**

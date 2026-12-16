@@ -1,8 +1,8 @@
-import type { TransactionDraft } from "@/components/forms/useTransactionDraft";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import type { TransactionDraft } from "@/lib/transactionDraft";
 import type { Frequency } from "@/shared/types";
 
 interface RecurrenceFieldsProps {

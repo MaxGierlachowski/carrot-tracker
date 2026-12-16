@@ -1,0 +1,85 @@
+import "../global.css";
+
+import { QueryClientProvider } from "@tanstack/react-query";
+import { type ErrorBoundaryProps, Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { View } from "react-native";
+
+import { Button } from "~/components/ui/button";
+import { Text } from "~/components/ui/text";
+import { queryClient } from "~/lib/queryClient";
+import { session, useSession } from "~/lib/session";
+import { restoreThemePreference } from "~/lib/themePreference";
+import { useColors, useIsDark } from "~/lib/theme";
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+/** A crash while rendering shows a message with retry instead of closing the app. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <View className="flex-1 justify-center gap-4 bg-background px-6">
+      <Text variant="heading">Something went wrong</Text>
+      <Text selectable className="text-sm text-muted-foreground">
+        {error.message}
+      </Text>
+      <Button onPress={retry}>Try again</Button>
+    </View>
+  );
+}
+
+export default function RootLayout() {
+  const { isLoaded, jar } = useSession();
+  const colors = useColors();
+  const isDark = useIsDark();
+
+  useEffect(() => {
+    session.load();
+    restoreThemePreference();
+  }, []);
+
+  useEffect(() => {
+    if (isLoaded) SplashScreen.hideAsync().catch(() => {});
+  }, [isLoaded]);
+
+  // Signing out leaves nothing of the previous account in memory.
+  const isSignedIn = Boolean(jar.pb_auth);
+  useEffect(() => {
+    if (!isSignedIn) queryClient.clear();
+  }, [isSignedIn]);
+
+  if (!isLoaded) return null;
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <StatusBar style={isDark ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.foreground,
+          headerTitleStyle: { fontFamily: "Geist", fontWeight: "600" },
+          headerShadowVisible: false,
+        }}
+      >
+        <Stack.Protected guard={isSignedIn}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="add"
+            options={{ presentation: "modal", headerShown: true, title: "Add transaction" }}
+          />
+          <Stack.Screen
+            name="transaction/[id]"
+            options={{ presentation: "modal", headerShown: true, title: "Transaction" }}
+          />
+          <Stack.Screen name="recurring" options={{ headerShown: true, title: "Recurring" }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!isSignedIn}>
+          <Stack.Screen name="sign-in" />
+        </Stack.Protected>
+      </Stack>
+    </QueryClientProvider>
+  );
+}

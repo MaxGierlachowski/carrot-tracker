@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, ApiError } from "./api-client";
+import { api, ApiError, createApiClient, withQuery } from "./api-client";
 
 function respondWith(body: unknown, status = 200) {
   vi.stubGlobal(
@@ -73,5 +73,48 @@ describe("api client response handling", () => {
     const err = await api.get("/api/accounts").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).status).toBe(0);
+  });
+});
+
+describe("createApiClient", () => {
+  it("prefixes the base URL and sends its headers and credentials mode", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ data: 1 })));
+    const client = createApiClient({
+      baseUrl: () => "https://tracker.example.com",
+      headers: () => ({ Cookie: "pb_auth=abc" }),
+      credentials: "omit",
+      fetch: fetchMock,
+    });
+    await client.post("/api/transactions", { amount: 1 });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://tracker.example.com/api/transactions",
+      expect.objectContaining({
+        method: "POST",
+        credentials: "omit",
+        headers: { "Content-Type": "application/json", Cookie: "pb_auth=abc" },
+      }),
+    );
+  });
+
+  it("shows every response to onResponse, failed ones included", async () => {
+    const seen: number[] = [];
+    const client = createApiClient({
+      fetch: vi.fn(async () => new Response("{}", { status: 401 })),
+      onResponse: (r) => seen.push(r.status),
+    });
+    await expect(client.get("/api/summary")).rejects.toBeInstanceOf(ApiError);
+    expect(seen).toEqual([401]);
+  });
+});
+
+describe("withQuery", () => {
+  it("encodes values and skips empty ones", () => {
+    expect(withQuery("/api/x", { search: "a&b c", page: 2, empty: "", none: null })).toBe(
+      "/api/x?search=a%26b%20c&page=2",
+    );
+  });
+
+  it("leaves a path without parameters alone", () => {
+    expect(withQuery("/api/x")).toBe("/api/x");
   });
 });

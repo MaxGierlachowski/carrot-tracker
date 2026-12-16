@@ -1,0 +1,111 @@
+/* Generated from src/lib/design/tokens.ts by `npm run tokens`. Do not edit. */
+
+@layer theme {
+  :root {
+    @variant light {
+      --color-background: #fbfaf9;
+      --color-foreground: #161613;
+      --color-card: #ffffff;
+      --color-card-foreground: #161613;
+      --color-popover: #ffffff;
+      --color-popover-foreground: #161613;
+      --color-primary: #1b1816;
+      --color-primary-foreground: #fbfaf9;
+      --color-secondary: #f2f2ee;
+      --color-secondary-foreground: #161613;
+      --color-muted: #f2f2ee;
+      --color-muted-foreground: #56514e;
+      --color-accent: #f2f2ee;
+      --color-accent-foreground: #161613;
+      --color-destructive: #c10007;
+      --color-destructive-solid: #c10007;
+      --color-border: #e0dddb;
+      --color-input: #8f8b89;
+      --color-ring: #d84b00;
+      --color-chart-1: #ed5f18;
+      --color-chart-2: #0d8d82;
+      --color-chart-3: #3566b8;
+      --color-chart-4: #dca81c;
+      --color-chart-5: #ab448e;
+      --color-sidebar: #f5f3f1;
+      --color-sidebar-foreground: #161613;
+      --color-sidebar-primary: #1b1816;
+      --color-sidebar-primary-foreground: #fbfaf9;
+      --color-sidebar-accent: #f2f2ee;
+      --color-sidebar-accent-foreground: #161613;
+      --color-sidebar-border: #e0dddb;
+      --color-sidebar-ring: #d84b00;
+      --color-brand: #ed5f18;
+      --color-brand-soft: #ffebd9;
+      --color-brand-ink: #9c3a11;
+      --color-expense: #c10007;
+      --color-income: #008235;
+      --color-transfer: #1b4ed8;
+      --color-warning: #bb4d00;
+      --color-ai: #7f20cf;
+      --color-expense-soft: #ffefed;
+      --color-income-soft: #e6fae9;
+      --color-transfer-soft: #ecf4ff;
+      --color-ai-soft: #f6f0ff;
+      --color-warning-surface: #fffbeb;
+    }
+
+    @variant dark {
+      --color-background: #0f0d0c;
+      --color-foreground: #f8f8f8;
+      --color-card: #161613;
+      --color-card-foreground: #f8f8f8;
+      --color-popover: #161613;
+      --color-popover-foreground: #f8f8f8;
+      --color-primary: #f7f5f3;
+      --color-primary-foreground: #1b1816;
+      --color-secondary: #22221f;
+      --color-secondary-foreground: #f8f8f8;
+      --color-muted: #22221f;
+      --color-muted-foreground: #a9a3a0;
+      --color-accent: #22221f;
+      --color-accent-foreground: #f8f8f8;
+      --color-destructive: #ff8785;
+      --color-destructive-solid: #b7191c;
+      --color-border: #302d2b;
+      --color-input: #6c6866;
+      --color-ring: #fa934e;
+      --color-chart-1: #f98942;
+      --color-chart-2: #3dbbae;
+      --color-chart-3: #6e9eef;
+      --color-chart-4: #eebc4a;
+      --color-chart-5: #de80c0;
+      --color-sidebar: #080706;
+      --color-sidebar-foreground: #f8f8f8;
+      --color-sidebar-primary: #f7f5f3;
+      --color-sidebar-primary-foreground: #1b1816;
+      --color-sidebar-accent: #22221f;
+      --color-sidebar-accent-foreground: #f8f8f8;
+      --color-sidebar-border: #302d2b;
+      --color-sidebar-ring: #fa934e;
+      --color-brand: #f98942;
+      --color-brand-soft: #432010;
+      --color-brand-ink: #fdc495;
+      --color-expense: #ff8785;
+      --color-income: #56dc85;
+      --color-transfer: #83beff;
+      --color-warning: #fbc031;
+      --color-ai: #d1a8ff;
+      --color-expense-soft: #3f1917;
+      --color-income-soft: #122d19;
+      --color-transfer-soft: #18263f;
+      --color-ai-soft: #2d1e3e;
+      --color-warning-surface: #461901;
+    }
+  }
+}
+
+@theme {
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-4xl: 24px;
+}
