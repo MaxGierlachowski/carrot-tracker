@@ -1,18 +1,19 @@
 /**
- * The AI a tracker's categorization uses, built from the server environment
- * and the tracker's own AI settings: Jev when TYPESAFE_API_KEY is set, with
- * the OpenAI-compatible (LiteLLM) client as its fallback; otherwise LiteLLM
- * alone. A tracker's own base URL and key only ever apply to LiteLLM.
+ * The AI a tracker's categorization uses, from the tracker's own AI settings
+ * (provider, keys, models) with the server environment as the default; see
+ * resolve.ts for the rules. Jev answers first when chosen, with the
+ * OpenAI-compatible (LiteLLM) client as its fallback.
  */
 import OpenAI from "openai";
 import type PocketBase from "pocketbase";
 
 import { env } from "@/server/env";
-import type { AiProvider, AiStatus, Id } from "@/shared/types";
+import type { ActiveAi, AiStatus, Id } from "@/shared/types";
 
 import * as trackerSettings from "../../repositories/trackerSettings";
-import { type AiEndpoint, chooseEndpoint } from "./endpoint";
+import type { AiEndpoint } from "./endpoint";
 import type { JevConfig } from "./jev";
+import { describeAi, resolveAi, type ServerProviders } from "./resolve";
 
 /** Per request. The SDK retries 429s, 5xx and timeouts itself. */
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -24,12 +25,14 @@ export const serverAi = {
   model: env.LITELLM_MODEL ?? null,
 };
 
-const serverJev: Omit<JevConfig, "customInstructions"> | null = env.TYPESAFE_API_KEY
-  ? { apiKey: env.TYPESAFE_API_KEY, model: env.TYPESAFE_MODEL, baseUrl: env.TYPESAFE_BASE_URL }
-  : null;
-
-/** The provider that answers categorization first. */
-export const aiProvider: AiProvider = serverJev ? "jev" : "litellm";
+export const serverProviders: ServerProviders = {
+  litellm: serverAi,
+  jev: {
+    apiKey: env.TYPESAFE_API_KEY ?? null,
+    model: env.TYPESAFE_MODEL,
+    baseUrl: env.TYPESAFE_BASE_URL,
+  },
+};
 
 export function createClient(endpoint: AiEndpoint): OpenAI {
   return new OpenAI({
@@ -41,7 +44,7 @@ export function createClient(endpoint: AiEndpoint): OpenAI {
 }
 
 export interface TrackerAi {
-  /** Jev, when the server has a TypeSafe key and the tracker has AI on. */
+  /** Jev, when chosen (or auto) and a Jev key is available. */
   jev: JevConfig | null;
   /** LiteLLM: the only model without Jev, the fallback with it. */
   client: OpenAI | null;
@@ -53,23 +56,25 @@ export interface TrackerAi {
 
 /** Whether, where and how this tracker's AI calls run. Superuser read. */
 export async function getTrackerAi(adminPb: PocketBase, trackerId: Id): Promise<TrackerAi> {
-  const record = await trackerSettings.raw(adminPb, trackerId);
-  const model = record?.ai_model || serverAi.model || "";
+  const config = await trackerSettings.getAiConfig(adminPb, trackerId);
+  const model = config.litellm.model || serverAi.model || "";
   const off = { jev: null, client: null, model, customInstructions: null };
-  if (!record?.ai_enabled) return { ...off, status: "disabled" };
+  if (!config.enabled) return { ...off, status: "disabled" };
 
-  const customInstructions = record.ai_custom_prompt || null;
-  const jev = serverJev && { ...serverJev, customInstructions };
-  const endpoint = chooseEndpoint(
-    { baseUrl: record.ai_base_url, apiKey: record.ai_api_key, model: record.ai_model },
-    serverAi,
-  );
-  if (!jev && !endpoint) return { ...off, status: "not_configured" };
+  const { customInstructions } = config;
+  const { jev, litellm, primary } = resolveAi(config, serverProviders);
+  if (!primary) return { ...off, status: "not_configured" };
   return {
-    jev,
-    client: endpoint ? createClient(endpoint) : null,
-    model: endpoint?.model ?? model,
+    jev: jev && { ...jev.config, customInstructions },
+    client: litellm ? createClient(litellm.endpoint) : null,
+    model: litellm?.endpoint.model ?? model,
     customInstructions,
     status: "ok",
   };
+}
+
+/** The settings card's summary of which provider runs, with whose key. */
+export async function describeTrackerAi(adminPb: PocketBase, trackerId: Id): Promise<ActiveAi> {
+  const config = await trackerSettings.getAiConfig(adminPb, trackerId);
+  return describeAi(resolveAi(config, serverProviders), serverProviders);
 }

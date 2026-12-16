@@ -88,7 +88,21 @@ Environment variables to set per Dokploy environment:
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`                     | Invitation email                                                           |
 | `LITELLM_BASE_URL`, `LITELLM_API_KEY`, `LITELLM_MODEL`    | AI categorization defaults                                                 |
 | `TYPESAFE_API_KEY`, `TYPESAFE_MODEL`, `TYPESAFE_BASE_URL` | Optional. With a key, Jev categorizes and LiteLLM is the fallback          |
+| `SETTINGS_ENCRYPTION_KEY`                                 | Optional. Encrypts stored tracker API keys; see below                      |
 | `ALLOWED_HOSTS`                                           | **Build argument.** Hosts the app is served from; see below                |
+
+### Tracker API keys
+
+A tracker owner can pick the AI provider (Auto, LiteLLM or TypeSafe Jev) and
+store their own LiteLLM and Jev keys under Settings -> AI; the `LITELLM_*` and
+`TYPESAFE_*` variables are the defaults for trackers that do not. The keys are
+encrypted at rest in `tracker_settings` with AES-256-GCM (`enc:v1:` prefix),
+under a key derived with scrypt from `SETTINGS_ENCRYPTION_KEY`, or from
+`POCKETBASE_ADMIN_PASSWORD` when that is unset. Reads try both, so adding
+`SETTINGS_ENCRYPTION_KEY` later is safe; changing the admin password without
+it makes stored keys unreadable, and owners must enter them again. Keys saved
+before encryption are read as clear text and encrypted on their next save. The
+API only ever returns whether a key is set and its last four characters.
 
 ### Backups before schema changes
 

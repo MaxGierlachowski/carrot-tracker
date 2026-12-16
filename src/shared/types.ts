@@ -214,14 +214,51 @@ export interface TrackerMember {
 /** Which model answers AI categorization first; set by the server environment. */
 export type AiProvider = "jev" | "litellm";
 
+/** What the owner picked. `auto`: Jev when a Jev key is available, else LiteLLM. */
+export type AiProviderChoice = "auto" | AiProvider;
+
+/** Whose key a provider runs with. */
+export type AiKeySource = "tracker" | "server";
+
+/** Which AI answers this tracker's categorization, as the settings card shows it. */
+export interface ActiveAi {
+  /** Answers first; null when neither provider can run. */
+  provider: AiProvider | null;
+  model: string | null;
+  keySource: AiKeySource | null;
+  /** LiteLLM answers the rows Jev could not. */
+  hasFallback: boolean;
+  /** What the server environment provides on its own. */
+  serverDefaults: { litellm: boolean; jev: boolean; litellmModel: string | null; jevModel: string };
+}
+
 export interface TrackerSettings {
   aiEnabled: boolean;
+  aiProvider: AiProviderChoice;
   aiModel: string | null;
   aiCustomPrompt: string | null;
   aiBaseUrl: string | null;
+  /** The keys themselves never leave the server: only whether one is set and its last four characters. */
   hasApiKey: boolean;
-  /** Set by the API routes, not stored per tracker. */
-  aiProvider?: AiProvider;
+  apiKeyHint: string | null;
+  jevModel: string | null;
+  hasJevKey: boolean;
+  jevKeyHint: string | null;
+  /** Set by the API routes from the settings and the server environment. */
+  active?: ActiveAi;
+}
+
+/** GET /api/models: what the provider lists, or why it could not. */
+export interface ModelList {
+  models: string[];
+  error: string | null;
+}
+
+/** POST /api/ai/test-connection. */
+export interface ConnectionTest {
+  ok: boolean;
+  latencyMs: number | null;
+  message: string;
 }
 
 /** A personal access token for the MCP endpoint. The secret itself is never

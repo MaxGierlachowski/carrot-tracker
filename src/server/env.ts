@@ -25,6 +25,8 @@ const schema = z.object({
   POCKETBASE_URL: z.url("POCKETBASE_URL must be a URL, e.g. http://pocketbase:8090"),
   POCKETBASE_ADMIN_EMAIL: z.email(),
   POCKETBASE_ADMIN_PASSWORD: z.string().min(8),
+  /** Encrypts the API keys trackers store. Unset: derived from the admin password. */
+  SETTINGS_ENCRYPTION_KEY: z.string().min(32).optional(),
 
   PUBLIC_SITE_URL: z.url().default("http://localhost:4321"),
   /** Shown on /privacy and /terms as the operator's contact. Optional. */

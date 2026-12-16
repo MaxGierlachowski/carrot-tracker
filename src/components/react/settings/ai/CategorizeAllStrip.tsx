@@ -9,6 +9,7 @@ import type { AiAccuracyStats, CategorizeAllResponse } from "@/shared/types";
 
 interface CategorizeAllStripProps {
   trackerId: string;
+  isAiEnabled: boolean;
 }
 
 function describe(r: CategorizeAllResponse): string {
@@ -16,16 +17,20 @@ function describe(r: CategorizeAllResponse): string {
   if (r.needsReview) parts.push(`${r.needsReview} need a check`);
   if (r.skipped) parts.push(`${r.skipped} skipped (set by you, or transfers)`);
   const ai =
-    r.aiStatus === "failed"
-      ? " The AI was unreachable, so rules and keywords decided."
-      : r.aiStatus === "partial"
-        ? " The AI answered only some rows; keywords decided the rest."
-        : "";
+    r.aiStatus === "disabled"
+      ? " AI categorization is off, so only rules and keywords decided."
+      : r.aiStatus === "not_configured"
+        ? " No AI provider is set up, so only rules and keywords decided."
+        : r.aiStatus === "failed"
+          ? " The AI was unreachable, so rules and keywords decided."
+          : r.aiStatus === "partial"
+            ? " The AI answered only some rows; keywords decided the rest."
+            : "";
   return `${parts.join(", ")}.${ai}`;
 }
 
 /** The 30-day "% kept" summary and the re-categorize-all action. */
-export function CategorizeAllStrip({ trackerId }: CategorizeAllStripProps) {
+export function CategorizeAllStrip({ trackerId, isAiEnabled }: CategorizeAllStripProps) {
   const { data: stats, refetch } = useApi<AiAccuracyStats>(
     `/api/tracker-settings/${trackerId}/ai-stats`,
     { params: { days: 30 } },
@@ -62,6 +67,11 @@ export function CategorizeAllStrip({ trackerId }: CategorizeAllStripProps) {
         ) : (
           <p>No AI categorizations in the last 30 days yet.</p>
         )}
+        {!isAiEnabled && (
+          <p id="categorize-all-hint" className="mt-1 text-muted-foreground">
+            Turn on AI categorization above to re-categorize with the AI.
+          </p>
+        )}
         {isRunning && <p className="mt-1 text-muted-foreground">Re-categorizing all bookings…</p>}
         {result && (
           <p
@@ -72,7 +82,13 @@ export function CategorizeAllStrip({ trackerId }: CategorizeAllStripProps) {
           </p>
         )}
       </div>
-      <Button variant="outline" size="sm" onClick={run} disabled={isRunning}>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={run}
+        disabled={isRunning || !isAiEnabled}
+        aria-describedby={isAiEnabled ? undefined : "categorize-all-hint"}
+      >
         {isRunning ? "Working…" : "Re-categorize all"}
       </Button>
     </div>

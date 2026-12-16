@@ -565,8 +565,8 @@ await upsert({
 });
 
 // ----------------------------------------------------- tracker_settings
-// Superuser-only: this row holds `ai_api_key`, which no tracker member should
-// be able to read through the API.
+// Superuser-only: this row holds `ai_api_key` and `jev_api_key`, which no
+// tracker member should be able to read through the API.
 await upsert({
   name: "tracker_settings",
   type: "base",
@@ -576,7 +576,12 @@ await upsert({
     { name: "ai_model", type: "text", max: 100 },
     { name: "ai_custom_prompt", type: "text", max: 5000 },
     { name: "ai_base_url", type: "url" },
-    { name: "ai_api_key", type: "text", max: 255, hidden: true },
+    // Encrypted at rest (src/server/secrets.ts), hence longer than any key.
+    { name: "ai_api_key", type: "text", max: 1000, hidden: true },
+    // Empty means "auto": Jev when a Jev key is available, else LiteLLM.
+    { name: "ai_provider", type: "select", values: ["auto", "litellm", "jev"], maxSelect: 1 },
+    { name: "jev_model", type: "text", max: 100 },
+    { name: "jev_api_key", type: "text", max: 1000, hidden: true },
     ...autodates,
   ],
   indexes: ["CREATE UNIQUE INDEX `idx_settings_tracker` ON `tracker_settings` (`tracker`)"],
