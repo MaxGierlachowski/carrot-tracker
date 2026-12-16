@@ -1,4 +1,3 @@
-import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -8,13 +7,16 @@ import { SectionCard } from "@/components/react/shared/SectionCard";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useApi } from "@/hooks/useApi";
 import { api, errorMessage } from "@/lib/api-client";
-import { cn } from "@/lib/utils";
-import type { TrackerSettings } from "@/shared/types";
+import type { ActiveAi, AiProviderChoice, ModelList, TrackerSettings } from "@/shared/types";
 
 import { CategorizeAllStrip } from "./CategorizeAllStrip";
+import { ConnectionTest } from "./ConnectionTest";
+import { KeyField } from "./KeyField";
 import { ModelCombobox } from "./ModelCombobox";
 
 interface AiModelCardProps {
@@ -22,51 +24,101 @@ interface AiModelCardProps {
 }
 
 interface Draft {
+  provider: AiProviderChoice;
   model: string;
   baseUrl: string;
   /** Empty: keep the stored key. */
   apiKey: string;
+  jevModel: string;
+  jevApiKey: string;
 }
 
 interface FieldError {
-  field: "baseUrl" | "apiKey";
+  field: "baseUrl" | "apiKey" | "jevApiKey";
   message: string;
 }
 
-/** Why the base URL and key cannot be saved as they are, if they cannot. */
+const providerNames = { litellm: "LiteLLM", jev: "TypeSafe Jev" } as const;
+const choices: Array<{ value: AiProviderChoice; label: string }> = [
+  { value: "auto", label: "Auto" },
+  { value: "litellm", label: "LiteLLM" },
+  { value: "jev", label: "TypeSafe Jev" },
+];
+
+const toDraft = (s: TrackerSettings): Draft => ({
+  provider: s.aiProvider,
+  model: s.aiModel ?? "",
+  baseUrl: s.aiBaseUrl ?? "",
+  apiKey: "",
+  jevModel: s.jevModel ?? "",
+  jevApiKey: "",
+});
+
+/** Why the form cannot be saved as it is, if it cannot. */
 function validate(draft: Draft, saved: TrackerSettings): FieldError | null {
   const url = draft.baseUrl.trim();
-  if (!url) return null;
-  if (!/^https:\/\//i.test(url)) {
+  if (url && !/^https:\/\//i.test(url)) {
     return { field: "baseUrl", message: "A custom base URL must start with https://." };
   }
   const urlChanged = url !== (saved.aiBaseUrl ?? "");
-  if (!draft.apiKey && (urlChanged || !saved.hasApiKey)) {
+  if (url && !draft.apiKey && (urlChanged || !saved.hasApiKey)) {
     return {
       field: "apiKey",
       message: "A custom base URL needs its own API key. The server's key is never sent elsewhere.",
     };
   }
+  const hasJevKey = draft.jevApiKey || saved.hasJevKey || saved.active?.serverDefaults.jev;
+  if (draft.provider === "jev" && !hasJevKey) {
+    return { field: "jevApiKey", message: "TypeSafe Jev needs an API key: the server has none." };
+  }
   return null;
 }
 
-/** The on/off switch, model, endpoint and key, and the accuracy strip. */
+/** One line on what categorizes right now, and with whose key. */
+function ActiveSummary({ active, isEnabled }: { active: ActiveAi; isEnabled: boolean }) {
+  if (!active.provider) {
+    return (
+      <p className="rounded-lg border border-border bg-warning-surface px-3 py-2 text-sm text-foreground">
+        No provider can run with these settings. Add an API key below.
+      </p>
+    );
+  }
+  const source = active.keySource === "tracker" ? "your key" : "server default key";
+  return (
+    <p className="text-sm text-muted-foreground">
+      {isEnabled ? "Active" : "Would use"}:{" "}
+      <span className="font-medium text-foreground">{providerNames[active.provider]}</span>
+      {active.model && <> · {active.model}</>} · {source}
+      {active.hasFallback && <>. LiteLLM answers when Jev cannot.</>}
+    </p>
+  );
+}
+
+function modelHint(list: ModelList | undefined): string {
+  if (list?.error) return `Could not list models: ${list.error} You can still type a model id.`;
+  return "Pick from the list or type any model id.";
+}
+
+/** The on/off switch, provider, models, endpoint and keys, and the categorize-all strip. */
 export function AiModelCard({ trackerId }: AiModelCardProps) {
   const settings = useApi<TrackerSettings>("/api/tracker-settings");
-  const models = useApi<string[]>("/api/models");
   const saved = settings.data;
-  const [draft, setDraft] = useState<Draft>({ model: "", baseUrl: "", apiKey: "" });
-  const [isKeyShown, setIsKeyShown] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const showsJev = draft?.provider !== "litellm";
+  const litellmModels = useApi<ModelList>("/api/models", { params: { provider: "litellm" } });
+  const jevModels = useApi<ModelList>(saved && showsJev ? "/api/models" : null, {
+    params: { provider: "jev" },
+  });
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
 
   useEffect(() => {
-    if (saved) setDraft({ model: saved.aiModel ?? "", baseUrl: saved.aiBaseUrl ?? "", apiKey: "" });
+    if (saved) setDraft(toDraft(saved));
   }, [saved]);
 
   const update = (patch: Partial<Draft>) => {
-    setDraft((d) => ({ ...d, ...patch }));
+    setDraft((d) => d && { ...d, ...patch });
     setError(null);
     setFieldError(null);
   };
@@ -76,6 +128,8 @@ export function AiModelCard({ trackerId }: AiModelCardProps) {
     try {
       settings.setData(await api.patch<TrackerSettings>("/api/tracker-settings", body));
       toast.success(success);
+      void litellmModels.refetch();
+      if (showsJev) void jevModels.refetch();
       return true;
     } catch (err) {
       setError(errorMessage(err, "The AI settings were not saved."));
@@ -87,21 +141,20 @@ export function AiModelCard({ trackerId }: AiModelCardProps) {
 
   const save = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!saved) return;
+    if (!saved || !draft) return;
     const problem = validate(draft, saved);
     if (problem) return setFieldError(problem);
-    const ok = await persist(
+    await persist(
       {
+        aiProvider: draft.provider,
         aiModel: draft.model.trim() || null,
         aiBaseUrl: draft.baseUrl.trim() || null,
-        ...(draft.apiKey ? { aiApiKey: draft.apiKey } : {}),
+        jevModel: draft.jevModel.trim() || null,
+        ...(draft.apiKey.trim() ? { aiApiKey: draft.apiKey.trim() } : {}),
+        ...(draft.jevApiKey.trim() ? { jevApiKey: draft.jevApiKey.trim() } : {}),
       },
       "AI settings saved",
     );
-    if (ok) {
-      setIsKeyShown(false);
-      void models.refetch();
-    }
   };
 
   const toggle = (enabled: boolean) =>
@@ -110,13 +163,16 @@ export function AiModelCard({ trackerId }: AiModelCardProps) {
       enabled ? "AI categorization on" : "AI categorization off",
     );
 
-  const keyError = fieldError?.field === "apiKey" ? fieldError.message : undefined;
-  const urlError = fieldError?.field === "baseUrl" ? fieldError.message : undefined;
+  const errorFor = (field: FieldError["field"]) =>
+    fieldError?.field === field ? fieldError.message : undefined;
+
+  const defaults = saved?.active?.serverDefaults;
+  const fallbackRole = draft?.provider === "litellm" ? null : "Fallback for Jev";
 
   return (
     <SectionCard
       title="AI categorization"
-      description="New bookings without a category get one from the model below."
+      description="New bookings without a category get one from the provider below."
       action={
         <Switch
           checked={saved?.aiEnabled ?? false}
@@ -128,80 +184,135 @@ export function AiModelCard({ trackerId }: AiModelCardProps) {
     >
       {settings.isLoading ? (
         <LoadingSkeleton variant="text" count={3} label="Loading AI settings" />
-      ) : settings.error || !saved ? (
+      ) : settings.error || !saved || !draft ? (
         <ErrorState message={settings.error ?? "Not loaded"} onRetry={settings.refetch} />
       ) : (
-        <div className="flex flex-col gap-4">
-          {saved.aiProvider === "jev" && (
-            <p className="text-sm text-muted-foreground">
-              Provider: Jev (TypeSafe). The model below only answers when Jev does not.
-            </p>
-          )}
-          <form onSubmit={save} noValidate className="flex flex-col gap-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                id="ai-model"
-                label="Model"
-                hint="Leave on the server default unless you need another."
+        <div className="flex flex-col gap-5">
+          {saved.active && <ActiveSummary active={saved.active} isEnabled={saved.aiEnabled} />}
+          <form onSubmit={save} noValidate className="flex flex-col gap-5">
+            <div className="grid gap-1.5">
+              <Label id="ai-provider-label" className="text-sm font-medium">
+                Provider
+              </Label>
+              <ToggleGroup
+                type="single"
+                value={draft.provider}
+                onValueChange={(v) => v && update({ provider: v as AiProviderChoice })}
+                aria-labelledby="ai-provider-label"
+                aria-describedby="ai-provider-hint"
+                className="w-full sm:w-fit"
               >
-                <ModelCombobox
-                  id="ai-model"
-                  value={draft.model}
-                  models={models.data ?? []}
-                  isLoading={models.isLoading}
-                  onChange={(model) => update({ model })}
-                  onRefresh={() => void models.refetch()}
-                />
-              </Field>
-              <Field
-                id="ai-key"
-                label="API key"
-                hint="Stored server-side, never sent to the browser."
-                error={keyError}
-              >
-                <div className="relative">
-                  <Input
-                    id="ai-key"
-                    type={isKeyShown ? "text" : "password"}
-                    autoComplete="off"
-                    placeholder={saved.hasApiKey ? "•••••••••••• (stored)" : "Server default"}
-                    value={draft.apiKey}
-                    onChange={(e) => update({ apiKey: e.target.value })}
-                    aria-describedby="ai-key-hint"
-                    aria-invalid={keyError ? true : undefined}
-                    className={cn("pr-12", draft.apiKey && "font-mono")}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="absolute top-0 right-0 max-sm:size-11"
-                    onClick={() => setIsKeyShown((v) => !v)}
-                    aria-label={isKeyShown ? "Hide API key" : "Show API key"}
-                  >
-                    {isKeyShown ? <EyeOff /> : <Eye />}
-                  </Button>
-                </div>
-              </Field>
-              <Field
-                id="ai-base-url"
-                label="Base URL (optional)"
-                className="sm:col-span-2"
-                hint="An OpenAI-compatible endpoint over https, e.g. https://litellm.example.org/v1. Empty: the server's own."
-                error={urlError}
-              >
-                <Input
-                  id="ai-base-url"
-                  type="url"
-                  inputMode="url"
-                  placeholder="Server default"
-                  value={draft.baseUrl}
-                  onChange={(e) => update({ baseUrl: e.target.value })}
-                  aria-describedby="ai-base-url-hint"
-                  aria-invalid={urlError ? true : undefined}
-                />
-              </Field>
+                {choices.map((c) => (
+                  <ToggleGroupItem key={c.value} value={c.value}>
+                    {c.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              <p id="ai-provider-hint" className="text-xs text-muted-foreground">
+                Auto uses TypeSafe Jev when a Jev key is set (yours or the server&apos;s), otherwise
+                LiteLLM. With Jev, LiteLLM answers the rows Jev cannot.
+              </p>
             </div>
+
+            {showsJev && (
+              <fieldset className="grid gap-4 rounded-lg border border-border p-4">
+                <legend className="px-1 text-sm font-semibold">TypeSafe Jev</legend>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field id="jev-model" label="Model" hint={modelHint(jevModels.data)}>
+                    <ModelCombobox
+                      id="jev-model"
+                      value={draft.jevModel}
+                      models={jevModels.data?.models ?? []}
+                      isLoading={jevModels.isLoading}
+                      defaultLabel={`Server default (${defaults?.jevModel ?? "jev-latest"})`}
+                      ariaDescribedBy="jev-model-hint"
+                      onChange={(jevModel) => update({ jevModel })}
+                      onRefresh={() => void jevModels.refetch()}
+                    />
+                  </Field>
+                  <KeyField
+                    id="jev-key"
+                    label="Jev API key"
+                    value={draft.jevApiKey}
+                    onChange={(jevApiKey) => update({ jevApiKey })}
+                    storedHint={saved.jevKeyHint}
+                    fallback={defaults?.jev ? "the server's key is used" : "the server has none"}
+                    error={errorFor("jevApiKey")}
+                    isBusy={isSaving}
+                    onRemove={() => void persist({ removeJevKey: true }, "Jev key removed")}
+                  />
+                </div>
+                <ConnectionTest
+                  provider="jev"
+                  draft={() => ({ apiKey: draft.jevApiKey, model: draft.jevModel })}
+                />
+              </fieldset>
+            )}
+
+            <fieldset className="grid gap-4 rounded-lg border border-border p-4">
+              <legend className="px-1 text-sm font-semibold">
+                LiteLLM
+                {fallbackRole && (
+                  <span className="font-normal text-muted-foreground"> · {fallbackRole}</span>
+                )}
+              </legend>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field id="ai-model" label="Model" hint={modelHint(litellmModels.data)}>
+                  <ModelCombobox
+                    id="ai-model"
+                    value={draft.model}
+                    models={litellmModels.data?.models ?? []}
+                    isLoading={litellmModels.isLoading}
+                    defaultLabel={
+                      defaults?.litellmModel
+                        ? `Server default (${defaults.litellmModel})`
+                        : "Server default"
+                    }
+                    ariaDescribedBy="ai-model-hint"
+                    onChange={(model) => update({ model })}
+                    onRefresh={() => void litellmModels.refetch()}
+                  />
+                </Field>
+                <KeyField
+                  id="ai-key"
+                  label="LiteLLM API key"
+                  value={draft.apiKey}
+                  onChange={(apiKey) => update({ apiKey })}
+                  storedHint={saved.apiKeyHint}
+                  fallback={
+                    defaults?.litellm
+                      ? "the server's key is used with the server's base URL"
+                      : "the server has none"
+                  }
+                  error={errorFor("apiKey")}
+                  isBusy={isSaving}
+                  onRemove={() => void persist({ removeApiKey: true }, "LiteLLM key removed")}
+                />
+                <Field
+                  id="ai-base-url"
+                  label="Base URL (optional)"
+                  className="sm:col-span-2"
+                  hint="An OpenAI-compatible endpoint over https, e.g. https://litellm.example.org/v1. Empty: the server's own."
+                  error={errorFor("baseUrl")}
+                >
+                  <Input
+                    id="ai-base-url"
+                    type="url"
+                    inputMode="url"
+                    placeholder="Server default"
+                    value={draft.baseUrl}
+                    onChange={(e) => update({ baseUrl: e.target.value })}
+                    aria-describedby="ai-base-url-hint"
+                    aria-invalid={errorFor("baseUrl") ? true : undefined}
+                  />
+                </Field>
+              </div>
+              <ConnectionTest
+                provider="litellm"
+                draft={() => ({ apiKey: draft.apiKey, model: draft.model, baseUrl: draft.baseUrl })}
+              />
+            </fieldset>
+
             {error && (
               <p role="alert" className="text-sm font-medium text-destructive">
                 {error}
@@ -209,7 +320,7 @@ export function AiModelCard({ trackerId }: AiModelCardProps) {
             )}
             <div className="flex justify-end">
               <Button type="submit" disabled={isSaving}>
-                {isSaving ? "Saving…" : "Save model settings"}
+                {isSaving ? "Saving…" : "Save AI settings"}
               </Button>
             </div>
           </form>
