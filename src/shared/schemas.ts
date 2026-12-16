@@ -494,6 +494,11 @@ export const categorizeBody = z.object({
   transactionIds: z.array(recordId).min(1).max(500),
 });
 
+/** `fresh` also re-decides the user's own choices, ignoring what was learned. */
+export const categorizeAllBody = z.object({
+  fresh: z.boolean().default(false),
+});
+
 /** Confirm the current category of these rows (accepting a suggestion). */
 export const acceptCategoriesBody = z.object({
   transactionIds: z.array(recordId).min(1).max(500),
