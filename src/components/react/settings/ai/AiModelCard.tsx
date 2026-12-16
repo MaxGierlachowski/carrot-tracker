@@ -132,6 +132,11 @@ export function AiModelCard({ trackerId }: AiModelCardProps) {
         <ErrorState message={settings.error ?? "Not loaded"} onRetry={settings.refetch} />
       ) : (
         <div className="flex flex-col gap-4">
+          {saved.aiProvider === "jev" && (
+            <p className="text-sm text-muted-foreground">
+              Provider: Jev (TypeSafe). The model below only answers when Jev does not.
+            </p>
+          )}
           <form onSubmit={save} noValidate className="flex flex-col gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field

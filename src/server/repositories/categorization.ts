@@ -38,6 +38,7 @@ interface RowRecord {
   category_status?: CategoryStatus | "";
   transaction_date: string;
   merchant: string;
+  expand?: { account?: { name: string } };
 }
 
 /** A transaction as the pipeline sees it. */
@@ -49,6 +50,8 @@ export interface CategorizationRow {
   remittance: string | null;
   amount: number;
   date: string;
+  /** Only on rows read with their account expanded (getRows, pageRows). */
+  accountName: string | null;
   category: string;
   categorySource: CategorySource;
   categoryStatus: CategoryStatus;
@@ -68,6 +71,7 @@ const toRow = (r: RowRecord): CategorizationRow => ({
   remittance: r.remittance || null,
   amount: r.amount,
   date: r.transaction_date,
+  accountName: r.expand?.account?.name || null,
   category: r.category,
   categorySource: r.category_source,
   categoryStatus: statusOf(r),
@@ -102,6 +106,7 @@ export async function getRows(
     if (!chunk.length) continue;
     const rows = await pb.collection("transactions").getFullList<RowRecord>({
       filter: and(byTracker(trackerId), inList("id", chunk)),
+      expand: "account",
       batch: 500,
     });
     out.push(...rows.map(toRow));
@@ -120,6 +125,7 @@ export async function pageRows(
   const res = await pb.collection("transactions").getList<RowRecord>(page, perPage, {
     filter: and(byTracker(trackerId), opts.unconfirmedOnly ? UNCONFIRMED : null),
     sort: "created,id",
+    expand: "account",
   });
   return { rows: res.items.map(toRow), totalPages: res.totalPages, total: res.totalItems };
 }

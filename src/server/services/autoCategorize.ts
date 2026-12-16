@@ -66,6 +66,7 @@ export async function categorizeNewRowsWithStatus(
       description: r.description,
       remittance: r.remittance,
       amount: r.amount,
+      date: r.date,
     })),
     opts,
   );
