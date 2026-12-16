@@ -36,6 +36,9 @@ export interface PipelineRow {
   description: string;
   remittance?: string | null;
   amount: number;
+  /** Booking date and account name: context for the model, never matched on. */
+  date?: string | null;
+  account?: string | null;
 }
 
 export interface PreparedRow extends PipelineRow {

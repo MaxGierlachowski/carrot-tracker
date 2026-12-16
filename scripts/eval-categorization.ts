@@ -3,11 +3,15 @@
  * manual categories. Strictly read-only: it lists records and writes nothing,
  * neither to PocketBase nor to disk.
  *
- *   npx tsx --env-file-if-exists=.env scripts/eval-categorization.ts --tracker <id> [--llm] [--llm-limit 300]
+ *   npx tsx --env-file-if-exists=.env scripts/eval-categorization.ts --tracker <id> \
+ *     [--llm] [--provider litellm|jev] [--llm-limit 300]
  *
  * Needs POCKETBASE_URL, POCKETBASE_ADMIN_EMAIL and POCKETBASE_ADMIN_PASSWORD.
- * With --llm and LITELLM_BASE_URL / LITELLM_API_KEY (/ LITELLM_MODEL) set, the
- * model is evaluated too, on the rows the deterministic layers leave open.
+ * With --llm (or --provider) the model is evaluated too, on the rows the
+ * deterministic layers leave open: LiteLLM by default (LITELLM_BASE_URL /
+ * LITELLM_API_KEY / LITELLM_MODEL), or Jev with --provider jev
+ * (TYPESAFE_API_KEY / TYPESAFE_MODEL / TYPESAFE_BASE_URL). Run it once per
+ * provider to compare them on the same rows.
  *
  * Ground truth is every row the user categorized (category_source manual, or
  * category_status confirmed). Each row is predicted leave-one-out: its own
@@ -33,12 +37,14 @@ import {
   vote,
   withoutAi,
 } from "../src/server/services/ai/decide";
-import { askModel } from "../src/server/services/ai/llm";
+import { askJev } from "../src/server/services/ai/jev";
+import { type AiOutcome, askModel } from "../src/server/services/ai/llm";
 import type { DecisionSource, TransactionType } from "../src/shared/types";
 
 interface Args {
   tracker: string;
   llm: boolean;
+  provider: "litellm" | "jev";
   llmLimit: number;
 }
 
@@ -48,11 +54,23 @@ function parseArgs(argv: string[]): Args {
     return i >= 0 ? argv[i + 1] : undefined;
   };
   const tracker = get("--tracker");
-  if (!tracker || !/^[a-z0-9]{15}$/.test(tracker)) {
-    console.error("usage: eval-categorization.ts --tracker <15-char id> [--llm] [--llm-limit N]");
+  const provider = get("--provider") ?? "litellm";
+  if (
+    !tracker ||
+    !/^[a-z0-9]{15}$/.test(tracker) ||
+    (provider !== "litellm" && provider !== "jev")
+  ) {
+    console.error(
+      "usage: eval-categorization.ts --tracker <15-char id> [--llm] [--provider litellm|jev] [--llm-limit N]",
+    );
     process.exit(2);
   }
-  return { tracker, llm: argv.includes("--llm"), llmLimit: Number(get("--llm-limit") ?? 300) };
+  return {
+    tracker,
+    llm: argv.includes("--llm") || argv.includes("--provider"),
+    provider,
+    llmLimit: Number(get("--llm-limit") ?? 300),
+  };
 }
 
 interface TxRecord {
@@ -104,7 +122,11 @@ async function main() {
   const byTracker = pb.filter("tracker = {:t}", { t: args.tracker });
 
   const [categoryRecords, rows] = await Promise.all([
-    pb.collection("categories").getFullList<{ name: string; type: TransactionType }>({
+    pb.collection("categories").getFullList<{
+      name: string;
+      type: TransactionType;
+      description?: string;
+    }>({
       filter: byTracker,
       batch: 500,
     }),
@@ -145,6 +167,7 @@ async function main() {
       description: r.description,
       remittance: r.remittance,
       amount: r.amount,
+      date: r.transaction_date,
     }),
   );
   const expected = new Map(truth.map((r) => [r.id, norm(r.category)]));
@@ -212,13 +235,12 @@ async function main() {
     else open.push(row);
   }
 
-  let aiNote = "AI not evaluated (pass --llm with LITELLM_* set)";
-  const baseUrl = process.env.LITELLM_BASE_URL;
-  const apiKey = process.env.LITELLM_API_KEY;
-  if (args.llm && baseUrl && apiKey) {
+  const ask = args.llm ? aiFor(args.provider) : null;
+  let aiNote = "AI not evaluated (pass --llm or --provider)";
+  if (ask && "missing" in ask) {
+    aiNote = `AI skipped: ${ask.missing} not set`;
+  } else if (ask) {
     const asked = open.slice(0, args.llmLimit);
-    const model = process.env.LITELLM_MODEL || "gpt-4o-mini";
-    const client = new OpenAI({ baseURL: baseUrl, apiKey, timeout: 60_000, maxRetries: 2 });
     const askedIds = new Set(asked.map((r) => r.ref));
     const confirmed: ConfirmedRow[] = truth
       .filter((r) => !askedIds.has(r.id))
@@ -228,16 +250,11 @@ async function main() {
         description: r.description,
         category: norm(r.category),
       }));
-    const outcome = await askModel(
-      { client, model },
-      asked,
-      categories,
-      new ExamplePicker(confirmed),
-    );
+    const started = Date.now();
+    const outcome = await ask.run(asked, categories, new ExamplePicker(confirmed));
+    const seconds = ((Date.now() - started) / 1000).toFixed(1);
     for (const [ref, d] of outcome.decisions) final.set(ref, d);
-    aiNote = `AI (${model}): asked about ${asked.length} rows, ${outcome.unanswered} unanswered, ${outcome.failedBatches}/${outcome.batches} batches failed`;
-  } else if (args.llm) {
-    aiNote = "AI skipped: LITELLM_BASE_URL and LITELLM_API_KEY are not set";
+    aiNote = `AI (${ask.label}): asked about ${asked.length} rows in ${seconds}s, ${outcome.unanswered} unanswered, ${outcome.failedBatches}/${outcome.batches} requests failed`;
   }
   for (const row of open) if (!final.has(row.ref)) final.set(row.ref, withoutAi(row, categories));
 
@@ -264,6 +281,32 @@ async function main() {
   console.log("\nConfidence calibration (automatic decisions)");
   console.log(`  ${byStatus.suggested.line(`>= ${REVIEW_THRESHOLD} (suggested)`, truth.length)}`);
   console.log(`  ${byStatus.review.line(`< ${REVIEW_THRESHOLD} (review)`, truth.length)}`);
+}
+
+type Ask = (
+  rows: PreparedRow[],
+  categories: CategoryIndex,
+  examples: ExamplePicker,
+) => Promise<AiOutcome>;
+
+/** The model to evaluate, from the environment, or which variable is missing. */
+function aiFor(provider: Args["provider"]): { label: string; run: Ask } | { missing: string } {
+  if (provider === "jev") {
+    const apiKey = process.env.TYPESAFE_API_KEY;
+    if (!apiKey) return { missing: "TYPESAFE_API_KEY" };
+    const config = {
+      apiKey,
+      model: process.env.TYPESAFE_MODEL || "jev-latest",
+      baseUrl: process.env.TYPESAFE_BASE_URL || "https://api.typesafe.ai",
+    };
+    return { label: `jev ${config.model}`, run: (...a) => askJev(config, ...a) };
+  }
+  const baseURL = process.env.LITELLM_BASE_URL;
+  const apiKey = process.env.LITELLM_API_KEY;
+  if (!baseURL || !apiKey) return { missing: "LITELLM_BASE_URL and LITELLM_API_KEY" };
+  const model = process.env.LITELLM_MODEL || "gpt-4o-mini";
+  const client = new OpenAI({ baseURL, apiKey, timeout: 60_000, maxRetries: 2 });
+  return { label: `litellm ${model}`, run: (...a) => askModel({ client, model }, ...a) };
 }
 
 main().catch((err) => {

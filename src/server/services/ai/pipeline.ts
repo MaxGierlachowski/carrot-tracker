@@ -4,8 +4,9 @@
  * sync and MCP (via autoCategorize.ts).
  *
  * Per row, first answer wins: rule, history, AI, brand, keyword, fallback
- * (see decide.ts). Confirmed rows -- the user's own choices -- are never
- * re-categorized.
+ * (see decide.ts). The AI is Jev when the server has a TypeSafe key, with
+ * LiteLLM answering the rows Jev could not; otherwise LiteLLM alone.
+ * Confirmed rows -- the user's own choices -- are never re-categorized.
  */
 import type PocketBase from "pocketbase";
 
@@ -28,10 +29,12 @@ import {
   indexRules,
   type PipelineRow,
   prepare,
+  type PreparedRow,
   type RuleIndex,
   withoutAi,
 } from "./decide";
-import { askModel } from "./llm";
+import { askJev } from "./jev";
+import { type AiOutcome, askModel } from "./llm";
 
 export type { Decision, PipelineRow };
 
@@ -69,6 +72,31 @@ export interface PipelineResult {
   aiStatus: AiStatus;
 }
 
+const canAsk = (ai: TrackerAi) => Boolean(ai.jev || ai.client);
+
+/** Jev first when configured; LiteLLM for whatever is left, if it can run. */
+async function askAi(
+  ai: TrackerAi,
+  rows: readonly PreparedRow[],
+  knowledge: Knowledge,
+): Promise<AiOutcome> {
+  const litellm = (left: readonly PreparedRow[]) =>
+    askModel(
+      { client: ai.client!, model: ai.model, customInstructions: ai.customInstructions },
+      left,
+      knowledge.categories,
+      knowledge.examples,
+    );
+  if (!ai.jev) return litellm(rows);
+
+  const first = await askJev(ai.jev, rows, knowledge.categories, knowledge.examples);
+  const left = rows.filter((r) => !first.decisions.has(r.ref));
+  if (!left.length || !ai.client) return first;
+  // The status reports the end result: rows LiteLLM saved count as answered.
+  const second = await litellm(left);
+  return { ...second, decisions: new Map([...first.decisions, ...second.decisions]) };
+}
+
 /** Decides a category for each row. Pure apart from the model call. */
 export async function decide(
   knowledge: Knowledge,
@@ -87,13 +115,8 @@ export async function decide(
   }
 
   let aiStatus: AiStatus = ai.status;
-  if (ai.client && open.length) {
-    const outcome = await askModel(
-      { client: ai.client, model: ai.model, customInstructions: ai.customInstructions },
-      open,
-      knowledge.categories,
-      knowledge.examples,
-    );
+  if (canAsk(ai) && open.length) {
+    const outcome = await askAi(ai, open, knowledge);
     aiStatus =
       outcome.failedBatches === outcome.batches
         ? "failed"
@@ -112,7 +135,7 @@ export async function decide(
       settled.set(row.ref, { ...guess, status: "review" });
     }
   } else {
-    if (ai.client) aiStatus = "skipped";
+    if (canAsk(ai)) aiStatus = "skipped";
     for (const row of open) settled.set(row.ref, withoutAi(row, knowledge.categories));
   }
 
@@ -201,6 +224,8 @@ const toPipelineRow = (r: repo.CategorizationRow): PipelineRow => ({
   description: r.description,
   remittance: r.remittance,
   amount: r.amount,
+  date: r.date,
+  account: r.accountName,
 });
 
 /** Categorizes specific rows of the tracker. Confirmed rows are left out. */
@@ -260,7 +285,7 @@ export async function categorizeAll(
     skipped: 0,
     needsReview: 0,
     bySource: { rule: 0, history: 0, ai: 0, brand: 0, keyword: 0, fallback: 0 },
-    aiStatus: ai.client ? "skipped" : ai.status,
+    aiStatus: canAsk(ai) ? "skipped" : ai.status,
   };
 
   const allRows = (await repo.pageRows(pb, trackerId, 1, 1)).total;
@@ -277,7 +302,7 @@ export async function categorizeAll(
       const { decisions, aiStatus } = await decide(knowledge, targets.map(toPipelineRow), ai);
       result.updated += await apply(pb, adminPb, trackerId, userId, targets, decisions);
       result.processed += targets.length;
-      result.aiStatus = ai.client ? combineStatus(result.aiStatus, aiStatus) : ai.status;
+      result.aiStatus = canAsk(ai) ? combineStatus(result.aiStatus, aiStatus) : ai.status;
       for (const d of decisions) {
         result.bySource[d.source]++;
         if (d.status === "review") result.needsReview++;

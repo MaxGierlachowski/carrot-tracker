@@ -211,12 +211,17 @@ export interface TrackerMember {
 
 /** Tracker settings as sent to the client. The AI key is never included; only
  *  whether one is stored. */
+/** Which model answers AI categorization first; set by the server environment. */
+export type AiProvider = "jev" | "litellm";
+
 export interface TrackerSettings {
   aiEnabled: boolean;
   aiModel: string | null;
   aiCustomPrompt: string | null;
   aiBaseUrl: string | null;
   hasApiKey: boolean;
+  /** Set by the API routes, not stored per tracker. */
+  aiProvider?: AiProvider;
 }
 
 /** A personal access token for the MCP endpoint. The secret itself is never

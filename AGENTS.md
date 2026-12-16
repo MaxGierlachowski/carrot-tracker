@@ -180,6 +180,7 @@ PUBLIC_SITE_URL=http://localhost:4321
 RESEND_API_KEY=<invitation email>
 RESEND_FROM_EMAIL=noreply@carrot-tracker.app
 LITELLM_BASE_URL / LITELLM_API_KEY / LITELLM_MODEL   # AI categorization
+TYPESAFE_API_KEY / TYPESAFE_MODEL / TYPESAFE_BASE_URL # optional: Jev categorizes, LiteLLM falls back
 ```
 
 None carry a `PUBLIC_` prefix except `PUBLIC_SITE_URL`, so Astro keeps them
