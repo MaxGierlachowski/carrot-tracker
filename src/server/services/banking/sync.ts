@@ -36,7 +36,13 @@ import { lookupOrCreateMerchant } from "../merchants/resolution";
 import { materialize } from "../recurring";
 import { countSuggestions } from "../recurringSuggestions";
 import { type EbTransaction, EnableBankingError, getAllTransactions } from "./enableBanking";
-import { type BankRow, isReleasedHold, normalizeTransactions } from "./normalize";
+import {
+  type BankRow,
+  type HeldAmount,
+  heldRemainders,
+  isReleasedHold,
+  normalizeTransactions,
+} from "./normalize";
 import { shiftDays, syncWindowStart, todayIso } from "./window";
 
 /** Series are brought up to date this far either side of the bookings. */
@@ -180,6 +186,29 @@ async function importRows(
   return { matched, created };
 }
 
+/**
+ * A card hold imported before the bank released it stays as an expense that
+ * never reaches the statement. Once the release shows up, shrink the row to
+ * what is left of the hold, or delete it when nothing is.
+ */
+async function settleImportedHolds(
+  ctx: SyncContext,
+  accountId: Id,
+  remainders: Map<string, HeldAmount>,
+): Promise<void> {
+  if (!remainders.size) return;
+  const rows = await transactionsRepo.findExpensesByExternalIds(ctx.pb, ctx.trackerId, accountId, [
+    ...remainders.keys(),
+  ]);
+  for (const row of rows) {
+    const { hold, remainder } = remainders.get(row.externalId)!;
+    // Only the hold as it was imported; a row already settled or edited stays.
+    if (row.amount !== hold) continue;
+    if (remainder === 0) await transactionsRepo.remove(ctx.pb, row.id);
+    else await transactionsRepo.update(ctx.pb, row.id, { amount: remainder });
+  }
+}
+
 async function syncAccount(
   ctx: SyncContext,
   account: banking.AccountSecrets,
@@ -206,6 +235,7 @@ async function syncAccount(
       `[bank-sync] account ${account.id}: skipped ${releasedHolds} released card hold(s)`,
     );
   }
+  await settleImportedHolds(ctx, accountId, heldRemainders(raw));
   const all = normalizeTransactions(raw).filter(
     (r) => !account.syncFrom || r.date >= account.syncFrom,
   );
