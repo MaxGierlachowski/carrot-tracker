@@ -432,12 +432,27 @@ export interface CategorizeAllResponse {
   processed: number;
   /** Rows whose category, source or status changed. */
   updated: number;
-  /** Confirmed rows and transfer legs, never touched. */
+  /** Confirmed rows (unless fresh) and transfer legs, never touched. */
   skipped: number;
   /** Rows left needing review. */
   needsReview: number;
   bySource: Record<DecisionSource, number>;
   aiStatus: AiStatus;
+}
+
+/** Similar bookings still filed under "other" or marked for review, sorted out together. */
+export interface OpenGroup {
+  key: string;
+  type: TransactionType;
+  /** The merchant's name, or the booking text when no merchant was found. */
+  name: string;
+  count: number;
+  total: number;
+  /** Up to three distinct booking texts, to recognise the group. */
+  samples: string[];
+  /** The category most rows of the group have now. */
+  category: string;
+  ids: Id[];
 }
 
 /** A merchant -> category rule this tracker learned from a correction. */
