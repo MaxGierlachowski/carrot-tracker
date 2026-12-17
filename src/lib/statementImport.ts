@@ -41,6 +41,8 @@ export interface UploadResponse {
   requiresMapping?: boolean;
   headers?: string[];
   sampleRows?: Record<string, string>[];
+  /** The server's best guess at the columns, to start the mapping from. */
+  detectedMapping?: ColumnMapping;
 }
 
 /**

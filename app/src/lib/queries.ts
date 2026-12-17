@@ -13,7 +13,10 @@ import type {
   RecurringTemplate,
   Summary,
   Tracker,
+  Transaction,
   TransactionType,
+  Trip,
+  TripTotals,
   UpcomingPayment,
 } from "@/shared/types";
 
@@ -86,5 +89,32 @@ export function useRecurring() {
   return useQuery({
     queryKey: ["recurring"],
     queryFn: () => api.get<RecurringTemplate[]>("/api/recurring"),
+  });
+}
+
+/** The tracker the session works in, with the user's role in it. */
+export function useCurrentTracker() {
+  const { data, ...rest } = useTrackers();
+  const tracker = data?.data.find((t) => t.id === data.currentTrackerId) ?? null;
+  return { ...rest, tracker, isOwner: tracker?.role === "owner" };
+}
+
+export function useTrips() {
+  return useQuery({
+    queryKey: ["trips"],
+    queryFn: async () => {
+      const [trips, totals] = await Promise.all([
+        api.get<Trip[]>("/api/trips"),
+        api.get<TripTotals[]>("/api/trips/totals"),
+      ]);
+      return { trips, totals };
+    },
+  });
+}
+
+export function useTrip(id: string) {
+  return useQuery({
+    queryKey: ["trips", id],
+    queryFn: () => api.get<{ trip: Trip; transactions: Transaction[] }>(`/api/trips/${id}`),
   });
 }

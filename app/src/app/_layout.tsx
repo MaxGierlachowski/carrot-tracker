@@ -16,6 +16,20 @@ import { useColors, useIsDark } from "~/lib/theme";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+// Screens pushed over the tabs, with the native header and its back button.
+const pushed = [
+  ["recurring", "Recurring"],
+  ["trips/index", "Trips"],
+  ["trips/[id]", "Trip"],
+  ["import", "Import statement"],
+  ["bank", "Bank sync"],
+  ["settings/tracker", "Tracker and members"],
+  ["settings/accounts", "Accounts"],
+  ["settings/ai", "AI categorization"],
+  ["settings/claude", "Connect Claude"],
+  ["settings/admin", "Admin and data"],
+] as const;
+
 /** A crash while rendering shows a message with retry instead of closing the app. */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
@@ -74,7 +88,10 @@ export default function RootLayout() {
             name="transaction/[id]"
             options={{ presentation: "modal", headerShown: true, title: "Transaction" }}
           />
-          <Stack.Screen name="recurring" options={{ headerShown: true, title: "Recurring" }} />
+          {pushed.map(([name, title]) => (
+            <Stack.Screen key={name} name={name} options={{ headerShown: true, title }} />
+          ))}
+          <Stack.Screen name="bank-callback" />
         </Stack.Protected>
         <Stack.Protected guard={!isSignedIn}>
           <Stack.Screen name="sign-in" />

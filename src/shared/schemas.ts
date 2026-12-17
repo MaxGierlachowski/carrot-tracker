@@ -318,6 +318,15 @@ export const countryCode = z
 export const connectBankBody = z.object({
   bankName: z.string().trim().min(1).max(200),
   country: countryCode,
+  /** The native app gets the bank's answer through a deep link instead of the web page. */
+  client: z.enum(["web", "app"]).default("web"),
+});
+
+/** What the bank sent back, as the app received it. */
+export const completeBankBody = z.object({
+  state: z.string().max(64),
+  code: z.string().max(2000).nullish(),
+  error: z.string().max(500).nullish(),
 });
 
 export const updateBankAccountBody = z
