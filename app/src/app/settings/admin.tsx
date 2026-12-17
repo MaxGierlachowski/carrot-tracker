@@ -74,7 +74,7 @@ export default function Admin() {
           title="Merchants and logos"
           description="Finds the merchant and its logo for bookings that have none yet."
         />
-        <View className="gap-3 px-4 pb-4">
+        <View className="gap-3 px-5 pb-5">
           <Text className="text-sm text-muted-foreground">
             {status.data
               ? `${status.data.done} of ${status.data.total} bookings done, ${remaining} left.`
@@ -97,7 +97,7 @@ export default function Admin() {
           title="Delete all bookings"
           description="Removes every booking and recurring series of this tracker. This cannot be undone."
         />
-        <View className="gap-3 px-4 pb-4">
+        <View className="gap-3 px-5 pb-5">
           <Field label={`Type “${tracker?.name ?? ""}” to confirm`}>
             <Input value={typed} onChangeText={setTyped} autoCapitalize="none" />
           </Field>

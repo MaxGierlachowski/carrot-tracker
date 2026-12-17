@@ -129,7 +129,7 @@ export default function ConnectClaude() {
       <Card className="overflow-hidden">
         <CardHeader title="Your tokens" />
         {(tokens.data ?? []).length === 0 && (
-          <Text className="px-5 pb-4 text-sm text-muted-foreground">No tokens yet.</Text>
+          <Text className="px-5 pb-5 text-sm text-muted-foreground">No tokens yet.</Text>
         )}
         {(tokens.data ?? []).map((token) => (
           <View key={token.id}>

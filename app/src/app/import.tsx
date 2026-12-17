@@ -165,9 +165,10 @@ export default function ImportStatement() {
           title="Import a statement"
           description="A CSV export from your bank. Nothing is saved until you have checked the rows."
         />
-        <View className="gap-4 px-4 pb-4">
+        <View className="gap-4 px-5 pb-5">
           <Field label="Account" hint="Rows are added to this account and matched against it.">
             <ChipPicker
+              wrap
               label="Account"
               value={accountId}
               options={[
@@ -209,10 +210,11 @@ function Mapping({ headers, initial, isBusy, onBack, onContinue }: MappingProps)
           title="Which column is which?"
           description="The columns of this file could not be recognised. Pick them once."
         />
-        <View className="gap-4 px-4 pb-4">
+        <View className="gap-4 px-5 pb-5">
           {mappingFields.map((field) => (
             <Field key={field.key} label={field.label} hint={field.hint}>
               <ChipPicker
+                wrap
                 label={field.label}
                 value={mapping[field.key] ?? ""}
                 options={options}

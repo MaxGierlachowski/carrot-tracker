@@ -108,7 +108,7 @@ export default function AiSettings() {
             <Text variant="caption">
               {active?.provider
                 ? `${providerNames[active.provider]} · ${active.model ?? "default model"}${active.hasFallback ? " · LiteLLM as fallback" : ""}`
-                : "No provider can run. Add a key below."}
+                : "No provider can run. Pick Jev or LiteLLM below and add its key."}
             </Text>
           </View>
           <Switch
@@ -140,7 +140,7 @@ export default function AiSettings() {
           title="Categorize all bookings"
           description="Runs the rules and the AI over every booking you have not confirmed."
         />
-        <View className="flex-row gap-3 px-4 pb-4">
+        <View className="flex-row gap-3 px-5 pb-5">
           <Button
             className="flex-1"
             icon={Sparkles}
@@ -168,7 +168,7 @@ export default function AiSettings() {
           description="Made when you correct a category. They win over the AI."
         />
         {(rules.data ?? []).length === 0 && (
-          <Text className="px-5 pb-4 text-sm text-muted-foreground">No rules yet.</Text>
+          <Text className="px-5 pb-5 text-sm text-muted-foreground">No rules yet.</Text>
         )}
         {(rules.data ?? []).map((rule) => {
           const category = describe(rule.category);
@@ -232,7 +232,7 @@ function ModelCard({ settings: s }: { settings: TrackerSettings }) {
   return (
     <Card>
       <CardHeader title="Model" description="Which AI answers first, and how." />
-      <View className="gap-4 px-4 pb-4">
+      <View className="gap-4 px-5 pb-5">
         <Segmented label="Provider" value={provider} options={providers} onChange={setProvider} />
         {provider !== "auto" && (
           <>

@@ -16,7 +16,7 @@ adb shell uiautomator dump /sdcard/ui.xml >/dev/null
 adb pull /sdcard/ui.xml ui.xml >/dev/null
 
 echo "::group::JS and crash log"
-adb logcat -d -s ReactNativeJS:V ReactNative:V AndroidRuntime:E ExpoModulesCore:V unknown:ReactNative
+adb logcat -d | grep -iE "ReactNativeJS|ReactNative|AndroidRuntime|Expo|Hermes|carrottracker|FATAL|SoLoader" | tail -300
 echo "::endgroup::"
 echo "::group::Screen text"
 grep -o 'text="[^"]*"' ui.xml | sort -u

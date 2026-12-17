@@ -209,6 +209,7 @@ function BankPicker({ busy, onConnect, onCancel }: BankPickerProps) {
         </Button>
       </View>
       <ChipPicker
+        wrap
         label="Country"
         value={country}
         options={bankCountries.map((c) => ({ value: c.code, label: c.label }))}
@@ -310,6 +311,7 @@ function BankAccountRow({ account, canEdit, onChanged }: BankAccountRowProps) {
       <Text variant="caption">Books into</Text>
       {canEdit ? (
         <ChipPicker
+          wrap
           label={`Account for ${account.name}`}
           value={account.accountId ?? NONE}
           options={options}

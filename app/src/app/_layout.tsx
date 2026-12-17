@@ -18,7 +18,8 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // Screens pushed over the tabs, with the native header and its back button.
 const pushed = [
-  ["recurring", "Recurring"],
+  ["recurring/index", "Recurring"],
+  ["recurring/[id]", "Edit series"],
   ["trips/index", "Trips"],
   ["trips/[id]", "Trip"],
   ["import", "Import statement"],

@@ -149,7 +149,7 @@ export default function TrackerSettings() {
             title="Invite someone"
             description="They get an email and join once they accept."
           />
-          <View className="gap-3 px-4 pb-4">
+          <View className="gap-3 px-5 pb-5">
             <Field label="Email">
               <Input
                 value={email}

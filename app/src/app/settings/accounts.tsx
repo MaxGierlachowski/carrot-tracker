@@ -44,7 +44,7 @@ function AccountForm({ account, onDone }: AccountFormProps) {
   };
 
   return (
-    <View className="gap-3 px-4 pb-4">
+    <View className="gap-3 px-5 pb-5">
       <Field label="Name">
         <Input value={name} onChangeText={setName} placeholder="Main account" />
       </Field>
@@ -103,7 +103,7 @@ export default function Accounts() {
           description="Bank accounts, cards or cash. Bookings can be filtered by account."
         />
         {accounts.length === 0 && editing !== "new" && (
-          <Text className="px-5 pb-4 text-sm text-muted-foreground">No accounts yet.</Text>
+          <Text className="px-5 pb-5 text-sm text-muted-foreground">No accounts yet.</Text>
         )}
         {accounts.map((account) => (
           <View key={account.id}>

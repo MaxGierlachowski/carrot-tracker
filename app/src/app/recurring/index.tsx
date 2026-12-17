@@ -1,5 +1,6 @@
+import { router } from "expo-router";
 import { Repeat } from "lucide-react-native";
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { frequencyLabel } from "@/lib/transactionDisplay";
 import { formatDate } from "@/lib/format";
@@ -38,9 +39,11 @@ export default function Recurring() {
           const category = describe(item.category);
           const ended = isEnded(item.endDate);
           return (
-            <View
+            <Pressable
               key={item.id}
-              className="min-h-16 flex-row items-center gap-3 border-b border-border bg-card px-4 py-2"
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: "/recurring/[id]", params: { id: item.id } })}
+              className="min-h-16 flex-row items-center gap-3 border-b border-border bg-card px-4 py-2 active:bg-muted"
               style={ended ? { opacity: 0.6 } : undefined}
             >
               <Text className="text-xl">{category.emoji}</Text>
@@ -56,7 +59,7 @@ export default function Recurring() {
                 </Text>
               </View>
               <Amount value={item.amount} kind={item.type} />
-            </View>
+            </Pressable>
           );
         })}
       </View>
