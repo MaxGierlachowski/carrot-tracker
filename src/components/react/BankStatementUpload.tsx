@@ -2,22 +2,23 @@ import { useEffect, useState } from "react";
 
 import { ErrorState } from "@/components/react/shared/ErrorState";
 import { useAccounts } from "@/hooks/useAccounts";
-import { errorMessage } from "@/lib/api-client";
+import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
 import type { ColumnMapping, ParseError } from "@/lib/parsers/types";
-import type { AiStatus } from "@/shared/types";
-
-import { DoneStep } from "./import/DoneStep";
-import { saveImport, uploadStatement } from "./import/importApi";
-import { ImportStepper, type StepInfo } from "./import/ImportStepper";
-import { MappingStep } from "./import/MappingStep";
 import {
   defaultSelection,
   type ImportOutcome,
   type ReviewRow,
+  saveImport,
   toReviewRows,
   type UploadResponse,
-} from "./import/model";
+} from "@/lib/statementImport";
+import type { AiStatus } from "@/shared/types";
+
+import { DoneStep } from "./import/DoneStep";
+import { uploadStatement } from "./import/importApi";
+import { ImportStepper, type StepInfo } from "./import/ImportStepper";
+import { MappingStep } from "./import/MappingStep";
 import { ReviewStep } from "./import/ReviewStep";
 import { UploadStep } from "./import/UploadStep";
 
@@ -97,6 +98,7 @@ export default function BankStatementUpload({
     setError(null);
     try {
       const outcome = await saveImport(
+        api,
         phase.rows.filter((r) => selected.has(r.key)),
         accountId,
       );

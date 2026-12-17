@@ -3,8 +3,7 @@ import { CheckCircle2 } from "lucide-react";
 import { EmptyState } from "@/components/react/shared/EmptyState";
 import { SectionCard } from "@/components/react/shared/SectionCard";
 import { Button } from "@/components/ui/button";
-
-import type { ImportOutcome } from "./model";
+import type { ImportOutcome } from "@/lib/statementImport";
 
 interface DoneStepProps {
   outcome: ImportOutcome;

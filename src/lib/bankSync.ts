@@ -29,3 +29,14 @@ export function daysUntil(iso: string | null): number | null {
 
 /** Consent ending this soon gets a "Renew soon" warning. */
 export const renewSoonDays = 14;
+
+/** Countries the bank picker offers, the ones Enable Banking covers that we use. */
+export const bankCountries = [
+  { code: "AT", label: "Austria" },
+  { code: "DE", label: "Germany" },
+  { code: "CH", label: "Switzerland" },
+  { code: "IT", label: "Italy" },
+  { code: "NL", label: "Netherlands" },
+  { code: "FR", label: "France" },
+  { code: "ES", label: "Spain" },
+];

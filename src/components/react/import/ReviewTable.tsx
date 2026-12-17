@@ -3,9 +3,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 import type { Category } from "@/lib/category-types";
 import { formatDateLabel, formatSignedCurrency } from "@/lib/format";
+import type { ReviewRow } from "@/lib/statementImport";
 import { cn } from "@/lib/utils";
 
-import type { ReviewRow } from "./model";
 import { ResultBadge } from "./ResultBadge";
 import { ReviewCategory } from "./ReviewCategory";
 

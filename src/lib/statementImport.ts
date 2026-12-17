@@ -1,8 +1,15 @@
-import type { MerchantPreview, ParsedTransaction, ParseError } from "@/lib/parsers/types";
+import type { ApiClient } from "@/lib/api-client";
+import type {
+  ColumnMapping,
+  MerchantPreview,
+  ParsedTransaction,
+  ParseError,
+} from "@/lib/parsers/types";
 import type {
   AiStatus,
   CategorySource,
   CategoryStatus,
+  ImportResult,
   Transaction,
   TransactionType,
 } from "@/shared/types";
@@ -115,4 +122,70 @@ export interface ImportOutcome {
   merged: number;
   /** Already in the account, so not added again. */
   skipped: number;
+}
+
+export type ColumnKey = keyof ColumnMapping;
+
+/** The columns a statement needs, for picking them by hand when detection fails. */
+export const mappingFields: { key: ColumnKey; label: string; hint?: string }[] = [
+  { key: "dateColumn", label: "Date (required)" },
+  { key: "descriptionColumn", label: "Description (required)" },
+  { key: "amountColumn", label: "Amount", hint: "One signed column. Or use debit and credit." },
+  { key: "debitColumn", label: "Debit (money out)" },
+  { key: "creditColumn", label: "Credit (money in)" },
+  { key: "counterpartyColumn", label: "Payee or payer", hint: "Preferred over the description." },
+  {
+    key: "indicatorColumn",
+    label: "Debit/credit marker",
+    hint: "S/H column for unsigned amounts.",
+  },
+];
+
+export function isMappingComplete(m: Partial<ColumnMapping>): m is ColumnMapping {
+  return Boolean(
+    m.dateColumn && m.descriptionColumn && (m.amountColumn || m.debitColumn || m.creditColumn),
+  );
+}
+
+/**
+ * Writes the selected rows: matched ones merge into their booking (taking the
+ * bank's date, amount and text), the rest are added to the account.
+ */
+export async function saveImport(
+  client: ApiClient,
+  rows: readonly ReviewRow[],
+  accountId: string,
+): Promise<ImportOutcome> {
+  const merges = rows.filter((r) => r.matched);
+  const fresh = rows.filter((r) => !r.matched);
+  const outcome: ImportOutcome = { created: 0, merged: 0, skipped: 0 };
+
+  if (merges.length) {
+    const { updated } = await client.post<{ updated: number }>("/api/statements/accept-matches", {
+      matches: merges.map((r) => ({
+        transactionId: r.matched!.id,
+        description: r.description,
+        amount: r.amount,
+        date: r.date,
+      })),
+    });
+    outcome.merged = updated;
+  }
+
+  if (fresh.length) {
+    const result = await client.post<ImportResult>("/api/statements/add-new", {
+      accountId: accountId || null,
+      transactions: fresh.map((r) => ({
+        type: r.type,
+        date: r.date,
+        description: r.description,
+        amount: r.amount,
+        category: r.category,
+        ...(r.remittance ? { remittance: r.remittance.slice(0, 500) } : {}),
+      })),
+    });
+    outcome.created = result.created;
+    outcome.skipped = result.skipped + result.skippedDuplicates;
+  }
+  return outcome;
 }

@@ -2,8 +2,7 @@ import { Check, Plus, Repeat } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { formatDateLabel } from "@/lib/format";
-
-import type { ReviewRow } from "./model";
+import type { ReviewRow } from "@/lib/statementImport";
 
 /** What importing the row will do, in words. */
 export function ResultBadge({ row }: { row: ReviewRow }) {
