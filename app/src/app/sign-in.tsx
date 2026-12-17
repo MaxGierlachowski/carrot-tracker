@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import { errorMessage } from "@/lib/api-client";
 import type { AuthUser } from "@/shared/types";
 
+import { SafeAreaView } from "~/components/SafeAreaView";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { Field, Input } from "~/components/ui/input";

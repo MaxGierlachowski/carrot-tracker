@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
+import { SafeAreaView } from "./SafeAreaView";
 import { useColors } from "~/lib/theme";
 import { cn } from "~/lib/utils";
 

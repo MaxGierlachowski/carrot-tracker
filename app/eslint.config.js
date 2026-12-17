@@ -12,6 +12,14 @@ module.exports = defineConfig([
       "no-restricted-imports": [
         "error",
         {
+          paths: [
+            {
+              name: "react-native-safe-area-context",
+              importNames: ["SafeAreaView"],
+              message:
+                "Use ~/components/SafeAreaView: Uniwind drops className on non-core components.",
+            },
+          ],
           patterns: [
             {
               regex: "^@/(?!lib/|shared/)",

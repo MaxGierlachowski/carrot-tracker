@@ -12,6 +12,7 @@ jest.mock("expo-secure-store", () => {
 jest.mock("uniwind", () => ({
   useUniwind: () => ({ theme: "light", hasAdaptiveThemes: true }),
   Uniwind: { setTheme: jest.fn() },
+  withUniwind: <T>(component: T) => component,
 }));
 
 jest.mock("expo-haptics", () => ({ selectionAsync: jest.fn(async () => {}) }));
