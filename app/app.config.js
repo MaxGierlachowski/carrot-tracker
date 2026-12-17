@@ -5,5 +5,9 @@ module.exports = ({ config }) => {
   const release = Number(process.env.EXPO_PUBLIC_RELEASE);
   const android = { ...config.android };
   if (release > 0) android.versionCode = release;
-  return { ...config, android, plugins: [...config.plugins, "./plugins/withUploadSigning"] };
+  return {
+    ...config,
+    android,
+    plugins: [...config.plugins, "./plugins/withUploadSigning", "./plugins/withLocalCleartext"],
+  };
 };
