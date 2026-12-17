@@ -52,7 +52,8 @@ tap() {
     adb shell input swipe 500 1500 500 700 300
     sleep 1
   done
-  echo "::error::Could not find '$1' on screen."
+  echo "::error::Could not find '$1' on screen. Screen text:"
+  grep -o 'text="[^"]*"' ui.xml | sort -u | head -30
   failed=1
   return 1
 }
@@ -62,6 +63,23 @@ type_into() {
   adb shell input keyevent KEYCODE_MOVE_END
   adb shell input keyevent $(printf '67 %.0s' $(seq 60))
   adb shell input text "$2"
+}
+
+# Presses Back and fails if that left the app (it should only close the screen).
+go_back() {
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+  if ! adb shell dumpsys window | grep mCurrentFocus | grep -q "$package"; then
+    echo "::error::Back on $1 closed the app."
+    failed=1
+    adb shell am start -W -n "$package/.MainActivity" >/dev/null
+    sleep 5
+  fi
+}
+
+open_link() {
+  adb shell am start -W -a android.intent.action.VIEW -d "carrottracker://$1" "$package" >/dev/null
+  sleep 4
 }
 
 # Fails when the screen shows the error boundary or lacks the text $2.
@@ -100,11 +118,25 @@ if [ -n "$server" ]; then
     tap "$tab" bottom && expect "$tab tab" "$tab"
   done
 
-  for entry in "Recurring" "Trips" "Import statement" "Bank sync" "Tracker and members" \
-    "Accounts" "AI categorization" "Connect Claude" "Admin and data"; do
-    tap "$entry" && expect "$entry" "$entry"
-    adb shell input keyevent KEYCODE_BACK
-    sleep 2
+  # A row under More opens its screen with a header back button.
+  tap "Admin and data"
+  dump
+  if grep -q 'content-desc="Navigate up"' ui.xml; then
+    echo "ok: More row opens a screen"
+  else
+    echo "::error::Tapping a row under More did not open a screen. Screen text:"
+    grep -o 'text="[^"]*"' ui.xml | sort -u | head -30
+    failed=1
+  fi
+  go_back "Admin and data"
+
+  # Every screen under More, opened by its link; Back must return to the app.
+  for screen in "recurring|Recurring" "trips|Trips" "import|Import statement" "bank|Bank sync" \
+    "settings/tracker|Tracker and members" "settings/accounts|Accounts" \
+    "settings/ai|AI categorization" "settings/claude|Connect Claude" "settings/admin|Admin and data"; do
+    open_link "${screen%%|*}"
+    expect "${screen#*|}" "${screen#*|}"
+    go_back "${screen#*|}"
   done
 fi
 
