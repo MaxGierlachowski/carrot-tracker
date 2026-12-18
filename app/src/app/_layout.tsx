@@ -23,6 +23,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 // Screens pushed over the tabs, with the native header and its back button.
 const pushed = [
   ["recurring/index", "Recurring"],
+  ["recurring/new", "New series"],
   ["recurring/[id]", "Edit series"],
   ["trips/index", "Trips"],
   ["trips/[id]", "Trip"],
@@ -94,6 +95,10 @@ export default function RootLayout() {
           <Stack.Screen
             name="transaction/[id]"
             options={{ presentation: "modal", headerShown: true, title: "Transaction" }}
+          />
+          <Stack.Screen
+            name="transaction/convert"
+            options={{ presentation: "modal", headerShown: true, title: "Make recurring" }}
           />
           {pushed.map(([name, title]) => (
             <Stack.Screen key={name} name={name} options={{ headerShown: true, title }} />

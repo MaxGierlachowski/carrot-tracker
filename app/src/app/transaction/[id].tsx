@@ -13,6 +13,7 @@ import type { Transaction } from "@/shared/types";
 import { ChipPicker } from "~/components/ChipPicker";
 import { DateField } from "~/components/DateField";
 import { ErrorState, LoadingRows } from "~/components/States";
+import { TransactionActions } from "~/components/TransactionActions";
 import { Button } from "~/components/ui/button";
 import { Field, Input } from "~/components/ui/input";
 import { Segmented } from "~/components/ui/segmented";
@@ -181,6 +182,7 @@ function EditForm({ transaction }: { transaction: Transaction }) {
         <Button size="lg" onPress={save} isLoading={isBusy}>
           Save changes
         </Button>
+        <TransactionActions transaction={transaction} />
         <Button variant="destructive" icon={Trash2} onPress={remove} disabled={isBusy}>
           Delete
         </Button>

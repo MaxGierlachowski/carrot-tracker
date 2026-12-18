@@ -1,27 +1,25 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { Trash2 } from "lucide-react-native";
+import { CircleStop, Trash2 } from "lucide-react-native";
 import { useState } from "react";
-import { View } from "react-native";
 
-import { parseAmountInput, toAmountInput } from "@/lib/amountInput";
 import { toDateString } from "@/lib/format";
+import { draftFromSeries } from "@/lib/recurring/draft";
+import { isSeriesActive } from "@/lib/recurring/summary";
 import type { RecurringTemplate } from "@/shared/types";
 
-import { DateField } from "~/components/DateField";
+import { ChipPicker } from "~/components/ChipPicker";
 import { Page } from "~/components/Page";
+import { SeriesForm } from "~/components/SeriesForm";
 import { ErrorState, LoadingRows } from "~/components/States";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
-import { Field, Input } from "~/components/ui/input";
-import { Switch } from "~/components/ui/switch";
 import { Text } from "~/components/ui/text";
 import { api } from "~/lib/api";
-import { confirm, notifyError } from "~/lib/feedback";
+import { confirm, notify, notifyError } from "~/lib/feedback";
 import { invalidateMoney } from "~/lib/queryClient";
 import { useRecurring } from "~/lib/queries";
 
-/** One recurring series: rename it, change the amount, end it, or delete it. */
+/** One recurring series: every field of it, end, merge or delete it. */
 export default function RecurringDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, error, isLoading, refetch } = useRecurring();
@@ -29,39 +27,37 @@ export default function RecurringDetail() {
 
   if (isLoading) return <LoadingRows />;
   if (error || !series) return <ErrorState error={error} onRetry={() => refetch()} />;
-  return <SeriesForm series={series} />;
+  return <SeriesDetail series={series} others={(data ?? []).filter((s) => s.id !== id)} />;
 }
 
-function SeriesForm({ series }: { series: RecurringTemplate }) {
-  const queryClient = useQueryClient();
-  const [description, setDescription] = useState(series.description);
-  const [amount, setAmount] = useState(toAmountInput(series.amount));
-  const [hasEnd, setHasEnd] = useState(Boolean(series.endDate));
-  const [endDate, setEndDate] = useState(series.endDate ?? toDateString(new Date()));
-  const [isSaving, setIsSaving] = useState(false);
-  const parsed = parseAmountInput(amount);
+function SeriesDetail({
+  series,
+  others,
+}: {
+  series: RecurringTemplate;
+  others: RecurringTemplate[];
+}) {
+  const [targetId, setTargetId] = useState<string | null>(null);
+  const today = toDateString(new Date());
+  const isActive = isSeriesActive(series, today);
+  const targets = others.filter((s) => s.type === series.type);
 
-  const done = async () => {
-    await invalidateMoney();
-    await queryClient.invalidateQueries({ queryKey: ["recurring"] });
-    router.back();
-  };
-
-  const save = async () => {
-    setIsSaving(true);
+  const finish = async (task: () => Promise<unknown>, message: string) => {
     try {
-      await api.patch(`/api/recurring/${series.id}`, {
-        description: description.trim(),
-        amount: parsed,
-        endDate: hasEnd ? endDate : null,
-      });
-      await done();
+      await task();
+      notify(message);
+      await invalidateMoney();
+      router.back();
     } catch (err) {
       notifyError(err);
-    } finally {
-      setIsSaving(false);
     }
   };
+
+  const end = () =>
+    finish(
+      () => api.put(`/api/recurring/${series.id}`, { endDate: today }),
+      `${series.description} ends today`,
+    );
 
   const remove = async () => {
     const ok = await confirm({
@@ -70,37 +66,50 @@ function SeriesForm({ series }: { series: RecurringTemplate }) {
       confirmLabel: "Delete series",
       isDestructive: true,
     });
-    if (!ok) return;
-    try {
-      await api.delete(`/api/recurring/${series.id}`);
-      await done();
-    } catch (err) {
-      notifyError(err);
+    if (ok) await finish(() => api.delete(`/api/recurring/${series.id}`), "Series deleted");
+  };
+
+  const merge = async (id: string) => {
+    const target = targets.find((s) => s.id === id);
+    const ok = await confirm({
+      title: `Merge into ${target?.description}?`,
+      message: `The bookings of ${series.description} move to it and this series is removed.`,
+      confirmLabel: "Merge",
+    });
+    if (ok) {
+      await finish(
+        () => api.post(`/api/recurring/${series.id}/merge`, { targetId: id }),
+        `Merged into ${target?.description}`,
+      );
     }
   };
 
   return (
     <Page>
-      <Card className="gap-4 p-4">
-        <Field label="Description">
-          <Input value={description} onChangeText={setDescription} />
-        </Field>
-        <Field label="Amount">
-          <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
-        </Field>
-        <View className="flex-row items-center justify-between">
-          <Text variant="label">Ends</Text>
-          <Switch value={hasEnd} onValueChange={setHasEnd} accessibilityLabel="Ends" />
-        </View>
-        {hasEnd && (
-          <Field label="Last payment on or before">
-            <DateField label="End date" value={endDate} onChange={setEndDate} />
-          </Field>
-        )}
-        <Button isLoading={isSaving} disabled={!description.trim() || !(parsed > 0)} onPress={save}>
-          Save
+      <SeriesForm initial={draftFromSeries(series)} />
+      {targets.length > 0 && (
+        <Card className="gap-3 p-4">
+          <Text variant="label">Merge into another series</Text>
+          <Text variant="caption">
+            For a subscription that changed its name or price and now runs twice.
+          </Text>
+          <ChipPicker
+            wrap
+            label="Merge into"
+            value={targetId ?? ""}
+            options={targets.map((s) => ({ value: s.id, label: s.description }))}
+            onChange={(id) => {
+              setTargetId(id);
+              void merge(id);
+            }}
+          />
+        </Card>
+      )}
+      {isActive && (
+        <Button variant="outline" icon={CircleStop} onPress={end}>
+          End today
         </Button>
-      </Card>
+      )}
       <Button variant="outline" icon={Trash2} onPress={remove}>
         Delete series
       </Button>
