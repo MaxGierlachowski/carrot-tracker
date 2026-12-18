@@ -346,6 +346,32 @@ export interface CategoryTotal {
   percentage: number;
 }
 
+/** One account or merchant within a category: what went there and how often. */
+export interface CategoryShare {
+  /** Account or merchant id; null when the bookings carry none. */
+  id: Id | null;
+  name: string;
+  amount: number;
+  count: number;
+  /** Share of the category's total, 0 to 100. */
+  percentage: number;
+}
+
+/** One expense category over a period, for the statistics drill-down. */
+export interface CategoryDetail {
+  category: string;
+  total: number;
+  count: number;
+  /** Share of all expenses in the period, 0 to 100. */
+  percentage: number;
+  /** Every booking of the category, largest amount first. */
+  transactions: Transaction[];
+  /** Largest first. */
+  accounts: CategoryShare[];
+  /** Largest first. Bookings without a merchant are grouped by description. */
+  merchants: CategoryShare[];
+}
+
 export interface Page<T> {
   items: T[];
   total: number;

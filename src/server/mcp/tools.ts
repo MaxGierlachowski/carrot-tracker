@@ -36,7 +36,7 @@ import {
   updateSeries,
 } from "../services/recurring";
 import { listSuggestions } from "../services/recurringSuggestions";
-import { spendingByCategory, summarize } from "../services/reports";
+import { categoryDetail, spendingByCategory, summarize } from "../services/reports";
 import { type McpTool, ToolError } from "./protocol";
 
 export interface McpContext {
@@ -822,9 +822,62 @@ const assignToTrip = tool({
   },
 });
 
+const categoryDetailTool = tool({
+  name: "get_category_details",
+  title: "Category details",
+  description:
+    "One expense category for a period: its bookings largest first, and the accounts and " +
+    "merchants with the most spending in it. Use list_categories for the names. " +
+    "Defaults to the current calendar month.",
+  annotations: { readOnlyHint: true },
+  input: z.object({
+    category: z.string().min(1).describe("Category name, as list_categories returns it."),
+    startDate: date.optional(),
+    endDate: date.optional(),
+    account: accountRef.optional(),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe("Most bookings to return. Defaults to 25."),
+  }),
+  async run(args, ctx) {
+    const a = args;
+    const month = monthBounds();
+    const account = await resolveAccount(ctx, a.account);
+    const detail = await categoryDetail(
+      ctx.pb,
+      {
+        trackerId: ctx.trackerId,
+        userId: ctx.userId,
+        startDate: a.startDate ?? month.start,
+        endDate: a.endDate ?? month.end,
+        accountId: account?.id,
+      },
+      a.category,
+    );
+    const limit = a.limit ?? 25;
+    return {
+      ...detail,
+      transactions: detail.transactions.slice(0, limit).map((t) => ({
+        id: t.id,
+        date: t.date,
+        description: t.description,
+        amount: t.amount,
+        account: t.accountName,
+        merchant: t.merchant?.name ?? null,
+      })),
+      truncated: detail.transactions.length > limit,
+    };
+  },
+});
+
 export const coreTools: ReadonlyArray<McpTool<McpContext, z.ZodType>> = [
   getOverview,
   spendingByCategoryTool,
+  categoryDetailTool,
   listTransactions,
   addTransaction,
   updateTransaction,
