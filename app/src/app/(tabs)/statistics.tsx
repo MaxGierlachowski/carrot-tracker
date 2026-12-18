@@ -5,6 +5,7 @@ import { formatRangeLabel, toDateRange } from "@/lib/filters";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { spendingBars } from "@/lib/spendingBars";
 
+import { ExpensesOverTime } from "~/components/ExpensesChart";
 import { FilterBar } from "~/components/FilterBar";
 import { Screen } from "~/components/Screen";
 import { SpendingBars } from "~/components/SpendingBars";
@@ -54,6 +55,8 @@ export default function Statistics() {
             isLoading={summary.isLoading}
           />
         </View>
+
+        <ExpensesOverTime filters={filters} />
 
         <Card>
           <CardHeader title="Spending by category" description="Largest first" />

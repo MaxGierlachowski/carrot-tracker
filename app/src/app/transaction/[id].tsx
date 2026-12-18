@@ -6,10 +6,10 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from "react-n
 
 import { parseAmountInput, toAmountInput } from "@/lib/amountInput";
 import { errorMessage, withQuery } from "@/lib/api-client";
-import { getCategoryLabel } from "@/lib/categories";
 import type { SeriesMode } from "@/shared/schemas";
 import type { Transaction } from "@/shared/types";
 
+import { CategoryPicker } from "~/components/CategoryPicker";
 import { ChipPicker } from "~/components/ChipPicker";
 import { DateField } from "~/components/DateField";
 import { ErrorState, LoadingRows } from "~/components/States";
@@ -19,7 +19,7 @@ import { Field, Input } from "~/components/ui/input";
 import { Segmented } from "~/components/ui/segmented";
 import { Text } from "~/components/ui/text";
 import { api } from "~/lib/api";
-import { useAccounts, useCategories } from "~/lib/queries";
+import { useAccounts } from "~/lib/queries";
 import { invalidateMoney } from "~/lib/queryClient";
 
 const scopeOptions: { value: SeriesMode; label: string }[] = [
@@ -45,7 +45,6 @@ export default function EditTransaction() {
 
 function EditForm({ transaction }: { transaction: Transaction }) {
   const { data: accounts = [] } = useAccounts();
-  const { data: categories = [] } = useCategories(transaction.type);
   const [description, setDescription] = useState(transaction.description);
   const [amount, setAmount] = useState(toAmountInput(transaction.amount));
   const [category, setCategory] = useState(transaction.category);
@@ -151,16 +150,7 @@ function EditForm({ transaction }: { transaction: Transaction }) {
           </Field>
         )}
         <Field label="Category">
-          <ChipPicker
-            label="Category"
-            value={category}
-            options={categories.map((c) => ({
-              value: c.name,
-              label: getCategoryLabel(c.name),
-              emoji: c.emoji,
-            }))}
-            onChange={setCategory}
-          />
+          <CategoryPicker type={transaction.type} value={category} onChange={setCategory} />
         </Field>
         {isSeries && (
           <Field label="Apply to" hint="This booking belongs to a recurring series.">

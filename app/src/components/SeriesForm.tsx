@@ -3,7 +3,6 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { errorMessage } from "@/lib/api-client";
-import { getCategoryLabel } from "@/lib/categories";
 import { draftToBody, type SeriesDraft, validateDraft } from "@/lib/recurring/draft";
 import { parseRepeatKey, repeatKey, repeatLabel, repeatPresets } from "@/lib/recurring/summary";
 import type { TransactionType, WeekendRoll } from "@/shared/types";
@@ -11,8 +10,9 @@ import type { TransactionType, WeekendRoll } from "@/shared/types";
 import { api } from "~/lib/api";
 import { notify } from "~/lib/feedback";
 import { invalidateMoney } from "~/lib/queryClient";
-import { useAccounts, useCategories } from "~/lib/queries";
+import { useAccounts } from "~/lib/queries";
 
+import { CategoryPicker } from "./CategoryPicker";
 import { ChipPicker } from "./ChipPicker";
 import { DateField } from "./DateField";
 import { Button } from "./ui/button";
@@ -45,7 +45,6 @@ export function SeriesForm({ initial }: { initial: SeriesDraft }) {
       initial.toleranceDays !== "" ||
       initial.amountTolerance !== "",
   );
-  const { data: categories = [] } = useCategories(draft.type);
   const { data: accounts = [] } = useAccounts();
   const set = (patch: Partial<SeriesDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const isEdit = Boolean(draft.id);
@@ -110,14 +109,9 @@ export function SeriesForm({ initial }: { initial: SeriesDraft }) {
         />
       </Field>
       <Field label="Category">
-        <ChipPicker
-          label="Category"
+        <CategoryPicker
+          type={draft.type}
           value={draft.category}
-          options={categories.map((c) => ({
-            value: c.name,
-            label: getCategoryLabel(c.name),
-            emoji: c.emoji,
-          }))}
           onChange={(category) => set({ category })}
         />
       </Field>

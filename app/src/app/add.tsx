@@ -3,10 +3,10 @@ import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 
 import { errorMessage } from "@/lib/api-client";
-import { getCategoryLabel } from "@/lib/categories";
 import { draftProblem, saveDraft, useTransactionDraft } from "@/lib/transactionDraft";
 import type { Frequency, TransactionType } from "@/shared/types";
 
+import { CategoryPicker } from "~/components/CategoryPicker";
 import { ChipPicker } from "~/components/ChipPicker";
 import { DateField } from "~/components/DateField";
 import { Button } from "~/components/ui/button";
@@ -15,7 +15,7 @@ import { Segmented } from "~/components/ui/segmented";
 import { Switch } from "~/components/ui/switch";
 import { Text } from "~/components/ui/text";
 import { api } from "~/lib/api";
-import { useAccounts, useCategories } from "~/lib/queries";
+import { useAccounts } from "~/lib/queries";
 import { invalidateMoney } from "~/lib/queryClient";
 
 const typeOptions: { value: TransactionType; label: string }[] = [
@@ -34,7 +34,6 @@ export default function Add() {
   const [type, setType] = useState<TransactionType>("expense");
   const { draft, set } = useTransactionDraft();
   const { data: accounts = [] } = useAccounts();
-  const { data: categories = [] } = useCategories(type);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,11 +62,6 @@ export default function Add() {
       setIsSaving(false);
     }
   };
-
-  const categoryOptions = [
-    { value: "", label: "Pick automatically", emoji: "✨" },
-    ...categories.map((c) => ({ value: c.name, label: getCategoryLabel(c.name), emoji: c.emoji })),
-  ];
 
   return (
     <KeyboardAvoidingView
@@ -118,10 +112,10 @@ export default function Add() {
         )}
 
         <Field label="Category" hint="Leave it on automatic to have one picked after saving.">
-          <ChipPicker
-            label="Category"
+          <CategoryPicker
+            type={type}
             value={draft.category}
-            options={categoryOptions}
+            leading={[{ value: "", label: "Pick automatically", emoji: "✨" }]}
             onChange={set("category")}
           />
         </Field>
