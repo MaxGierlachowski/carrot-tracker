@@ -390,6 +390,11 @@ export const statisticsQuery = periodQuery.extend({
   granularity: z.enum(["days", "months"], "granularity must be 'days' or 'months'"),
 });
 
+/** `GET /api/statistics/category`. */
+export const categoryDetailQuery = periodQuery.extend({
+  category: z.string().trim().min(1, "category is required").max(100),
+});
+
 /** `GET /api/categories`. An unknown type means "both", as it always did. */
 export const categoriesQuery = z.object({
   type: z

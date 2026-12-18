@@ -9,7 +9,8 @@
  */
 import type PocketBase from "pocketbase";
 
-import type { CategoryTotal, DateString, Id, Summary } from "@/shared/types";
+import { buildCategoryDetail } from "@/lib/categoryDetail";
+import type { CategoryDetail, CategoryTotal, DateString, Id, Summary } from "@/shared/types";
 
 import * as accountsRepo from "../repositories/accounts";
 import * as transactionsRepo from "../repositories/transactions";
@@ -33,7 +34,7 @@ const cents = (n: number) => Math.round(n * 100);
 
 /** The rows of a period, with recurring occurrences materialized and transfer
  *  legs identified. */
-async function load(pb: PocketBase, scope: ReportScope) {
+async function load(pb: PocketBase, scope: ReportScope, expand = false) {
   const { trackerId, userId, startDate, accountId } = scope;
   const endDate = countedUntil(scope.endDate);
   // With no range the view means "everything", so the series still has to be
@@ -46,7 +47,7 @@ async function load(pb: PocketBase, scope: ReportScope) {
   const rows = await transactionsRepo.listAll(
     pb,
     { trackerId, startDate, endDate, accountId },
-    { expand: false },
+    { expand },
   );
   const { pairs, hiddenIds } = await detectTransfers(pb, trackerId, rows, accounts);
   return { rows, pairs, hiddenIds };
@@ -106,4 +107,22 @@ export async function spendingByCategory(
     .sort((a, b) => b.amount - a.amount);
 
   return { categories, total: grandTotal / 100 };
+}
+
+/**
+ * One category's bookings, largest first, with its top accounts and merchants.
+ * Counts exactly what `spendingByCategory` counts, so the drill-down adds up to
+ * the bar it was opened from.
+ */
+export async function categoryDetail(
+  pb: PocketBase,
+  scope: ReportScope,
+  category: string,
+): Promise<CategoryDetail> {
+  // Expanded: the list shows account names and merchant logos.
+  const { rows, hiddenIds } = await load(pb, scope, true);
+  return buildCategoryDetail(
+    rows.filter((t) => !hiddenIds.has(t.id)),
+    category,
+  );
 }
