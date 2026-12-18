@@ -1,11 +1,11 @@
 import { ChartColumn } from "lucide-react-native";
-import { useState } from "react";
 import { View } from "react-native";
 
+import { formatRangeLabel, toDateRange } from "@/lib/filters";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { spendingBars } from "@/lib/spendingBars";
 
-import { PeriodChips } from "~/components/PeriodChips";
+import { FilterBar } from "~/components/FilterBar";
 import { Screen } from "~/components/Screen";
 import { SpendingBars } from "~/components/SpendingBars";
 import { StatCard } from "~/components/StatCard";
@@ -13,14 +13,13 @@ import { EmptyState, ErrorState, LoadingRows } from "~/components/States";
 import { TrackerBar } from "~/components/TrackerBar";
 import { Card, CardHeader } from "~/components/ui/card";
 import { Text } from "~/components/ui/text";
-import { type Period, periodFilters, periodLabel } from "~/lib/period";
+import { useFilters } from "~/lib/filters";
 import { useSpendingByCategory, useSummary } from "~/lib/queries";
 import { useDescribeCategory } from "~/lib/useDescribeCategory";
 
 /** Spending and income for a period, and every category it went to. */
 export default function Statistics() {
-  const [period, setPeriod] = useState<Period>("month");
-  const filters = periodFilters(period);
+  const filters = useFilters();
   const summary = useSummary(filters);
   const byCategory = useSpendingByCategory(filters);
   const describe = useDescribeCategory();
@@ -30,14 +29,14 @@ export default function Statistics() {
     <Screen
       top={<TrackerBar />}
       title="Statistics"
-      subtitle={periodLabel(filters)}
+      subtitle={formatRangeLabel(toDateRange(filters))}
       onRefresh={() => {
         summary.refetch();
         byCategory.refetch();
       }}
       isRefreshing={byCategory.isRefetching}
     >
-      <PeriodChips value={period} onChange={setPeriod} />
+      <FilterBar />
       <View className="gap-4 px-4 pt-4">
         <View className="flex-row gap-3">
           <StatCard

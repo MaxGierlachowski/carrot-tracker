@@ -10,10 +10,11 @@ import {
   summarizeSync,
   type SyncOutcome,
 } from "@/lib/bankSync";
-import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
-import type { BankAccount, BankConnection, BankOption } from "@/shared/types";
+import { formatDate, formatDateTime } from "@/lib/format";
+import type { BankConnection, BankOption } from "@/shared/types";
 
 import { ChipPicker } from "~/components/ChipPicker";
+import { BankAccountRow } from "~/components/BankAccountRow";
 import { IconTile } from "~/components/IconTile";
 import { Divider, ListRow } from "~/components/ListRow";
 import { Page } from "~/components/Page";
@@ -21,12 +22,11 @@ import { EmptyState, ErrorState, LoadingRows } from "~/components/States";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
-import { Switch } from "~/components/ui/switch";
 import { Text } from "~/components/ui/text";
 import { api } from "~/lib/api";
 import { connectBank, describeOutcome } from "~/lib/bankLink";
 import { confirm, notify, notifyError } from "~/lib/feedback";
-import { useAccounts, useCurrentTracker } from "~/lib/queries";
+import { useCurrentTracker } from "~/lib/queries";
 import { useDebounced } from "~/lib/useDebounced";
 
 interface ConnectionsResponse {
@@ -247,92 +247,5 @@ function BankPicker({ busy, onConnect, onCancel }: BankPickerProps) {
         </View>
       )}
     </Card>
-  );
-}
-
-interface BankAccountRowProps {
-  account: BankAccount;
-  canEdit: boolean;
-  onChanged: () => void;
-}
-
-const NONE = "none";
-const NEW = "new";
-
-/** One bank account: which tracker account it books into, and whether it syncs. */
-function BankAccountRow({ account, canEdit, onChanged }: BankAccountRowProps) {
-  const { data: accounts } = useAccounts();
-  const queryClient = useQueryClient();
-  const [isSaving, setIsSaving] = useState(false);
-
-  const patch = async (body: Record<string, unknown>) => {
-    setIsSaving(true);
-    try {
-      const { sync } = await api.patch<{ sync: SyncOutcome | null }>(
-        `/api/bank/accounts/${account.id}`,
-        body,
-      );
-      if (sync) notify(summarizeSync(sync));
-      if (body.createAccountName) queryClient.invalidateQueries({ queryKey: ["accounts"] });
-      onChanged();
-    } catch (err) {
-      notifyError(err);
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const options = [
-    { value: NONE, label: "Not imported" },
-    ...(accounts ?? []).map((a) => ({ value: a.id, label: a.name })),
-    ...(canEdit ? [{ value: NEW, label: `+ New “${account.name}”` }] : []),
-  ];
-  const choose = (value: string) => {
-    if (value === NEW) patch({ createAccountName: account.name });
-    else patch({ accountId: value === NONE ? null : value });
-  };
-
-  return (
-    <View className="gap-2 px-4 py-3" style={isSaving ? { opacity: 0.6 } : undefined}>
-      <View className="flex-row items-start gap-3">
-        <View className="flex-1">
-          <Text className="text-base font-medium">{account.name}</Text>
-          <Text variant="caption">
-            {[account.iban, account.details].filter(Boolean).join(" · ")}
-          </Text>
-          {account.lastError && (
-            <Text className="text-xs text-destructive">{account.lastError}</Text>
-          )}
-        </View>
-        {account.balance !== null && (
-          <Text className="text-sm font-medium">{formatCurrency(account.balance)}</Text>
-        )}
-      </View>
-      <Text variant="caption">Books into</Text>
-      {canEdit ? (
-        <ChipPicker
-          wrap
-          label={`Account for ${account.name}`}
-          value={account.accountId ?? NONE}
-          options={options}
-          onChange={choose}
-        />
-      ) : (
-        <Text className="text-sm">
-          {accounts?.find((a) => a.id === account.accountId)?.name ?? "Not imported"}
-        </Text>
-      )}
-      {account.accountId && (
-        <View className="flex-row items-center justify-between">
-          <Text className="text-sm">Sync automatically</Text>
-          <Switch
-            accessibilityLabel={`Sync ${account.name}`}
-            value={account.syncEnabled}
-            disabled={!canEdit || isSaving}
-            onValueChange={(syncEnabled) => patch({ syncEnabled })}
-          />
-        </View>
-      )}
-    </View>
   );
 }

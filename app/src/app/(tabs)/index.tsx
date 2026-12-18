@@ -1,8 +1,8 @@
 import { router } from "expo-router";
 import { ArrowLeftRight, Receipt } from "lucide-react-native";
-import { useState } from "react";
 import { View } from "react-native";
 
+import { formatRangeLabel, toDateRange } from "@/lib/filters";
 import { formatDue, frequencyLabel } from "@/lib/transactionDisplay";
 import { spendingBars } from "@/lib/spendingBars";
 
@@ -11,7 +11,7 @@ import { Amount } from "~/components/Amount";
 import { DayList } from "~/components/DayList";
 import { IconTile } from "~/components/IconTile";
 import { MerchantAvatar } from "~/components/MerchantAvatar";
-import { PeriodChips } from "~/components/PeriodChips";
+import { FilterBar } from "~/components/FilterBar";
 import { Screen } from "~/components/Screen";
 import { SpendingBars } from "~/components/SpendingBars";
 import { StatCard } from "~/components/StatCard";
@@ -21,21 +21,20 @@ import { Button } from "~/components/ui/button";
 import { Card, CardHeader } from "~/components/ui/card";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Text } from "~/components/ui/text";
-import { type Period, periodFilters, periodLabel } from "~/lib/period";
+import { useFilters } from "~/lib/filters";
 import { useSpendingByCategory, useSummary, useTransactionList, useUpcoming } from "~/lib/queries";
 import { useDescribeCategory } from "~/lib/useDescribeCategory";
 
 /** The web's Overview on a phone: KPIs, recent bookings, where the money went, coming up. */
 export default function Overview() {
-  const [period, setPeriod] = useState<Period>("month");
-  const filters = periodFilters(period);
+  const filters = useFilters();
   const summary = useSummary(filters);
-  const recent = useTransactionList({ startDate: filters.startDate, endDate: filters.endDate });
+  const recent = useTransactionList(filters);
   const byCategory = useSpendingByCategory(filters);
   const upcoming = useUpcoming(14);
   const describe = useDescribeCategory();
 
-  const label = periodLabel(filters);
+  const label = formatRangeLabel(toDateRange(filters));
   const rows = recent.data?.pages[0]?.data.slice(0, 8) ?? [];
   const total = recent.data?.pages[0]?.total ?? 0;
   const bars = spendingBars(byCategory.data?.categories ?? [], describe);
@@ -51,7 +50,7 @@ export default function Overview() {
   return (
     <View className="flex-1">
       <Screen top={<TrackerBar />} title="Overview" onRefresh={refresh} isRefreshing={isRefreshing}>
-        <PeriodChips value={period} onChange={setPeriod} />
+        <FilterBar />
 
         <View className="gap-3 px-4 pt-4">
           <StatCard
@@ -59,7 +58,7 @@ export default function Overview() {
             label="Balance"
             value={summary.data?.balance ?? 0}
             kind="neutral"
-            caption={`Income minus spending ${period === "all" ? "across all time" : `in ${label}`}`}
+            caption={`Income minus spending ${!filters.startDate ? "across all time" : `in ${label}`}`}
             isLoading={summary.isLoading}
           />
           <View className="flex-row gap-3">

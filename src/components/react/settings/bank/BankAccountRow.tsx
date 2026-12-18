@@ -17,9 +17,8 @@ import { api, errorMessage } from "@/lib/api-client";
 import { summarizeSync, type SyncOutcome } from "@/lib/bankSync";
 import { emit } from "@/lib/events";
 import { formatCurrency } from "@/lib/format";
+import { relativeDay } from "@/lib/relativeDay";
 import type { Account, BankAccount } from "@/shared/types";
-
-import { relativeDay } from "../relative";
 
 /** Select values; Radix Select cannot hold an empty string. */
 const none = "none";

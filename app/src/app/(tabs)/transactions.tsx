@@ -6,12 +6,15 @@ import type { ListType } from "@/lib/transactionQuery";
 
 import { AddButton } from "~/components/AddButton";
 import { DayList } from "~/components/DayList";
+import { FilterBar } from "~/components/FilterBar";
+import { ReviewBar } from "~/components/ReviewBar";
 import { Screen } from "~/components/Screen";
 import { EmptyState, ErrorState, LoadingRows } from "~/components/States";
 import { TrackerBar } from "~/components/TrackerBar";
 import { Icon } from "~/components/ui/icon";
 import { Input } from "~/components/ui/input";
 import { Segmented } from "~/components/ui/segmented";
+import { useFilters } from "~/lib/filters";
 import { useTransactionList } from "~/lib/queries";
 import { useColors } from "~/lib/theme";
 import { useDebounced } from "~/lib/useDebounced";
@@ -30,10 +33,14 @@ export default function Transactions() {
   const colors = useColors();
   const [type, setType] = useState<TypeFilter>("all");
   const [search, setSearch] = useState("");
+  const [isReviewOnly, setIsReviewOnly] = useState(false);
+  const filters = useFilters();
   const query = useDebounced(search.trim());
   const list = useTransactionList({
+    ...filters,
     type: type === "all" ? undefined : type,
     search: query || undefined,
+    categoryStatus: isReviewOnly ? "review" : undefined,
   });
   const rows = list.data?.pages.flatMap((page) => page.data) ?? [];
   const total = list.data?.pages[0]?.total ?? 0;
@@ -50,7 +57,8 @@ export default function Transactions() {
           if (list.hasNextPage && !list.isFetchingNextPage) list.fetchNextPage();
         }}
       >
-        <View className="gap-3 px-4">
+        <FilterBar />
+        <View className="gap-3 px-4 pt-3">
           <View className="justify-center">
             <View className="absolute left-3 z-10">
               <Icon as={Search} color="muted-foreground" size={16} />
@@ -65,6 +73,7 @@ export default function Transactions() {
             />
           </View>
           <Segmented label="Show" value={type} options={typeOptions} onChange={setType} />
+          <ReviewBar isActive={isReviewOnly} onToggle={() => setIsReviewOnly(!isReviewOnly)} />
         </View>
 
         {list.isLoading ? (
@@ -74,8 +83,10 @@ export default function Transactions() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon={Receipt}
-            title={query ? "Nothing matches" : "No transactions yet"}
-            description={query ? "Try another word." : "Add one with the plus button."}
+            title={query || isReviewOnly ? "Nothing matches" : "No transactions in this period"}
+            description={
+              query ? "Try another word." : "Pick another period or add one with the plus button."
+            }
           />
         ) : (
           <DayList rows={rows} />

@@ -9,10 +9,14 @@ import { View } from "react-native";
 
 import { Button } from "~/components/ui/button";
 import { Text } from "~/components/ui/text";
+import { resetFilters } from "~/lib/filters";
 import { queryClient } from "~/lib/queryClient";
 import { session, useSession } from "~/lib/session";
 import { restoreThemePreference } from "~/lib/themePreference";
 import { useColors, useIsDark } from "~/lib/theme";
+
+// A link straight to a pushed screen still has the tabs underneath, so Back returns to them.
+export const unstable_settings = { initialRouteName: "(tabs)" };
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -61,7 +65,9 @@ export default function RootLayout() {
   // Signing out leaves nothing of the previous account in memory.
   const isSignedIn = Boolean(jar.pb_auth);
   useEffect(() => {
-    if (!isSignedIn) queryClient.clear();
+    if (isSignedIn) return;
+    queryClient.clear();
+    resetFilters();
   }, [isSignedIn]);
 
   if (!isLoaded) return null;

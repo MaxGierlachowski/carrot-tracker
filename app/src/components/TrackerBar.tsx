@@ -6,6 +6,7 @@ import { Modal, Pressable, View } from "react-native";
 import { errorMessage } from "@/lib/api-client";
 
 import { api } from "~/lib/api";
+import { resetFilters } from "~/lib/filters";
 import { useTrackers } from "~/lib/queries";
 
 import { Icon } from "./ui/icon";
@@ -27,6 +28,7 @@ export function TrackerBar() {
       setIsOpen(false);
       // Every cached answer belongs to the tracker that was active.
       await queryClient.resetQueries();
+      resetFilters();
     } catch (err) {
       setError(errorMessage(err));
     }

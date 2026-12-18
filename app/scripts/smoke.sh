@@ -49,7 +49,7 @@ tap() {
       sleep 3
       return 0
     fi
-    adb shell input swipe 500 1500 500 700 300
+    adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 4)) 300
     sleep 1
   done
   echo "::error::Could not find '$1' on screen. Screen text:"
@@ -99,6 +99,7 @@ expect() {
 }
 
 adb install -r "$apk"
+read -r width height < <(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1 | tr x " ")
 adb logcat -c
 adb shell am start -W -n "$package/.MainActivity"
 sleep 20
