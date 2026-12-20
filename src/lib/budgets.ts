@@ -40,20 +40,29 @@ export function budgetTone(share: number, warnAt: number): BudgetTone {
   return share * 100 >= (warnAt || defaultWarnAt) ? "warn" : "ok";
 }
 
+/** The part of a booking that counts for the budget: all of it unless set. */
+export function countedAmount(
+  budget: Pick<Budget, "amounts">,
+  t: Pick<Transaction, "id" | "amount">,
+): number {
+  return Math.min(budget.amounts[t.id] ?? t.amount, t.amount);
+}
+
 /**
- * Where the budget stands, from the bookings that count. A refund (income)
- * linked to the budget gives the money back.
+ * Where the budget stands, from the bookings that count. Money that came back
+ * (an income linked to the budget, like friends paying their share) is taken
+ * off again.
  */
 export function budgetStatus(
-  budget: Pick<Budget, "amount" | "warnAt"> & BudgetPeriodFields,
-  counted: readonly Pick<Transaction, "type" | "amount">[],
+  budget: Pick<Budget, "amount" | "warnAt" | "amounts"> & BudgetPeriodFields,
+  counted: readonly Pick<Transaction, "id" | "type" | "amount">[],
   today: DateString,
 ): BudgetStatus {
   const { start, end } = budgetWindow(budget, today);
-  const spentCents = counted.reduce(
-    (total, t) => total + (t.type === "income" ? -cents(t.amount) : cents(t.amount)),
-    0,
-  );
+  const spentCents = counted.reduce((total, t) => {
+    const part = cents(countedAmount(budget, t));
+    return total + (t.type === "income" ? -part : part);
+  }, 0);
   const spent = spentCents / 100;
   const length = daysBetween(start, end) + 1;
   const elapsed = today < start ? 0 : today > end ? length : daysBetween(start, today) + 1;

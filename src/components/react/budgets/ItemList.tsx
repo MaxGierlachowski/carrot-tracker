@@ -5,9 +5,10 @@ import { Button } from "@/components/ui/button";
 import { budgetTotals, isBought, itemLine, itemSpent } from "@/lib/budgetView";
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { BudgetItem, BudgetStatus, Transaction } from "@/shared/types";
+import type { Budget, BudgetItem, BudgetStatus, Transaction } from "@/shared/types";
 
-interface GiftListProps {
+interface ItemListProps {
+  budget: Budget;
   items: BudgetItem[];
   transactions: Transaction[];
   status: BudgetStatus;
@@ -16,13 +17,13 @@ interface GiftListProps {
 }
 
 /** The planned purchases with what each cost, plus what was bought off the list. */
-export function GiftList({ items, transactions, status, onAdd, onOpen }: GiftListProps) {
+export function ItemList({ budget, items, transactions, status, onAdd, onOpen }: ItemListProps) {
   const byId = new Map(transactions.map((t) => [t.id, t]));
-  const { planned, bought, offList } = budgetTotals(status, items, transactions);
+  const { planned, bought, offList } = budgetTotals(status, items, transactions, budget.amounts);
 
   return (
     <SectionCard
-      title="Gift list"
+      title="Items"
       description={
         items.length
           ? `Planned ${formatCurrency(planned)} · bought ${bought} of ${items.length}`
@@ -55,7 +56,7 @@ export function GiftList({ items, transactions, status, onAdd, onOpen }: GiftLis
           </thead>
           <tbody>
             {items.map((item) => {
-              const spent = itemSpent(item, byId);
+              const spent = itemSpent(item, byId, budget.amounts);
               const isDone = isBought(item);
               return (
                 <tr key={item.id} className="border-t">

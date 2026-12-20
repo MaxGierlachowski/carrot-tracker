@@ -27,6 +27,8 @@ interface BudgetRecord {
   ask_on_match: boolean;
   notify_each: boolean;
   warn_at: number;
+  items_enabled: boolean;
+  amounts: Record<string, number> | null;
 }
 
 interface BudgetItemRecord {
@@ -59,6 +61,8 @@ const toBudget = (r: BudgetRecord): Budget => ({
   askOnMatch: r.ask_on_match,
   notifyEach: r.notify_each,
   warnAt: r.warn_at ?? 0,
+  itemsEnabled: Boolean(r.items_enabled),
+  amounts: r.amounts && typeof r.amounts === "object" ? r.amounts : {},
 });
 
 function toItem(r: BudgetItemRecord, viewer: string | null): BudgetItem {
@@ -89,6 +93,7 @@ export interface BudgetInput {
   askOnMatch?: boolean;
   notifyEach?: boolean;
   warnAt?: number;
+  itemsEnabled?: boolean;
 }
 
 function toRecord(data: Partial<BudgetInput>): Record<string, unknown> {
@@ -103,6 +108,7 @@ function toRecord(data: Partial<BudgetInput>): Record<string, unknown> {
   if (data.askOnMatch !== undefined) out.ask_on_match = data.askOnMatch;
   if (data.notifyEach !== undefined) out.notify_each = data.notifyEach;
   if (data.warnAt !== undefined) out.warn_at = data.warnAt;
+  if (data.itemsEnabled !== undefined) out.items_enabled = data.itemsEnabled;
   return out;
 }
 
@@ -137,6 +143,18 @@ export async function update(pb: PocketBase, id: Id, data: Partial<BudgetInput>)
 
 export async function remove(pb: PocketBase, id: Id): Promise<void> {
   await pb.collection(BUDGETS).delete(id);
+}
+
+/** Counts `amount` of a booking instead of all of it; null counts all of it. */
+export async function setAmount(
+  pb: PocketBase,
+  budget: Budget,
+  transactionId: Id,
+  amount: number | null,
+): Promise<Budget> {
+  const { [transactionId]: _old, ...rest } = budget.amounts;
+  const amounts = amount === null ? rest : { ...rest, [transactionId]: amount };
+  return toBudget(await pb.collection(BUDGETS).update<BudgetRecord>(budget.id, { amounts }));
 }
 
 /** Counts bookings in: links them and lifts any earlier exclusion. */
