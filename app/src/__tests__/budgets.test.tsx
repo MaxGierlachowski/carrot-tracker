@@ -30,6 +30,8 @@ const summary: BudgetSummary = {
     askOnMatch: true,
     notifyEach: true,
     warnAt: 80,
+    itemsEnabled: true,
+    amounts: {},
   },
   status: {
     windowStart: "2026-12-01",
