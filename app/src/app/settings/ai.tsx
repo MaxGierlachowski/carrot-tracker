@@ -3,15 +3,19 @@ import { Sparkles, Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 
+import { accuracyLine, aiStats, describeCategorizeAll } from "@/lib/categoryActions";
 import type {
   AiProviderChoice,
   CategorizeAllResponse,
   CategoryRule,
   ConnectionTest,
+  ModelList,
   TrackerSettings,
 } from "@/shared/types";
 
+import { ChipPicker } from "~/components/ChipPicker";
 import { Divider, ListRow } from "~/components/ListRow";
+import { OpenGroups } from "~/components/OpenGroups";
 import { Page } from "~/components/Page";
 import { ErrorState, LoadingRows } from "~/components/States";
 import { Button } from "~/components/ui/button";
@@ -22,6 +26,8 @@ import { Switch } from "~/components/ui/switch";
 import { Text } from "~/components/ui/text";
 import { api } from "~/lib/api";
 import { confirm, notify, notifyError } from "~/lib/feedback";
+import { useCurrentTracker } from "~/lib/queries";
+import { invalidateMoney } from "~/lib/queryClient";
 import { useDescribeCategory } from "~/lib/useDescribeCategory";
 
 const providers: { value: AiProviderChoice; label: string }[] = [
@@ -34,7 +40,6 @@ const providerNames = { jev: "Jev", litellm: "LiteLLM" };
 
 /** Settings · AI categorization (owner): provider, model, prompt, running it, learned rules. */
 export default function AiSettings() {
-  const queryClient = useQueryClient();
   const describe = useDescribeCategory();
   const settings = useQuery({
     queryKey: ["tracker-settings"],
@@ -45,6 +50,12 @@ export default function AiSettings() {
     queryFn: () => api.get<CategoryRule[]>("/api/ai/rules"),
   });
 
+  const { tracker } = useCurrentTracker();
+  const stats = useQuery({
+    queryKey: ["ai-stats", tracker?.id],
+    queryFn: () => aiStats(api, tracker!.id),
+    enabled: Boolean(tracker),
+  });
   const [test, setTest] = useState<ConnectionTest | null>(null);
   const patch = usePatchSettings();
 
@@ -61,8 +72,9 @@ export default function AiSettings() {
     mutationFn: (fresh: boolean) =>
       api.post<CategorizeAllResponse>("/api/ai/categorize-all", { fresh }),
     onSuccess: (r) => {
-      notify(`${r.updated} of ${r.processed} bookings updated, ${r.needsReview} to review`);
-      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      notify(describeCategorizeAll(r));
+      invalidateMoney();
+      stats.refetch();
     },
     onError: (err) => notifyError(err),
   });
@@ -140,6 +152,9 @@ export default function AiSettings() {
           title="Categorize all bookings"
           description="Runs the rules and the AI over every booking you have not confirmed."
         />
+        <Text className="px-5 pb-3 text-sm">
+          {accuracyLine(stats.data) ?? "No AI categorizations in the last 30 days yet."}
+        </Text>
         <View className="flex-row gap-3 px-5 pb-5">
           <Button
             className="flex-1"
@@ -161,6 +176,8 @@ export default function AiSettings() {
           </Button>
         </View>
       </Card>
+
+      <OpenGroups />
 
       <Card className="overflow-hidden">
         <CardHeader
@@ -248,6 +265,11 @@ function ModelCard({ settings: s }: { settings: TrackerSettings }) {
                 autoCapitalize="none"
                 placeholder="Server default"
               />
+              <ModelChips
+                provider={usesJev ? "jev" : "litellm"}
+                value={usesJev ? models.jev : models.litellm}
+                onPick={(value) => setModels({ ...models, [usesJev ? "jev" : "litellm"]: value })}
+              />
             </Field>
             <Field
               label="API key"
@@ -285,5 +307,31 @@ function ModelCard({ settings: s }: { settings: TrackerSettings }) {
         </Button>
       </View>
     </Card>
+  );
+}
+
+interface ModelChipsProps {
+  provider: "jev" | "litellm";
+  value: string;
+  onPick: (model: string) => void;
+}
+
+/** The models the provider offers, as the web's model combobox lists them. */
+function ModelChips({ provider, value, onPick }: ModelChipsProps) {
+  const list = useQuery({
+    queryKey: ["models", provider],
+    queryFn: () => api.get<ModelList>("/api/models", { provider }),
+    staleTime: 5 * 60_000,
+  });
+  if (list.data?.error) return <Text variant="caption">{list.data.error}</Text>;
+  const models = list.data?.models ?? [];
+  if (models.length === 0) return null;
+  return (
+    <ChipPicker
+      label="Available models"
+      value={value}
+      options={models.map((model) => ({ value: model, label: model }))}
+      onChange={onPick}
+    />
   );
 }

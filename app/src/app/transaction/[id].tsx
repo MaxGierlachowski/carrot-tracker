@@ -6,6 +6,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from "react-n
 
 import { parseAmountInput, toAmountInput } from "@/lib/amountInput";
 import { errorMessage, withQuery } from "@/lib/api-client";
+import { acceptCategories } from "@/lib/categoryActions";
 import { formatDate } from "@/lib/format";
 import type { SeriesMode } from "@/shared/schemas";
 import type { Transaction } from "@/shared/types";
@@ -21,6 +22,8 @@ import { Field, Input } from "~/components/ui/input";
 import { Segmented } from "~/components/ui/segmented";
 import { Text } from "~/components/ui/text";
 import { api } from "~/lib/api";
+import { offerSimilar } from "~/lib/categoryOffer";
+import { notify } from "~/lib/feedback";
 import { useAccounts } from "~/lib/queries";
 import { invalidateMoney } from "~/lib/queryClient";
 
@@ -60,6 +63,8 @@ function EditForm({ transaction }: { transaction: Transaction }) {
   const [error, setError] = useState<string | null>(null);
   const isSeries = Boolean(transaction.recurringId);
 
+  const confirmCategory = async () => notify(await acceptCategories(api, [transaction.id]));
+
   const run = async (action: () => Promise<unknown>) => {
     setIsBusy(true);
     setError(null);
@@ -67,6 +72,7 @@ function EditForm({ transaction }: { transaction: Transaction }) {
       await action();
       await invalidateMoney();
       router.back();
+      if (category !== transaction.category) void offerSimilar(transaction.id);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -166,6 +172,16 @@ function EditForm({ transaction }: { transaction: Transaction }) {
         <Field label="Category">
           <CategoryPicker type={transaction.type} value={category} onChange={setCategory} />
         </Field>
+        {transaction.categoryStatus === "review" && category === transaction.category && (
+          <View className="flex-row items-center gap-3 rounded-md bg-warning-surface p-3">
+            <Text className="flex-1 text-sm">
+              Needs review: the AI was not sure about this one.
+            </Text>
+            <Button size="sm" variant="outline" onPress={() => run(() => confirmCategory())}>
+              Confirm category
+            </Button>
+          </View>
+        )}
         {isSeries && (
           <Field label="Apply to" hint="This booking belongs to a recurring series.">
             <Segmented label="Apply to" value={scope} options={scopeOptions} onChange={setScope} />

@@ -5,6 +5,7 @@ import { View } from "react-native";
 
 import { errorMessage } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
+import { searchToLink } from "@/lib/recurring/search";
 import { parseRepeatKey, repeatKey, repeatLabel, repeatPresets } from "@/lib/recurring/summary";
 import type { Transaction } from "@/shared/types";
 
@@ -19,7 +20,7 @@ import { Field, Input } from "~/components/ui/input";
 import { Switch } from "~/components/ui/switch";
 import { Text } from "~/components/ui/text";
 import { api } from "~/lib/api";
-import { notify } from "~/lib/feedback";
+import { notify, notifyError } from "~/lib/feedback";
 import { invalidateMoney } from "~/lib/queryClient";
 
 /** The web's "Make recurring": a series from one booking, with the earlier ones linked. */
@@ -51,7 +52,23 @@ function ConvertForm({ source }: { source: Transaction }) {
         transactionId: source.id,
       }),
   });
-  const candidates = similar.data?.similar ?? [];
+  const [added, setAdded] = useState<Transaction[]>([]);
+  const candidates = [...(similar.data?.similar ?? []), ...added];
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Transaction[] | null>(null);
+  const [isSearching, setIsSearching] = useState(false);
+
+  const search = async () => {
+    if (!query.trim()) return;
+    setIsSearching(true);
+    try {
+      setResults(await searchToLink(api, query, source, candidates));
+    } catch (err) {
+      notifyError(err, "Search failed");
+    } finally {
+      setIsSearching(false);
+    }
+  };
 
   const toggle = (id: string) =>
     setExcluded((prev) => {
@@ -144,6 +161,40 @@ function ConvertForm({ source }: { source: Transaction }) {
             </View>
           ))
         )}
+        <View className="flex-row gap-2 pt-3">
+          <Input
+            className="flex-1"
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={search}
+            accessibilityLabel="Search other bookings"
+            placeholder="Find another booking"
+            returnKeyType="search"
+          />
+          <Button variant="outline" onPress={search} isLoading={isSearching}>
+            Search
+          </Button>
+        </View>
+        {results?.length === 0 && <Text variant="caption">Nothing else found.</Text>}
+        {results?.map((t) => (
+          <Button
+            key={t.id}
+            variant="outline"
+            className="h-auto justify-between py-2"
+            onPress={() => {
+              setAdded((prev) => [...prev, t]);
+              setResults((prev) => prev?.filter((r) => r.id !== t.id) ?? null);
+            }}
+          >
+            <View className="flex-1">
+              <Text className="text-sm font-medium" numberOfLines={1}>
+                {t.description}
+              </Text>
+              <Text variant="caption">{formatDate(t.date)}</Text>
+            </View>
+            <Amount value={t.amount} kind={t.type} />
+          </Button>
+        ))}
       </Card>
 
       {error && (

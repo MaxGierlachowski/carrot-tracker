@@ -17,12 +17,10 @@ import {
 import { useApi } from "@/hooks/useApi";
 import { useCategories } from "@/hooks/useCategories";
 import { api, errorMessage } from "@/lib/api-client";
+import { fileGroup } from "@/lib/categoryActions";
 import { emit, onAppEvent } from "@/lib/events";
 import { formatCurrency } from "@/lib/format";
 import type { OpenGroup } from "@/shared/types";
-
-/** The bulk route takes at most this many ids per call. */
-const BULK_LIMIT = 500;
 
 interface OpenGroupRowProps {
   group: OpenGroup;
@@ -37,14 +35,7 @@ function OpenGroupRow({ group, onFiled }: OpenGroupRowProps) {
   const file = async () => {
     setIsSaving(true);
     try {
-      for (let i = 0; i < group.ids.length; i += BULK_LIMIT) {
-        await api.post("/api/transactions/bulk", {
-          action: "setCategory",
-          ids: group.ids.slice(i, i + BULK_LIMIT),
-          value: category,
-        });
-      }
-      toast.success(`${group.count} bookings filed under ${category}`);
+      toast.success(await fileGroup(api, group, category));
       onFiled(group);
     } catch (err) {
       toast.error(errorMessage(err, "The group could not be filed."));

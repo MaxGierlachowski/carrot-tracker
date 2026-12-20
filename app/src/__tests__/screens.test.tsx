@@ -24,7 +24,7 @@ describe("Sign in", () => {
     await render(<SignIn />);
     await fireEvent.changeText(screen.getByPlaceholderText("you@example.com"), "max@example.com");
     await fireEvent.changeText(screen.getByLabelText("Password"), "secret");
-    await fireEvent.press(screen.getByText("Sign in"));
+    await fireEvent.press(screen.getAllByText("Sign in").at(-1)!);
     await waitFor(() => expect(session.isSignedIn()).toBe(true));
     expect(session.get().user?.name).toBe("Max");
   });
@@ -39,9 +39,32 @@ describe("Sign in", () => {
     await render(<SignIn />);
     await fireEvent.changeText(screen.getByPlaceholderText("you@example.com"), "max@example.com");
     await fireEvent.changeText(screen.getByLabelText("Password"), "wrong");
-    await fireEvent.press(screen.getByText("Sign in"));
+    await fireEvent.press(screen.getAllByText("Sign in").at(-1)!);
     expect(await screen.findByText("Invalid email or password.")).toBeTruthy();
     expect(session.isSignedIn()).toBe(false);
+  });
+});
+
+describe("Create account", () => {
+  it("asks the server for an account with the web's rules", async () => {
+    const calls = mockServer({ "POST /api/auth/signup": () => ({ body: { ok: true } }) });
+    await render(<SignIn />);
+    await fireEvent.press(screen.getByText("Create account"));
+    await fireEvent.changeText(screen.getByPlaceholderText("you@example.com"), "di@example.com");
+    await fireEvent.changeText(screen.getByLabelText("Password"), "long-enough");
+    await fireEvent.changeText(screen.getByLabelText("Repeat password"), "different");
+    await fireEvent.press(screen.getAllByText("Create account").at(-1)!);
+    expect(await screen.findByText("The passwords do not match.")).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByLabelText("Repeat password"), "long-enough");
+    await fireEvent.press(screen.getAllByText("Create account").at(-1)!);
+    expect(await screen.findByText("Check your email")).toBeTruthy();
+    const post = calls.find((c) => c.path === "/api/auth/signup");
+    expect(JSON.parse(String(post?.init.body))).toEqual({
+      email: "di@example.com",
+      password: "long-enough",
+      passwordConfirm: "long-enough",
+    });
   });
 });
 

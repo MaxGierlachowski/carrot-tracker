@@ -1,16 +1,18 @@
-import { Receipt, Search } from "lucide-react-native";
+import { ListChecks, Receipt, Search, X } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
-import type { ListType } from "@/lib/transactionQuery";
+import type { ListType, TransactionRow } from "@/lib/transactionQuery";
 
 import { AddButton } from "~/components/AddButton";
 import { DayList } from "~/components/DayList";
 import { FilterBar } from "~/components/FilterBar";
 import { ReviewBar } from "~/components/ReviewBar";
 import { Screen } from "~/components/Screen";
+import { SelectionBar } from "~/components/SelectionBar";
 import { EmptyState, ErrorState, LoadingRows } from "~/components/States";
 import { TrackerBar } from "~/components/TrackerBar";
+import { Button } from "~/components/ui/button";
 import { Icon } from "~/components/ui/icon";
 import { Input } from "~/components/ui/input";
 import { Segmented } from "~/components/ui/segmented";
@@ -34,6 +36,14 @@ export default function Transactions() {
   const [type, setType] = useState<TypeFilter>("all");
   const [search, setSearch] = useState("");
   const [isReviewOnly, setIsReviewOnly] = useState(false);
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const toggle = (row: TransactionRow) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(row.id)) next.delete(row.id);
+      else next.add(row.id);
+      return next;
+    });
   const filters = useFilters();
   const query = useDebounced(search.trim());
   const list = useTransactionList({
@@ -74,6 +84,17 @@ export default function Transactions() {
           </View>
           <Segmented label="Show" value={type} options={typeOptions} onChange={setType} />
           <ReviewBar isActive={isReviewOnly} onToggle={() => setIsReviewOnly(!isReviewOnly)} />
+          {rows.length > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={selected ? X : ListChecks}
+              className="self-end"
+              onPress={() => setSelected(selected ? null : new Set())}
+            >
+              {selected ? "Done" : "Select"}
+            </Button>
+          )}
         </View>
 
         {list.isLoading ? (
@@ -89,13 +110,21 @@ export default function Transactions() {
             }
           />
         ) : (
-          <DayList rows={rows} />
+          <DayList
+            rows={rows}
+            selected={selected ?? undefined}
+            onToggle={selected ? toggle : undefined}
+          />
         )}
         {list.isFetchingNextPage && (
           <ActivityIndicator className="py-6" color={colors["muted-foreground"]} />
         )}
       </Screen>
-      <AddButton />
+      {selected ? (
+        <SelectionBar ids={[...selected]} onDone={() => setSelected(null)} />
+      ) : (
+        <AddButton />
+      )}
     </View>
   );
 }

@@ -6,6 +6,7 @@ import { formatRangeLabel, toDateRange } from "@/lib/filters";
 import { formatCurrency, formatPercent } from "@/lib/format";
 import { spendingBars } from "@/lib/spendingBars";
 
+import { AiAccuracy } from "~/components/AiAccuracy";
 import { ExpensesOverTime } from "~/components/ExpensesChart";
 import { FilterBar } from "~/components/FilterBar";
 import { Screen } from "~/components/Screen";
@@ -109,6 +110,7 @@ export default function Statistics() {
             </View>
           )}
         </Card>
+        <AiAccuracy />
       </View>
     </Screen>
   );

@@ -5,6 +5,7 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { type ScreenKey, screens } from "@/lib/navigation";
@@ -25,10 +26,10 @@ function files(dir: string): string[] {
   });
 }
 
-/** `/api/...` paths in the code, with `${…}` parts as `:id`. */
-function endpoints(dirs: string[]): Set<string> {
+/** `/api/...` paths in these files, with `${…}` parts as `:id`. */
+function endpoints(paths: string[]): Set<string> {
   const found = new Set<string>();
-  for (const file of dirs.flatMap((d) => files(join(root, d)))) {
+  for (const file of paths) {
     for (const [match] of readFileSync(file, "utf8").matchAll(/["`]\/api\/[\w/${}.-]*/g)) {
       found.add(
         match
@@ -39,6 +40,22 @@ function endpoints(dirs: string[]): Set<string> {
     }
   }
   return found;
+}
+
+const libFiles = files(join(root, "src/lib"));
+
+/**
+ * What one platform calls: its own code plus the shared src/lib modules it
+ * imports. A helper in src/lib only counts for the side that uses it.
+ */
+function calledBy(dirs: string[]): Set<string> {
+  const own = dirs.flatMap((d) => files(join(root, d)));
+  const source = own.map((f) => readFileSync(f, "utf8")).join("\n");
+  const used = libFiles.filter((f) => {
+    const module = f.slice(join(root, "src/lib").length + 1).replace(/(\/index)?\.tsx?$/, "");
+    return source.includes(`"@/lib/${module}"`);
+  });
+  return endpoints([...own, ...used]);
 }
 
 function hasWebPage(path: string): boolean {
@@ -65,14 +82,14 @@ describe("web and app parity", () => {
   });
 
   it("the app calls every API route the web calls", () => {
-    const web = endpoints(["src/components", "src/hooks"]);
-    const covered = endpoints(["app/src", "src/lib"]);
+    const web = calledBy(["src/components", "src/hooks", "src/pages/dashboard", "src/layouts"]);
+    const covered = calledBy(["app/src"]);
     const missing = [...web].filter((e) => !covered.has(e) && !(e in webOnly)).sort();
     expect(missing, "Build these in the app too, or explain them in webOnly").toEqual([]);
   });
 
   it("lists no web-only route that the app already calls", () => {
-    const covered = endpoints(["app/src", "src/lib"]);
+    const covered = calledBy(["app/src"]);
     expect(Object.keys(webOnly).filter((e) => covered.has(e))).toEqual([]);
   });
 });

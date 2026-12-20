@@ -14,7 +14,6 @@ interface BudgetMeterProps {
   className?: string;
 }
 
-
 /**
  * How much of a budget is used. The thin line marks where spending would be
  * today if the budget were spread evenly over its period.

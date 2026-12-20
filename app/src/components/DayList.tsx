@@ -6,13 +6,21 @@ import { compactSubLine } from "@/lib/rowDisplay";
 import { formatDayHeading, groupBy, netTotal } from "@/lib/transactionDisplay";
 import type { TransactionRow } from "@/lib/transactionQuery";
 
+import { showTransfer } from "~/lib/transfers";
 import { useDescribeCategory } from "~/lib/useDescribeCategory";
 
 import { TransactionItem } from "./TransactionItem";
 import { Text } from "./ui/text";
 
+interface DayListProps {
+  rows: TransactionRow[];
+  /** Select mode: the chosen row ids, and what a tap does instead of opening. */
+  selected?: Set<string>;
+  onToggle?: (row: TransactionRow) => void;
+}
+
 /** The web's MobileDayList: rows grouped by day under a heading with the day's net total. */
-export function DayList({ rows }: { rows: TransactionRow[] }) {
+export function DayList({ rows, selected, onToggle }: DayListProps) {
   const describe = useDescribeCategory();
   return (
     <View>
@@ -36,10 +44,18 @@ export function DayList({ rows }: { rows: TransactionRow[] }) {
                   key={`${row.type}-${row.id}`}
                   row={row}
                   sub={compactSubLine(row, describe)}
+                  isSelected={
+                    selected && row.type !== "transfer" ? selected.has(row.id) : undefined
+                  }
                   onPress={
                     row.type === "transfer"
-                      ? undefined
-                      : () => router.push({ pathname: "/transaction/[id]", params: { id: row.id } })
+                      ? selected
+                        ? undefined
+                        : () => showTransfer(row)
+                      : onToggle
+                        ? () => onToggle(row)
+                        : () =>
+                            router.push({ pathname: "/transaction/[id]", params: { id: row.id } })
                   }
                 />
               ))}

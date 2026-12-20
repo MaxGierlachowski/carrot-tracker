@@ -278,6 +278,28 @@ Commit message format: `type: description` where type is one of:
 - `test:` - Adding tests
 - `chore:` - Maintenance tasks
 
+## Web and app stay in sync
+
+The web app and the native app (`app/`, Android now, iOS later) are one
+product. Every feature ships on both in the same pull request.
+
+- **One list of screens**: `src/lib/navigation.ts` names every screen with its
+  web page and its app route. The web sidebar, the settings menu and the app's
+  tabs and More list all read from it. A new screen starts there.
+- **Logic lives in `src/lib`**: labels, validation, request bodies, totals and
+  the API calls behind an action (for example `budgetView.ts`,
+  `categoryActions.ts`, `bulk.ts`, `signUp.ts`). Web and app components only
+  lay these out, so wording and rules cannot drift apart.
+- **Mirrored components**: a web component in `src/components/react/` has an
+  app twin in `app/src/components/` (or a screen) with the same name where it
+  makes sense (`BudgetMeter`, `BudgetCheckCard`, `SurpriseField`, ...). Colours
+  and tone classes come from `src/lib/design/`.
+- **The parity test enforces it**: `src/parity.test.ts` fails when a screen has
+  no page on one side, or when the web calls an `/api` route that the app does
+  not (its own code or a `src/lib` module it imports). A route that really is
+  web only goes into its `webOnly` list with the reason; keep that list short.
+- After changing shared code, run both `npm run ci` and `cd app && npm run ci`.
+
 ## Component and page conventions
 
 Folded in from the per-tool rule files, which now only point back here.
