@@ -17,7 +17,7 @@ import { Button } from "./ui/button";
 import { Field, Input } from "./ui/input";
 import { Text } from "./ui/text";
 
-interface GiftItemFormProps {
+interface BudgetItemFormProps {
   budgetId: string;
   /** Edits this item; without it the form adds one. */
   item?: BudgetItem;
@@ -26,8 +26,8 @@ interface GiftItemFormProps {
   onDone: () => void;
 }
 
-/** The web's BudgetItemDialog: a gift list entry and the bookings that paid for it. */
-export function GiftItemForm({ budgetId, item, choices, onDone }: GiftItemFormProps) {
+/** The web's BudgetItemDialog: an item list entry and the bookings that paid for it. */
+export function BudgetItemForm({ budgetId, item, choices, onDone }: BudgetItemFormProps) {
   const [draft, setDraft] = useState(() => itemDraftOf(item));
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
