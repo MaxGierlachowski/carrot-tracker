@@ -9,12 +9,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { daysUntil, renewSoonDays } from "@/lib/bankSync";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Account, BankConnection } from "@/shared/types";
 
 import { BankAccountRow } from "./BankAccountRow";
-import { daysUntil, renewSoonDays } from "./sync";
 
 interface BankConnectionCardProps {
   connection: BankConnection;

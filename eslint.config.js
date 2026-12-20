@@ -16,6 +16,8 @@ export default defineConfig(
       "pocketbase/pb_data/**",
       "public/**",
       "docs/archive/**",
+      // The native app lints itself (app/eslint.config.js).
+      "app/**",
     ],
   },
 

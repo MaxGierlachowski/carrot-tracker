@@ -5,9 +5,8 @@ import { CategoryChip } from "@/components/react/shared/CategoryChip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Category } from "@/lib/category-types";
 import { getCategoryEmoji } from "@/lib/category-types";
+import type { ReviewRow } from "@/lib/statementImport";
 import { cn } from "@/lib/utils";
-
-import type { ReviewRow } from "./model";
 
 interface ReviewCategoryProps {
   row: ReviewRow;

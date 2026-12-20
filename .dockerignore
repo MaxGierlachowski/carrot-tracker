@@ -42,3 +42,6 @@ logs
 .tmp
 astro
 .astro
+
+# The native app is built on its own (app/, .github/workflows/android.yml)
+app

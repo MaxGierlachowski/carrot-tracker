@@ -1,10 +1,9 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDate, parseApiDate } from "@/lib/format";
+import { relativeDay } from "@/lib/relativeDay";
 import { cn } from "@/lib/utils";
 import type { Invitation, TrackerMember } from "@/shared/types";
-
-import { relativeDay } from "./relative";
 
 function Avatar({ label, tone }: { label: string; tone: "brand" | "muted" | "pending" }) {
   return (

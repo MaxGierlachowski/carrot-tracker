@@ -10,17 +10,18 @@ const PROTECTED = ["/dashboard", "/api"];
 
 /**
  * API routes a signed-out visitor should be redirected to sign in for, rather
- * than answered with 401 JSON: they are reached by clicking a link in an email
- * or by a bank redirecting back, so the visitor is a person, not a script.
+ * than answered with 401 JSON: they are reached by clicking a link in an email,
+ * so the visitor is a person, not a script.
  */
-const REDIRECT_INSTEAD_OF_401 = ["/api/invitations/confirm", "/api/bank/callback"];
+const REDIRECT_INSTEAD_OF_401 = ["/api/invitations/confirm"];
 
 /**
  * Reachable without a session cookie. Auth endpoints must work while signed
  * out; the MCP endpoint and the bank-sync trigger authenticate with their own
- * tokens.
+ * tokens. The bank callback hands app connections on to the app, which has no
+ * browser session, and sends signed-out browsers to sign in itself.
  */
-const PUBLIC_API = ["/api/auth/", "/api/mcp", "/api/bank/sync-all"];
+const PUBLIC_API = ["/api/auth/", "/api/mcp", "/api/bank/sync-all", "/api/bank/callback"];
 
 // Module scope: runs once, when the server first loads the middleware.
 startBankSyncScheduler();

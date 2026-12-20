@@ -1,10 +1,10 @@
-import { format } from "date-fns";
-
 import type { ListLookups } from "@/hooks/useListLookups";
 import type { TransactionRow } from "@/hooks/useTransactions";
-import { parseDateString } from "@/lib/format";
+import { surpriseLine, transferRoute } from "@/lib/rowDisplay";
 import { frequencyLabel } from "@/lib/transactionDisplay";
 import type { Transaction } from "@/shared/types";
+
+export { transferRoute };
 
 export function isTransfer(row: TransactionRow): boolean {
   return row.type === "transfer";
@@ -15,12 +15,6 @@ export function asTransaction(row: TransactionRow): Transaction | null {
   return row.type === "transfer" ? null : (row as Transaction);
 }
 
-/** `N26 Main → N26 Savings` for a transfer. */
-export function transferRoute(row: TransactionRow): string {
-  const pair = row.transferPair;
-  return `${pair?.fromAccountName ?? "Unknown account"} → ${pair?.toAccountName ?? "Unknown account"}`;
-}
-
 /**
  * The muted line under a row's description: who, then what ties it together.
  * `REWE · trip Berlin Weekend`, `Netflix · series Netflix, monthly`. Rows
@@ -28,11 +22,8 @@ export function transferRoute(row: TransactionRow): string {
  */
 export function subLine(row: TransactionRow, lookups: ListLookups, withAccount: boolean): string {
   if (isTransfer(row)) return transferRoute(row);
-  if (row.surpriseUntil) {
-    const until = format(parseDateString(row.surpriseUntil), "d MMM");
-    if (row.isHidden) return `A gift, revealed on ${until}`;
-    return `${row.merchant?.name ?? "No merchant found"} · surprise until ${until}`;
-  }
+  const surprise = surpriseLine(row);
+  if (surprise) return surprise;
   const who = row.merchant?.name ?? "No merchant found";
   const trip = lookups.tripOf(row.id);
   const series = lookups.seriesOf(row.recurringId);

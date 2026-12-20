@@ -11,11 +11,11 @@ import { useAccounts } from "@/hooks/useAccounts";
 import { useApi } from "@/hooks/useApi";
 import { useConfirm } from "@/hooks/useConfirm";
 import { api, errorMessage } from "@/lib/api-client";
+import { summarizeSync, type SyncOutcome } from "@/lib/bankSync";
 import type { BankConnection } from "@/shared/types";
 
 import { BankConnectionCard } from "./BankConnectionCard";
 import { BankPicker } from "./BankPicker";
-import { summarizeSync, type SyncOutcome } from "./sync";
 
 interface ConnectionsResponse {
   configured: boolean;

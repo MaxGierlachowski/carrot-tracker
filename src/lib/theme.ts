@@ -3,10 +3,11 @@
  * before first paint and shares the storage key and the theme-color values;
  * keep the two in step.
  */
+import { themeColors } from "@/lib/design/tokens";
+
 export type ThemePreference = "light" | "dark" | "system";
 
 const storageKey = "theme";
-const themeColors = { light: "#fbfaf9", dark: "#0f0d0c" } as const;
 
 export function getThemePreference(): ThemePreference {
   if (typeof window === "undefined") return "system";

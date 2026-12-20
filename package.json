@@ -22,7 +22,8 @@
     "pb:clear": "node --env-file-if-exists=.env scripts/pb-clear-data.mjs",
     "e2e": "node --env-file-if-exists=.env scripts/e2e.mjs",
     "pb:backfill-trips": "node --env-file-if-exists=.env scripts/backfill-trip-trackers.mjs",
-    "screenshots": "node --env-file-if-exists=.env scripts/screenshots.mjs"
+    "screenshots": "node --env-file-if-exists=.env scripts/screenshots.mjs",
+    "tokens": "tsx scripts/build-tokens.ts"
   },
   "dependencies": {
     "@astrojs/node": "^11.2.0",

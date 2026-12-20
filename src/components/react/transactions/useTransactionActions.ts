@@ -4,8 +4,9 @@ import { toast } from "sonner";
 import { useConfirm } from "@/hooks/useConfirm";
 import type { TransactionRow } from "@/hooks/useTransactions";
 import { api, errorMessage } from "@/lib/api-client";
+import { bulkChange, countLabel } from "@/lib/bulk";
 import { emit } from "@/lib/events";
-import type { BulkAction, BulkResult, Id, Transaction, TransferPair } from "@/shared/types";
+import type { BulkAction, Id, Transaction, TransferPair } from "@/shared/types";
 
 import type { ValueAction } from "./BulkValueDialog";
 import { asTransaction } from "./rowInfo";
@@ -27,15 +28,6 @@ function dialogReducer(_state: ListDialog, event: DialogEvent): ListDialog {
   return event.type === "open" ? event.dialog : { kind: "none" };
 }
 
-const plural = (n: number) => (n === 1 ? "1 transaction" : `${n} transactions`);
-
-const done: Record<BulkAction, (n: number) => string> = {
-  delete: (n) => `Deleted ${plural(n)}`,
-  setCategory: (n) => `Category set on ${plural(n)}`,
-  setAccount: (n) => `Moved ${plural(n)}`,
-  assignTrip: (n) => `Added ${plural(n)} to the trip`,
-};
-
 /**
  * Everything the list's rows, menus and selection bar can do, and which dialog
  * that leaves open. `onBulkDone` runs after a bulk action succeeds, e.g. to
@@ -50,13 +42,9 @@ export function useTransactionActions({ onBulkDone }: { onBulkDone?: () => void 
   const runBulk = useCallback(
     async (action: BulkAction, ids: Id[], value?: string | null) => {
       try {
-        const result = await api.post<BulkResult>("/api/transactions/bulk", {
-          action,
-          ids,
-          ...(action === "delete" ? {} : { value }),
-        });
+        const message = await bulkChange(api, action, ids, value);
         emit("transactions-changed");
-        toast.success(done[action](result.affected));
+        toast.success(message);
         close();
         onBulkDone?.();
       } catch (err) {
@@ -156,7 +144,7 @@ export function useTransactionActions({ onBulkDone }: { onBulkDone?: () => void 
   const bulkDelete = useCallback(
     async (rows: TransactionRow[]) => {
       const isConfirmed = await confirm({
-        title: `Delete ${plural(rows.length)}?`,
+        title: `Delete ${countLabel(rows.length)}?`,
         description:
           "They are removed for everyone in this tracker. Bookings of a series are removed as single exceptions; the series keeps running.",
         confirmLabel: "Delete",

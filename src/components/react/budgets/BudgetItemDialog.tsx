@@ -12,8 +12,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { parseAmountInput, toAmountInput } from "@/lib/amountInput";
 import { api, errorMessage } from "@/lib/api-client";
+import { itemBody, itemDraftOf, saveItem } from "@/lib/budgetView";
 import { emit } from "@/lib/events";
 import { parseDateString } from "@/lib/format";
 import type { BudgetItem, Transaction } from "@/shared/types";
@@ -24,10 +24,8 @@ interface BudgetItemDialogProps {
   budgetId: string;
   /** Edits this item; without it the dialog adds one. */
   item?: BudgetItem;
-  /** The budget's counted bookings, to pick what paid for the item. */
-  transactions: Transaction[];
-  /** Bookings already paying for another item. */
-  takenIds: Set<string>;
+  /** Counted bookings free to pay for this item. */
+  choices: Transaction[];
 }
 
 /** Add or edit a gift list entry and link the bookings that paid for it. */
@@ -36,8 +34,7 @@ export function BudgetItemDialog({
   onOpenChange,
   budgetId,
   item,
-  transactions,
-  takenIds,
+  choices,
 }: BudgetItemDialogProps) {
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
@@ -49,15 +46,15 @@ export function BudgetItemDialog({
 
   useEffect(() => {
     if (!open) return;
-    setTitle(item?.title ?? "");
-    setNote(item?.note ?? "");
-    setPlanned(item ? toAmountInput(item.plannedAmount) : "");
-    setSurpriseUntil(item?.surpriseUntil ?? "");
-    setLinked(new Set(item?.transactionIds ?? []));
+    const draft = itemDraftOf(item);
+    setTitle(draft.title);
+    setNote(draft.note);
+    setPlanned(draft.planned);
+    setSurpriseUntil(draft.surpriseUntil);
+    setLinked(new Set(draft.transactionIds));
     setError(null);
   }, [open, item]);
 
-  const choices = transactions.filter((t) => t.type === "expense" && !takenIds.has(t.id));
   const base = `/api/budgets/${budgetId}/items`;
 
   const toggle = (id: string) =>
@@ -70,25 +67,18 @@ export function BudgetItemDialog({
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    const plannedAmount = planned.trim() ? parseAmountInput(planned) : 0;
-    if (!title.trim()) return setError("Say who or what it is for.");
-    if (!(plannedAmount >= 0)) return setError("Enter the planned amount, e.g. 80.");
+    const { body, error: problem } = itemBody({
+      title,
+      note,
+      planned,
+      surpriseUntil,
+      transactionIds: [],
+    });
+    if (!body) return setError(problem);
     setIsBusy(true);
     setError(null);
     try {
-      const body = {
-        title: title.trim(),
-        note: note.trim() || null,
-        plannedAmount,
-        surpriseUntil: surpriseUntil || null,
-      };
-      const transactionIds = [...linked];
-      if (item) {
-        await api.patch(`${base}/${item.id}`, { ...body, transactionIds });
-      } else {
-        const created = await api.post<BudgetItem>(base, body);
-        if (transactionIds.length) await api.patch(`${base}/${created.id}`, { transactionIds });
-      }
+      await saveItem(api, budgetId, item, body, [...linked]);
       emit("transactions-changed");
       toast.success(item ? "Item saved" : `${body.title} added`);
       onOpenChange(false);
