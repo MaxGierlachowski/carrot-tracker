@@ -530,6 +530,10 @@ await upsert({
     { name: "ask_on_match", type: "bool" },
     { name: "notify_each", type: "bool" },
     { name: "warn_at", type: "number", min: 0, max: 100, onlyInt: true },
+    // Shows the planned item list (gifts per person, things to buy).
+    { name: "items_enabled", type: "bool" },
+    // Booking id -> the part of it that counts, when not all of it does.
+    { name: "amounts", type: "json", maxSize: 20000 },
     ...autodates,
   ],
   indexes: ["CREATE INDEX `idx_budgets_tracker` ON `budgets` (`tracker`)"],

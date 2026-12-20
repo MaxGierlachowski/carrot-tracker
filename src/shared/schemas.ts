@@ -559,6 +559,7 @@ const budgetFields = z.object({
   askOnMatch: z.boolean(),
   notifyEach: z.boolean(),
   warnAt: z.number().int().min(0).max(100),
+  itemsEnabled: z.boolean(),
 });
 
 const rangeHasDates = (v: {
@@ -573,6 +574,7 @@ export const createBudgetBody = budgetFields
     askOnMatch: budgetFields.shape.askOnMatch.default(true),
     notifyEach: budgetFields.shape.notifyEach.default(true),
     warnAt: budgetFields.shape.warnAt.default(80),
+    itemsEnabled: budgetFields.shape.itemsEnabled.default(false),
   })
   .refine(rangeHasDates, {
     message: "A date range needs a start and an end, in that order",
@@ -585,6 +587,11 @@ export const updateBudgetBody = budgetFields.partial().refine(rangeHasDates, {
 
 export const budgetTransactionsBody = z.object({
   transactionIds: z.array(recordId).min(1).max(500),
+});
+
+/** Counts only part of a booking; null counts all of it again. */
+export const budgetAmountBody = z.object({
+  amount: z.number().positive().max(10_000_000).nullable(),
 });
 
 export const createBudgetItemBody = z.object({

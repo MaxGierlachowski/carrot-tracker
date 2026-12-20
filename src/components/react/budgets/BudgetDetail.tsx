@@ -22,13 +22,15 @@ import {
 } from "@/lib/budgetView";
 import { emit } from "@/lib/events";
 import { formatCurrency } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { BudgetItem, Transaction } from "@/shared/types";
 
 import { BudgetBookings } from "./BudgetBookings";
 import { BudgetFormDialog } from "./BudgetFormDialog";
 import { BudgetItemDialog } from "./BudgetItemDialog";
 import { BudgetMeter } from "./BudgetMeter";
-import { GiftList } from "./GiftList";
+import { CountPartDialog } from "./CountPartDialog";
+import { ItemList } from "./ItemList";
 
 interface BudgetDetailProps {
   budgetId: string;
@@ -40,6 +42,7 @@ export function BudgetDetail({ budgetId }: BudgetDetailProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [isLinking, setIsLinking] = useState(false);
   const [openItem, setOpenItem] = useState<BudgetItem | "new" | null>(null);
+  const [splitting, setSplitting] = useState<Transaction | null>(null);
   const { confirm, dialogProps } = useConfirm();
 
   if (isLoading && !data)
@@ -56,10 +59,11 @@ export function BudgetDetail({ budgetId }: BudgetDetailProps) {
   }
 
   const { budget, status, items, transactions } = data;
-  const { stillPlanned, openCount, freeAfterPlan, perDay } = budgetTotals(
+  const { stillPlanned, openCount, freeAfterPlan, moneyBack, perDay } = budgetTotals(
     status,
     items,
     transactions,
+    budget.amounts,
   );
   const editedItem = openItem === "new" || openItem === null ? undefined : openItem;
 
@@ -136,40 +140,74 @@ export function BudgetDetail({ budgetId }: BudgetDetailProps) {
           kind="expense"
           caption={`${status.count} ${status.count === 1 ? "booking" : "bookings"}`}
         />
-        <StatCard
-          label="Still planned"
-          value={stillPlanned}
-          kind="neutral"
-          signed={false}
-          caption={
-            items.length
-              ? `${openCount} ${openCount === 1 ? "item" : "items"} not bought yet`
-              : "No gift list yet"
-          }
-        />
-        <StatCard
-          label="Free after plan"
-          value={Math.abs(freeAfterPlan)}
-          kind={freeAfterPlan < 0 ? "expense" : "income"}
-          caption={freeAfterPlan < 0 ? "Over, once the plan is bought" : "Left minus still planned"}
-        />
+        {budget.itemsEnabled ? (
+          <>
+            <StatCard
+              label="Still planned"
+              value={stillPlanned}
+              kind="neutral"
+              signed={false}
+              caption={
+                items.length
+                  ? `${openCount} ${openCount === 1 ? "item" : "items"} not bought yet`
+                  : "No items yet"
+              }
+            />
+            <StatCard
+              label="Free after plan"
+              value={Math.abs(freeAfterPlan)}
+              kind={freeAfterPlan < 0 ? "expense" : "income"}
+              caption={
+                freeAfterPlan < 0 ? "Over, once the plan is bought" : "Left minus still planned"
+              }
+            />
+          </>
+        ) : (
+          <>
+            <StatCard
+              label="Money back"
+              value={moneyBack}
+              kind="income"
+              caption="Taken off what was spent"
+            />
+            <StatCard
+              label={status.left < 0 ? "Over" : "Left"}
+              value={Math.abs(status.left)}
+              kind={status.left < 0 ? "expense" : "income"}
+              caption={perDay !== null && perDay > 0 ? `${formatCurrency(perDay)} per day` : " "}
+            />
+          </>
+        )}
       </section>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[1.25fr_1fr]">
-        <GiftList
-          items={items}
-          transactions={transactions}
-          status={status}
-          onAdd={() => setOpenItem("new")}
-          onOpen={setOpenItem}
-        />
+      <div
+        className={cn("grid items-start gap-5", budget.itemsEnabled && "lg:grid-cols-[1.25fr_1fr]")}
+      >
+        {budget.itemsEnabled && (
+          <ItemList
+            budget={budget}
+            items={items}
+            transactions={transactions}
+            status={status}
+            onAdd={() => setOpenItem("new")}
+            onOpen={setOpenItem}
+          />
+        )}
         <BudgetBookings
+          budget={budget}
           transactions={transactions}
           items={items}
           onAdd={() => setIsLinking(true)}
           onRemove={remove}
+          onCountPart={setSplitting}
         />
       </div>
+
+      <CountPartDialog
+        budget={budget}
+        transaction={splitting}
+        onOpenChange={(open) => !open && setSplitting(null)}
+      />
 
       <BudgetFormDialog
         open={isEditing}

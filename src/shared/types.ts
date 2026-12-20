@@ -658,6 +658,10 @@ export interface Budget {
   notifyEach: boolean;
   /** Extra warning once this share (percent) is used; 0 is off. */
   warnAt: number;
+  /** Shows the planned item list. */
+  itemsEnabled: boolean;
+  /** Booking id -> the part of it that counts, when not all of it does. */
+  amounts: Record<Id, number>;
 }
 
 /** "ok" below 80 % (or the budget's own warning), "warn" from there, "over" once exceeded. */
