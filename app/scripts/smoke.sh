@@ -132,9 +132,10 @@ if [ -n "$server" ]; then
   go_back "Admin and data"
 
   # Every screen under More, opened by its link; Back must return to the app.
-  for screen in "recurring|Recurring" "trips|Trips" "import|Import statement" "bank|Bank sync" \
-    "settings/tracker|Tracker and members" "settings/accounts|Accounts" \
-    "settings/ai|AI categorization" "settings/claude|Connect Claude" "settings/admin|Admin and data"; do
+  for screen in "recurring|Recurring" "trips|Trips" "budgets|Budgets" "import|Import CSV" \
+    "bank|Bank sync" "settings/tracker|General and members" "settings/accounts|Accounts" \
+    "settings/ai|AI categorization" "settings/claude|Connect Claude (MCP)" \
+    "settings/admin|Admin and data"; do
     open_link "${screen%%|*}"
     expect "${screen#*|}" "${screen#*|}"
     go_back "${screen#*|}"

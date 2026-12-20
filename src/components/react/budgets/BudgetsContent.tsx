@@ -8,12 +8,11 @@ import { PageHeader } from "@/components/react/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useBudgets } from "@/hooks/useBudgets";
+import { type BudgetFilter, groupBudgets } from "@/lib/budgetView";
 
 import { BudgetCard } from "./BudgetCard";
 import { BudgetFormDialog } from "./BudgetFormDialog";
 import { NewBudgetCard } from "./NewBudgetCard";
-
-type BudgetFilter = "all" | "active" | "past";
 
 /** The budgets grid with its All / Active / Past filter. */
 export default function BudgetsContent() {
@@ -21,12 +20,7 @@ export default function BudgetsContent() {
   const [filter, setFilter] = useState<BudgetFilter>("all");
   const [isCreating, setIsCreating] = useState(false);
 
-  // Running budgets first, then the ones still to come, then the ended ones.
-  const rank = (s: (typeof budgets)[number]) =>
-    s.status.isActive ? 0 : s.status.daysLeft > 0 ? 1 : 2;
-  const sorted = [...budgets].sort((a, b) => rank(a) - rank(b));
-  const active = sorted.filter((s) => rank(s) < 2);
-  const past = sorted.filter((s) => rank(s) === 2);
+  const { all: sorted, active, past } = groupBudgets(budgets);
   const shown = filter === "active" ? active : filter === "past" ? past : sorted;
 
   const newButton = (

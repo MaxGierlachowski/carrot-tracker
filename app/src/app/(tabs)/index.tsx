@@ -8,6 +8,7 @@ import { spendingBars } from "@/lib/spendingBars";
 
 import { AddButton } from "~/components/AddButton";
 import { Amount } from "~/components/Amount";
+import { BudgetCheckCard } from "~/components/BudgetCheckCard";
 import { DayList } from "~/components/DayList";
 import { IconTile } from "~/components/IconTile";
 import { MerchantAvatar } from "~/components/MerchantAvatar";
@@ -89,6 +90,7 @@ export default function Overview() {
               <Amount value={summary.data?.transferAmount ?? 0} kind="transfer" />
             )}
           </View>
+          <BudgetCheckCard />
         </View>
 
         <Text variant="heading" className="px-4 pt-7">

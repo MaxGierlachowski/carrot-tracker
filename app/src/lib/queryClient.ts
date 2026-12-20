@@ -20,8 +20,15 @@ AppState.addEventListener("change", (status) => focusManager.setFocused(status =
 export function invalidateMoney() {
   return queryClient.invalidateQueries({
     predicate: ({ queryKey }) =>
-      ["summary", "transactions", "upcoming", "by-category", "recurring", "statistics"].includes(
-        String(queryKey[0]),
-      ),
+      [
+        "summary",
+        "transactions",
+        "upcoming",
+        "by-category",
+        "recurring",
+        "statistics",
+        "budgets",
+        "trips",
+      ].includes(String(queryKey[0])),
   });
 }

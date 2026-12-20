@@ -5,6 +5,7 @@
  * Tailwind (web) and Uniwind (native) only see classes written out in source.
  */
 import type { AmountKind } from "@/lib/format";
+import type { BudgetTone } from "@/shared/types";
 
 import type { ColorToken } from "./tokens";
 
@@ -38,3 +39,10 @@ export const amountKindText: Record<AmountKind, string> = {
 
 /** The tint for an expense where it should stand out. */
 export const expenseTint = "text-expense";
+
+/** A budget meter's bar and the "left" label, by how much is used. */
+export const budgetToneClasses: Record<BudgetTone, { bar: string; label: string }> = {
+  ok: { bar: "bg-brand", label: "text-muted-foreground" },
+  warn: { bar: "bg-warning", label: "font-medium text-warning" },
+  over: { bar: "bg-expense", label: "font-semibold text-expense" },
+};

@@ -2,6 +2,10 @@ import Constants from "expo-constants";
 import { type Href, router } from "expo-router";
 import {
   Bot,
+  ChartColumn,
+  House,
+  List,
+  PiggyBank,
   ExternalLink,
   FileUp,
   Landmark,
@@ -17,6 +21,14 @@ import type { LucideIcon } from "lucide-react-native";
 import { Fragment, useEffect, useState } from "react";
 import { Linking, View } from "react-native";
 
+import {
+  dataScreens,
+  mainScreens,
+  type ScreenKey,
+  screens,
+  settingsScreens,
+  tabScreens,
+} from "@/lib/navigation";
 import type { ThemePreference } from "@/lib/theme";
 
 import { Divider, ListRow } from "~/components/ListRow";
@@ -37,77 +49,50 @@ const themeOptions: { value: ThemePreference; label: string }[] = [
   { value: "dark", label: "Dark" },
 ];
 
+const icons: Record<ScreenKey, LucideIcon> = {
+  overview: House,
+  transactions: List,
+  statistics: ChartColumn,
+  recurring: Repeat,
+  trips: Plane,
+  budgets: PiggyBank,
+  import: FileUp,
+  bank: Landmark,
+  general: Users,
+  members: Users,
+  accounts: Wallet,
+  ai: Sparkles,
+  mcp: Bot,
+  admin: ShieldAlert,
+};
+
 interface Entry {
-  icon: LucideIcon;
+  key: ScreenKey;
   label: string;
   description: string;
   href: Href;
   ownerOnly?: boolean;
 }
 
-// The web's sidebar and settings sections, in the same order.
-const groups: { title: string; entries: Entry[] }[] = [
+/** One row per app route; screens the app shows together (general, members) share it. */
+function entries(keys: ScreenKey[]): Entry[] {
+  const rows: Entry[] = [];
+  for (const key of keys) {
+    const screen = screens[key];
+    const same = rows.find((r) => r.href === screen.app);
+    if (same) same.label = `${same.label} and ${screen.label.toLowerCase()}`;
+    else rows.push({ key, ...screen, href: screen.app as Href });
+  }
+  return rows;
+}
+
+// The web's sidebar and settings sections, in the same order, without the tabs.
+const groups = [
   {
     title: "Money",
-    entries: [
-      {
-        icon: Repeat,
-        label: "Recurring",
-        description: "Subscriptions and regular payments",
-        href: "/recurring",
-      },
-      { icon: Plane, label: "Trips", description: "What each journey cost", href: "/trips" },
-      {
-        icon: FileUp,
-        label: "Import statement",
-        description: "Add bookings from a CSV file",
-        href: "/import",
-      },
-      {
-        icon: Landmark,
-        label: "Bank sync",
-        description: "Connected banks and accounts",
-        href: "/bank",
-      },
-    ],
+    entries: entries([...mainScreens, ...dataScreens].filter((k) => !tabScreens.includes(k))),
   },
-  {
-    title: "Settings",
-    entries: [
-      {
-        icon: Users,
-        label: "Tracker and members",
-        description: "Who has access, invitations",
-        href: "/settings/tracker",
-      },
-      {
-        icon: Wallet,
-        label: "Accounts",
-        description: "Where bookings are kept",
-        href: "/settings/accounts",
-      },
-      {
-        icon: Sparkles,
-        label: "AI categorization",
-        description: "Provider, model and learned rules",
-        href: "/settings/ai",
-        ownerOnly: true,
-      },
-      {
-        icon: Bot,
-        label: "Connect Claude",
-        description: "Tokens for the MCP connector",
-        href: "/settings/claude",
-      },
-      {
-        icon: ShieldAlert,
-        label: "Admin and data",
-        description: "Merchant logos, deleting data",
-        href: "/settings/admin",
-        ownerOnly: true,
-      },
-    ],
-  },
+  { title: "Settings", entries: entries(settingsScreens.filter((k) => k !== "bank")) },
 ];
 
 /** Every page without a tab of its own, the settings, appearance and the account. */
@@ -137,10 +122,10 @@ export default function More() {
               {group.entries
                 .filter((entry) => isOwner || !entry.ownerOnly)
                 .map((entry, index) => (
-                  <Fragment key={entry.label}>
+                  <Fragment key={entry.key}>
                     {index > 0 && <Divider />}
                     <ListRow
-                      icon={entry.icon}
+                      icon={icons[entry.key]}
                       label={entry.label}
                       description={entry.description}
                       onPress={() => router.push(entry.href)}

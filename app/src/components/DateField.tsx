@@ -16,7 +16,8 @@ interface DateFieldProps {
 
 /** A date as the system picker shows it; the value stays a date-only string. */
 export function DateField({ value, onChange, label }: DateFieldProps) {
-  const date = parseDateString(value);
+  // An empty value opens on today and reads "Pick a date" until one is chosen.
+  const date = value ? parseDateString(value) : new Date();
   if (Platform.OS === "ios") {
     return (
       <DateTimePicker
@@ -31,7 +32,9 @@ export function DateField({ value, onChange, label }: DateFieldProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}: ${formatDate(value, "long")}. Change`}
+      accessibilityLabel={
+        value ? `${label}: ${formatDate(value, "long")}. Change` : `${label}: pick a date`
+      }
       onPress={() =>
         DateTimePickerAndroid.open({
           value: date,
@@ -41,7 +44,9 @@ export function DateField({ value, onChange, label }: DateFieldProps) {
       }
       className="h-11 flex-row items-center justify-between rounded-md border border-input bg-card px-3 active:bg-muted"
     >
-      <Text className="text-base">{formatDate(value)}</Text>
+      <Text className={value ? "text-base" : "text-base text-muted-foreground"}>
+        {value ? formatDate(value) : "Pick a date"}
+      </Text>
       <Icon as={Calendar} color="muted-foreground" size={16} />
     </Pressable>
   );

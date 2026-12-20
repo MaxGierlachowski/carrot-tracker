@@ -1,5 +1,6 @@
-import { ChartColumn } from "lucide-react-native";
-import { View } from "react-native";
+import { router } from "expo-router";
+import { ChartColumn, ChevronRight } from "lucide-react-native";
+import { Pressable, View } from "react-native";
 
 import { formatRangeLabel, toDateRange } from "@/lib/filters";
 import { formatCurrency, formatPercent } from "@/lib/format";
@@ -13,6 +14,7 @@ import { StatCard } from "~/components/StatCard";
 import { EmptyState, ErrorState, LoadingRows } from "~/components/States";
 import { TrackerBar } from "~/components/TrackerBar";
 import { Card, CardHeader } from "~/components/ui/card";
+import { Icon } from "~/components/ui/icon";
 import { Text } from "~/components/ui/text";
 import { useFilters } from "~/lib/filters";
 import { useSpendingByCategory, useSummary } from "~/lib/queries";
@@ -73,9 +75,17 @@ export default function Statistics() {
                 {categories.map((total) => {
                   const category = describe(total.category);
                   return (
-                    <View
+                    <Pressable
                       key={total.category}
-                      className="flex-row items-center gap-3 border-t border-border py-3"
+                      accessibilityRole="button"
+                      accessibilityLabel={`${category.label}, ${formatCurrency(total.amount)}. Open`}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/category/[name]",
+                          params: { name: total.category },
+                        })
+                      }
+                      className="flex-row items-center gap-3 border-t border-border py-3 active:bg-muted"
                     >
                       <Text className="text-lg">{category.emoji}</Text>
                       <View className="flex-1">
@@ -91,7 +101,8 @@ export default function Statistics() {
                       >
                         {formatCurrency(total.amount)}
                       </Text>
-                    </View>
+                      <Icon as={ChevronRight} color="muted-foreground" size={18} />
+                    </Pressable>
                   );
                 })}
               </View>

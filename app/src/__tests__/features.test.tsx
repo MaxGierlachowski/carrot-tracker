@@ -60,7 +60,7 @@ describe("More", () => {
   it("lists every web menu entry for the owner", async () => {
     mockServer({ "GET /api/trackers": trackers("owner") });
     await render(wrap(<More />));
-    for (const label of ["Trips", "Import statement", "Bank sync", "AI categorization"]) {
+    for (const label of ["Trips", "Budgets", "Import CSV", "Bank sync", "AI categorization"]) {
       expect(await screen.findByText(label)).toBeTruthy();
     }
   });
@@ -68,7 +68,7 @@ describe("More", () => {
   it("hides the owner's settings from members", async () => {
     mockServer({ "GET /api/trackers": trackers("member") });
     await render(wrap(<More />));
-    expect(await screen.findByText("Connect Claude")).toBeTruthy();
+    expect(await screen.findByText("Connect Claude (MCP)")).toBeTruthy();
     await waitFor(() => expect(screen.queryByText("Admin and data")).toBeNull());
   });
 });

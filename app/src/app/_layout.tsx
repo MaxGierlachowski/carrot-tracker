@@ -7,6 +7,8 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { View } from "react-native";
 
+import { screens } from "@/lib/navigation";
+
 import { Button } from "~/components/ui/button";
 import { Text } from "~/components/ui/text";
 import { resetFilters } from "~/lib/filters";
@@ -22,18 +24,21 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 // Screens pushed over the tabs, with the native header and its back button.
 const pushed = [
-  ["recurring/index", "Recurring"],
+  ["recurring/index", screens.recurring.label],
   ["recurring/new", "New series"],
   ["recurring/[id]", "Edit series"],
-  ["trips/index", "Trips"],
+  ["trips/index", screens.trips.label],
   ["trips/[id]", "Trip"],
-  ["import", "Import statement"],
-  ["bank", "Bank sync"],
-  ["settings/tracker", "Tracker and members"],
-  ["settings/accounts", "Accounts"],
-  ["settings/ai", "AI categorization"],
-  ["settings/claude", "Connect Claude"],
-  ["settings/admin", "Admin and data"],
+  ["budgets/index", screens.budgets.label],
+  ["budgets/[id]", "Budget"],
+  ["category/[name]", "Category"],
+  ["import", screens.import.label],
+  ["bank", screens.bank.label],
+  ["settings/tracker", "General and members"],
+  ["settings/accounts", screens.accounts.label],
+  ["settings/ai", screens.ai.label],
+  ["settings/claude", screens.mcp.label],
+  ["settings/admin", screens.admin.label],
 ] as const;
 
 /** A crash while rendering shows a message with retry instead of closing the app. */

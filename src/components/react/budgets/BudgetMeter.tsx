@@ -1,3 +1,4 @@
+import { budgetToneClasses } from "@/lib/design/variants";
 import { cn } from "@/lib/utils";
 import type { BudgetStatus } from "@/shared/types";
 
@@ -13,12 +14,6 @@ interface BudgetMeterProps {
   className?: string;
 }
 
-const barTone = { ok: "bg-brand", warn: "bg-warning", over: "bg-expense" } as const;
-const labelTone = {
-  ok: "text-muted-foreground",
-  warn: "font-medium text-warning",
-  over: "font-semibold text-expense",
-} as const;
 
 /**
  * How much of a budget is used. The thin line marks where spending would be
@@ -37,7 +32,7 @@ export function BudgetMeter({
     <div className={cn("flex flex-col gap-1.5 text-sm", className)}>
       <div className="flex justify-between gap-2 tabular-nums">
         <span className="font-semibold">{spentLabel}</span>
-        <span className={labelTone[status.tone]}>{leftLabel}</span>
+        <span className={budgetToneClasses[status.tone].label}>{leftLabel}</span>
       </div>
       <div
         role="meter"
@@ -48,7 +43,7 @@ export function BudgetMeter({
         className={cn("relative rounded-full bg-muted", size === "lg" ? "h-3.5" : "h-2.5")}
       >
         <div
-          className={cn("h-full rounded-full", barTone[status.tone])}
+          className={cn("h-full rounded-full", budgetToneClasses[status.tone].bar)}
           style={{ width: `${percent}%` }}
         />
         {showPace && status.isActive && (

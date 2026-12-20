@@ -14,7 +14,9 @@ import { Field, Input } from "~/components/ui/input";
 import { Segmented } from "~/components/ui/segmented";
 import { Switch } from "~/components/ui/switch";
 import { Text } from "~/components/ui/text";
+import { SurpriseField } from "~/components/SurpriseField";
 import { api } from "~/lib/api";
+import { remindBudgets } from "~/lib/budgetReminders";
 import { useAccounts } from "~/lib/queries";
 import { invalidateMoney } from "~/lib/queryClient";
 
@@ -53,9 +55,10 @@ export default function Add() {
     setIsSaving(true);
     setError(null);
     try {
-      await saveDraft(api, type, draft);
+      const saved = await saveDraft(api, type, draft);
       await invalidateMoney();
       router.back();
+      if (saved) void remindBudgets(saved.id);
     } catch (err) {
       setError(errorMessage(err, `Could not save the ${type}`));
     } finally {
@@ -151,6 +154,10 @@ export default function Add() {
             </>
           )}
         </View>
+
+        {type === "expense" && !draft.isRecurring && (
+          <SurpriseField value={draft.surpriseUntil} onChange={set("surpriseUntil")} />
+        )}
 
         {error && (
           <View accessibilityRole="alert" className="rounded-md bg-expense-soft p-3">

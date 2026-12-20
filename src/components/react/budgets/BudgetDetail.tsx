@@ -12,17 +12,23 @@ import { useBudget } from "@/hooks/useBudgets";
 import { useConfirm } from "@/hooks/useConfirm";
 import { api, errorMessage } from "@/lib/api-client";
 import { formatBudgetSpan } from "@/lib/budgets";
+import {
+  budgetIcon,
+  budgetTotals,
+  itemChoices,
+  leftLabel,
+  ruleLabel,
+  spentLabel,
+} from "@/lib/budgetView";
 import { emit } from "@/lib/events";
 import { formatCurrency } from "@/lib/format";
 import type { BudgetItem, Transaction } from "@/shared/types";
 
 import { BudgetBookings } from "./BudgetBookings";
-import { ruleLabel } from "./BudgetCard";
 import { BudgetFormDialog } from "./BudgetFormDialog";
 import { BudgetItemDialog } from "./BudgetItemDialog";
 import { BudgetMeter } from "./BudgetMeter";
-import { GiftList, isBought } from "./GiftList";
-import { budgetIcon, leftLabel, spentLabel } from "./labels";
+import { GiftList } from "./GiftList";
 
 interface BudgetDetailProps {
   budgetId: string;
@@ -50,14 +56,12 @@ export function BudgetDetail({ budgetId }: BudgetDetailProps) {
   }
 
   const { budget, status, items, transactions } = data;
-  const stillPlanned = items
-    .filter((i) => !isBought(i))
-    .reduce((total, i) => total + i.plannedAmount, 0);
-  const openCount = items.filter((i) => !isBought(i)).length;
-  const freeAfterPlan = status.left - stillPlanned;
-  const perDay = status.isActive && status.daysLeft > 0 ? status.left / status.daysLeft : null;
-  const takenIds = (except?: BudgetItem) =>
-    new Set(items.filter((i) => i.id !== except?.id).flatMap((i) => i.transactionIds));
+  const { stillPlanned, openCount, freeAfterPlan, perDay } = budgetTotals(
+    status,
+    items,
+    transactions,
+  );
+  const editedItem = openItem === "new" || openItem === null ? undefined : openItem;
 
   const remove = async (t: Transaction) => {
     const ok = await confirm({
@@ -155,6 +159,7 @@ export function BudgetDetail({ budgetId }: BudgetDetailProps) {
         <GiftList
           items={items}
           transactions={transactions}
+          status={status}
           onAdd={() => setOpenItem("new")}
           onOpen={setOpenItem}
         />
@@ -191,9 +196,8 @@ export function BudgetDetail({ budgetId }: BudgetDetailProps) {
         open={openItem !== null}
         onOpenChange={(open) => !open && setOpenItem(null)}
         budgetId={budget.id}
-        item={openItem === "new" || openItem === null ? undefined : openItem}
-        transactions={transactions}
-        takenIds={takenIds(openItem === "new" || openItem === null ? undefined : openItem)}
+        item={editedItem}
+        choices={itemChoices(items, transactions, editedItem)}
       />
       <ConfirmDialog {...dialogProps} />
     </div>

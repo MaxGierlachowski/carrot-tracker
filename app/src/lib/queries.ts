@@ -8,6 +8,9 @@ import type { Filters } from "@/lib/filters";
 import { listParams, type TransactionPage, type TransactionQuery } from "@/lib/transactionQuery";
 import type {
   Account,
+  BudgetCheck,
+  BudgetDetail,
+  BudgetSummary,
   Category,
   CategoryTotal,
   RecurringTemplate,
@@ -116,5 +119,27 @@ export function useTrip(id: string) {
   return useQuery({
     queryKey: ["trips", id],
     queryFn: () => api.get<{ trip: Trip; transactions: Transaction[] }>(`/api/trips/${id}`),
+  });
+}
+
+export function useBudgets() {
+  return useQuery({
+    queryKey: ["budgets"],
+    queryFn: () => api.get<BudgetSummary[]>("/api/budgets"),
+  });
+}
+
+export function useBudget(id: string) {
+  return useQuery({
+    queryKey: ["budgets", id],
+    queryFn: () => api.get<BudgetDetail>(`/api/budgets/${id}`),
+  });
+}
+
+/** Bookings that came in and may belong to a budget, for the overview. */
+export function usePendingBudgets() {
+  return useQuery({
+    queryKey: ["budgets", "pending"],
+    queryFn: () => api.get<BudgetCheck>("/api/budgets/pending"),
   });
 }

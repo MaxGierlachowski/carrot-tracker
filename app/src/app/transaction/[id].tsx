@@ -6,6 +6,7 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from "react-n
 
 import { parseAmountInput, toAmountInput } from "@/lib/amountInput";
 import { errorMessage, withQuery } from "@/lib/api-client";
+import { formatDate } from "@/lib/format";
 import type { SeriesMode } from "@/shared/schemas";
 import type { Transaction } from "@/shared/types";
 
@@ -13,6 +14,7 @@ import { CategoryPicker } from "~/components/CategoryPicker";
 import { ChipPicker } from "~/components/ChipPicker";
 import { DateField } from "~/components/DateField";
 import { ErrorState, LoadingRows } from "~/components/States";
+import { SurpriseField } from "~/components/SurpriseField";
 import { TransactionActions } from "~/components/TransactionActions";
 import { Button } from "~/components/ui/button";
 import { Field, Input } from "~/components/ui/input";
@@ -51,6 +53,9 @@ function EditForm({ transaction }: { transaction: Transaction }) {
   const [accountId, setAccountId] = useState(transaction.accountId ?? "");
   const [date, setDate] = useState(transaction.date);
   const [scope, setScope] = useState<SeriesMode>("single");
+  const [surpriseUntil, setSurpriseUntil] = useState(transaction.surpriseUntil ?? "");
+  // Only the buyer may make an expense a surprise, as on the web.
+  const canSurprise = Boolean(transaction.isMine) && transaction.type === "expense";
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isSeries = Boolean(transaction.recurringId);
@@ -84,6 +89,7 @@ function EditForm({ transaction }: { transaction: Transaction }) {
           accountId: accountId || null,
           // A date belongs to one occurrence, never to the whole series.
           ...(scope === "single" ? { date } : {}),
+          ...(canSurprise && scope === "single" ? { surpriseUntil: surpriseUntil || null } : {}),
         },
       ),
     );
@@ -116,6 +122,14 @@ function EditForm({ transaction }: { transaction: Transaction }) {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView contentContainerClassName="gap-5 p-4 pb-10" keyboardShouldPersistTaps="handled">
+        {transaction.isHidden && transaction.surpriseUntil && (
+          <View className="rounded-md bg-muted p-3">
+            <Text className="text-sm">
+              Someone in this tracker keeps this booking a surprise until{" "}
+              {formatDate(transaction.surpriseUntil, "long")}. Only they can change it until then.
+            </Text>
+          </View>
+        )}
         {transaction.merchant && (
           <Text variant="caption">Merchant: {transaction.merchant.name}</Text>
         )}
@@ -164,12 +178,15 @@ function EditForm({ transaction }: { transaction: Transaction }) {
             </Text>
           </Field>
         )}
+        {canSurprise && scope === "single" && (
+          <SurpriseField value={surpriseUntil} onChange={setSurpriseUntil} />
+        )}
         {error && (
           <View accessibilityRole="alert" className="rounded-md bg-expense-soft p-3">
             <Text className="text-sm text-expense">{error}</Text>
           </View>
         )}
-        <Button size="lg" onPress={save} isLoading={isBusy}>
+        <Button size="lg" onPress={save} isLoading={isBusy} disabled={transaction.isHidden}>
           Save changes
         </Button>
         <TransactionActions transaction={transaction} />
