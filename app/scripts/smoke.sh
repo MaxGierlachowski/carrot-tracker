@@ -111,7 +111,7 @@ if [ -n "$server" ]; then
   type_into "Email" "$email"
   type_into "Password" "$password"
   adb shell input keyevent KEYCODE_BACK
-  tap "Sign in"
+  tap "Sign in" bottom
   sleep 8
   expect "Overview" "Balance"
 
