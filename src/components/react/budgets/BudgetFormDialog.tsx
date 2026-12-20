@@ -267,6 +267,13 @@ export function BudgetFormDialog({
               checked={form.askOnMatch}
               onChange={(askOnMatch) => set({ askOnMatch })}
             />
+            <SwitchRow
+              id="budget-items"
+              label="Item list"
+              hint="Plan what you want to buy with an amount each, like gifts per person."
+              checked={form.itemsEnabled}
+              onChange={(itemsEnabled) => set({ itemsEnabled })}
+            />
           </fieldset>
 
           <fieldset className="flex flex-col gap-4 border-t pt-4">

@@ -7,6 +7,7 @@ import {
   budgetDraftOf,
   budgetNotes,
   budgetTotals,
+  countedPart,
   itemBody,
   itemChoices,
   itemLine,
@@ -61,11 +62,12 @@ describe("budgetBody", () => {
       startDate: null,
       endDate: null,
       warnAt: 80,
+      itemsEnabled: false,
     });
   });
 });
 
-describe("gift list", () => {
+describe("item list", () => {
   const items = [item({ transactionIds: ["t1"] }), item({ id: "i2", plannedAmount: 50 })];
   const transactions = [tx("t1", 70), tx("t2", 50), tx("t3", 10, "income")];
 
@@ -79,6 +81,14 @@ describe("gift list", () => {
       offList: 40,
       perDay: 38,
     });
+  });
+
+  it("counts part of a booking and the money that came back", () => {
+    const totals = budgetTotals(status, items, transactions, { t2: 20, t3: 4 });
+    expect(totals).toMatchObject({ offList: 16, moneyBack: 4 });
+    const part = countedPart({ amounts: { t2: 20 } }, transactions[1]);
+    expect(part.amount).toBe(20);
+    expect(part.ofTotal).toMatch(/^of 50,00\s€$/);
   });
 
   it("offers only expenses no other item uses", () => {

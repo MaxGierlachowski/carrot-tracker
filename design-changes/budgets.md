@@ -37,3 +37,12 @@ much is left, how many days to go.
   amount with "Surprise" and a gift icon instead of description, merchant and note, cannot
   edit or delete it, and search does not find it.
 - No new tokens.
+
+## Follow up (20.12.2026, after first use)
+
+- The item list (was "Gift list", now "Items") is a per budget switch, off by default. Without
+  it the detail page shows "Money back" and "Left" instead of the plan figures.
+- Money back: incomes added to a budget (friends paying their share) are taken off what was
+  spent, shown as "Money back".
+- Count only part of a booking: per budget, e.g. 100 of a 185 € dinner. Stored as
+  `budgets.amounts` (booking id to amount), set with `PUT /api/budgets/:id/transactions/:txId`.

@@ -3215,6 +3215,27 @@
         "type": "number"
       },
       {
+        "help": "",
+        "hidden": false,
+        "id": "bool746185605",
+        "name": "items_enabled",
+        "presentable": false,
+        "required": false,
+        "system": false,
+        "type": "bool"
+      },
+      {
+        "help": "",
+        "hidden": false,
+        "id": "json2203209415",
+        "maxSize": 20000,
+        "name": "amounts",
+        "presentable": false,
+        "required": false,
+        "system": false,
+        "type": "json"
+      },
+      {
         "hidden": false,
         "id": "autodate2990389176",
         "name": "created",
