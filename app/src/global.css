@@ -1,0 +1,13 @@
+@import "tailwindcss";
+@import "uniwind";
+/* Colours and radius, generated from ../../src/lib/design/tokens.ts (shared with the web). */
+@import "./theme.css";
+
+@source "../src";
+/* Shared class names (src/lib/design/variants.ts) live in the web source. */
+@source "../../src/lib";
+
+@theme {
+  /* Geist is embedded as one family with four weights (app.json), so font-semibold etc. work. */
+  --font-sans: "Geist";
+}

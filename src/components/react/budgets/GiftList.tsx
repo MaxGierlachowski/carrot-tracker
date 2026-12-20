@@ -1,47 +1,24 @@
-import { format } from "date-fns";
 import { Check, Plus } from "lucide-react";
 
 import { SectionCard } from "@/components/react/shared/SectionCard";
 import { Button } from "@/components/ui/button";
-import { formatCurrency, parseDateString } from "@/lib/format";
+import { budgetTotals, isBought, itemLine, itemSpent } from "@/lib/budgetView";
+import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { BudgetItem, Transaction } from "@/shared/types";
+import type { BudgetItem, BudgetStatus, Transaction } from "@/shared/types";
 
 interface GiftListProps {
   items: BudgetItem[];
   transactions: Transaction[];
+  status: BudgetStatus;
   onAdd: () => void;
   onOpen: (item: BudgetItem) => void;
 }
 
-/** What an item cost so far: its linked bookings, refunds subtracted. */
-export function itemSpent(item: BudgetItem, byId: Map<string, Transaction>): number {
-  const cents = item.transactionIds.reduce((total, id) => {
-    const t = byId.get(id);
-    if (!t) return total;
-    return total + Math.round(t.amount * 100) * (t.type === "income" ? -1 : 1);
-  }, 0);
-  return cents / 100;
-}
-
-function itemLine(item: BudgetItem, isDone: boolean): string {
-  const status = item.note ?? (isDone ? "Bought" : "Not bought yet");
-  if (!item.surpriseUntil) return status;
-  const until = format(parseDateString(item.surpriseUntil), "d MMM");
-  return item.isHidden ? `Revealed on ${until}` : `${status} · surprise until ${until}`;
-}
-
-export const isBought = (item: BudgetItem) => item.done || item.transactionIds.length > 0;
-
 /** The planned purchases with what each cost, plus what was bought off the list. */
-export function GiftList({ items, transactions, onAdd, onOpen }: GiftListProps) {
+export function GiftList({ items, transactions, status, onAdd, onOpen }: GiftListProps) {
   const byId = new Map(transactions.map((t) => [t.id, t]));
-  const onList = new Set(items.flatMap((i) => i.transactionIds));
-  const offList = transactions
-    .filter((t) => !onList.has(t.id))
-    .reduce((total, t) => total + (t.type === "income" ? -t.amount : t.amount), 0);
-  const planned = items.reduce((total, i) => total + i.plannedAmount, 0);
-  const bought = items.filter(isBought).length;
+  const { planned, bought, offList } = budgetTotals(status, items, transactions);
 
   return (
     <SectionCard
@@ -100,9 +77,7 @@ export function GiftList({ items, transactions, onAdd, onOpen }: GiftListProps) 
                       className="flex flex-col rounded-sm text-left outline-none hover:underline focus-visible:outline-2 focus-visible:outline-ring disabled:no-underline"
                     >
                       <span>{item.title}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {itemLine(item, isDone)}
-                      </span>
+                      <span className="text-xs text-muted-foreground">{itemLine(item)}</span>
                     </button>
                   </td>
                   <td className="py-2.5 text-right text-muted-foreground tabular-nums">

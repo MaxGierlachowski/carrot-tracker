@@ -16,17 +16,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useApi } from "@/hooks/useApi";
+import { bankCountries as countries } from "@/lib/bankSync";
 import type { BankOption } from "@/shared/types";
-
-const countries = [
-  { code: "AT", label: "Austria" },
-  { code: "DE", label: "Germany" },
-  { code: "CH", label: "Switzerland" },
-  { code: "IT", label: "Italy" },
-  { code: "NL", label: "Netherlands" },
-  { code: "FR", label: "France" },
-  { code: "ES", label: "Spain" },
-];
 
 interface BankPickerProps {
   connectingBank: string | null;

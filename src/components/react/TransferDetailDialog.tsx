@@ -10,7 +10,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { api } from "@/lib/api-client";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { unlinkTransfer } from "@/lib/transferPair";
 import type { TransferPair } from "@/shared/types";
 
 interface TransferDetailDialogProps {
@@ -42,14 +44,7 @@ export default function TransferDetailDialog({
     if (!pair?.linkId) return;
     setIsUnlinking(true);
     try {
-      const response = await fetch(`/api/transfer-links/${pair.linkId}`, {
-        method: "DELETE",
-      });
-      if (!response.ok) {
-        const result = await response.json();
-        console.error("Failed to unlink transfer:", result.error);
-        return;
-      }
+      await unlinkTransfer(api, pair.linkId);
       onUnlink(pair.linkId);
       onOpenChange(false);
     } catch (err) {

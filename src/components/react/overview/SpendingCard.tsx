@@ -5,6 +5,7 @@ import { useApi } from "@/hooks/useApi";
 import { useListLookups } from "@/hooks/useListLookups";
 import type { Filters } from "@/lib/filters";
 import { formatCurrency } from "@/lib/format";
+import { spendingBars } from "@/lib/spendingBars";
 import { cn } from "@/lib/utils";
 import type { CategoryTotal } from "@/shared/types";
 
@@ -12,19 +13,6 @@ interface SpendingCardProps {
   filters: Filters;
   /** The period and account query, carried over to Statistics. */
   query: string;
-}
-
-/** The four largest categories take a chart colour each; the rest share one bar. */
-const barColors = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4"];
-const topCount = 4;
-
-interface Bar {
-  key: string;
-  label: string;
-  emoji?: string;
-  amount: number;
-  color: string;
-  isRest?: boolean;
 }
 
 /** "Where the money went": the top categories of the period as bars. */
@@ -42,28 +30,7 @@ export function SpendingCard({ filters, query }: SpendingCardProps) {
     },
   );
 
-  const totals = (data?.categories ?? []).filter((t) => t.amount > 0);
-  const rest = totals.slice(topCount);
-  const bars: Bar[] = totals.slice(0, topCount).map((t, i) => {
-    const category = categoryOf(t.category);
-    return {
-      key: t.category,
-      label: category.label,
-      emoji: category.emoji,
-      amount: t.amount,
-      color: barColors[i]!,
-    };
-  });
-  if (rest.length) {
-    bars.push({
-      key: "rest",
-      label: `${rest.length} more`,
-      amount: rest.reduce((sum, t) => sum + t.amount, 0),
-      color: "bg-input",
-      isRest: true,
-    });
-  }
-  const largest = Math.max(...bars.map((b) => b.amount), 1);
+  const bars = spendingBars(data?.categories ?? [], categoryOf);
 
   return (
     <SectionCard
@@ -103,7 +70,7 @@ export function SpendingCard({ filters, query }: SpendingCardProps) {
               <span aria-hidden="true" className="h-2 flex-1 rounded-full bg-muted">
                 <span
                   className={cn("block h-full rounded-full", bar.color)}
-                  style={{ width: `${(bar.amount / largest) * 100}%` }}
+                  style={{ width: `${bar.fill * 100}%` }}
                 />
               </span>
               <span className="w-[90px] shrink-0 text-right font-semibold tabular-nums">

@@ -6,10 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useCategories } from "@/hooks/useCategories";
 import type { ParseError } from "@/lib/parsers/types";
+import { countByResult, type ReviewRow, type RowResult } from "@/lib/statementImport";
 import { cn } from "@/lib/utils";
 import type { AiStatus } from "@/shared/types";
 
-import { countByResult, type ReviewRow, type RowResult } from "./model";
 import { ReviewTable } from "./ReviewTable";
 
 type Filter = "all" | RowResult;

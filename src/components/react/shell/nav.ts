@@ -11,6 +11,8 @@ import {
   Upload,
 } from "lucide-react";
 
+import { screens } from "@/lib/navigation";
+
 export type NavKey =
   | "overview"
   | "transactions"
@@ -31,39 +33,24 @@ export interface NavItem {
   keepsFilters?: boolean;
 }
 
+const item = (key: Exclude<NavKey, "settings">, icon: LucideIcon): NavItem => ({
+  key,
+  label: screens[key].label,
+  href: screens[key].web,
+  icon,
+  keepsFilters: screens[key].keepsFilters,
+});
+
 export const navItems: Record<NavKey, NavItem> = {
-  overview: {
-    key: "overview",
-    label: "Overview",
-    href: "/dashboard/tracker",
-    icon: House,
-    keepsFilters: true,
-  },
-  transactions: {
-    key: "transactions",
-    label: "Transactions",
-    href: "/dashboard/transactions",
-    icon: List,
-    keepsFilters: true,
-  },
-  recurring: { key: "recurring", label: "Recurring", href: "/dashboard/recurring", icon: Repeat },
-  statistics: {
-    key: "statistics",
-    label: "Statistics",
-    href: "/dashboard/statistics",
-    icon: ChartColumn,
-    keepsFilters: true,
-  },
-  trips: { key: "trips", label: "Trips", href: "/dashboard/trips", icon: Plane },
-  budgets: { key: "budgets", label: "Budgets", href: "/dashboard/budgets", icon: PiggyBank },
-  import: { key: "import", label: "Import CSV", href: "/dashboard/upload-statement", icon: Upload },
-  bank: { key: "bank", label: "Bank sync", href: "/dashboard/settings/bank-sync", icon: Landmark },
-  settings: {
-    key: "settings",
-    label: "Settings",
-    href: "/dashboard/settings/general",
-    icon: Settings,
-  },
+  overview: item("overview", House),
+  transactions: item("transactions", List),
+  recurring: item("recurring", Repeat),
+  statistics: item("statistics", ChartColumn),
+  trips: item("trips", Plane),
+  budgets: item("budgets", PiggyBank),
+  import: item("import", Upload),
+  bank: item("bank", Landmark),
+  settings: { key: "settings", label: "Settings", href: screens.general.web, icon: Settings },
 };
 
 export const mainNav: NavKey[] = [

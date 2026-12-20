@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { api, errorMessage } from "@/lib/api-client";
 import { parseDateString } from "@/lib/format";
+import { searchToLink } from "@/lib/recurring/search";
 import type { Transaction } from "@/shared/types";
 
 interface ConversionCandidatesProps {
@@ -42,12 +43,7 @@ export function ConversionCandidates({
     setIsSearching(true);
     setError(null);
     try {
-      const found = await api.post<Transaction[]>("/api/recurring/search-transactions", {
-        query: query.trim(),
-        type: source.type,
-      });
-      const known = new Set([source.id, ...candidates.map((c) => c.id)]);
-      setResults(found.filter((t) => !known.has(t.id) && !t.recurringId));
+      setResults(await searchToLink(api, query, source, candidates));
     } catch (err) {
       setError(errorMessage(err, "Search failed"));
     } finally {

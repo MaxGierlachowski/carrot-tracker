@@ -13,8 +13,15 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useCategories } from "@/hooks/useCategories";
 import { useConfirm } from "@/hooks/useConfirm";
-import { parseAmountInput, toAmountInput } from "@/lib/amountInput";
 import { api, errorMessage } from "@/lib/api-client";
+import {
+  budgetBody,
+  type BudgetDraft,
+  budgetDraftOf,
+  periodOptions,
+  toggled,
+  warnOptions,
+} from "@/lib/budgetView";
 import { emit } from "@/lib/events";
 import { cn } from "@/lib/utils";
 import type { Budget, BudgetPeriod } from "@/shared/types";
@@ -28,32 +35,6 @@ interface BudgetFormDialogProps {
   /** Shows a Delete button (edit only). */
   onDeleted?: () => void;
 }
-
-interface Form {
-  emoji: string;
-  title: string;
-  amount: string;
-  period: BudgetPeriod;
-  startDate: string;
-  endDate: string;
-  categories: string[];
-  askOnMatch: boolean;
-  notifyEach: boolean;
-  warnAt: string;
-}
-
-const formOf = (budget?: Budget): Form => ({
-  emoji: budget?.emoji ?? "",
-  title: budget?.title ?? "",
-  amount: budget ? toAmountInput(budget.amount) : "",
-  period: budget?.period ?? "range",
-  startDate: budget?.startDate ?? "",
-  endDate: budget?.endDate ?? "",
-  categories: budget?.categories ?? [],
-  askOnMatch: budget?.askOnMatch ?? true,
-  notifyEach: budget?.notifyEach ?? true,
-  warnAt: String(budget?.warnAt || 80),
-});
 
 interface SwitchRowProps {
   id: string;
@@ -90,7 +71,7 @@ export function BudgetFormDialog({
   onSaved,
   onDeleted,
 }: BudgetFormDialogProps) {
-  const [form, setForm] = useState<Form>(formOf(budget));
+  const [form, setForm] = useState<BudgetDraft>(budgetDraftOf(budget));
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const { categories } = useCategories("expense");
@@ -98,44 +79,19 @@ export function BudgetFormDialog({
 
   useEffect(() => {
     if (!open) return;
-    setForm(formOf(budget));
+    setForm(budgetDraftOf(budget));
     setError(null);
   }, [open, budget]);
 
-  const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
-  const toggleCategory = (name: string) =>
-    set({
-      categories: form.categories.includes(name)
-        ? form.categories.filter((c) => c !== name)
-        : [...form.categories, name],
-    });
+  const set = (patch: Partial<BudgetDraft>) => setForm((f) => ({ ...f, ...patch }));
+  const toggleCategory = (name: string) => set({ categories: toggled(form.categories, name) });
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    const amount = parseAmountInput(form.amount);
-    if (!form.title.trim()) return setError("Give the budget a name.");
-    if (!(amount > 0)) return setError("Enter the budget as an amount, e.g. 500.");
-    if (form.period === "range" && !(form.startDate && form.endDate)) {
-      return setError("Pick the first and the last day of the budget.");
-    }
-    if (form.period === "range" && form.endDate < form.startDate) {
-      return setError("The budget cannot end before it starts.");
-    }
+    const { body, error: problem } = budgetBody(form);
+    if (!body) return setError(problem);
     setIsBusy(true);
     setError(null);
-    const isRange = form.period === "range";
-    const body = {
-      title: form.title.trim(),
-      emoji: form.emoji.trim() || null,
-      amount,
-      period: form.period,
-      startDate: isRange ? form.startDate : null,
-      endDate: isRange ? form.endDate : null,
-      categories: form.categories,
-      askOnMatch: form.askOnMatch,
-      notifyEach: form.notifyEach,
-      warnAt: Number(form.warnAt),
-    };
     try {
       const saved = budget
         ? await api.patch<Budget>(`/api/budgets/${budget.id}`, body)
@@ -241,15 +197,11 @@ export function BudgetFormDialog({
               onValueChange={(value) => value && set({ period: value as BudgetPeriod })}
               className="w-full"
             >
-              <ToggleGroupItem value="range" className="flex-1">
-                Date range
-              </ToggleGroupItem>
-              <ToggleGroupItem value="monthly" className="flex-1">
-                Every month
-              </ToggleGroupItem>
-              <ToggleGroupItem value="yearly" className="flex-1">
-                Every year
-              </ToggleGroupItem>
+              {periodOptions.map((o) => (
+                <ToggleGroupItem key={o.value} value={o.value} className="flex-1">
+                  {o.label}
+                </ToggleGroupItem>
+              ))}
             </ToggleGroup>
           </div>
           {form.period === "range" && (
@@ -342,9 +294,11 @@ export function BudgetFormDialog({
                 value={form.warnAt}
                 onValueChange={(value) => value && set({ warnAt: value })}
               >
-                <ToggleGroupItem value="50">50 %</ToggleGroupItem>
-                <ToggleGroupItem value="80">80 %</ToggleGroupItem>
-                <ToggleGroupItem value="100">100 %</ToggleGroupItem>
+                {warnOptions.map((value) => (
+                  <ToggleGroupItem key={value} value={value}>
+                    {value} %
+                  </ToggleGroupItem>
+                ))}
               </ToggleGroup>
             </div>
           </fieldset>

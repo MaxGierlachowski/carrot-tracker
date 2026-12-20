@@ -1,0 +1,138 @@
+import { format } from "date-fns";
+import { useState } from "react";
+import { View } from "react-native";
+
+import { getCategoryLabel } from "@/lib/categories";
+import { formatCurrency, parseDateString } from "@/lib/format";
+import { repeatLabel } from "@/lib/recurring/summary";
+import type { RecurringSuggestion } from "@/shared/types";
+
+import { api } from "~/lib/api";
+import { notify, notifyError } from "~/lib/feedback";
+import { invalidateMoney } from "~/lib/queryClient";
+import { useCategories } from "~/lib/queries";
+
+import { Amount } from "./Amount";
+import { ChipPicker } from "./ChipPicker";
+import { MerchantAvatar } from "./MerchantAvatar";
+import { Button } from "./ui/button";
+import { Card } from "./ui/card";
+import { Field, Input } from "./ui/input";
+import { Text } from "./ui/text";
+
+const short = (date: string) => format(parseDateString(date), "d MMM yyyy");
+
+/** One payment pattern found in the bookings: add it as a series, or say it is not one. */
+export function SuggestionCard({ suggestion: s }: { suggestion: RecurringSuggestion }) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [name, setName] = useState(s.description);
+  const [category, setCategory] = useState(s.category);
+  const [amount, setAmount] = useState(String(s.amount));
+  const [busy, setBusy] = useState<"accept" | "dismiss" | null>(null);
+  const { data: categories = [] } = useCategories(s.type);
+
+  const run = async (action: "accept" | "dismiss") => {
+    setBusy(action);
+    try {
+      if (action === "accept") {
+        const value = Number(amount.replace(",", "."));
+        await api.post("/api/recurring/suggestions/accept", {
+          id: s.id,
+          ...(isEditing && {
+            description: name.trim() || undefined,
+            category,
+            amount: Number.isFinite(value) && value > 0 ? value : undefined,
+          }),
+        });
+        notify(`${name.trim() || s.description} is now a series`);
+      } else {
+        await api.post("/api/recurring/suggestions/dismiss", {
+          merchantKey: s.merchantKey,
+          type: s.type,
+          amount: s.amount,
+        });
+        notify(`We won't suggest ${s.description} again`);
+      }
+      await invalidateMoney();
+    } catch (err) {
+      notifyError(err);
+      setBusy(null);
+    }
+  };
+
+  const range =
+    s.minAmount !== s.maxAmount
+      ? ` · ${formatCurrency(s.minAmount)} to ${formatCurrency(s.maxAmount)}`
+      : "";
+
+  return (
+    <Card className="gap-3 p-4">
+      <View className="flex-row items-start gap-3">
+        <MerchantAvatar name={s.description} />
+        <View className="flex-1">
+          <Text className="text-base font-medium" numberOfLines={1}>
+            {s.description}
+          </Text>
+          <Text variant="caption">
+            {repeatLabel(s.frequency, s.interval)} · {s.occurrences} bookings since{" "}
+            {short(s.firstDate)}
+            {s.nextExpectedDate ? ` · next ${short(s.nextExpectedDate)}` : ""}
+            {range}
+          </Text>
+        </View>
+        <Amount value={s.amount} kind={s.type} />
+      </View>
+      {isEditing && (
+        <>
+          <Field label="Name">
+            <Input value={name} onChangeText={setName} accessibilityLabel="Name" />
+          </Field>
+          <Field label="Category">
+            <ChipPicker
+              label="Category"
+              value={category}
+              options={categories.map((c) => ({
+                value: c.name,
+                label: getCategoryLabel(c.name),
+                emoji: c.emoji,
+              }))}
+              onChange={setCategory}
+            />
+          </Field>
+          <Field label="Amount (€)">
+            <Input
+              value={amount}
+              onChangeText={setAmount}
+              keyboardType="decimal-pad"
+              accessibilityLabel="Amount"
+            />
+          </Field>
+        </>
+      )}
+      <View className="flex-row flex-wrap gap-2">
+        <Button
+          size="sm"
+          isLoading={busy === "accept"}
+          disabled={busy !== null}
+          onPress={() => run("accept")}
+        >
+          Add as series
+        </Button>
+        {!isEditing && (
+          <Button size="sm" variant="outline" onPress={() => setIsEditing(true)}>
+            Edit first
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          isLoading={busy === "dismiss"}
+          disabled={busy !== null}
+          onPress={() => run("dismiss")}
+        >
+          Not recurring
+        </Button>
+      </View>
+    </Card>
+  );
+}

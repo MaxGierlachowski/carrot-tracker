@@ -47,88 +47,99 @@ function isPlainEnvelope(body: unknown): boolean {
   return keys.length === 1 && keys[0] === "data";
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(path, {
-      ...init,
-      headers: {
-        // FormData sets its own multipart type, boundary included.
-        ...(typeof init.body === "string" ? { "Content-Type": "application/json" } : {}),
-        ...(init.headers ?? {}),
-      },
-    });
-  } catch {
-    // Offline, or the server went away mid-request.
-    throw new ApiError(0, "Could not reach the server. Check your connection.");
-  }
-
-  const text = await response.text();
-  let body: unknown = null;
-  if (text) {
-    try {
-      body = JSON.parse(text);
-    } catch {
-      body = null;
-    }
-  }
-
-  if (!response.ok) {
-    const err = body as ApiErrorBody | null;
-    throw new ApiError(
-      response.status,
-      err?.error ?? `Request failed (${response.status})`,
-      err?.code,
-    );
-  }
-
-  // Most routes wrap their payload in `data`; a few answer with a bare object,
-  // and a few add context beside it. Only the first kind is unwrapped.
-  return (isPlainEnvelope(body) ? (body as Envelope<T>).data : body) as T;
+/**
+ * Where and how requests go. The web app needs none of it: it calls its own
+ * origin and the browser sends the session cookie. The native app passes the
+ * server's address and its session headers.
+ */
+export interface ApiClientOptions {
+  /** Prefixed to every path, e.g. `https://tracker.example.com`. Read per request. */
+  baseUrl?: () => string;
+  /** Extra headers for every request, read per request so they can change. */
+  headers?: () => Record<string, string>;
+  /** Sees every response before its body is read, e.g. to keep a session. */
+  onResponse?: (response: Response) => void;
+  /** Defaults to the global `fetch`. */
+  fetch?: typeof fetch;
+  /** Fetch credentials mode. The native app manages its cookies itself. */
+  credentials?: RequestCredentials;
 }
 
-/** Appends defined query parameters, skipping null and undefined. */
+/** Appends defined query parameters, skipping null, undefined and empty strings. */
 export function withQuery(path: string, params: Record<string, unknown> = {}): string {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value === undefined || value === null || value === "") continue;
-    search.set(key, String(value));
-  }
-  const qs = search.toString();
+  // Built by hand: React Native's URLSearchParams does not implement `set`.
+  const qs = Object.entries(params)
+    .filter(([, value]) => value !== undefined && value !== null && value !== "")
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+    .join("&");
   return qs ? `${path}?${qs}` : path;
 }
 
-export const api = {
-  get: <T>(path: string, params?: Record<string, unknown>) =>
-    request<T>(withQuery(path, params), { method: "GET" }),
+export function createApiClient(options: ApiClientOptions = {}) {
+  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    let response: Response;
+    try {
+      response = await (options.fetch ?? fetch)(`${options.baseUrl?.() ?? ""}${path}`, {
+        ...init,
+        credentials: options.credentials,
+        headers: {
+          // FormData sets its own multipart type, boundary included.
+          ...(typeof init.body === "string" ? { "Content-Type": "application/json" } : {}),
+          ...options.headers?.(),
+          ...(init.headers ?? {}),
+        },
+      });
+    } catch {
+      // Offline, or the server went away mid-request.
+      throw new ApiError(0, "Could not reach the server. Check your connection.");
+    }
+    options.onResponse?.(response);
 
-  post: <T>(path: string, body?: unknown) =>
-    request<T>(path, {
-      method: "POST",
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }),
+    const text = await response.text();
+    let body: unknown = null;
+    if (text) {
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = null;
+      }
+    }
 
-  patch: <T>(path: string, body?: unknown) =>
-    request<T>(path, {
-      method: "PATCH",
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }),
+    if (!response.ok) {
+      const err = body as ApiErrorBody | null;
+      throw new ApiError(
+        response.status,
+        err?.error ?? `Request failed (${response.status})`,
+        err?.code,
+      );
+    }
 
-  put: <T>(path: string, body?: unknown) =>
-    request<T>(path, {
-      method: "PUT",
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }),
+    // Most routes wrap their payload in `data`; a few answer with a bare object,
+    // and a few add context beside it. Only the first kind is unwrapped.
+    return (isPlainEnvelope(body) ? (body as Envelope<T>).data : body) as T;
+  }
 
-  delete: <T>(path: string, body?: unknown) =>
-    request<T>(path, {
-      method: "DELETE",
-      body: body === undefined ? undefined : JSON.stringify(body),
-    }),
+  const withBody = (method: string) => (body?: unknown) => ({
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
 
-  /** Multipart upload, for the bank-statement import. */
-  upload: <T>(path: string, form: FormData) => request<T>(path, { method: "POST", body: form }),
-};
+  return {
+    get: <T>(path: string, params?: Record<string, unknown>) =>
+      request<T>(withQuery(path, params), { method: "GET" }),
+    post: <T>(path: string, body?: unknown) => request<T>(path, withBody("POST")(body)),
+    patch: <T>(path: string, body?: unknown) => request<T>(path, withBody("PATCH")(body)),
+    put: <T>(path: string, body?: unknown) => request<T>(path, withBody("PUT")(body)),
+    delete: <T>(path: string, body?: unknown) => request<T>(path, withBody("DELETE")(body)),
+    /** Multipart upload, for the bank-statement import. */
+    upload: <T>(path: string, form: FormData) => request<T>(path, { method: "POST", body: form }),
+  };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;
+
+/** The web app's client: same origin, cookie session. */
+export const api = createApiClient();
 
 /** The message to show a user for any thrown value. */
 export function errorMessage(err: unknown, fallback = "Something went wrong"): string {

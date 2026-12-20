@@ -1,0 +1,210 @@
+name: Android APK
+
+# Builds the Expo app in app/ into an installable APK, without an Expo account,
+# and opens it on an emulator to check it starts.
+#
+# - Pull requests: the APK is a workflow artifact.
+# - Every merge to main that touches the app or the shared code (src/lib,
+#   src/shared): a GitHub release with the next number (001, 002, ...) and the
+#   APK attached, once the signing secrets are set. Without them the APK stays
+#   an artifact.
+# - A numeric tag, or starting the workflow with a release number, publishes
+#   that release.
+#
+# Secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PASSWORD sign the APK with a
+# stable upload key (key alias "upload"), so every new version installs over the
+# old one. The variable API_URL overrides the server the app signs in to.
+
+on:
+  push:
+    branches: [main]
+    paths: [app/**, src/lib/**, src/shared/**, .github/workflows/android.yml]
+    tags: ["[0-9]*"]
+  pull_request:
+    paths: [app/**, src/lib/**, src/shared/**, .github/workflows/android.yml]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Release number and tag, for example 002. Leave empty to only build the APK.
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RELEASE: ${{ inputs.release || (github.ref_type == 'tag' && github.ref_name) || '' }}
+  KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      release: ${{ steps.number.outputs.release }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Release number for a merge to main
+        if: env.RELEASE == '' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning::No release: set ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PASSWORD (see app/README.md)."
+            exit 0
+          fi
+          last=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[].tag_name | select(test("^[0-9]+$")) | tonumber] | max // 0')
+          echo "RELEASE=$(printf '%03d' $((last + 1)))" >> "$GITHUB_ENV"
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test -- --ci
+      - name: Prebuild
+        # The release number becomes the versionCode (app.config.js), so each release installs over the last.
+        env:
+          EXPO_PUBLIC_RELEASE: ${{ env.RELEASE }}
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Require the upload key for releases
+        # A release signed with the public debug key could be replaced by anyone. Test builds may use it.
+        if: env.RELEASE != '' && env.KEYSTORE == ''
+        run: |
+          echo "::error::Set the secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PASSWORD before publishing a release (see app/README.md)."
+          exit 1
+
+      - name: Signing key
+        if: env.KEYSTORE != ''
+        run: |
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "CARROT_STORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+          echo "CARROT_KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        working-directory: app/android
+        env:
+          EXPO_PUBLIC_RELEASE: ${{ env.RELEASE }}
+          EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://tracker.hosting.home.mxgi.io' }}
+        # x86_64 as well, so the emulator in the smoke job runs the very APK that gets released.
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 --no-daemon
+
+      - name: Name the APK
+        run: |
+          name="CarrotTracker-${RELEASE:-build-${{ github.run_number }}}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "../$name"
+          ls -lh "../$name"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CarrotTracker-apk
+          path: CarrotTracker-*.apk
+
+      - name: Hand the release number to the release job
+        id: number
+        run: echo "release=$RELEASE" >> "$GITHUB_OUTPUT"
+
+  smoke:
+    # Opens the built APK on an Android emulator, signs in to a throwaway server
+    # with demo data on this runner and walks through every tab and menu entry.
+    needs: apk
+    if: needs.apk.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PB_VERSION: "0.40.3"
+      POCKETBASE_URL: http://127.0.0.1:8090
+      # A disposable instance that lives for this job only; not a secret.
+      POCKETBASE_ADMIN_EMAIL: ci@example.test
+      POCKETBASE_ADMIN_PASSWORD: ci-only-password-1234
+      PUBLIC_SITE_URL: http://localhost:4321
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: CarrotTracker-apk
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+
+      - name: Start PocketBase and the server, seed demo data
+        run: |
+          curl -fsSL -o /tmp/pb.zip \
+            "https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/pocketbase_${PB_VERSION}_linux_amd64.zip"
+          unzip -q /tmp/pb.zip pocketbase -d /tmp/pb
+          /tmp/pb/pocketbase superuser upsert "$POCKETBASE_ADMIN_EMAIL" "$POCKETBASE_ADMIN_PASSWORD" --dir /tmp/pb/pb_data
+          nohup /tmp/pb/pocketbase serve --http=127.0.0.1:8090 --dir /tmp/pb/pb_data > /tmp/pb/pb.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs "$POCKETBASE_URL/api/health" && break; sleep 1; done
+          npm run pb:sync
+          HOST=127.0.0.1 PORT=4321 nohup node dist/server/entry.mjs > /tmp/server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs -o /dev/null http://localhost:4321/ && break; sleep 1; done
+          APP_URL=http://localhost:4321 node scripts/seed-demo.mjs
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          # adb reverse: localhost:4321 on the emulator is the server on this runner.
+          script: |
+            adb reverse tcp:4321 tcp:4321
+            app/scripts/smoke.sh "$(ls CarrotTracker-*.apk | head -1)" http://localhost:4321 demo@example.test demo-password-123
+
+      - name: Server log
+        if: failure()
+        run: tail -100 /tmp/server.log
+
+  release:
+    # Only an APK that started on the emulator is published.
+    needs: [apk, smoke]
+    if: needs.apk.outputs.release != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: CarrotTracker-apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.apk.outputs.release }}
+          target_commitish: ${{ github.sha }}
+          name: Carrot Tracker ${{ needs.apk.outputs.release }}
+          files: CarrotTracker-*.apk
+          body: |
+            Android app to install directly.
+
+            1. Download `CarrotTracker-${{ needs.apk.outputs.release }}.apk` below and open it on the phone.
+            2. If asked, allow installing from this source.
+            3. Sign in with your Carrot Tracker account.

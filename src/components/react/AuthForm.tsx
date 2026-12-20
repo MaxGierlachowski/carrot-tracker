@@ -6,6 +6,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, ApiError, errorMessage } from "@/lib/api-client";
+import { signUp as requestAccount, signUpProblem } from "@/lib/signUp";
 
 interface AuthFormProps {
   /** An error passed in the URL, e.g. by a failed verification link. */
@@ -17,8 +18,6 @@ interface AuthFormProps {
 }
 
 type Mode = "signin" | "signup";
-
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function Notice({ tone, children }: { tone: "success" | "error"; children: React.ReactNode }) {
   return (
@@ -82,18 +81,12 @@ export default function AuthForm({ errorMessage: urlError, returnTo, isVerified 
   const signUp = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     reset();
-    if (!emailPattern.test(email)) {
-      return setFieldError({ field: "signup-email", message: "Enter a valid email address." });
-    }
-    if (password.length < 8) {
-      return setFieldError({ field: "signup-password", message: "Use at least 8 characters." });
-    }
-    if (password !== repeat) {
-      return setFieldError({ field: "signup-repeat", message: "The passwords do not match." });
-    }
+    const problem = signUpProblem(email, password, repeat);
+    if (problem)
+      return setFieldError({ field: `signup-${problem.field}`, message: problem.message });
     setIsBusy(true);
     try {
-      await api.post("/api/auth/signup", { email, password, passwordConfirm: repeat });
+      await requestAccount(api, email, password);
       // The answer is the same whether or not the address already had an account.
       setSentTo(email);
     } catch (err) {

@@ -1,0 +1,119 @@
+import "../global.css";
+
+import { QueryClientProvider } from "@tanstack/react-query";
+import { type ErrorBoundaryProps, Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { View } from "react-native";
+
+import { screens } from "@/lib/navigation";
+
+import { Button } from "~/components/ui/button";
+import { Text } from "~/components/ui/text";
+import { resetFilters } from "~/lib/filters";
+import { queryClient } from "~/lib/queryClient";
+import { session, useSession } from "~/lib/session";
+import { restoreThemePreference } from "~/lib/themePreference";
+import { useColors, useIsDark } from "~/lib/theme";
+
+// A link straight to a pushed screen still has the tabs underneath, so Back returns to them.
+export const unstable_settings = { initialRouteName: "(tabs)" };
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+// Screens pushed over the tabs, with the native header and its back button.
+const pushed = [
+  ["recurring/index", screens.recurring.label],
+  ["recurring/new", "New series"],
+  ["recurring/[id]", "Edit series"],
+  ["trips/index", screens.trips.label],
+  ["trips/[id]", "Trip"],
+  ["budgets/index", screens.budgets.label],
+  ["budgets/[id]", "Budget"],
+  ["category/[name]", "Category"],
+  ["import", screens.import.label],
+  ["bank", screens.bank.label],
+  ["settings/tracker", "General and members"],
+  ["settings/accounts", screens.accounts.label],
+  ["settings/ai", screens.ai.label],
+  ["settings/claude", screens.mcp.label],
+  ["settings/admin", screens.admin.label],
+] as const;
+
+/** A crash while rendering shows a message with retry instead of closing the app. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <View className="flex-1 justify-center gap-4 bg-background px-6">
+      <Text variant="heading">Something went wrong</Text>
+      <Text selectable className="text-sm text-muted-foreground">
+        {error.message}
+      </Text>
+      <Button onPress={retry}>Try again</Button>
+    </View>
+  );
+}
+
+export default function RootLayout() {
+  const { isLoaded, jar } = useSession();
+  const colors = useColors();
+  const isDark = useIsDark();
+
+  useEffect(() => {
+    session.load();
+    restoreThemePreference();
+  }, []);
+
+  useEffect(() => {
+    if (isLoaded) SplashScreen.hideAsync().catch(() => {});
+  }, [isLoaded]);
+
+  // Signing out leaves nothing of the previous account in memory.
+  const isSignedIn = Boolean(jar.pb_auth);
+  useEffect(() => {
+    if (isSignedIn) return;
+    queryClient.clear();
+    resetFilters();
+  }, [isSignedIn]);
+
+  if (!isLoaded) return null;
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <StatusBar style={isDark ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.foreground,
+          headerTitleStyle: { fontFamily: "Geist", fontWeight: "600" },
+          headerShadowVisible: false,
+        }}
+      >
+        <Stack.Protected guard={isSignedIn}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="add"
+            options={{ presentation: "modal", headerShown: true, title: "Add transaction" }}
+          />
+          <Stack.Screen
+            name="transaction/[id]"
+            options={{ presentation: "modal", headerShown: true, title: "Transaction" }}
+          />
+          <Stack.Screen
+            name="transaction/convert"
+            options={{ presentation: "modal", headerShown: true, title: "Make recurring" }}
+          />
+          {pushed.map(([name, title]) => (
+            <Stack.Screen key={name} name={name} options={{ headerShown: true, title }} />
+          ))}
+          <Stack.Screen name="bank-callback" />
+        </Stack.Protected>
+        <Stack.Protected guard={!isSignedIn}>
+          <Stack.Screen name="sign-in" />
+        </Stack.Protected>
+      </Stack>
+    </QueryClientProvider>
+  );
+}

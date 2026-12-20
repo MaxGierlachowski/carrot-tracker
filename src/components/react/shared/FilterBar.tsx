@@ -1,4 +1,3 @@
-import { endOfMonth, endOfYear, startOfMonth, startOfYear, subMonths } from "date-fns";
 import { CalendarIcon, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
@@ -11,6 +10,7 @@ import { useIsDesktop } from "@/hooks/useMediaQuery";
 import {
   type DateRangeValue,
   formatRangeLabel,
+  rangePresets,
   setDateRangeFilter,
   shiftDateRange,
   toDateRange,
@@ -28,33 +28,6 @@ interface FilterBarProps {
   children?: ReactNode;
   className?: string;
 }
-
-const presets: { label: string; range: () => DateRangeValue | undefined }[] = [
-  {
-    label: "This month",
-    range: () => ({ from: startOfMonth(new Date()), to: endOfMonth(new Date()) }),
-  },
-  {
-    label: "Last month",
-    range: () => {
-      const last = subMonths(new Date(), 1);
-      return { from: startOfMonth(last), to: endOfMonth(last) };
-    },
-  },
-  {
-    label: "Last 3 months",
-    range: () => ({ from: startOfMonth(subMonths(new Date(), 2)), to: endOfMonth(new Date()) }),
-  },
-  {
-    label: "Last 6 months",
-    range: () => ({ from: startOfMonth(subMonths(new Date(), 5)), to: endOfMonth(new Date()) }),
-  },
-  {
-    label: "This year",
-    range: () => ({ from: startOfYear(new Date()), to: endOfYear(new Date()) }),
-  },
-  { label: "All time", range: () => undefined },
-];
 
 /**
  * The period and account filters. Writes `start_date`, `end_date`,
@@ -133,7 +106,7 @@ export function FilterBar({
           <PopoverContent className="w-auto p-0" align="start">
             <div className="flex flex-col sm:flex-row">
               <div className="flex flex-wrap gap-1 border-b p-2 sm:w-36 sm:flex-col sm:border-r sm:border-b-0">
-                {presets.map((preset) => (
+                {rangePresets.map((preset) => (
                   <Button
                     key={preset.label}
                     variant="ghost"

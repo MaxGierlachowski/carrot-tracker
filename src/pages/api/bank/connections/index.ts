@@ -10,6 +10,7 @@ import {
   listAspsps,
   startAuthorization,
 } from "@/server/services/banking/enableBanking";
+import { APP_STATE_PREFIX } from "@/server/services/banking/finishConnection";
 import { connectBankBody } from "@/shared/schemas";
 
 /** Ask for no more than this, even where a bank allows longer. */
@@ -37,7 +38,7 @@ export const POST = handle(async ({ request, locals, cookies }) => {
   await requireMembership(locals.pb, trackerId, user.id, { owner: true });
   if (!isBankingConfigured()) throw badRequest("Bank sync is not configured", "not_configured");
 
-  const { bankName, country } = await readBody(request, connectBankBody);
+  const { bankName, country, client } = await readBody(request, connectBankBody);
   const bank = (await listAspsps(country)).find((a) => a.name === bankName);
   if (!bank) throw badRequest(`Unknown bank "${bankName}" in ${country}`);
 
@@ -49,7 +50,7 @@ export const POST = handle(async ({ request, locals, cookies }) => {
   const validUntil = new Date(Date.now() + (consentSeconds - 60) * 1000);
 
   const adminPb = await getAdminPb();
-  const state = randomBytes(24).toString("hex");
+  const state = (client === "app" ? APP_STATE_PREFIX : "") + randomBytes(24).toString("hex");
   const connectionId = await banking.createPending(adminPb, {
     trackerId,
     userId: user.id,

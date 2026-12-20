@@ -8,15 +8,19 @@ import { Button } from "@/components/ui/button";
 import { useApi } from "@/hooks/useApi";
 import { budgetEvents } from "@/hooks/useBudgets";
 import { api, errorMessage } from "@/lib/api-client";
+import {
+  amountOf,
+  budgetIcon,
+  leftLabel,
+  reminderLine,
+  suggestionKey as keyOf,
+} from "@/lib/budgetView";
 import { emit } from "@/lib/events";
 import type { BudgetCheck, BudgetSuggestion } from "@/shared/types";
 
 import { BudgetMeter } from "./BudgetMeter";
-import { budgetIcon, leftLabel, reminderLine } from "./labels";
 
 const seenKey = "carrot:budget-seen";
-
-const keyOf = (s: BudgetSuggestion) => `${s.budgetId}:${s.transaction.id}`;
 
 function readSeen(): Set<string> {
   try {
@@ -52,7 +56,7 @@ export function BudgetCheckCard() {
       await (isIn ? api.post(path, body) : api.delete(path, body));
       dismiss(s);
       emit("transactions-changed");
-      if (isIn) toast.success(`${s.budgetTitle}: ${reminderLine(budgetOf(s), s.status)}`);
+      if (isIn) toast.success(`${s.budgetTitle}: ${reminderLine(amountOf(s), s.status)}`);
     } catch (err) {
       toast.error(errorMessage(err, "Could not update the budget"));
     } finally {
@@ -104,7 +108,7 @@ export function BudgetCheckCard() {
               <BudgetMeter
                 className="flex-1"
                 status={s.status}
-                spentLabel={reminderLine(budgetOf(s), s.status)}
+                spentLabel={reminderLine(amountOf(s), s.status)}
                 leftLabel=""
               />
               <Button variant="ghost" size="sm" onClick={() => dismiss(s)}>
@@ -117,8 +121,6 @@ export function BudgetCheckCard() {
     </SectionCard>
   );
 }
-
-const budgetOf = (s: BudgetSuggestion) => ({ amount: s.status.spent + s.status.left });
 
 function BookingLine({ s, label }: { s: BudgetSuggestion; label: string }) {
   const t = s.transaction;

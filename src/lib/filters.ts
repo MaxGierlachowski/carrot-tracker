@@ -12,11 +12,14 @@ import {
   differenceInCalendarDays,
   differenceInCalendarMonths,
   endOfMonth,
+  endOfYear,
   format,
   isSameDay,
   isSameMonth,
   isSameYear,
   startOfMonth,
+  startOfYear,
+  subMonths,
 } from "date-fns";
 
 import { emit } from "@/lib/events";
@@ -147,3 +150,27 @@ export function formatRangeLabel(
     ? `${format(from, "d MMM")} to ${format(to, "d MMM yyyy")}`
     : `${format(from, "d MMM yyyy")} to ${format(to, "d MMM yyyy")}`;
 }
+
+const months = (today: Date, back: number): DateRangeValue => ({
+  from: startOfMonth(subMonths(today, back)),
+  to: endOfMonth(today),
+});
+
+/** The period picker's shortcuts, on the web and in the app. All time has no range. */
+export const rangePresets: {
+  label: string;
+  range: (today?: Date) => DateRangeValue | undefined;
+}[] = [
+  { label: "This month", range: (today = new Date()) => months(today, 0) },
+  {
+    label: "Last month",
+    range: (today = new Date()) => months(subMonths(today, 1), 0),
+  },
+  { label: "Last 3 months", range: (today = new Date()) => months(today, 2) },
+  { label: "Last 6 months", range: (today = new Date()) => months(today, 5) },
+  {
+    label: "This year",
+    range: (today = new Date()) => ({ from: startOfYear(today), to: endOfYear(today) }),
+  },
+  { label: "All time", range: () => undefined },
+];

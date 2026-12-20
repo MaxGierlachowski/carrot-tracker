@@ -5,29 +5,13 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useApi } from "@/hooks/useApi";
 import { api, errorMessage } from "@/lib/api-client";
+import { describeCategorizeAll } from "@/lib/categoryActions";
 import { emit } from "@/lib/events";
 import type { AiAccuracyStats, CategorizeAllResponse } from "@/shared/types";
 
 interface CategorizeAllStripProps {
   trackerId: string;
   isAiEnabled: boolean;
-}
-
-function describe(r: CategorizeAllResponse): string {
-  const parts = [`${r.updated} of ${r.processed} bookings changed`];
-  if (r.needsReview) parts.push(`${r.needsReview} need a check`);
-  if (r.skipped) parts.push(`${r.skipped} skipped (set by you, or transfers)`);
-  const ai =
-    r.aiStatus === "disabled"
-      ? " AI categorization is off, so only rules and keywords decided."
-      : r.aiStatus === "not_configured"
-        ? " No AI provider is set up, so only rules and keywords decided."
-        : r.aiStatus === "failed"
-          ? " The AI was unreachable, so rules and keywords decided."
-          : r.aiStatus === "partial"
-            ? " The AI answered only some rows; keywords decided the rest."
-            : "";
-  return `${parts.join(", ")}.${ai}`;
 }
 
 /** The 30-day "% kept" summary and the re-categorize-all action. */
@@ -46,7 +30,7 @@ export function CategorizeAllStrip({ trackerId, isAiEnabled }: CategorizeAllStri
     setResult(null);
     try {
       const response = await api.post<CategorizeAllResponse>("/api/ai/categorize-all", { fresh });
-      setResult({ ok: response.aiStatus !== "failed", text: describe(response) });
+      setResult({ ok: response.aiStatus !== "failed", text: describeCategorizeAll(response) });
       emit("transactions-changed");
       void refetch();
     } catch (err) {

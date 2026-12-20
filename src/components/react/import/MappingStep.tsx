@@ -11,22 +11,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { ColumnMapping, ParseError } from "@/lib/parsers/types";
-
-type ColumnKey = keyof ColumnMapping;
-
-const fields: { key: ColumnKey; label: string; hint?: string }[] = [
-  { key: "dateColumn", label: "Date (required)" },
-  { key: "descriptionColumn", label: "Description (required)" },
-  { key: "amountColumn", label: "Amount", hint: "One signed column. Or use debit and credit." },
-  { key: "debitColumn", label: "Debit (money out)" },
-  { key: "creditColumn", label: "Credit (money in)" },
-  { key: "counterpartyColumn", label: "Payee or payer", hint: "Preferred over the description." },
-  {
-    key: "indicatorColumn",
-    label: "Debit/credit marker",
-    hint: "S/H column for unsigned amounts.",
-  },
-];
+import {
+  type ColumnKey,
+  isMappingComplete as isComplete,
+  mappingFields as fields,
+} from "@/lib/statementImport";
 
 const ignore = "__ignore__";
 
@@ -39,12 +28,6 @@ interface MappingStepProps {
   isBusy: boolean;
   onBack: () => void;
   onContinue: (mapping: ColumnMapping) => void;
-}
-
-function isComplete(m: Partial<ColumnMapping>): m is ColumnMapping {
-  return Boolean(
-    m.dateColumn && m.descriptionColumn && (m.amountColumn || m.debitColumn || m.creditColumn),
-  );
 }
 
 /** Step 2, only when the columns could not be detected: pick each one by hand. */

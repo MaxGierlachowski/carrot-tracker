@@ -3,8 +3,9 @@ import { toast } from "sonner";
 
 import { api, errorMessage } from "@/lib/api-client";
 import { getCategoryLabel } from "@/lib/categories";
+import { acceptCategories, similarOffer } from "@/lib/categoryActions";
 import { emit } from "@/lib/events";
-import type { ApplySimilarResponse, CorrectionResult, Id } from "@/shared/types";
+import type { Id } from "@/shared/types";
 
 /**
  * What follows a hand-picked category: an Undo, and the offer to give the
@@ -13,25 +14,18 @@ import type { ApplySimilarResponse, CorrectionResult, Id } from "@/shared/types"
 export function useCategoryActions() {
   const offerApplySimilar = useCallback(async (transactionId: Id) => {
     try {
-      const preview = await api.post<ApplySimilarResponse>("/api/ai/apply-similar", {
-        transactionId,
-        dryRun: true,
-      });
-      if (preview.count === 0) return;
-      const label = getCategoryLabel(preview.category);
-      toast(`${preview.count} similar ${preview.count === 1 ? "booking" : "bookings"} found`, {
-        description: `Same merchant, not yet confirmed. File them under ${label} too?`,
+      const offer = await similarOffer(api, transactionId);
+      if (!offer) return;
+      toast(offer.title, {
+        description: offer.description,
         duration: 10_000,
         action: {
-          label: `Apply to ${preview.count} similar`,
+          label: offer.actionLabel,
           onClick: async () => {
             try {
-              const done = await api.post<ApplySimilarResponse>("/api/ai/apply-similar", {
-                transactionId,
-                dryRun: false,
-              });
+              const done = await offer.apply();
               emit("transactions-changed");
-              toast.success(`${done.count} more filed under ${label}`);
+              toast.success(done);
             } catch (err) {
               toast.error(errorMessage(err, "Could not apply the category"));
             }
@@ -67,10 +61,9 @@ export function useCategoryActions() {
   /** Confirms the categories the AI suggested for these rows. */
   const accept = useCallback(async (transactionIds: Id[]) => {
     try {
-      const result = await api.post<CorrectionResult>("/api/ai/accept", { transactionIds });
+      const message = await acceptCategories(api, transactionIds);
       emit("transactions-changed");
-      const count = result.confirmed.length;
-      toast.success(count === 1 ? "Category confirmed" : `${count} categories confirmed`);
+      toast.success(message);
     } catch (err) {
       toast.error(errorMessage(err, "Could not confirm the category"));
     }

@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 
+import { merchantColor, merchantInitials } from "@/lib/merchantAvatar";
 import { cn } from "@/lib/utils";
 
 export type MerchantIconSize = "sm" | "md" | "lg";
@@ -24,41 +25,6 @@ const iconSizeClasses: Record<MerchantIconSize, string> = {
   lg: "h-6 w-6",
 };
 
-/**
- * Get initials from a merchant name
- * - Takes first letter of first word and first letter of last word
- * - Maximum 2 characters
- * - Uppercase
- */
-function getInitials(name: string): string {
-  if (!name || name.trim().length === 0) return "?";
-
-  const words = name.trim().split(/\s+/);
-  if (words.length === 1) {
-    return words[0].slice(0, 2).toUpperCase();
-  }
-
-  const firstInitial = words[0][0] || "";
-  const lastInitial = words[words.length - 1][0] || "";
-  return (firstInitial + lastInitial).toUpperCase();
-}
-
-/**
- * A deterministic background colour for the initials, from the merchant name.
- *
- * OKLCH at a fixed lightness of 0.5 keeps every hue at least 5:1 against the
- * white initials. HSL at 45-55% lightness did not: yellows and greens came out
- * around 3:1, which failed WCAG AA.
- */
-function getBackgroundColor(name: string): string {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  const hue = Math.abs(hash % 360);
-  return `oklch(0.5 0.12 ${hue})`;
-}
-
 export function MerchantIcon({
   name,
   logoUrl,
@@ -78,8 +44,8 @@ export function MerchantIcon({
     setIsLoading(false);
   }, []);
 
-  const initials = getInitials(name);
-  const bgColor = getBackgroundColor(name);
+  const initials = merchantInitials(name);
+  const bgColor = merchantColor(name);
   const hasValidLogo = logoUrl && !imageError;
 
   // Generate aria-label if not provided

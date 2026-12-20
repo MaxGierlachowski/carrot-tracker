@@ -10,21 +10,11 @@
 import { toast } from "sonner";
 
 import { api } from "@/lib/api-client";
+import { type BudgetNote, budgetNotes } from "@/lib/budgetView";
 import { emit } from "@/lib/events";
-import type { BudgetCheck, BudgetTone } from "@/shared/types";
-
-import { budgetIcon, reminderLine } from "./labels";
+import type { BudgetCheck } from "@/shared/types";
 
 const storageKey = "carrot:budget-notes";
-
-interface BudgetNote {
-  id: string;
-  title: string;
-  description: string;
-  tone: BudgetTone;
-  /** Set when the booking might belong to the budget: the button counts it. */
-  include?: { budgetId: string; transactionId: string };
-}
 
 function read(): BudgetNote[] {
   try {
@@ -40,23 +30,6 @@ function write(notes: BudgetNote[]) {
 }
 
 const forget = (id: string) => write(read().filter((n) => n.id !== id));
-
-function notesOf(check: BudgetCheck): BudgetNote[] {
-  const counted = check.counted.map((s) => ({
-    id: `counted-${s.budgetId}-${s.transaction.id}`,
-    title: `${budgetIcon({ emoji: s.budgetEmoji })} ${s.budgetTitle}`,
-    description: reminderLine({ amount: s.status.spent + s.status.left }, s.status),
-    tone: s.status.tone,
-  }));
-  const suggested = check.suggested.map((s) => ({
-    id: `suggested-${s.budgetId}-${s.transaction.id}`,
-    title: `Part of ${s.budgetTitle}?`,
-    description: `If it counts: ${reminderLine({ amount: s.status.spent + s.status.left }, s.status)}`,
-    tone: "ok" as const,
-    include: { budgetId: s.budgetId, transactionId: s.transaction.id },
-  }));
-  return [...counted, ...suggested];
-}
 
 function show(note: BudgetNote) {
   const options = {
@@ -95,7 +68,7 @@ export function showPendingBudgetNotes() {
 export async function remindBudgets(transactionId: string): Promise<void> {
   try {
     const check = await api.get<BudgetCheck>("/api/budgets/check", { transactionId });
-    const notes = notesOf(check);
+    const notes = budgetNotes(check);
     if (!notes.length) return;
     write([...read(), ...notes]);
     notes.forEach(show);
