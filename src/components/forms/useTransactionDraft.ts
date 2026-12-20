@@ -18,6 +18,8 @@ export interface TransactionDraft {
   interval: string;
   /** Empty: no end. The series starts on `date`. */
   endDate: string;
+  /** Reveal day of a surprise gift; empty when it is none. */
+  surpriseUntil: string;
 }
 
 type DraftEvent =
@@ -40,6 +42,7 @@ export function emptyDraft(): TransactionDraft {
     frequency: "monthly",
     interval: "1",
     endDate: "",
+    surpriseUntil: "",
   };
 }
 

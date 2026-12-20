@@ -1,4 +1,7 @@
+import { useEffect } from "react";
 import { Toaster as Sonner } from "sonner";
+
+import { showPendingBudgetNotes } from "@/components/react/budgets/budgetReminders";
 
 /**
  * Mounts the toast surface. One instance, rendered by the base layout, is
@@ -8,6 +11,9 @@ import { Toaster as Sonner } from "sonner";
  * the theme. On mobile they sit above the tab bar.
  */
 export default function Toaster() {
+  // Budget reminders queued by the page before (the add page navigates on save).
+  useEffect(() => showPendingBudgetNotes(), []);
+
   return (
     <Sonner
       position="bottom-right"

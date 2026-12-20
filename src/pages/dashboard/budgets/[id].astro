@@ -1,0 +1,18 @@
+---
+import { BudgetDetail } from "@/components/react/budgets/BudgetDetail";
+import DashboardLayout from "@/layouts/DashboardLayout.astro";
+
+const { id } = Astro.params;
+
+if (!id) {
+  return Astro.redirect("/dashboard/budgets");
+}
+---
+
+<DashboardLayout
+  title="Budget - Carrot Tracker"
+  description="See how much of a budget is used, plan purchases on its list and check the bookings that count."
+>
+  {/* client:only: the budget loads in the browser, so there is nothing to render on the server. */}
+  <BudgetDetail client:only="react" budgetId={id} />
+</DashboardLayout>

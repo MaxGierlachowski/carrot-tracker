@@ -183,6 +183,7 @@ export const POST = handle(async ({ request, locals, cookies }) => {
     date: body.date,
     accountId: body.accountId ?? null,
     categorySource: body.categorySource,
+    surpriseUntil: body.surpriseUntil ?? null,
   });
   return json({ data: created }, 201);
 });

@@ -1,5 +1,5 @@
 import { getAdminPb } from "@/server/db/pb";
-import { found, handle, json, parse, readBody } from "@/server/http";
+import { forbidden, found, handle, json, parse, readBody } from "@/server/http";
 import { loadSeries, loadTransaction } from "@/server/loaders";
 import * as accountsRepo from "@/server/repositories/accounts";
 import * as transactionsRepo from "@/server/repositories/transactions";
@@ -24,6 +24,11 @@ export const PATCH = handle(async (ctx) => {
   const { locals, request, url } = ctx;
   const { user, trackerId, transaction } = await loadTransaction(ctx);
   const body = await readBody(request, updateTransactionBody);
+  if (transaction.isHidden)
+    throw forbidden("This booking is a surprise. Only its booker can change it.");
+  if (body.surpriseUntil !== undefined && !transaction.isMine) {
+    throw forbidden("Only the person who booked it can make it a surprise.");
+  }
   const mode: SeriesMode = parse(seriesMode, url.searchParams.get("mode") ?? undefined);
   // The relation would accept any account the caller can see, in any tracker.
   if (body.accountId) {
@@ -79,6 +84,8 @@ export const PUT = PATCH;
 export const DELETE = handle(async (ctx) => {
   const { locals, url } = ctx;
   const { trackerId, transaction } = await loadTransaction(ctx);
+  if (transaction.isHidden)
+    throw forbidden("This booking is a surprise. Only its booker can delete it.");
   const mode: SeriesMode = parse(seriesMode, url.searchParams.get("mode") ?? undefined);
 
   if (transaction.recurringId) {

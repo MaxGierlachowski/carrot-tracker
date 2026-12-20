@@ -4,6 +4,7 @@ import {
   Landmark,
   List,
   type LucideIcon,
+  PiggyBank,
   Plane,
   Repeat,
   Settings,
@@ -16,6 +17,7 @@ export type NavKey =
   | "recurring"
   | "statistics"
   | "trips"
+  | "budgets"
   | "import"
   | "bank"
   | "settings";
@@ -53,6 +55,7 @@ export const navItems: Record<NavKey, NavItem> = {
     keepsFilters: true,
   },
   trips: { key: "trips", label: "Trips", href: "/dashboard/trips", icon: Plane },
+  budgets: { key: "budgets", label: "Budgets", href: "/dashboard/budgets", icon: PiggyBank },
   import: { key: "import", label: "Import CSV", href: "/dashboard/upload-statement", icon: Upload },
   bank: { key: "bank", label: "Bank sync", href: "/dashboard/settings/bank-sync", icon: Landmark },
   settings: {
@@ -63,10 +66,17 @@ export const navItems: Record<NavKey, NavItem> = {
   },
 };
 
-export const mainNav: NavKey[] = ["overview", "transactions", "recurring", "statistics", "trips"];
+export const mainNav: NavKey[] = [
+  "overview",
+  "transactions",
+  "recurring",
+  "statistics",
+  "trips",
+  "budgets",
+];
 export const dataNav: NavKey[] = ["import", "bank"];
 /** What the mobile "More" sheet holds: everything not in the tab bar. */
-export const moreNav: NavKey[] = ["recurring", "trips", "import", "bank", "settings"];
+export const moreNav: NavKey[] = ["recurring", "trips", "budgets", "import", "bank", "settings"];
 
 /** Which nav item a path belongs to. Bank sync lives under settings but has its own item. */
 export function navKeyForPath(pathname: string): NavKey | null {
@@ -78,7 +88,7 @@ export function navKeyForPath(pathname: string): NavKey | null {
   if (path.startsWith("/dashboard/add-") || path.startsWith("/dashboard/transactions")) {
     return "transactions";
   }
-  for (const key of ["recurring", "statistics", "trips"] as const) {
+  for (const key of ["recurring", "statistics", "trips", "budgets"] as const) {
     if (path.startsWith(`/dashboard/${key}`)) return key;
   }
   return null;

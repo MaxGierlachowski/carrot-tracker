@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { transactionQuery } from "./schemas";
+import {
+  createBudgetBody,
+  transactionQuery,
+  updateBudgetBody,
+  updateBudgetItemBody,
+} from "./schemas";
 
 describe("transactionQuery", () => {
   describe("sortBy", () => {
@@ -71,5 +76,26 @@ describe("transactionQuery", () => {
       expect(transactionQuery.parse({ categoryStatus: "review" }).categoryStatus).toBe("review");
       expect(() => transactionQuery.parse({ categoryStatus: "maybe" })).toThrow();
     });
+  });
+});
+
+describe("budgets", () => {
+  it("fills defaults on create but leaves an edit's missing fields alone", () => {
+    const created = createBudgetBody.parse({ title: "Gifts", amount: 500, period: "yearly" });
+    expect(created.warnAt).toBe(80);
+    expect(created.categories).toEqual([]);
+    expect(updateBudgetBody.parse({ title: "Gifts" })).toEqual({ title: "Gifts" });
+    expect(updateBudgetItemBody.parse({ transactionIds: [] })).toEqual({ transactionIds: [] });
+  });
+
+  it("needs both dates, in order, for a date range", () => {
+    const base = { title: "Gifts", amount: 500, period: "range" };
+    expect(() => createBudgetBody.parse(base)).toThrow();
+    expect(() =>
+      createBudgetBody.parse({ ...base, startDate: "2027-12-24", endDate: "2027-11-01" }),
+    ).toThrow();
+    expect(
+      createBudgetBody.parse({ ...base, startDate: "2027-11-01", endDate: "2027-12-24" }).period,
+    ).toBe("range");
   });
 });

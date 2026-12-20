@@ -1,3 +1,4 @@
+import { BudgetCheckCard } from "@/components/react/budgets/BudgetCheckCard";
 import { filterQuery } from "@/components/react/shell/nav";
 import { useFilterQuery } from "@/components/react/shell/useNavState";
 import { useFilters } from "@/hooks/useFilters";
@@ -32,6 +33,7 @@ export default function OverviewPage({
   return (
     <div className="flex flex-col gap-3 lg:gap-6">
       <KpiRow filters={filters} />
+      <BudgetCheckCard />
       {/* On a phone the bookings come first; the two insight cards follow them. */}
       <div className="grid gap-4 max-lg:order-last max-lg:pt-3 lg:grid-cols-[1.6fr_1fr]">
         <SpendingCard filters={filters} query={query} />
