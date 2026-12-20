@@ -613,6 +613,49 @@ console.log("\ntrips are shared within their tracker");
   }
 }
 
+console.log("\nbudgets are shared within their tracker");
+{
+  const budget = await users.alice.pb.collection("budgets").create({
+    user: users.alice.id,
+    tracker: tracker.id,
+    title: "Shared budget",
+    amount: 500,
+    period: "yearly",
+  });
+  await allowed("a co-member can read the budget", () =>
+    users.bob.pb.collection("budgets").getOne(budget.id),
+  );
+  await allowed("a co-member can count a transaction in it", () =>
+    users.bob.pb.collection("budgets").update(budget.id, { "transactions+": [tx.id] }),
+  );
+  await denied("a non-member cannot read it", () =>
+    outsiderPb.collection("budgets").getOne(budget.id),
+  );
+  await denied("an update cannot move it to another tracker", () =>
+    users.bob.pb.collection("budgets").update(budget.id, { tracker: otherTracker.id }),
+  );
+  await denied("a member cannot create a budget in someone else's name", () =>
+    users.bob.pb.collection("budgets").create({
+      user: users.alice.id,
+      tracker: tracker.id,
+      title: "Forged",
+      amount: 1,
+      period: "yearly",
+    }),
+  );
+  const item = await users.bob.pb
+    .collection("budget_items")
+    .create({ budget: budget.id, tracker: tracker.id, title: "Mum" });
+  await denied("a non-member cannot read its list", () =>
+    outsiderPb.collection("budget_items").getOne(item.id),
+  );
+  await denied("a list item cannot claim another tracker than its budget's", () =>
+    users.alice.pb
+      .collection("budget_items")
+      .create({ budget: budget.id, tracker: otherTracker.id, title: "Forged" }),
+  );
+}
+
 console.log("\ninvitations and remittance");
 {
   const invitation = await users.alice.pb.collection("tracker_invitations").create({

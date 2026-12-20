@@ -1,0 +1,14 @@
+---
+import BudgetsContent from "@/components/react/budgets/BudgetsContent";
+import DashboardLayout from "@/layouts/DashboardLayout.astro";
+---
+
+<DashboardLayout
+  title="Budgets - Carrot Tracker"
+  description="Set a spending limit for a goal or a season and see how much is left after every purchase."
+  keywords={["budget", "spending limit", "gift budget", "christmas budget", "planned expenses"]}
+>
+  <div transition:animate="slide">
+    <BudgetsContent client:load />
+  </div>
+</DashboardLayout>

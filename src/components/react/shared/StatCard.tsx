@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import type { AmountKind } from "@/lib/format";
+import { type AmountKind, formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { Amount } from "./Amount";
@@ -21,6 +21,8 @@ interface StatCardProps {
   /** `hero` is the ink Balance card. */
   variant?: "default" | "hero";
   isLoading?: boolean;
+  /** false shows a plain amount without sign or colour, e.g. a budget limit. */
+  signed?: boolean;
   className?: string;
 }
 
@@ -35,6 +37,7 @@ export function StatCard({
   caption,
   variant = "default",
   isLoading = false,
+  signed = true,
   className,
 }: StatCardProps) {
   const isHero = variant === "hero";
@@ -63,6 +66,10 @@ export function StatCard({
       </div>
       {isLoading ? (
         <Skeleton className={cn("h-8 w-2/3", isHero && "bg-primary-foreground/20")} />
+      ) : !signed ? (
+        <span className="text-xl leading-[1.2] font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl">
+          {formatCurrency(value)}
+        </span>
       ) : (
         <Amount
           value={value}

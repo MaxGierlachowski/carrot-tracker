@@ -11,9 +11,13 @@ const pendingCategory = "other";
 /**
  * Saves the draft as a booking or, when it repeats, as a series (whose
  * bookings materialize as their dates come). A booking without a category is
- * handed to the categorization pipeline right after.
+ * handed to the categorization pipeline right after. Resolves to the booking
+ * (null for a series), so the caller can check it against the budgets.
  */
-export async function saveDraft(type: TransactionType, draft: TransactionDraft): Promise<void> {
+export async function saveDraft(
+  type: TransactionType,
+  draft: TransactionDraft,
+): Promise<Transaction | null> {
   const common = {
     type,
     description: draft.description.trim(),
@@ -32,13 +36,14 @@ export async function saveDraft(type: TransactionType, draft: TransactionDraft):
     });
     emit("recurring-changed");
     emit("transactions-changed");
-    return;
+    return null;
   }
 
   const created = await api.post<Transaction>("/api/transactions", {
     ...common,
     date: draft.date,
     categorySource: draft.category ? "manual" : "keyword",
+    surpriseUntil: draft.surpriseUntil || null,
   });
   if (!draft.category) {
     try {
@@ -48,4 +53,5 @@ export async function saveDraft(type: TransactionType, draft: TransactionDraft):
     }
   }
   emit("transactions-changed");
+  return created;
 }

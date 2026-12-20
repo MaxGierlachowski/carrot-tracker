@@ -431,6 +431,81 @@ console.log("\ntrips");
   check("transaction detached", detached.body?.data?.transactions?.length === 0);
 }
 
+console.log("\nbudgets");
+{
+  // The expense above is "shopping" (after its edit) on 2026-03-05; a range around it
+  // counts it by category.
+  const created = await session.json("/api/budgets", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Groceries March",
+      emoji: "🛒",
+      amount: 100,
+      period: "range",
+      startDate: "2026-03-01",
+      endDate: "2026-03-31",
+      categories: ["shopping"],
+    }),
+  });
+  check("budget created", created.status === 201, JSON.stringify(created.body));
+  const budgetId = created.body?.data?.id;
+
+  const bad = await session.json("/api/budgets", {
+    method: "POST",
+    body: JSON.stringify({ title: "No dates", amount: 10, period: "range" }),
+  });
+  check("a date range without dates is rejected", bad.status === 400, `${bad.status}`);
+
+  const detail = await session.json(`/api/budgets/${budgetId}`);
+  check(
+    "the category match counts",
+    detail.body?.data?.status?.spent === 4.5 && detail.body?.data?.transactions?.length === 1,
+    JSON.stringify(detail.body?.data?.status),
+  );
+
+  const check1 = await session.json(`/api/budgets/check?transactionId=${expenseId}`);
+  check(
+    "check answers with counted and suggested",
+    hasKeys(check1.body?.data, ["counted", "suggested"]),
+  );
+
+  await session.json(`/api/budgets/${budgetId}/transactions`, {
+    method: "DELETE",
+    body: JSON.stringify({ transactionIds: [expenseId] }),
+  });
+  const out = await session.json(`/api/budgets/${budgetId}`);
+  check("taking a category match out keeps it out", out.body?.data?.status?.spent === 0);
+
+  await session.json(`/api/budgets/${budgetId}/transactions`, {
+    method: "POST",
+    body: JSON.stringify({ transactionIds: [expenseId] }),
+  });
+  const back = await session.json(`/api/budgets/${budgetId}`);
+  check("adding it again counts it once", back.body?.data?.status?.count === 1);
+
+  const item = await session.json(`/api/budgets/${budgetId}/items`, {
+    method: "POST",
+    body: JSON.stringify({ title: "Coffee", plannedAmount: 5 }),
+  });
+  check("gift list item created", item.status === 201, JSON.stringify(item.body));
+  const linked = await session.json(`/api/budgets/${budgetId}/items/${item.body?.data?.id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ transactionIds: [expenseId] }),
+  });
+  check("item linked to its booking", linked.body?.data?.transactionIds?.length === 1);
+
+  const list = await session.json("/api/budgets");
+  check(
+    "budget list carries the status",
+    list.body?.data?.some((s) => s.budget.id === budgetId && s.status.count === 1),
+  );
+  const pendingRes = await session.json("/api/budgets/pending");
+  check("pending budget checks answer", pendingRes.status === 200);
+
+  const del = await session.json(`/api/budgets/${budgetId}`, { method: "DELETE" });
+  check("budget deleted", del.status === 200);
+}
+
 console.log("\ntransfers between own accounts");
 {
   const second = await session.json("/api/accounts", {
@@ -679,6 +754,65 @@ console.log("\ninvitations: resend, confirm, leave");
     "the member now belongs to the tracker",
     memberTrackers.body?.data?.some((t) => t.id === trackerId && t.role === "member"),
   );
+
+  // A gift for the other member: they see the amount, not what it was.
+  member.cookies.set("current_tracker_id", trackerId);
+  const gift = await session.json("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "expense",
+      description: "Secret perfume",
+      amount: 79,
+      category: "shopping",
+      date: "2026-12-01",
+      surpriseUntil: "2099-12-25",
+    }),
+  });
+  const giftId = gift.body?.data?.id;
+  check("a surprise can be booked", gift.status === 201, JSON.stringify(gift.body));
+  const theirs = await member.json(`/api/transactions/${giftId}`);
+  check(
+    "the other member sees the amount but not what it was",
+    theirs.body?.data?.description === "Surprise" &&
+      theirs.body?.data?.amount === 79 &&
+      theirs.body?.data?.isHidden === true,
+    JSON.stringify(theirs.body?.data),
+  );
+  const searched = await member.json("/api/transactions?search=perfume");
+  check(
+    "a search does not find it by what it hides",
+    !searched.body?.data?.some((t) => t.id === giftId),
+  );
+  const mine = await session.json(`/api/transactions/${giftId}`);
+  check("the booker still sees it in full", mine.body?.data?.description === "Secret perfume");
+  const edit = await member.json(`/api/transactions/${giftId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ description: "Peek" }),
+  });
+  check("the other member cannot change it", edit.status === 403, `${edit.status}`);
+  const drop = await member.json(`/api/transactions/${giftId}`, { method: "DELETE" });
+  check("nor delete it", drop.status === 403, `${drop.status}`);
+
+  const giftBudget = await session.json("/api/budgets", {
+    method: "POST",
+    body: JSON.stringify({ title: "Gifts", amount: 300, period: "yearly" }),
+  });
+  const giftBudgetId = giftBudget.body?.data?.id;
+  await session.json(`/api/budgets/${giftBudgetId}/items`, {
+    method: "POST",
+    body: JSON.stringify({ title: "Perfume", plannedAmount: 80, surpriseUntil: "2099-12-25" }),
+  });
+  const theirList = await member.json(`/api/budgets/${giftBudgetId}`);
+  const theirItem = theirList.body?.data?.items?.[0];
+  check(
+    "a surprise on the gift list shows only its amount",
+    theirItem?.title === "Surprise" && theirItem?.plannedAmount === 80,
+    JSON.stringify(theirItem),
+  );
+  const myList = await session.json(`/api/budgets/${giftBudgetId}`);
+  check("its planner sees the title", myList.body?.data?.items?.[0]?.title === "Perfume");
+  await session.json(`/api/budgets/${giftBudgetId}`, { method: "DELETE" });
+  await session.json(`/api/transactions/${giftId}`, { method: "DELETE" });
 
   const left = await member.json(`/api/trackers/${trackerId}/leave`, {
     method: "POST",

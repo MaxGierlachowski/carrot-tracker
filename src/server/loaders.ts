@@ -16,6 +16,7 @@ import type { Id } from "@/shared/types";
 import { requireTracker } from "./auth";
 import { found, notFound, parse } from "./http";
 import * as accounts from "./repositories/accounts";
+import * as budgets from "./repositories/budgets";
 import * as recurring from "./repositories/recurring";
 import * as transactions from "./repositories/transactions";
 import * as trips from "./repositories/trips";
@@ -41,6 +42,15 @@ export async function loadTrip(ctx: Ctx) {
     "Trip not found",
   );
   return { ...scope, trip };
+}
+
+export async function loadBudget(ctx: Ctx) {
+  const scope = await requireTracker(ctx.locals, ctx.cookies);
+  const budget = found(
+    await budgets.getInTracker(ctx.locals.pb, scope.trackerId, routeId(ctx)),
+    "Budget not found",
+  );
+  return { ...scope, budget };
 }
 
 export async function loadAccount(ctx: Ctx, opts: { owner?: boolean } = {}) {

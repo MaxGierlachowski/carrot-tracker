@@ -85,6 +85,12 @@ export interface Transaction {
   remittance?: string | null;
   /** Whether the category needs the user's attention. See `CategoryStatus`. */
   categoryStatus?: CategoryStatus;
+  /** Reveal day of a surprise; until then only the booker sees what was bought. */
+  surpriseUntil?: DateString | null;
+  /** What was bought is withheld from this viewer for now. */
+  isHidden?: boolean;
+  /** The viewer booked it, so only they may make it a surprise. */
+  isMine?: boolean;
   created: string;
   updated: string;
   /** Present only when the tracker has AI categorization enabled. */
@@ -624,4 +630,98 @@ export interface TripTotals {
   count: number;
   expenses: number;
   income: number;
+}
+
+// ------------------------------------------------------------------ budgets
+
+/** `range` runs between two dates; `monthly` and `yearly` restart each calendar month or year. */
+export type BudgetPeriod = "range" | "monthly" | "yearly";
+
+export interface Budget {
+  id: Id;
+  title: string;
+  emoji: string | null;
+  amount: number;
+  period: BudgetPeriod;
+  /** Only for `range`. */
+  startDate: DateString | null;
+  endDate: DateString | null;
+  /** Category names whose expenses in the period count on their own. */
+  categories: string[];
+  /** Added by hand. */
+  transactionIds: Id[];
+  /** Category matches taken back out by hand. */
+  excludedIds: Id[];
+  /** Suggest bookings from shops that are already in the budget. */
+  askOnMatch: boolean;
+  /** Show the remaining amount after every booking that counts. */
+  notifyEach: boolean;
+  /** Extra warning once this share (percent) is used; 0 is off. */
+  warnAt: number;
+}
+
+/** "ok" below 80 % (or the budget's own warning), "warn" from there, "over" once exceeded. */
+export type BudgetTone = "ok" | "warn" | "over";
+
+/** Where a budget stands in its current period. */
+export interface BudgetStatus {
+  windowStart: DateString;
+  windowEnd: DateString;
+  /** Expenses minus refunds of the counted bookings. */
+  spent: number;
+  /** Negative once exceeded. */
+  left: number;
+  /** 0-1+, spent / amount. */
+  share: number;
+  /** 0-1, how far through the period today is. */
+  pace: number;
+  tone: BudgetTone;
+  /** Days left including today; 0 once the period is over. */
+  daysLeft: number;
+  isActive: boolean;
+  count: number;
+}
+
+export interface BudgetSummary {
+  budget: Budget;
+  status: BudgetStatus;
+}
+
+export interface BudgetItem {
+  id: Id;
+  budgetId: Id;
+  title: string;
+  note: string | null;
+  plannedAmount: number;
+  done: boolean;
+  transactionIds: Id[];
+  /** Reveal day of a surprise item; until then only its owner sees title and note. */
+  surpriseUntil: DateString | null;
+  isHidden: boolean;
+  isMine: boolean;
+}
+
+/** GET /api/budgets/:id */
+export interface BudgetDetail extends BudgetSummary {
+  items: BudgetItem[];
+  /** The counted bookings of the current period, newest first. */
+  transactions: Transaction[];
+}
+
+/** A booking that may belong to a budget, or one that was just counted. */
+export interface BudgetSuggestion {
+  budgetId: Id;
+  budgetTitle: string;
+  budgetEmoji: string | null;
+  transaction: Transaction;
+  /** The budget's state if the booking counts (for `counted`, as it stands). */
+  status: BudgetStatus;
+}
+
+/** GET /api/budgets/check */
+export interface BudgetCheck {
+  /** Budgets that count the booking, after it. */
+  counted: BudgetSuggestion[];
+  /** Budgets it might belong to. */
+  suggested: BudgetSuggestion[];
 }
