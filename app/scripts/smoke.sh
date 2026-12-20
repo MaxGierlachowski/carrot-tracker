@@ -122,8 +122,13 @@ if [ -n "$server" ]; then
   type_into "Server address" "$server"
   type_into "Email" "$email"
   type_into "Password" "$password"
-  # Enter submits the password field; on the small emulator the button sits below the fold.
-  adb shell input keyevent KEYCODE_ENTER
+  # Hide the keyboard and scroll to the end: on the small emulator the button sits
+  # below the fold, and the lowest "Sign in" is the button, not the segment.
+  adb shell input keyevent KEYCODE_BACK
+  sleep 1
+  adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 4)) 300
+  sleep 1
+  tap "Sign in" bottom
   sleep 8
   expect "Overview" "Balance"
 
