@@ -16,6 +16,16 @@ failed=0
 dump() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1
+  # A slow emulator sometimes shows "Pixel Launcher isn't responding" over
+  # everything. That is the system, not the app: wait it out and look again.
+  if grep -q "isn't responding" ui.xml; then
+    adb shell input keyevent KEYCODE_ENTER
+    sleep 3
+    adb shell am start -n "$package/.MainActivity" >/dev/null 2>&1
+    sleep 3
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1
+  fi
 }
 
 # Centre of the node labelled $1: an accessibility label (inputs) wins over
@@ -99,6 +109,8 @@ expect() {
 }
 
 adb install -r "$apk"
+# Keeps system "isn't responding" dialogs from covering the app on a slow emulator.
+adb shell settings put global hide_error_dialogs 1 || true
 read -r width height < <(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1 | tr x " ")
 adb logcat -c
 adb shell am start -W -n "$package/.MainActivity"
