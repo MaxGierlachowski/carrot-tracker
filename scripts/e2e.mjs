@@ -494,6 +494,60 @@ console.log("\nbudgets");
   });
   check("item linked to its booking", linked.body?.data?.transactionIds?.length === 1);
 
+  check("the item list starts turned off", created.body?.data?.itemsEnabled === false);
+  const withItems = await session.json(`/api/budgets/${budgetId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ itemsEnabled: true }),
+  });
+  check("the item list can be turned on", withItems.body?.data?.itemsEnabled === true);
+
+  const part = await session.json(`/api/budgets/${budgetId}/transactions/${expenseId}`, {
+    method: "PUT",
+    body: JSON.stringify({ amount: 2 }),
+  });
+  check("part of a booking can count", part.body?.data?.amounts?.[expenseId] === 2);
+  const partDetail = await session.json(`/api/budgets/${budgetId}`);
+  check(
+    "only that part is spent",
+    partDetail.body?.data?.status?.spent === 2,
+    JSON.stringify(partDetail.body?.data?.status),
+  );
+  const tooMuch = await session.json(`/api/budgets/${budgetId}/transactions/${expenseId}`, {
+    method: "PUT",
+    body: JSON.stringify({ amount: 999 }),
+  });
+  check(
+    "more than the booking counts all of it",
+    !(expenseId in (tooMuch.body?.data?.amounts ?? {})),
+  );
+
+  const moneyBack = await session.json("/api/transactions", {
+    method: "POST",
+    body: JSON.stringify({
+      type: "income",
+      description: "Anna, her share",
+      amount: 1.5,
+      category: "refund",
+      date: "2026-03-10",
+    }),
+  });
+  const moneyBackId = moneyBack.body?.data?.id;
+  await session.json(`/api/budgets/${budgetId}/transactions`, {
+    method: "POST",
+    body: JSON.stringify({ transactionIds: [moneyBackId] }),
+  });
+  const netted = await session.json(`/api/budgets/${budgetId}`);
+  check(
+    "money back is taken off what was spent",
+    netted.body?.data?.status?.spent === 3,
+    JSON.stringify(netted.body?.data?.status),
+  );
+  await session.json(`/api/budgets/${budgetId}/transactions`, {
+    method: "DELETE",
+    body: JSON.stringify({ transactionIds: [moneyBackId] }),
+  });
+  await session.json(`/api/transactions/${moneyBackId}`, { method: "DELETE" });
+
   const list = await session.json("/api/budgets");
   check(
     "budget list carries the status",

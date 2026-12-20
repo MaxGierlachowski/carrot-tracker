@@ -4,6 +4,7 @@ import {
   budgetStatus,
   budgetTone,
   budgetWindow,
+  countedAmount,
   formatBudgetPeriod,
   formatBudgetSpan,
   matchesBudget,
@@ -15,6 +16,7 @@ const christmas = {
   endDate: "2027-12-24",
   amount: 500,
   warnAt: 80,
+  amounts: {},
 };
 
 describe("budgets", () => {
@@ -37,9 +39,9 @@ describe("budgets", () => {
     const status = budgetStatus(
       christmas,
       [
-        { type: "expense", amount: 400.1 },
-        { type: "expense", amount: 24.5 },
-        { type: "income", amount: 12.6 },
+        { id: "a".repeat(15), type: "expense", amount: 400.1 },
+        { id: "b".repeat(15), type: "expense", amount: 24.5 },
+        { id: "c".repeat(15), type: "income", amount: 12.6 },
       ],
       "2027-12-10",
     );
@@ -51,8 +53,20 @@ describe("budgets", () => {
     expect(status.pace).toBeCloseTo(40 / 54);
   });
 
+  it("counts only the part of a booking that was set", () => {
+    const dinner = { id: "d".repeat(15), type: "expense" as const, amount: 185 };
+    const budget = { ...christmas, amounts: { [dinner.id]: 100 } };
+    expect(countedAmount(budget, dinner)).toBe(100);
+    expect(countedAmount({ amounts: { [dinner.id]: 500 } }, dinner)).toBe(185);
+    expect(budgetStatus(budget, [dinner], "2027-12-10").spent).toBe(100);
+  });
+
   it("is over once the amount is exceeded and ends after the last day", () => {
-    const status = budgetStatus(christmas, [{ type: "expense", amount: 520 }], "2027-12-30");
+    const status = budgetStatus(
+      christmas,
+      [{ id: "a".repeat(15), type: "expense", amount: 520 }],
+      "2027-12-30",
+    );
     expect(status.left).toBe(-20);
     expect(status.tone).toBe("over");
     expect(status.daysLeft).toBe(0);
