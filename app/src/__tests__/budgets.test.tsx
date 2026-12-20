@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { Alert } from "react-native";
 
 import Budgets from "~/app/budgets";
 import BudgetScreen from "~/app/budgets/[id]";
@@ -48,6 +49,7 @@ const summary: BudgetSummary = {
 };
 
 beforeEach(async () => {
+  jest.spyOn(Alert, "alert").mockImplementation(() => {});
   await session.load();
   session.setServerUrl("https://tracker.example.com");
   session.applyCookies({ pb_auth: "tok" });
@@ -80,7 +82,7 @@ describe("Budgets", () => {
     });
   });
 
-  it("lists the gift list with a surprise and adds an item", async () => {
+  it("lists the items with a surprise and adds an item", async () => {
     const detail: BudgetDetail = {
       ...summary,
       items: [
@@ -120,6 +122,52 @@ describe("Budgets", () => {
         plannedAmount: 50,
         surpriseUntil: null,
       });
+    });
+  });
+});
+
+describe("Budget without an item list", () => {
+  it("shows money back and counts only part of a booking", async () => {
+    const dinner = {
+      id: "tx1",
+      date: "2026-12-10",
+      description: "Dinner",
+      amount: 185,
+      type: "expense",
+      category: "gifts",
+    };
+    const share = {
+      ...dinner,
+      id: "tx2",
+      description: "Anna paid back",
+      amount: 40,
+      type: "income",
+    };
+    const detail = {
+      ...summary,
+      budget: { ...summary.budget, itemsEnabled: false, amounts: { tx1: 100 } },
+      items: [],
+      transactions: [dinner, share],
+    } as unknown as BudgetDetail;
+    const calls = mockServer({
+      "GET /api/budgets/bud1": () => ({ body: { data: detail } }),
+      "GET /api/categories": () => ({ body: [] }),
+      "PUT /api/budgets/bud1/transactions/tx1": () => ({ body: { data: null } }),
+    });
+    await render(wrap(<BudgetScreen />));
+    expect(await screen.findAllByText("Money back")).toHaveLength(2);
+    expect(screen.queryByText("Items")).toBeNull();
+    expect(screen.getByText("of 185,00 €")).toBeTruthy();
+
+    await fireEvent.press(screen.getByText("Dinner"));
+    expect(Alert.alert).toHaveBeenCalled();
+    const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2] ?? [];
+    await act(async () => buttons.find((b) => b.text === "Count only part of it")?.onPress?.());
+    await fireEvent.changeText(screen.getByLabelText("Counts for Christmas gifts"), "90");
+    await fireEvent.press(screen.getByText("Save"));
+    await waitFor(() => {
+      const put = calls.find((c) => c.path === "/api/budgets/bud1/transactions/tx1");
+      expect(put && bodyOf(put.init)).toEqual({ amount: 90 });
     });
   });
 });

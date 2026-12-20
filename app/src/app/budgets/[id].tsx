@@ -7,6 +7,7 @@ import { formatBudgetSpan } from "@/lib/budgets";
 import {
   budgetIcon,
   budgetTotals,
+  countedPart,
   isBought,
   itemChoices,
   itemLine,
@@ -20,8 +21,9 @@ import { compactSubLine } from "@/lib/rowDisplay";
 import type { BudgetItem, Transaction } from "@/shared/types";
 
 import { BudgetForm } from "~/components/BudgetForm";
+import { BudgetItemForm } from "~/components/BudgetItemForm";
 import { BudgetMeter } from "~/components/BudgetMeter";
-import { GiftItemForm } from "~/components/GiftItemForm";
+import { CountPartForm } from "~/components/CountPartForm";
 import { LinkBookings } from "~/components/LinkBookings";
 import { Page } from "~/components/Page";
 import { StatCard } from "~/components/StatCard";
@@ -38,7 +40,7 @@ import { invalidateMoney } from "~/lib/queryClient";
 import { useDescribeCategory } from "~/lib/useDescribeCategory";
 import { cn } from "~/lib/utils";
 
-/** The web's BudgetDetail: how much is used, the gift list and the bookings that count. */
+/** The web's BudgetDetail: how much is used, the item list and the bookings that count. */
 export default function BudgetScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, error, isLoading, refetch, isRefetching } = useBudget(id);
@@ -46,12 +48,13 @@ export default function BudgetScreen() {
   const [isEditing, setIsEditing] = useState(false);
   const [isLinking, setIsLinking] = useState(false);
   const [openItem, setOpenItem] = useState<BudgetItem | "new" | null>(null);
+  const [splitting, setSplitting] = useState<Transaction | null>(null);
 
   if (isLoading) return <LoadingRows />;
   if (error || !data) return <ErrorState error={error} onRetry={() => refetch()} />;
 
   const { budget, status, items, transactions } = data;
-  const totals = budgetTotals(status, items, transactions);
+  const totals = budgetTotals(status, items, transactions, budget.amounts);
   const byId = new Map(transactions.map((t) => [t.id, t]));
   const editedItem = openItem === "new" || openItem === null ? undefined : openItem;
 
@@ -96,14 +99,13 @@ export default function BudgetScreen() {
         text: "Open",
         onPress: () => router.push({ pathname: "/transaction/[id]", params: { id: t.id } }),
       },
+      { text: "Count only part of it", onPress: () => setSplitting(t) },
       { text: "Take out of the budget", style: "destructive", onPress: () => void takeOut(t) },
       { text: "Cancel", style: "cancel" },
     ]);
 
   const perDay =
-    totals.perDay !== null && totals.perDay > 0
-      ? ` · ${formatCurrency(totals.perDay)} per day`
-      : "";
+    totals.perDay !== null && totals.perDay > 0 ? `${formatCurrency(totals.perDay)} per day` : null;
 
   return (
     <Page onRefresh={() => refetch()} isRefreshing={isRefetching}>
@@ -140,7 +142,7 @@ export default function BudgetScreen() {
             size="lg"
             status={status}
             spentLabel={spentLabel(budget, status, true)}
-            leftLabel={`${leftLabel(status, true)}${perDay}`}
+            leftLabel={perDay ? `${leftLabel(status, true)} · ${perDay}` : leftLabel(status, true)}
           />
           <View className="flex-row gap-3">
             <Button
@@ -172,26 +174,49 @@ export default function BudgetScreen() {
           kind="expense"
           caption={`${status.count} ${status.count === 1 ? "booking" : "bookings"}`}
         />
-        <StatCard
-          className="min-w-[45%] flex-1"
-          label="Still planned"
-          value={totals.stillPlanned}
-          kind="neutral"
-          caption={
-            items.length
-              ? `${totals.openCount} ${totals.openCount === 1 ? "item" : "items"} not bought yet`
-              : "No gift list yet"
-          }
-        />
-        <StatCard
-          className="min-w-[45%] flex-1"
-          label="Free after plan"
-          value={Math.abs(totals.freeAfterPlan)}
-          kind={totals.freeAfterPlan < 0 ? "expense" : "income"}
-          caption={
-            totals.freeAfterPlan < 0 ? "Over, once the plan is bought" : "Left minus still planned"
-          }
-        />
+        {budget.itemsEnabled ? (
+          <>
+            <StatCard
+              className="min-w-[45%] flex-1"
+              label="Still planned"
+              value={totals.stillPlanned}
+              kind="neutral"
+              caption={
+                items.length
+                  ? `${totals.openCount} ${totals.openCount === 1 ? "item" : "items"} not bought yet`
+                  : "No items yet"
+              }
+            />
+            <StatCard
+              className="min-w-[45%] flex-1"
+              label="Free after plan"
+              value={Math.abs(totals.freeAfterPlan)}
+              kind={totals.freeAfterPlan < 0 ? "expense" : "income"}
+              caption={
+                totals.freeAfterPlan < 0
+                  ? "Over, once the plan is bought"
+                  : "Left minus still planned"
+              }
+            />
+          </>
+        ) : (
+          <>
+            <StatCard
+              className="min-w-[45%] flex-1"
+              label="Money back"
+              value={totals.moneyBack}
+              kind="income"
+              caption="Taken off what was spent"
+            />
+            <StatCard
+              className="min-w-[45%] flex-1"
+              label={status.left < 0 ? "Over" : "Left"}
+              value={Math.abs(status.left)}
+              kind={status.left < 0 ? "expense" : "income"}
+              caption={perDay ?? undefined}
+            />
+          </>
+        )}
       </View>
 
       {isLinking && (
@@ -204,10 +229,22 @@ export default function BudgetScreen() {
         />
       )}
 
-      {openItem !== null ? (
+      {splitting && (
+        <Card className="gap-4 p-4">
+          <Text variant="heading">Count only part of it</Text>
+          <CountPartForm
+            key={splitting.id}
+            budget={budget}
+            transaction={splitting}
+            onDone={() => setSplitting(null)}
+          />
+        </Card>
+      )}
+
+      {!budget.itemsEnabled ? null : openItem !== null ? (
         <Card className="gap-4 p-4">
           <Text variant="heading">{editedItem ? "Edit item" : "Add to the list"}</Text>
-          <GiftItemForm
+          <BudgetItemForm
             key={editedItem?.id ?? "new"}
             budgetId={budget.id}
             item={editedItem}
@@ -218,7 +255,7 @@ export default function BudgetScreen() {
       ) : (
         <Card className="overflow-hidden">
           <CardHeader
-            title="Gift list"
+            title="Items"
             description={
               items.length
                 ? `Planned ${formatCurrency(totals.planned)} · bought ${totals.bought} of ${items.length}`
@@ -238,10 +275,10 @@ export default function BudgetScreen() {
           ) : (
             <View className="border-t border-border">
               {items.map((item) => (
-                <GiftRow
+                <ItemRow
                   key={item.id}
                   item={item}
-                  spent={itemSpent(item, byId)}
+                  spent={itemSpent(item, byId, budget.amounts)}
                   onPress={() => setOpenItem(item)}
                 />
               ))}
@@ -261,22 +298,29 @@ export default function BudgetScreen() {
       )}
 
       <Card className="overflow-hidden">
-        <CardHeader title="Counted bookings" description="Newest first" />
+        <CardHeader
+          title="Counted bookings"
+          description="Newest first. Money you got back is taken off."
+        />
         {transactions.length === 0 ? (
           <Text className="px-5 pb-5 text-sm text-muted-foreground">
-            Nothing counted yet. Bookings in the chosen categories appear here on their own, others
-            can be added.
+            Nothing counted yet. Bookings in the chosen categories appear here on their own. Others
+            can be added, and so can money you got back, like friends paying their share.
           </Text>
         ) : (
           <View className="border-t border-border">
-            {transactions.map((row) => (
-              <TransactionItem
-                key={row.id}
-                row={row}
-                sub={compactSubLine(row, describe)}
-                onPress={() => openRow(row)}
-              />
-            ))}
+            {transactions.map((row) => {
+              const { amount, ofTotal } = countedPart(budget, row);
+              return (
+                <TransactionItem
+                  key={row.id}
+                  row={{ ...row, amount }}
+                  sub={row.type === "income" ? "Money back" : compactSubLine(row, describe)}
+                  amountCaption={ofTotal}
+                  onPress={() => openRow(row)}
+                />
+              );
+            })}
           </View>
         )}
       </Card>
@@ -284,13 +328,13 @@ export default function BudgetScreen() {
   );
 }
 
-interface GiftRowProps {
+interface ItemRowProps {
   item: BudgetItem;
   spent: number;
   onPress: () => void;
 }
 
-function GiftRow({ item, spent, onPress }: GiftRowProps) {
+function ItemRow({ item, spent, onPress }: ItemRowProps) {
   const isDone = isBought(item);
   return (
     <Pressable

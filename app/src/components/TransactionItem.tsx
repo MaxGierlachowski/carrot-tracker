@@ -17,6 +17,8 @@ interface TransactionItemProps {
   onPress?: () => void;
   /** Set while the list is in select mode. */
   isSelected?: boolean;
+  /** Shown under the amount, e.g. "of 185,00 €" when only part counts. */
+  amountCaption?: string | null;
 }
 
 /** A row's lead: the merchant's logo or initials, else a tile saying what it is (web TxLead). */
@@ -29,7 +31,13 @@ function Lead({ row }: { row: TransactionRow }) {
 }
 
 /** The web's TxItem: one transaction in a phone list. The whole row is the tap target. */
-export function TransactionItem({ row, sub, onPress, isSelected }: TransactionItemProps) {
+export function TransactionItem({
+  row,
+  sub,
+  onPress,
+  isSelected,
+  amountCaption,
+}: TransactionItemProps) {
   const isSelecting = isSelected !== undefined;
   return (
     <Pressable
@@ -62,7 +70,10 @@ export function TransactionItem({ row, sub, onPress, isSelected }: TransactionIt
           {sub}
         </Text>
       </View>
-      <Amount value={row.amount} kind={row.type} />
+      <View className="items-end">
+        <Amount value={row.amount} kind={row.type} />
+        {amountCaption && <Text variant="caption">{amountCaption}</Text>}
+      </View>
     </Pressable>
   );
 }

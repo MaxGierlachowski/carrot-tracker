@@ -126,6 +126,12 @@ export function BudgetForm({ budget, onSaved, onCancel }: BudgetFormProps) {
         value={draft.askOnMatch}
         onChange={(askOnMatch) => set({ askOnMatch })}
       />
+      <SwitchRow
+        label="Item list"
+        hint="Plan what you want to buy with an amount each, like gifts per person."
+        value={draft.itemsEnabled}
+        onChange={(itemsEnabled) => set({ itemsEnabled })}
+      />
 
       <Text variant="overline" className="border-t border-border pt-4">
         Reminders
