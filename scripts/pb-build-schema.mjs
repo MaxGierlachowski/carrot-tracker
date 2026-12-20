@@ -390,6 +390,9 @@ await upsert({
     // Created by recurring materialization and not yet confirmed by a booking.
     // Cleared when a bank or statement row merges into it.
     { name: "generated", type: "bool" },
+    // A gift for someone in the same tracker: until this day only `user` sees
+    // the description and merchant. The amount still counts everywhere.
+    dateOnly("surprise_until"),
     ...autodates,
   ],
   indexes: [
@@ -497,6 +500,75 @@ await upsert({
   createRule: `${AUTH} && ${body("user")} = @request.auth.id && ${MEMBER(body("tracker"))}`,
   updateRule: `${TRIP_ACCESS} && (${body("tracker")}:isset = false || ${body("tracker")} = tracker) && (${body("user")}:isset = false || ${body("user")} = user)`,
   deleteRule: TRIP_ACCESS,
+});
+
+// -------------------------------------------------------------- budgets
+// A spending limit for a goal or a season. Bookings count when their category
+// is in `categories` and their date in the current period, or when they were
+// added by hand (`transactions`). `excluded` takes a category match back out.
+await upsert({
+  name: "budgets",
+  type: "base",
+  fields: [
+    rel("user", "users", { required: true, cascade: true }),
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    { name: "title", type: "text", required: true, max: 200 },
+    { name: "emoji", type: "text", max: 16 },
+    { name: "amount", type: "number", required: true, min: 0.01 },
+    {
+      name: "period",
+      type: "select",
+      required: true,
+      maxSelect: 1,
+      values: ["range", "monthly", "yearly"],
+    },
+    dateOnly("start_date"),
+    dateOnly("end_date"),
+    { name: "categories", type: "json", maxSize: 4000 },
+    rel("transactions", "transactions", { many: true }),
+    rel("excluded", "transactions", { many: true }),
+    { name: "ask_on_match", type: "bool" },
+    { name: "notify_each", type: "bool" },
+    { name: "warn_at", type: "number", min: 0, max: 100, onlyInt: true },
+    ...autodates,
+  ],
+  indexes: ["CREATE INDEX `idx_budgets_tracker` ON `budgets` (`tracker`)"],
+  // Shared by every member of the tracker, like trips. Tracker and creator are fixed.
+  listRule: `${AUTH} && ${MEMBER("tracker")}`,
+  viewRule: `${AUTH} && ${MEMBER("tracker")}`,
+  createRule: `${AUTH} && ${body("user")} = @request.auth.id && ${MEMBER(body("tracker"))}`,
+  updateRule: `${AUTH} && ${MEMBER("tracker")} && (${body("tracker")}:isset = false || ${body("tracker")} = tracker) && (${body("user")}:isset = false || ${body("user")} = user)`,
+  deleteRule: `${AUTH} && ${MEMBER("tracker")}`,
+});
+
+// --------------------------------------------------------- budget_items
+// A planned purchase inside a budget (a gift list entry), ticked off by
+// linking the bookings that paid for it.
+await upsert({
+  name: "budget_items",
+  type: "base",
+  fields: [
+    rel("budget", "budgets", { required: true, cascade: true }),
+    rel("tracker", "trackers", { required: true, cascade: true }),
+    { name: "title", type: "text", required: true, max: 200 },
+    { name: "note", type: "text", max: 500 },
+    { name: "planned_amount", type: "number", min: 0 },
+    { name: "done", type: "bool" },
+    rel("transactions", "transactions", { many: true }),
+    // Who planned a surprise item; only they see its title and note until then.
+    rel("owner", "users"),
+    dateOnly("surprise_until"),
+    ...autodates,
+  ],
+  indexes: [
+    "CREATE INDEX `idx_budget_items_budget` ON `budget_items` (`budget`)",
+    "CREATE INDEX `idx_budget_items_tracker` ON `budget_items` (`tracker`)",
+  ],
+  listRule: `${AUTH} && ${MEMBER("tracker")}`,
+  viewRule: `${AUTH} && ${MEMBER("tracker")}`,
+  createRule: `${AUTH} && ${MEMBER(body("tracker"))} && ${body("budget")}.tracker = ${body("tracker")}`,
+  updateRule: `${AUTH} && ${MEMBER("tracker")} && (${body("tracker")}:isset = false || ${body("tracker")} = tracker) && (${body("budget")}:isset = false || ${body("budget")} = budget)`,
+  deleteRule: `${AUTH} && ${MEMBER("tracker")}`,
 });
 
 // --------------------------------------------------- categorization_log
@@ -728,6 +800,8 @@ const NAMES = [
   "bank_connections",
   "bank_accounts",
   "recurring_dismissals",
+  "budgets",
+  "budget_items",
 ];
 
 const all = await pb.collections.getFullList({ sort: "created" });

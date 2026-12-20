@@ -19,6 +19,7 @@ import type {
 
 import { isUniqueViolation } from "../db/errors";
 import { and, chunkIds, f, inList, or } from "../db/filter";
+import { notHiddenFrom, viewerOf } from "../db/surprise";
 
 const BATCH = 200;
 
@@ -130,14 +131,15 @@ export async function pageRows(
   return { rows: res.items.map(toRow), totalPages: res.totalPages, total: res.totalItems };
 }
 
-/** Unconfirmed rows still to sort out: filed under "other" or marked for review. */
+/** Unconfirmed rows still to sort out: filed under "other" or marked for review.
+ *  Shown to the user as is, so another member's surprise is left out. */
 export async function listOpen(pb: PocketBase, trackerId: Id): Promise<CategorizationRow[]> {
   const open = or(
     f("category = {:other}", { other: "other" }),
     f("category_status = {:review}", { review: "review" }),
   );
   const rows = await pb.collection("transactions").getFullList<RowRecord>({
-    filter: and(byTracker(trackerId), UNCONFIRMED, open),
+    filter: and(byTracker(trackerId), UNCONFIRMED, open, notHiddenFrom(viewerOf(pb), "user")),
     sort: "-transaction_date",
     batch: 500,
   });

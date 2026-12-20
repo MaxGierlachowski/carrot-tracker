@@ -7,6 +7,7 @@ import { AccountSelect } from "@/components/forms/fields/AccountSelect";
 import { CategorySelect } from "@/components/forms/fields/CategorySelect";
 import { ErrorState } from "@/components/react/shared/ErrorState";
 import { ResponsiveDialog } from "@/components/react/shared/ResponsiveDialog";
+import { SurpriseField } from "@/components/react/shared/SurpriseField";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -52,6 +53,7 @@ export function EditTransactionDialog({
   const [date, setDate] = useState("");
   const [category, setCategory] = useState("");
   const [accountId, setAccountId] = useState("");
+  const [surpriseUntil, setSurpriseUntil] = useState("");
   const [mode, setMode] = useState<EditMode>("single");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +70,7 @@ export function EditTransactionDialog({
     setDate(transaction.date);
     setCategory(transaction.category);
     setAccountId(transaction.accountId ?? "");
+    setSurpriseUntil(transaction.surpriseUntil ?? "");
     setMode("single");
     setError(null);
   }, [transaction]);
@@ -79,6 +82,7 @@ export function EditTransactionDialog({
   const isAmountInvalid = amount !== "" && !Number.isFinite(parsedAmount);
   const occurrences = detail?.occurrences ?? null;
   const series = detail?.series;
+  const canSurprise = Boolean(transaction.isMine) && transaction.type === "expense";
 
   const save = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -96,6 +100,7 @@ export function EditTransactionDialog({
         // A series edit cannot move dates; only a single booking can.
         ...(mode === "single" ? { date } : {}),
         accountId: accountId || null,
+        ...(canSurprise && mode === "single" ? { surpriseUntil: surpriseUntil || null } : {}),
       });
       emit("transactions-changed");
       if (recurringId) emit("recurring-changed");
@@ -139,7 +144,7 @@ export function EditTransactionDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="submit" form={formId} disabled={isSaving}>
+          <Button type="submit" form={formId} disabled={isSaving || transaction.isHidden}>
             {isSaving && <Loader2 className="animate-spin" />}
             Save changes
           </Button>
@@ -148,6 +153,13 @@ export function EditTransactionDialog({
     >
       <form id={formId} onSubmit={save} className="grid gap-4">
         {error && <ErrorState title="Not saved" message={error} />}
+        {transaction.isHidden && (
+          <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+            Someone in this tracker keeps this booking a surprise until{" "}
+            {format(parseDateString(transaction.surpriseUntil!), "d MMMM")}. Only they can change it
+            before then.
+          </p>
+        )}
         <Field id="edit-description" label="Description">
           <Input
             id="edit-description"
@@ -211,6 +223,9 @@ export function EditTransactionDialog({
             pastCount={occurrences && occurrences.filter((o) => o.date < transaction.date).length}
             totalCount={occurrences && occurrences.length}
           />
+        )}
+        {canSurprise && mode === "single" && (
+          <SurpriseField id="edit-surprise" value={surpriseUntil} onChange={setSurpriseUntil} />
         )}
       </form>
     </ResponsiveDialog>

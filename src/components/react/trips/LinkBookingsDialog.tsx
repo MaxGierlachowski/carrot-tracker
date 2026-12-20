@@ -20,7 +20,10 @@ import type { Transaction, Trip } from "@/shared/types";
 interface LinkBookingsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  trip: Trip;
+  /** A budget passes its current period and counted bookings in the same shape. */
+  trip: Pick<Trip, "id" | "title" | "startDate" | "endDate" | "transactionIds">;
+  /** Where the selection is posted; the trip's own route by default. */
+  endpoint?: string;
 }
 
 type TypeFilter = "all" | "expense" | "income";
@@ -33,7 +36,12 @@ interface TransactionPage {
 const perPage = 50;
 
 /** Search the tracker's bookings, by default within the trip's dates, and add a selection. */
-export function LinkBookingsDialog({ open, onOpenChange, trip }: LinkBookingsDialogProps) {
+export function LinkBookingsDialog({
+  open,
+  onOpenChange,
+  trip,
+  endpoint = `/api/trips/${trip.id}/transactions`,
+}: LinkBookingsDialogProps) {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [type, setType] = useState<TypeFilter>("all");
@@ -83,12 +91,12 @@ export function LinkBookingsDialog({ open, onOpenChange, trip }: LinkBookingsDia
     setIsSaving(true);
     setError(null);
     try {
-      await api.post(`/api/trips/${trip.id}/transactions`, { transactionIds: [...selected] });
+      await api.post(endpoint, { transactionIds: [...selected] });
       emit("transactions-changed");
       toast.success(`${selected.size} ${selected.size === 1 ? "booking" : "bookings"} added`);
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, "Could not add those to the trip"));
+      setError(errorMessage(err, "Could not add those bookings"));
     } finally {
       setIsSaving(false);
     }
@@ -158,7 +166,7 @@ export function LinkBookingsDialog({ open, onOpenChange, trip }: LinkBookingsDia
           ) : rows.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-muted-foreground">
               {isInDates
-                ? "No bookings in the trip's dates match. Untick the date filter to search all."
+                ? "No bookings in these dates match. Untick the date filter to search all."
                 : "No bookings match."}
             </p>
           ) : (

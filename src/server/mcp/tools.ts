@@ -17,12 +17,14 @@ import type { Account, RecurringTemplate, Transaction } from "@/shared/types";
 import { getAdminPb } from "../db/pb";
 import { HttpError } from "../http";
 import * as accountsRepo from "../repositories/accounts";
+import * as budgetsRepo from "../repositories/budgets";
 import * as categoriesRepo from "../repositories/categories";
 import * as recurringRepo from "../repositories/recurring";
 import * as transactionsRepo from "../repositories/transactions";
 import * as trips from "../repositories/trips";
 import { confirmCategories } from "../services/ai/feedback";
 import { categorizeNewRows, logCategoryPicks } from "../services/autoCategorize";
+import { listSummaries } from "../services/budgets";
 import {
   assignToSeries,
   convertToRecurring,
@@ -36,7 +38,7 @@ import {
   updateSeries,
 } from "../services/recurring";
 import { listSuggestions } from "../services/recurringSuggestions";
-import { spendingByCategory, summarize } from "../services/reports";
+import { categoryDetail, spendingByCategory, summarize } from "../services/reports";
 import { type McpTool, ToolError } from "./protocol";
 
 export interface McpContext {
@@ -822,9 +824,112 @@ const assignToTrip = tool({
   },
 });
 
+const listBudgets = tool({
+  name: "list_budgets",
+  title: "List budgets",
+  description:
+    "The budgets in this tracker with where each stands in its current period: amount, " +
+    "spent, left, days left. Use it for questions like how much is left for Christmas gifts.",
+  annotations: { readOnlyHint: true },
+  input: z.object({}),
+  async run(_args, ctx) {
+    const rows = await listSummaries(ctx.pb, ctx.trackerId);
+    return rows.map(({ budget, status }) => ({
+      id: budget.id,
+      title: budget.title,
+      amount: budget.amount,
+      period: budget.period,
+      from: status.windowStart,
+      to: status.windowEnd,
+      categories: budget.categories,
+      spent: status.spent,
+      left: status.left,
+      daysLeft: status.daysLeft,
+      active: status.isActive,
+      bookings: status.count,
+    }));
+  },
+});
+
+const assignToBudget = tool({
+  name: "assign_to_budget",
+  title: "Add transactions to a budget",
+  description:
+    "Counts transactions in a budget, or takes them out with remove: true (also ones that " +
+    "count through their category).",
+  annotations: { idempotentHint: true },
+  input: z.object({
+    budgetId: id,
+    transactionIds: z.array(id).min(1).max(200),
+    remove: z.boolean().default(false).describe("Take the transactions out instead."),
+  }),
+  async run(args, ctx) {
+    const budget = await budgetsRepo.getInTracker(ctx.pb, ctx.trackerId, args.budgetId);
+    if (!budget) throw new ToolError(`No budget ${args.budgetId}.`);
+    for (const txId of args.transactionIds) await loadTransaction(ctx, txId);
+    const updated = args.remove
+      ? await budgetsRepo.exclude(ctx.pb, budget.id, args.transactionIds)
+      : await budgetsRepo.include(ctx.pb, budget.id, args.transactionIds);
+    return { budget: updated.title, addedByHand: updated.transactionIds.length };
+  },
+});
+
+const categoryDetailTool = tool({
+  name: "get_category_details",
+  title: "Category details",
+  description:
+    "One expense category for a period: its bookings largest first, and the accounts and " +
+    "merchants with the most spending in it. Use list_categories for the names. " +
+    "Defaults to the current calendar month.",
+  annotations: { readOnlyHint: true },
+  input: z.object({
+    category: z.string().min(1).describe("Category name, as list_categories returns it."),
+    startDate: date.optional(),
+    endDate: date.optional(),
+    account: accountRef.optional(),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe("Most bookings to return. Defaults to 25."),
+  }),
+  async run(args, ctx) {
+    const a = args;
+    const month = monthBounds();
+    const account = await resolveAccount(ctx, a.account);
+    const detail = await categoryDetail(
+      ctx.pb,
+      {
+        trackerId: ctx.trackerId,
+        userId: ctx.userId,
+        startDate: a.startDate ?? month.start,
+        endDate: a.endDate ?? month.end,
+        accountId: account?.id,
+      },
+      a.category,
+    );
+    const limit = a.limit ?? 25;
+    return {
+      ...detail,
+      transactions: detail.transactions.slice(0, limit).map((t) => ({
+        id: t.id,
+        date: t.date,
+        description: t.description,
+        amount: t.amount,
+        account: t.accountName,
+        merchant: t.merchant?.name ?? null,
+      })),
+      truncated: detail.transactions.length > limit,
+    };
+  },
+});
+
 export const coreTools: ReadonlyArray<McpTool<McpContext, z.ZodType>> = [
   getOverview,
   spendingByCategoryTool,
+  categoryDetailTool,
   listTransactions,
   addTransaction,
   updateTransaction,
@@ -843,4 +948,6 @@ export const coreTools: ReadonlyArray<McpTool<McpContext, z.ZodType>> = [
   recurringSuggestions,
   listTrips,
   assignToTrip,
+  listBudgets,
+  assignToBudget,
 ];

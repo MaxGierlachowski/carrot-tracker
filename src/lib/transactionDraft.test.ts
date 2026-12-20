@@ -42,7 +42,9 @@ describe("draftReducer", () => {
 describe("saveDraft", () => {
   it("saves a booking and hands an uncategorized one to the pipeline", async () => {
     const { client, post } = fakeClient();
-    await expect(saveDraft(client, "expense", filled)).resolves.toBe("transaction");
+    await expect(saveDraft(client, "expense", filled)).resolves.toMatchObject({
+      id: expect.any(String),
+    });
     expect(post).toHaveBeenNthCalledWith(1, "/api/transactions", {
       type: "expense",
       description: "REWE",
@@ -51,6 +53,7 @@ describe("saveDraft", () => {
       accountId: null,
       date: "2026-12-16",
       categorySource: "keyword",
+      surpriseUntil: null,
     });
     expect(post).toHaveBeenNthCalledWith(2, "/api/ai/categorize", { transactionIds: ["t1"] });
   });
@@ -58,7 +61,7 @@ describe("saveDraft", () => {
   it("saves a repeating draft as a series", async () => {
     const { client, post } = fakeClient();
     const draft = { ...filled, category: "food", isRecurring: true, interval: "2" };
-    await expect(saveDraft(client, "expense", draft)).resolves.toBe("series");
+    await expect(saveDraft(client, "expense", draft)).resolves.toBeNull();
     expect(post).toHaveBeenCalledOnce();
     expect(post).toHaveBeenCalledWith(
       "/api/recurring",

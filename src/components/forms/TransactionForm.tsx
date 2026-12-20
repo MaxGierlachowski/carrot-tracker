@@ -7,7 +7,9 @@ import { AmountField } from "@/components/forms/fields/AmountField";
 import { CategoryChips } from "@/components/forms/fields/CategoryChips";
 import { CategorySelect } from "@/components/forms/fields/CategorySelect";
 import { RecurrenceFields } from "@/components/forms/fields/RecurrenceFields";
+import { remindBudgets } from "@/components/react/budgets/budgetReminders";
 import { ErrorState } from "@/components/react/shared/ErrorState";
+import { SurpriseField } from "@/components/react/shared/SurpriseField";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -56,7 +58,7 @@ export default function TransactionForm({
     setError(null);
     try {
       const saved = await saveDraft(api, type, draft);
-      if (saved === "series") emit("recurring-changed");
+      if (!saved) emit("recurring-changed");
       emit("transactions-changed");
       toast.success(
         draft.isRecurring
@@ -65,6 +67,8 @@ export default function TransactionForm({
             ? "Expense saved"
             : "Income saved",
       );
+      // Before navigating: the reminder is queued and shown on the next page.
+      if (saved) await remindBudgets(saved.id);
       if (andAnother) {
         next();
         document.getElementById("tx-amount")?.focus();
@@ -151,6 +155,13 @@ export default function TransactionForm({
       <div className={cn(!isSheet && "border-t pt-5")}>
         <RecurrenceFields draft={draft} set={set} isCompact={isSheet} />
       </div>
+      {type === "expense" && !draft.isRecurring && (
+        <SurpriseField
+          id="tx-surprise"
+          value={draft.surpriseUntil}
+          onChange={set("surpriseUntil")}
+        />
+      )}
       {isSheet ? (
         <div className="sticky bottom-0 -mx-4 mt-auto border-t bg-card px-4 pt-3 pb-7">
           <Button type="submit" size="lg" className="w-full" disabled={isSaving}>

@@ -23,6 +23,8 @@ export interface TransactionDraft {
   interval: string;
   /** Empty: no end. The series starts on `date`. */
   endDate: string;
+  /** Reveal day of a surprise gift; empty when it is none. */
+  surpriseUntil: string;
 }
 
 type DraftEvent =
@@ -45,6 +47,7 @@ export function emptyDraft(): TransactionDraft {
     frequency: "monthly",
     interval: "1",
     endDate: "",
+    surpriseUntil: "",
   };
 }
 
@@ -91,7 +94,7 @@ export async function saveDraft(
   client: ApiClient,
   type: TransactionType,
   draft: TransactionDraft,
-): Promise<"series" | "transaction"> {
+): Promise<Transaction | null> {
   const common = {
     type,
     description: draft.description.trim(),
@@ -108,13 +111,14 @@ export async function saveDraft(
       startDate: draft.date,
       endDate: draft.endDate || null,
     });
-    return "series";
+    return null;
   }
 
   const created = await client.post<Transaction>("/api/transactions", {
     ...common,
     date: draft.date,
     categorySource: draft.category ? "manual" : "keyword",
+    surpriseUntil: draft.surpriseUntil || null,
   });
   if (!draft.category) {
     try {
@@ -123,5 +127,5 @@ export async function saveDraft(
       // The booking is saved; it keeps "Other" and can be categorized later.
     }
   }
-  return "transaction";
+  return created;
 }
