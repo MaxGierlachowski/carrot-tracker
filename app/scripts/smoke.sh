@@ -73,6 +73,9 @@ type_into() {
   adb shell input keyevent KEYCODE_MOVE_END
   adb shell input keyevent $(printf '67 %.0s' $(seq 60))
   adb shell input text "$2"
+  # Close the keyboard so the next lookup sees the layout settled, not mid scroll.
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
 }
 
 # Presses Back and fails if that left the app (it should only close the screen).
@@ -122,10 +125,8 @@ if [ -n "$server" ]; then
   type_into "Server address" "$server"
   type_into "Email" "$email"
   type_into "Password" "$password"
-  # Hide the keyboard and scroll to the end: on the small emulator the button sits
-  # below the fold, and the lowest "Sign in" is the button, not the segment.
-  adb shell input keyevent KEYCODE_BACK
-  sleep 1
+  # Scroll to the end: on the small emulator the button sits below the fold,
+  # and the lowest "Sign in" is the button, not the segment.
   adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 4)) 300
   sleep 1
   tap "Sign in" bottom
