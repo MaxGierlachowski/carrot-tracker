@@ -10,6 +10,7 @@
  */
 import type PocketBase from "pocketbase";
 
+import { isHiddenFrom, surpriseLabel } from "@/lib/surprise";
 import type {
   CategorySource,
   CategoryStatus,
@@ -23,6 +24,7 @@ import type {
 import { isNotFound, isUniqueViolation } from "../db/errors";
 import { and, chunkIds, contains, dateRange, f, inList, isEmpty, isSet } from "../db/filter";
 import { findInTracker, idsInTracker as idsInTrackerOf } from "../db/scoped";
+import { notHiddenFrom, viewerOf } from "../db/surprise";
 
 const COLLECTION = "transactions";
 
@@ -53,6 +55,7 @@ interface TransactionRecord {
   external_id?: string;
   remittance?: string;
   generated?: boolean;
+  surprise_until?: string;
   created: string;
   updated: string;
   expand?: {
@@ -82,6 +85,8 @@ export interface TransactionInsert {
   remittance?: string | null;
   /** Created by recurring materialization, not yet confirmed by a booking. */
   generated?: boolean;
+  /** Until this day only the booker sees what was bought. */
+  surpriseUntil?: DateString | null;
 }
 
 export type TransactionPatch = Partial<Omit<TransactionInsert, "trackerId" | "userId">>;
@@ -140,8 +145,10 @@ function statusOf(r: TransactionRecord): CategoryStatus {
   return r.category_source === "manual" ? "confirmed" : "suggested";
 }
 
-function toTransaction(r: TransactionRecord): Transaction {
-  return {
+function toTransaction(r: TransactionRecord, viewer: string | null): Transaction {
+  const surpriseUntil = r.surprise_until?.slice(0, 10) || null;
+  const isHidden = isHiddenFrom(surpriseUntil, r.user, viewer);
+  const visible: Transaction = {
     id: r.id,
     type: r.type,
     description: r.description,
@@ -167,8 +174,20 @@ function toTransaction(r: TransactionRecord): Transaction {
       : null,
     created: r.created,
     updated: r.updated,
+    surpriseUntil,
+    isHidden,
+    isMine: r.user === viewer,
   };
+  return isHidden
+    ? { ...visible, description: surpriseLabel, merchant: null, remittance: null }
+    : visible;
 }
+
+/** Maps records as the client's user may see them. */
+const mapperFor = (pb: PocketBase) => {
+  const viewer = viewerOf(pb);
+  return (r: TransactionRecord) => toTransaction(r, viewer);
+};
 
 /**
  * PocketBase has no column defaults, so anything the old Postgres schema
@@ -210,6 +229,7 @@ function toRecord(
   if (data.remittance !== undefined)
     out.remittance = (data.remittance ?? "").slice(0, REMITTANCE_MAX);
   if (data.generated !== undefined) out.generated = data.generated;
+  if (data.surpriseUntil !== undefined) out.surprise_until = data.surpriseUntil ?? "";
   return out;
 }
 
@@ -238,6 +258,10 @@ function buildFilter(filter: TransactionFilter): string {
   );
 }
 
+/** A search must not find a surprise by what it hides. */
+const filterFor = (pb: PocketBase, filter: TransactionFilter): string =>
+  and(buildFilter(filter), filter.search ? notHiddenFrom(viewerOf(pb), "user") : null);
+
 const expandOpts = (expand?: boolean) => (expand === false ? {} : { expand: "merchant,account" });
 
 export async function list(
@@ -248,12 +272,12 @@ export async function list(
   const res = await pb
     .collection(COLLECTION)
     .getList<TransactionRecord>(opts.page ?? 1, opts.perPage ?? 50, {
-      filter: buildFilter(filter),
+      filter: filterFor(pb, filter),
       sort: opts.sort ?? sortExpression("date"),
       ...expandOpts(opts.expand),
     });
   return {
-    items: res.items.map(toTransaction),
+    items: res.items.map(mapperFor(pb)),
     total: res.totalItems,
     page: res.page,
     perPage: res.perPage,
@@ -273,18 +297,18 @@ export async function listAll(
     throw new Error(`transactions.listAll: ${total} rows exceeds the ${limit} row cap`);
   }
   const rows = await pb.collection(COLLECTION).getFullList<TransactionRecord>({
-    filter: buildFilter(filter),
+    filter: filterFor(pb, filter),
     sort: opts.sort ?? sortExpression("date"),
     batch: 500,
     ...expandOpts(opts.expand),
   });
-  return rows.map(toTransaction);
+  return rows.map(mapperFor(pb));
 }
 
 export async function count(pb: PocketBase, filter: TransactionFilter): Promise<number> {
   const res = await pb
     .collection(COLLECTION)
-    .getList(1, 1, { filter: buildFilter(filter), fields: "id" });
+    .getList(1, 1, { filter: filterFor(pb, filter), fields: "id" });
   return res.totalItems;
 }
 
@@ -293,7 +317,7 @@ export async function getById(pb: PocketBase, id: Id): Promise<Transaction | nul
     const rec = await pb
       .collection(COLLECTION)
       .getOne<TransactionRecord>(id, { expand: "merchant,account" });
-    return toTransaction(rec);
+    return mapperFor(pb)(rec);
   } catch (err) {
     if (isNotFound(err)) return null;
     throw err;
@@ -309,7 +333,7 @@ export async function getInTracker(
   const rec = await findInTracker<TransactionRecord>(pb, COLLECTION, trackerId, id, {
     expand: "merchant,account",
   });
-  return rec ? toTransaction(rec) : null;
+  return rec ? mapperFor(pb)(rec) : null;
 }
 
 /** Of `ids`, the ones that are transactions in `trackerId`. */
@@ -326,7 +350,7 @@ export async function getManyByIds(pb: PocketBase, ids: readonly Id[]): Promise<
       expand: "merchant,account",
       batch: 500,
     });
-    out.push(...rows.map(toTransaction));
+    out.push(...rows.map(mapperFor(pb)));
   }
   return out;
 }
@@ -335,7 +359,7 @@ export async function create(pb: PocketBase, data: TransactionInsert): Promise<T
   const rec = await pb
     .collection(COLLECTION)
     .create<TransactionRecord>(toRecord(data, true), { expand: "merchant,account" });
-  return toTransaction(rec);
+  return mapperFor(pb)(rec);
 }
 
 export interface BulkCreateResult {
@@ -403,7 +427,7 @@ export async function update(
   const rec = await pb
     .collection(COLLECTION)
     .update<TransactionRecord>(id, toRecord(patch), { expand: "merchant,account" });
-  return toTransaction(rec);
+  return mapperFor(pb)(rec);
 }
 
 /** Applies the same patch to every row matching the filter. Returns the count. */

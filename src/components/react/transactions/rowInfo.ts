@@ -1,5 +1,8 @@
+import { format } from "date-fns";
+
 import type { ListLookups } from "@/hooks/useListLookups";
 import type { TransactionRow } from "@/hooks/useTransactions";
+import { parseDateString } from "@/lib/format";
 import { frequencyLabel } from "@/lib/transactionDisplay";
 import type { Transaction } from "@/shared/types";
 
@@ -25,6 +28,11 @@ export function transferRoute(row: TransactionRow): string {
  */
 export function subLine(row: TransactionRow, lookups: ListLookups, withAccount: boolean): string {
   if (isTransfer(row)) return transferRoute(row);
+  if (row.surpriseUntil) {
+    const until = format(parseDateString(row.surpriseUntil), "d MMM");
+    if (row.isHidden) return `A gift, revealed on ${until}`;
+    return `${row.merchant?.name ?? "No merchant found"} · surprise until ${until}`;
+  }
   const who = row.merchant?.name ?? "No merchant found";
   const trip = lookups.tripOf(row.id);
   const series = lookups.seriesOf(row.recurringId);

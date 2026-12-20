@@ -45,6 +45,7 @@ export const createTransactionBody = z.object({
   date: dateString,
   accountId: recordId.nullish(),
   categorySource: categorySource.default("manual"),
+  surpriseUntil: dateString.nullish(),
 });
 export type CreateTransactionBody = z.infer<typeof createTransactionBody>;
 
@@ -535,3 +536,65 @@ export const merchantBackfillBody = z
     useAi: z.boolean().default(true),
   })
   .default({ useAi: true });
+
+// ------------------------------------------------------------------ budgets
+
+const budgetFields = z.object({
+  title: z.string().trim().min(1).max(200),
+  emoji: z.string().trim().max(16).nullish(),
+  amount: z.number().positive().max(10_000_000),
+  period: z.enum(["range", "monthly", "yearly"]),
+  startDate: dateString.nullish(),
+  endDate: dateString.nullish(),
+  categories: z.array(z.string().trim().min(1).max(100)).max(50),
+  askOnMatch: z.boolean(),
+  notifyEach: z.boolean(),
+  warnAt: z.number().int().min(0).max(100),
+});
+
+const rangeHasDates = (v: {
+  period?: string;
+  startDate?: string | null;
+  endDate?: string | null;
+}) => v.period !== "range" || Boolean(v.startDate && v.endDate && v.startDate <= v.endDate);
+
+export const createBudgetBody = budgetFields
+  .extend({
+    categories: budgetFields.shape.categories.default([]),
+    askOnMatch: budgetFields.shape.askOnMatch.default(true),
+    notifyEach: budgetFields.shape.notifyEach.default(true),
+    warnAt: budgetFields.shape.warnAt.default(80),
+  })
+  .refine(rangeHasDates, {
+    message: "A date range needs a start and an end, in that order",
+  });
+
+// No defaults here: a field left out of an edit stays as it is.
+export const updateBudgetBody = budgetFields.partial().refine(rangeHasDates, {
+  message: "A date range needs a start and an end, in that order",
+});
+
+export const budgetTransactionsBody = z.object({
+  transactionIds: z.array(recordId).min(1).max(500),
+});
+
+export const createBudgetItemBody = z.object({
+  title: z.string().trim().min(1).max(200),
+  note: z.string().trim().max(500).nullish(),
+  plannedAmount: z.number().min(0).max(10_000_000).default(0),
+  surpriseUntil: dateString.nullish(),
+});
+
+// Spelled out rather than `.partial()`: a partial field keeps its default, so an
+// edit that leaves the planned amount out would reset it to 0.
+export const updateBudgetItemBody = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  note: z.string().trim().max(500).nullish(),
+  plannedAmount: z.number().min(0).max(10_000_000).optional(),
+  done: z.boolean().optional(),
+  surpriseUntil: dateString.nullish(),
+  /** Replaces the bookings that paid for this item. */
+  transactionIds: z.array(recordId).max(100).optional(),
+});
+
+export const budgetCheckQuery = z.object({ transactionId: recordId });

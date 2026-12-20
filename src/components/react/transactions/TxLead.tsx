@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ArrowUpRight, CreditCard } from "lucide-react";
+import { ArrowLeftRight, ArrowUpRight, CreditCard, Gift } from "lucide-react";
 
 import { MerchantAvatar } from "@/components/react/shared/MerchantAvatar";
 import type { TransactionRow } from "@/hooks/useTransactions";
@@ -12,6 +12,7 @@ export function TxLead({ row }: TxLeadProps) {
   if (row.type === "transfer") {
     return <MerchantAvatar fallbackIcon={ArrowLeftRight} fallbackKind="transfer" />;
   }
+  if (row.isHidden) return <MerchantAvatar fallbackIcon={Gift} />;
   if (row.merchant) {
     return <MerchantAvatar name={row.merchant.name} logoUrl={row.merchant.logoUrl} />;
   }
