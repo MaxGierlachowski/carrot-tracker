@@ -8,7 +8,8 @@ import { ResponsiveDialog } from "@/components/react/shared/ResponsiveDialog";
 import { Button } from "@/components/ui/button";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
-import { formatShortDay } from "@/lib/transactionDisplay";
+import { t, tn } from "@/lib/i18n";
+import { formatShortDay, frequencyLabel } from "@/lib/transactionDisplay";
 import type { RecurringSuggestion } from "@/shared/types";
 
 interface SuggestionsDialogProps {
@@ -26,7 +27,7 @@ export function SuggestionsDialog({ open, onOpenChange, suggestions }: Suggestio
     try {
       if (action === "accept") {
         await api.post("/api/recurring/suggestions/accept", { id: suggestion.id });
-        toast.success(`${suggestion.description} is now a series`);
+        toast.success(t("{description} is now a series", { description: suggestion.description }));
         emit("transactions-changed");
       } else {
         await api.post("/api/recurring/suggestions/dismiss", {
@@ -38,7 +39,7 @@ export function SuggestionsDialog({ open, onOpenChange, suggestions }: Suggestio
       emit("recurring-changed");
       if (suggestions.length === 1) onOpenChange(false);
     } catch (err) {
-      toast.error(errorMessage(err, "That did not work"));
+      toast.error(errorMessage(err, t("That did not work")));
     } finally {
       setBusyId(null);
     }
@@ -48,8 +49,10 @@ export function SuggestionsDialog({ open, onOpenChange, suggestions }: Suggestio
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Recurring payments found"
-      description="These came back regularly. Add one as a series to see it coming and to group its bookings."
+      title={t("Recurring payments found")}
+      description={t(
+        "These came back regularly. Add one as a series to see it coming and to group its bookings.",
+      )}
     >
       <ul className="-mx-2 grid gap-1">
         {suggestions.map((s) => (
@@ -58,8 +61,14 @@ export function SuggestionsDialog({ open, onOpenChange, suggestions }: Suggestio
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{s.description}</p>
               <p className="truncate text-xs text-muted-foreground">
-                {s.cadence} · {s.occurrences} bookings
-                {s.nextExpectedDate && ` · next ${formatShortDay(s.nextExpectedDate)}`}
+                {[
+                  frequencyLabel(s.frequency, s.interval),
+                  tn("{count} booking", "{count} bookings", s.occurrences),
+                  s.nextExpectedDate &&
+                    t("next {date}", { date: formatShortDay(s.nextExpectedDate) }),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
             </div>
             <Amount value={s.amount} kind={s.type} />
@@ -70,11 +79,11 @@ export function SuggestionsDialog({ open, onOpenChange, suggestions }: Suggestio
                 disabled={busyId !== null}
                 onClick={() => run(s, "dismiss")}
               >
-                Dismiss
+                {t("Dismiss")}
               </Button>
               <Button size="sm" disabled={busyId !== null} onClick={() => run(s, "accept")}>
                 {busyId === s.id && <Loader2 className="animate-spin" />}
-                Add series
+                {t("Add series")}
               </Button>
             </div>
           </li>

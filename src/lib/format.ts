@@ -9,10 +9,13 @@
  */
 
 import { format } from "date-fns";
+import { de } from "date-fns/locale/de";
+
+import { getLanguage } from "@/lib/i18n";
 
 /**
  * Amounts follow German conventions (`1.234,50 €`), as the design does; dates
- * follow the English UI copy (`14 Dec 2026`). Dates use date-fns patterns
+ * follow the UI language (`14 Dec 2026`, `14. Dez. 2026`). They use date-fns patterns
  * rather than `Intl` en-GB, which abbreviates September as "Sept" while every
  * other label in the app (date-fns, the design) says "Sep".
  */
@@ -104,6 +107,15 @@ export function toDateString(date: Date): string {
 }
 
 /**
+ * date-fns `format` in the UI language. Patterns are written the English way;
+ * German puts a dot after the day: `d MMM` -> `5 Mar`, `5. März`.
+ */
+export function formatPattern(date: Date, pattern: string): string {
+  if (getLanguage() !== "de") return format(date, pattern);
+  return format(date, pattern.replace(/\bd\b/g, "d."), { locale: de });
+}
+
+/**
  * `2026-03-05` -> `5 Mar 2026`, or `5 March 2026` with `long`. A full
  * timestamp renders as its date part. An absent or unparseable date renders
  * as an empty string.
@@ -115,27 +127,27 @@ export function formatDate(
   if (!value) return "";
   const date = typeof value === "string" ? parseApiDate(value) : value;
   if (Number.isNaN(date.getTime())) return "";
-  return format(date, style === "long" ? "d MMMM yyyy" : "d MMM yyyy");
+  return formatPattern(date, style === "long" ? "d MMMM yyyy" : "d MMM yyyy");
 }
 
 /** Axis and grouping labels: `Mar 2026` for a month, `5 Mar` for a day. */
 export function formatDateLabel(value: string, granularity: "days" | "months"): string {
   if (granularity === "months") {
     const [y, m] = value.split("-").map(Number);
-    return format(new Date(y ?? 1970, (m ?? 1) - 1, 1), "MMM yyyy");
+    return formatPattern(new Date(y ?? 1970, (m ?? 1) - 1, 1), "MMM yyyy");
   }
-  return format(parseDateString(value), "d MMM");
+  return formatPattern(parseDateString(value), "d MMM");
 }
 
 /** A timestamp from the API with the time of day: `5 Mar 2026, 14:05`. */
 export function formatDateTime(value: string): string {
   const date = parseApiDate(value);
   if (Number.isNaN(date.getTime())) return "";
-  return format(date, "d MMM yyyy, HH:mm");
+  return formatPattern(date, "d MMM yyyy, HH:mm");
 }
 
-/** `0.87` -> `87%` */
+/** `0.87` -> `87%`, in German `87 %` with a non-breaking space. */
 export function formatPercent(fraction: number, decimals = 0): string {
   if (!Number.isFinite(fraction)) return "";
-  return `${(fraction * 100).toFixed(decimals)}%`;
+  return `${(fraction * 100).toFixed(decimals)}${getLanguage() === "de" ? "\u00a0%" : "%"}`;
 }

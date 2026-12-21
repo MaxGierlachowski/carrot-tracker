@@ -13,6 +13,7 @@
  *
  * Pure, so the rules are unit-tested without an environment.
  */
+import { type Message, msg } from "@/lib/i18n";
 
 export interface AiEndpoint {
   baseURL: string;
@@ -66,20 +67,23 @@ function isPrivateAddress(host: string): boolean {
 }
 
 /** Null when the URL may be called from the server, else why not. */
-export function unsafeBaseUrlReason(raw: string): string | null {
+export function unsafeBaseUrlReason(raw: string): Message | null {
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
-    return "not a URL";
+    return msg("The base URL is not a URL.");
   }
-  if (url.protocol !== "https:") return "must use https";
-  if (url.username || url.password) return "must not contain credentials";
+  if (url.protocol !== "https:") return msg("The base URL must use https.");
+  if (url.username || url.password) return msg("The base URL must not contain credentials.");
   const host = url.hostname.toLowerCase();
-  if (host === "localhost" || host.endsWith(".localhost")) return "points at this server";
-  if (!host.includes(".") && !host.includes(":")) return "is not a public host name";
-  if (/\.(local|internal|lan|home|intranet)$/.test(host)) return "is not a public host name";
-  if (isPrivateAddress(host)) return "points at a private address";
+  if (host === "localhost" || host.endsWith(".localhost"))
+    return msg("The base URL points at this server.");
+  if (!host.includes(".") && !host.includes(":"))
+    return msg("The base URL is not a public host name.");
+  if (/\.(local|internal|lan|home|intranet)$/.test(host))
+    return msg("The base URL is not a public host name.");
+  if (isPrivateAddress(host)) return msg("The base URL points at a private address.");
   return null;
 }
 

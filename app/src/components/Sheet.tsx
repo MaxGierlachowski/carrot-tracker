@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import type { ReactNode } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 
@@ -46,7 +47,7 @@ export function SheetOption({ label, detail, isSelected = false, onPress }: Shee
       className="min-h-12 flex-row items-center justify-between gap-3 rounded-md px-3 active:bg-muted"
     >
       <Text className={isSelected ? "text-base font-semibold" : "text-base"}>{label}</Text>
-      {(detail || isSelected) && <Text variant="caption">{detail ?? "Selected"}</Text>}
+      {(detail || isSelected) && <Text variant="caption">{detail ?? t("Selected")}</Text>}
     </Pressable>
   );
 }

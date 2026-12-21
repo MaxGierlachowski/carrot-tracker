@@ -3,6 +3,7 @@
  * pointed at the configured server and carrying the session cookies.
  */
 import { createApiClient } from "@/lib/api-client";
+import { getLanguage } from "@/lib/i18n";
 
 import { cookieHeader, parseSetCookie } from "./cookies";
 import { session } from "./session";
@@ -14,7 +15,11 @@ export const api = createApiClient({
   headers: () => {
     const cookie = cookieHeader(session.get().jar);
     // Astro checks the Origin of form and body-less requests (DELETE) against its host.
-    return { Origin: session.get().serverUrl, ...(cookie ? { Cookie: cookie } : {}) };
+    return {
+      Origin: session.get().serverUrl,
+      "Accept-Language": getLanguage(),
+      ...(cookie ? { Cookie: cookie } : {}),
+    };
   },
   onResponse: (response) => {
     session.applyCookies(parseSetCookie(response.headers.get("set-cookie")));

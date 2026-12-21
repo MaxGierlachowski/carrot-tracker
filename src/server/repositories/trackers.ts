@@ -9,6 +9,7 @@
 import type PocketBase from "pocketbase";
 
 import { defaultCategories } from "@/lib/categories";
+import { t } from "@/lib/i18n";
 import type { Id, Tracker, TrackerMember, TrackerRole } from "@/shared/types";
 
 import { isNotFound, isUniqueViolation } from "../db/errors";
@@ -155,7 +156,7 @@ export async function seedDefaultCategories(adminPb: PocketBase, trackerId: Id):
 export async function createWithOwner(
   adminPb: PocketBase,
   userId: Id,
-  name = "My Tracker",
+  name = t("My Tracker"),
 ): Promise<Tracker> {
   const tracker = await adminPb
     .collection("trackers")

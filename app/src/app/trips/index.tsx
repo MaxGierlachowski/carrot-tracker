@@ -1,3 +1,4 @@
+import { t, tn } from "@/lib/i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Plane, Plus } from "lucide-react-native";
@@ -47,15 +48,15 @@ export default function Trips() {
       phaseOrder[tripPhase(a, today)] - phaseOrder[tripPhase(b, today)] ||
       (b.startDate ?? "").localeCompare(a.startDate ?? ""),
   );
-  const totalsOf = (id: string) => data?.totals.find((t) => t.tripId === id);
+  const totalsOf = (id: string) => data?.totals.find((tx) => tx.tripId === id);
 
   return (
     <Page onRefresh={() => refetch()} isRefreshing={isRefetching}>
       {isCreating ? (
         <Card className="gap-4 p-4">
-          <Text variant="heading">New trip</Text>
+          <Text variant="heading">{t("New trip")}</Text>
           <TripForm
-            submitLabel="Create trip"
+            submitLabel={t("Create trip")}
             isSaving={create.isPending}
             onSubmit={(values) => create.mutate(values)}
             onCancel={() => setIsCreating(false)}
@@ -63,15 +64,15 @@ export default function Trips() {
         </Card>
       ) : (
         <Button icon={Plus} onPress={() => setIsCreating(true)}>
-          New trip
+          {t("New trip")}
         </Button>
       )}
 
       {trips.length === 0 ? (
         <EmptyState
           icon={Plane}
-          title="No trips yet"
-          description="Group the bookings of a journey to see what it cost."
+          title={t("No trips yet")}
+          description={t("Group the bookings of a journey to see what it cost.")}
         />
       ) : (
         <Card className="overflow-hidden">
@@ -84,8 +85,8 @@ export default function Trips() {
                 {index > 0 && <Divider />}
                 <ListRow
                   icon={Plane}
-                  label={isNow ? `${trip.title} · now` : trip.title}
-                  description={`${formatTripSpan(trip)} · ${count} ${count === 1 ? "booking" : "bookings"}`}
+                  label={isNow ? `${trip.title} · ${t("now")}` : trip.title}
+                  description={`${formatTripSpan(trip)} · ${tn("{count} booking", "{count} bookings", count)}`}
                   trailing={
                     totals && totals.expenses > 0 ? (
                       <Amount value={totals.expenses} kind="expense" />

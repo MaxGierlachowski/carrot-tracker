@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -53,23 +54,23 @@ export function BudgetItemForm({ budgetId, item, choices, onDone }: BudgetItemFo
     if (!body) return setError(problem);
     void run(
       () => saveItem(api, budgetId, item, body, draft.transactionIds),
-      item ? "Item saved" : `${body.title} added`,
-      "Could not save the item",
+      item ? t("Item saved") : t("{title} added", { title: body.title }),
+      t("Could not save the item"),
     );
   };
 
   const remove = async () => {
     if (!item) return;
     const ok = await confirm({
-      title: `Remove ${item.title}?`,
-      confirmLabel: "Remove",
+      title: t("Remove {title}?", { title: item.title }),
+      confirmLabel: t("Remove"),
       isDestructive: true,
     });
     if (!ok) return;
     void run(
       () => api.delete(`/api/budgets/${budgetId}/items/${item.id}`),
-      `${item.title} removed from the list`,
-      "Could not remove the item",
+      t("{title} removed from the list", { title: item.title }),
+      t("Could not remove the item"),
     );
   };
 
@@ -77,14 +78,14 @@ export function BudgetItemForm({ budgetId, item, choices, onDone }: BudgetItemFo
     <View className="gap-4">
       {error && <Text className="text-sm text-expense">{error}</Text>}
       <View className="flex-row gap-3">
-        <Field label="For" className="flex-1">
+        <Field label={t("For")} className="flex-1">
           <Input
             value={draft.title}
             onChangeText={(title) => set({ title })}
-            placeholder="e.g. Mum"
+            placeholder={t("e.g. Mum")}
           />
         </Field>
-        <Field label="Planned" className="w-32">
+        <Field label={t("Planned")} className="w-32">
           <Input
             value={draft.planned}
             onChangeText={(planned) => set({ planned })}
@@ -93,28 +94,28 @@ export function BudgetItemForm({ budgetId, item, choices, onDone }: BudgetItemFo
           />
         </Field>
       </View>
-      <Field label="Idea (optional)">
+      <Field label={t("Idea (optional)")}>
         <Input
           value={draft.note}
           onChangeText={(note) => set({ note })}
-          placeholder="e.g. Cookbook and apron"
+          placeholder={t("e.g. Cookbook and apron")}
         />
       </Field>
-      <Field label="Paid with">
+      <Field label={t("Paid with")}>
         {choices.length === 0 ? (
           <Text variant="caption">
-            No counted booking is free to link yet. Add the booking to the budget first.
+            {t("No counted booking is free to link yet. Add the booking to the budget first.")}
           </Text>
         ) : (
           <View className="overflow-hidden rounded-lg border border-border">
-            {choices.map((t) => {
-              const isOn = draft.transactionIds.includes(t.id);
+            {choices.map((tx) => {
+              const isOn = draft.transactionIds.includes(tx.id);
               return (
                 <Pressable
-                  key={t.id}
+                  key={tx.id}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: isOn }}
-                  onPress={() => set({ transactionIds: toggled(draft.transactionIds, t.id) })}
+                  onPress={() => set({ transactionIds: toggled(draft.transactionIds, tx.id) })}
                   className={cn(
                     "min-h-12 flex-row items-center gap-3 border-b border-border px-3 py-2 last:border-b-0",
                     isOn && "bg-brand-soft",
@@ -122,11 +123,11 @@ export function BudgetItemForm({ budgetId, item, choices, onDone }: BudgetItemFo
                 >
                   <View className="flex-1">
                     <Text className="text-sm font-medium" numberOfLines={1}>
-                      {t.description}
+                      {tx.description}
                     </Text>
-                    <Text variant="caption">{formatDate(t.date)}</Text>
+                    <Text variant="caption">{formatDate(tx.date)}</Text>
                   </View>
-                  <Amount value={t.amount} kind={t.type} />
+                  <Amount value={tx.amount} kind={tx.type} />
                 </Pressable>
               );
             })}
@@ -140,14 +141,14 @@ export function BudgetItemForm({ budgetId, item, choices, onDone }: BudgetItemFo
       <View className="flex-row gap-3">
         {item && (
           <Button variant="ghost" onPress={remove} disabled={isBusy}>
-            Remove
+            {t("Remove")}
           </Button>
         )}
         <Button variant="outline" className="flex-1" onPress={onDone} disabled={isBusy}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button className="flex-1" onPress={save} isLoading={isBusy}>
-          {item ? "Save" : "Add item"}
+          {item ? t("Save") : t("Add item")}
         </Button>
       </View>
     </View>

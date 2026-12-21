@@ -10,6 +10,7 @@
  */
 import type PocketBase from "pocketbase";
 
+import { t } from "@/lib/i18n";
 import { isHiddenFrom, surpriseLabel } from "@/lib/surprise";
 import type {
   CategorySource,
@@ -179,7 +180,7 @@ function toTransaction(r: TransactionRecord, viewer: string | null): Transaction
     isMine: r.user === viewer,
   };
   return isHidden
-    ? { ...visible, description: surpriseLabel, merchant: null, remittance: null }
+    ? { ...visible, description: t(surpriseLabel), merchant: null, remittance: null }
     : visible;
 }
 

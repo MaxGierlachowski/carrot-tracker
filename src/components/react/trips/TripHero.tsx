@@ -2,6 +2,7 @@ import { ArrowLeft, Pencil } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useImageFallback } from "@/hooks/useImageFallback";
+import { t } from "@/lib/i18n";
 import { formatTripDates } from "@/lib/trips";
 import { cn } from "@/lib/utils";
 import type { Trip } from "@/shared/types";
@@ -48,7 +49,7 @@ export function TripHero({ trip, onEdit }: TripHeroProps) {
         )}
       >
         <ArrowLeft aria-hidden="true" className="size-4" />
-        All trips
+        {t("All trips")}
       </a>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
@@ -63,7 +64,7 @@ export function TripHero({ trip, onEdit }: TripHeroProps) {
           className={cn(hasCover && "border-transparent bg-white text-black hover:bg-white/90")}
         >
           <Pencil />
-          Edit trip
+          {t("Edit trip")}
         </Button>
       </div>
     </header>

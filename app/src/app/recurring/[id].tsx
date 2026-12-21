@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { router, useLocalSearchParams } from "expo-router";
 import { CircleStop, Trash2 } from "lucide-react-native";
 import { useState } from "react";
@@ -56,30 +57,32 @@ function SeriesDetail({
   const end = () =>
     finish(
       () => api.put(`/api/recurring/${series.id}`, { endDate: today }),
-      `${series.description} ends today`,
+      t("{description} ends today", { description: series.description }),
     );
 
   const remove = async () => {
     const ok = await confirm({
-      title: `Delete ${series.description}?`,
-      message: "Bookings it already made stay as single bookings.",
-      confirmLabel: "Delete series",
+      title: t("Delete {description}?", { description: series.description }),
+      message: t("Bookings it already made stay as single bookings."),
+      confirmLabel: t("Delete series"),
       isDestructive: true,
     });
-    if (ok) await finish(() => api.delete(`/api/recurring/${series.id}`), "Series deleted");
+    if (ok) await finish(() => api.delete(`/api/recurring/${series.id}`), t("Series deleted"));
   };
 
   const merge = async (id: string) => {
     const target = targets.find((s) => s.id === id);
     const ok = await confirm({
-      title: `Merge into ${target?.description}?`,
-      message: `The bookings of ${series.description} move to it and this series is removed.`,
-      confirmLabel: "Merge",
+      title: t("Merge into {description}?", { description: target?.description }),
+      message: t("The bookings of {description} move to it and this series is removed.", {
+        description: series.description,
+      }),
+      confirmLabel: t("Merge"),
     });
     if (ok) {
       await finish(
         () => api.post(`/api/recurring/${series.id}/merge`, { targetId: id }),
-        `Merged into ${target?.description}`,
+        t("Merged into {description}", { description: target?.description }),
       );
     }
   };
@@ -89,13 +92,13 @@ function SeriesDetail({
       <SeriesForm initial={draftFromSeries(series)} />
       {targets.length > 0 && (
         <Card className="gap-3 p-4">
-          <Text variant="label">Merge into another series</Text>
+          <Text variant="label">{t("Merge into another series")}</Text>
           <Text variant="caption">
-            For a subscription that changed its name or price and now runs twice.
+            {t("For a subscription that changed its name or price and now runs twice.")}
           </Text>
           <ChipPicker
             wrap
-            label="Merge into"
+            label={t("Merge into")}
             value={targetId ?? ""}
             options={targets.map((s) => ({ value: s.id, label: s.description }))}
             onChange={(id) => {
@@ -107,11 +110,11 @@ function SeriesDetail({
       )}
       {isActive && (
         <Button variant="outline" icon={CircleStop} onPress={end}>
-          End today
+          {t("End today")}
         </Button>
       )}
       <Button variant="outline" icon={Trash2} onPress={remove}>
-        Delete series
+        {t("Delete series")}
       </Button>
     </Page>
   );

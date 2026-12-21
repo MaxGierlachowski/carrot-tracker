@@ -1,6 +1,7 @@
 ---
 import { CarrotLogo } from "@/components/react/shell/CarrotLogo";
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import { t } from "@/lib/i18n";
 
 /**
  * The signed-out shell: logo, the page's content, and the legal links. `split`
@@ -31,19 +32,19 @@ const { title, description, keywords, split = false } = Astro.props;
       </main>
       <footer class="text-muted-foreground text-xs">
         <a href="/privacy" class="hover:text-foreground underline underline-offset-2">
-          Privacy
+          {t("Privacy")}
         </a>
         <span aria-hidden="true"> · </span>
         <a href="/terms" class="hover:text-foreground underline underline-offset-2">
-          Terms
+          {t("Terms")}
         </a>
         <span aria-hidden="true"> · </span>
-        Self-hosted, your data stays on your server
+        {t("Self-hosted, your data stays on your server")}
       </footer>
     </div>
     {split && (
       <aside
-        aria-label="About Carrot Tracker"
+        aria-label={t("About Carrot Tracker")}
         class="bg-primary text-primary-foreground relative m-3 hidden flex-col justify-end gap-4 overflow-hidden rounded-2xl p-14 lg:flex"
       >
         <span
@@ -51,10 +52,10 @@ const { title, description, keywords, split = false } = Astro.props;
           class="bg-brand absolute -top-[60px] -right-[60px] size-80 rounded-full opacity-90"
         />
         <p class="relative max-w-[440px] text-3xl leading-[1.2] font-semibold tracking-[-0.02em]">
-          Every euro in one place, shared with the people you live with.
+          {t("Every euro in one place, shared with the people you live with.")}
         </p>
         <p class="relative max-w-[420px] text-sm opacity-80">
-          Bank sync, CSV import, recurring payments, trips and AI categories. Built for two.
+          {t("Bank sync, CSV import, recurring payments, trips and AI categories. Built for two.")}
         </p>
       </aside>
     )}

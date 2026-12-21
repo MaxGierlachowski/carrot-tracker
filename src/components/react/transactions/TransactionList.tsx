@@ -10,6 +10,7 @@ import { useListLookups } from "@/hooks/useListLookups";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 import { useSelection } from "@/hooks/useSelection";
 import type { TransactionRow, useTransactions } from "@/hooks/useTransactions";
+import { t } from "@/lib/i18n";
 import { compactSubLine } from "@/lib/rowDisplay";
 
 import { BulkBar } from "./BulkBar";
@@ -39,7 +40,7 @@ function aiMeta(row: TransactionRow): ReactNode {
     return (
       <span className="inline-flex items-center gap-1 text-xs font-medium text-warning">
         <TriangleAlert aria-hidden="true" className="size-3" />
-        Check
+        {t("Check")}
       </span>
     );
   }
@@ -59,8 +60,8 @@ export function TransactionList({
   list,
   variant = "full",
   footer,
-  emptyTitle = "No transactions found",
-  emptyDescription = "Try another period or filter, or add a transaction.",
+  emptyTitle = t("No transactions found"),
+  emptyDescription = t("Try another period or filter, or add a transaction."),
 }: TransactionListProps) {
   const isDesktop = useIsDesktop();
   const isFull = variant === "full";
@@ -75,7 +76,7 @@ export function TransactionList({
   const mobileSubLine = (row: TransactionRow) => compactSubLine(row, lookups.categoryOf);
 
   if (list.isLoading)
-    return <LoadingSkeleton count={isFull ? 8 : 6} label="Loading transactions" />;
+    return <LoadingSkeleton count={isFull ? 8 : 6} label={t("Loading transactions")} />;
   if (list.error) return <ErrorState message={list.error} onRetry={() => void list.refetch()} />;
 
   if (rows.length === 0) {

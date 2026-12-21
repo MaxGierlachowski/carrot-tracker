@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { forwardRef } from "react";
 
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { CategorySource } from "@/shared/types";
 
@@ -23,7 +24,9 @@ export const CategoryChip = forwardRef<HTMLButtonElement, CategoryChipProps>(fun
   { category, source, confidence, className, ...props },
   ref,
 ) {
-  const label = category ? `Category: ${category.name}. Change category` : "Add category";
+  const label = category
+    ? t("Category: {name}. Change category", { name: category.name })
+    : t("Add category");
   return (
     <span className="inline-flex min-w-0 items-center gap-2">
       <button
@@ -40,14 +43,14 @@ export const CategoryChip = forwardRef<HTMLButtonElement, CategoryChipProps>(fun
         {...props}
       >
         {category?.emoji && <span aria-hidden="true">{category.emoji}</span>}
-        <span className="truncate">{category ? category.name : "Add category"}</span>
+        <span className="truncate">{category ? category.name : t("Add category")}</span>
         <ChevronDown aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
       </button>
       {category && source === "ai" && confidence != null && (
         <ConfidenceChip confidence={confidence} />
       )}
       {category && source === "merchant" && (
-        <span className="text-xs font-medium text-muted-foreground">Merchant</span>
+        <span className="text-xs font-medium text-muted-foreground">{t("Merchant")}</span>
       )}
     </span>
   );

@@ -1,11 +1,14 @@
 ---
 import TripsContent from "@/components/react/trips/TripsContent";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import { t } from "@/lib/i18n";
 ---
 
 <DashboardLayout
-  title="Trips - Carrot Tracker"
-  description="Create and manage your trips. Track expenses and income for each trip with visualizations and spending insights."
+  title={`${t("Trips")} - Carrot Tracker`}
+  description={t(
+    "Create and manage your trips. Track expenses and income for each trip with visualizations and spending insights.",
+  )}
   keywords={["trips", "travel", "vacation", "trip tracking", "travel expenses", "trip budget"]}
 >
   <div transition:animate="slide">

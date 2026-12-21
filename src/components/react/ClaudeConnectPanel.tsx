@@ -17,6 +17,7 @@ import { useApi } from "@/hooks/useApi";
 import { useConfirm } from "@/hooks/useConfirm";
 import { api, errorMessage } from "@/lib/api-client";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import type { ApiToken } from "@/shared/types";
 
 interface ClaudeConnectPanelProps {
@@ -38,7 +39,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
       setHasCopied(true);
       setTimeout(() => setHasCopied(false), 2000);
     } catch {
-      toast.error("Could not copy. Select the text and copy it by hand.");
+      toast.error(t("Could not copy. Select the text and copy it by hand."));
     }
   };
   return (
@@ -48,9 +49,9 @@ function CopyRow({ label, value }: { label: string; value: string }) {
         <code className="min-w-0 flex-1 overflow-x-auto rounded-md border bg-card px-3 py-2.5 font-mono text-xs whitespace-nowrap">
           {value}
         </code>
-        <Button variant="outline" onClick={copy} aria-label={`Copy ${label}`}>
+        <Button variant="outline" onClick={copy} aria-label={t("Copy {label}", { label })}>
           {hasCopied ? <Check /> : <Copy />}
-          <span className="max-sm:sr-only">{hasCopied ? "Copied" : "Copy"}</span>
+          <span className="max-sm:sr-only">{hasCopied ? t("Copied") : t("Copy")}</span>
         </Button>
       </div>
     </div>
@@ -79,7 +80,7 @@ export default function ClaudeConnectPanel({ trackerId, trackerName }: ClaudeCon
       setData((prev) => [result.token, ...(prev ?? [])]);
       setIsNaming(false);
     } catch (err) {
-      setCreateError(errorMessage(err, "The token could not be created."));
+      setCreateError(errorMessage(err, t("The token could not be created.")));
     } finally {
       setIsCreating(false);
     }
@@ -87,17 +88,19 @@ export default function ClaudeConnectPanel({ trackerId, trackerName }: ClaudeCon
 
   const revoke = async (token: ApiToken) => {
     const ok = await confirm({
-      title: `Revoke “${token.name}”?`,
-      description: `Claude clients using it (${token.prefix}…) stop working right away.`,
-      confirmLabel: "Revoke",
+      title: t("Revoke “{name}”?", { name: token.name }),
+      description: t("Claude clients using it ({prefix}…) stop working right away.", {
+        prefix: token.prefix,
+      }),
+      confirmLabel: t("Revoke"),
       destructive: true,
     });
     if (!ok) return;
     try {
       await api.delete(`/api/api-tokens/${token.id}`);
-      setData((prev) => (prev ?? []).filter((t) => t.id !== token.id));
+      setData((prev) => (prev ?? []).filter((token) => token.id !== token.id));
       if (created?.token.id === token.id) setCreated(null);
-      toast.success("Token revoked");
+      toast.success(t("Token revoked"));
     } catch (err) {
       toast.error(errorMessage(err));
     }
@@ -106,13 +109,16 @@ export default function ClaudeConnectPanel({ trackerId, trackerName }: ClaudeCon
   return (
     <SectionCard
       flush
-      title="Connect Claude (MCP)"
-      description={`Let Claude read and add bookings in ${trackerName}. Each token acts as you and can be revoked any time.`}
+      title={t("Connect Claude (MCP)")}
+      description={t(
+        "Let Claude read and add bookings in {trackerName}. Each token acts as you and can be revoked any time.",
+        { trackerName },
+      )}
       contentClassName="[&>ul>li:first-child]:border-t-0"
       action={
         <Button onClick={() => setIsNaming(true)}>
           <Plus aria-hidden="true" />
-          New token
+          {t("New token")}
         </Button>
       }
     >
@@ -121,10 +127,10 @@ export default function ClaudeConnectPanel({ trackerId, trackerName }: ClaudeCon
           role="status"
           className="mx-5 my-4 flex flex-col gap-3 rounded-lg border-2 border-income bg-income-soft p-3.5 text-sm"
         >
-          <p className="font-semibold">Token created. Copy it now, it is shown only once.</p>
-          <CopyRow label="Token" value={created.secret} />
+          <p className="font-semibold">{t("Token created. Copy it now, it is shown only once.")}</p>
+          <CopyRow label={t("Token")} value={created.secret} />
           <CopyRow
-            label="claude.ai or Claude Desktop: custom connector URL"
+            label={t("claude.ai or Claude Desktop: custom connector URL")}
             value={`${endpoint}/${created.secret}`}
           />
           <CopyRow
@@ -132,47 +138,53 @@ export default function ClaudeConnectPanel({ trackerId, trackerName }: ClaudeCon
             value={`claude mcp add --transport http carrot-tracker ${endpoint} --header "Authorization: Bearer ${created.secret}"`}
           />
           <p className="text-xs text-muted-foreground">
-            The connector URL contains the token: treat the whole URL like a password.
+            {t("The connector URL contains the token: treat the whole URL like a password.")}
           </p>
         </div>
       )}
 
       {isLoading ? (
-        <LoadingSkeleton count={2} label="Loading tokens" />
+        <LoadingSkeleton count={2} label={t("Loading tokens")} />
       ) : error ? (
         <ErrorState message={error} onRetry={refetch} className="m-4" />
       ) : tokens.length === 0 ? (
         <EmptyState
           icon={Plug}
           iconKind="ai"
-          title="No tokens yet"
-          description="Create one to connect Claude Desktop, claude.ai or Claude Code."
+          title={t("No tokens yet")}
+          description={t("Create one to connect Claude Desktop, claude.ai or Claude Code.")}
         />
       ) : (
         <ul>
-          {tokens.map((t) => (
+          {tokens.map((token) => (
             <li
-              key={t.id}
+              key={token.id}
               className="flex min-h-[60px] items-center gap-3 border-t px-5 py-2 text-sm"
             >
               <IconTile icon={Plug} kind="ai" />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2">
-                  <span className="truncate font-medium">{t.name}</span>
-                  {t.trackerId !== trackerId && <Badge variant="outline">Other tracker</Badge>}
+                  <span className="truncate font-medium">{token.name}</span>
+                  {token.trackerId !== trackerId && (
+                    <Badge variant="outline">{t("Other tracker")}</Badge>
+                  )}
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
-                  Created {formatDate(t.created)} ·{" "}
-                  {t.lastUsed ? `last used ${formatDateTime(t.lastUsed)}` : "never used"}
+                  {t("Created {date} · {detail}", {
+                    date: formatDate(token.created),
+                    detail: token.lastUsed
+                      ? t("last used {date}", { date: formatDateTime(token.lastUsed) })
+                      : t("never used"),
+                  })}
                 </p>
               </div>
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => revoke(t)}
-                aria-label={`Revoke ${t.name}`}
+                onClick={() => revoke(token)}
+                aria-label={t("Revoke {name}", { name: token.name })}
               >
-                Revoke
+                {t("Revoke")}
               </Button>
             </li>
           ))}
@@ -182,11 +194,13 @@ export default function ClaudeConnectPanel({ trackerId, trackerName }: ClaudeCon
       <ResponsiveDialog
         open={isNaming}
         onOpenChange={setIsNaming}
-        title="New token"
-        description={`The token works in ${trackerName}. Name it after the client that uses it.`}
+        title={t("New token")}
+        description={t("The token works in {trackerName}. Name it after the client that uses it.", {
+          trackerName,
+        })}
       >
         <form onSubmit={create} className="flex flex-col gap-4">
-          <Field id="token-name" label="Name" error={createError}>
+          <Field id="token-name" label={t("Name")} error={createError}>
             <Input
               id="token-name"
               value={name}
@@ -198,10 +212,10 @@ export default function ClaudeConnectPanel({ trackerId, trackerName }: ClaudeCon
           </Field>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setIsNaming(false)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={isCreating || !name.trim()}>
-              {isCreating ? "Creating…" : "Create token"}
+              {isCreating ? t("Creating…") : t("Create token")}
             </Button>
           </div>
         </form>

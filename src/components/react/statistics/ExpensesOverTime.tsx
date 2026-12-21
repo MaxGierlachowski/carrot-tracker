@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis
 import { SectionCard } from "@/components/react/shared/SectionCard";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { formatSignedCurrency } from "@/lib/format";
+import { msg, t } from "@/lib/i18n";
 import {
   bucketKeys,
   bucketLabel,
@@ -39,8 +40,8 @@ export interface ChartBucket extends StackedBucket {
 }
 
 const series = [
-  { key: "fixed", label: "Fixed", color: "var(--chart-3)" },
-  { key: "flexible", label: "Flexible", color: "var(--chart-1)" },
+  { key: "fixed", label: msg("Fixed"), color: "var(--chart-3)" },
+  { key: "flexible", label: msg("Flexible"), color: "var(--chart-1)" },
 ] as const;
 
 const expense = (n: number) => formatSignedCurrency(n, "expense", { decimals: false });
@@ -71,22 +72,28 @@ export function ExpensesOverTime({
   const active = buckets[Math.min(selected, buckets.length - 1)];
 
   const summary = buckets
-    .map((b) => `${b.label}: fixed ${expense(b.fixed)}, flexible ${expense(b.flexible)}`)
+    .map((b) =>
+      t("{label}: fixed {fixed}, flexible {flexible}", {
+        label: b.label,
+        fixed: expense(b.fixed),
+        flexible: expense(b.flexible),
+      }),
+    )
     .join("; ");
 
   return (
     <SectionCard
-      title="Expenses over time"
-      description="Stacked by fixed and flexible. Select a bar to see its bookings."
+      title={t("Expenses over time")}
+      description={t("Stacked by fixed and flexible. Select a bar to see its bookings.")}
       action={
         <ToggleGroup
           type="single"
-          aria-label="Group by"
+          aria-label={t("Group by")}
           value={granularity}
           onValueChange={(value) => value && onGranularityChange(value as Granularity)}
         >
-          <ToggleGroupItem value="days">Days</ToggleGroupItem>
-          <ToggleGroupItem value="months">Months</ToggleGroupItem>
+          <ToggleGroupItem value="days">{t("Days")}</ToggleGroupItem>
+          <ToggleGroupItem value="months">{t("Months")}</ToggleGroupItem>
         </ToggleGroup>
       }
       contentClassName="flex flex-col gap-3"
@@ -94,7 +101,11 @@ export function ExpensesOverTime({
       <ChartLegend items={series} />
       <div
         role="img"
-        aria-label={`Expenses by ${stats.granularity === "days" ? "day" : "month"}. ${summary}`}
+        aria-label={
+          stats.granularity === "days"
+            ? t("Expenses by day. {summary}", { summary })
+            : t("Expenses by month. {summary}", { summary })
+        }
       >
         <ResponsiveContainer width="100%" height={220} minWidth={0}>
           <BarChart
@@ -111,7 +122,7 @@ export function ExpensesOverTime({
               tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
               tickFormatter={(label: string, index: number) =>
                 buckets[index]?.isOngoing && stats.granularity === "months"
-                  ? `${label} (so far)`
+                  ? t("{label} (so far)", { label })
                   : label
               }
               minTickGap={16}
@@ -121,7 +132,7 @@ export function ExpensesOverTime({
               <Bar
                 key={s.key}
                 dataKey={s.key}
-                name={s.label}
+                name={t(s.label)}
                 stackId="expenses"
                 fill={s.color}
                 radius={i === series.length - 1 ? [4, 4, 0, 0] : 0}

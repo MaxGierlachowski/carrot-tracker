@@ -10,6 +10,7 @@ import { useTrip } from "@/hooks/useTrips";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
 import { formatCurrency } from "@/lib/format";
+import { t, tn } from "@/lib/i18n";
 import { tripLength } from "@/lib/trips";
 import type { Transaction } from "@/shared/types";
 
@@ -23,7 +24,7 @@ interface TripDetailProps {
   tripId: string;
 }
 
-const sum = (rows: Transaction[]) => rows.reduce((total, t) => total + t.amount, 0);
+const sum = (rows: Transaction[]) => rows.reduce((total, tx) => total + tx.amount, 0);
 
 /** One trip: cover, what it cost, spending per day and its bookings. */
 export function TripDetail({ tripId }: TripDetailProps) {
@@ -32,65 +33,70 @@ export function TripDetail({ tripId }: TripDetailProps) {
   const [isLinking, setIsLinking] = useState(false);
   const { confirm, dialogProps } = useConfirm();
 
-  if (isLoading) return <LoadingSkeleton variant="cards" count={3} label="Loading trip" />;
+  if (isLoading) return <LoadingSkeleton variant="cards" count={3} label={t("Loading trip")} />;
   if (error || !trip) {
     return (
       <div className="flex flex-col gap-4">
         <a href="/dashboard/trips" className="text-sm font-medium underline underline-offset-4">
-          All trips
+          {t("All trips")}
         </a>
-        <ErrorState message={error ?? "Trip not found"} onRetry={() => void refetch()} />
+        <ErrorState message={error ?? t("Trip not found")} onRetry={() => void refetch()} />
       </div>
     );
   }
 
-  const expenses = transactions.filter((t) => t.type === "expense");
-  const incomes = transactions.filter((t) => t.type === "income");
+  const expenses = transactions.filter((tx) => tx.type === "expense");
+  const incomes = transactions.filter((tx) => tx.type === "income");
   const spent = sum(expenses);
   const income = sum(incomes);
   const net = spent - income;
   const days = tripLength(trip);
 
-  const remove = async (t: Transaction) => {
+  const remove = async (tx: Transaction) => {
     const ok = await confirm({
-      title: `Remove ${t.description} from the trip?`,
-      description: "The booking itself is kept, only its link to this trip goes.",
-      confirmLabel: "Remove",
+      title: t("Remove {description} from the trip?", { description: tx.description }),
+      description: t("The booking itself is kept, only its link to this trip goes."),
+      confirmLabel: t("Remove"),
     });
     if (!ok) return;
     try {
-      await api.delete(`/api/trips/${trip.id}/transactions`, { transactionIds: [t.id] });
+      await api.delete(`/api/trips/${trip.id}/transactions`, { transactionIds: [tx.id] });
       emit("transactions-changed");
-      toast.success("Removed from the trip");
+      toast.success(t("Removed from the trip"));
     } catch (err) {
-      toast.error(errorMessage(err, "Could not remove that from the trip"));
+      toast.error(errorMessage(err, t("Could not remove that from the trip")));
     }
   };
 
   return (
     <div className="flex flex-col gap-5">
       <TripHero trip={trip} onEdit={() => setIsEditing(true)} />
-      <section aria-label="Totals" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <section aria-label={t("Totals")} className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard
           className="col-span-2 sm:col-span-1"
-          label="Spent on this trip"
+          label={t("Spent on this trip")}
           value={spent}
           kind="expense"
-          caption={`${expenses.length} ${expenses.length === 1 ? "booking" : "bookings"}${
-            days && spent ? `, ${formatCurrency(spent / days)} per day` : ""
-          }`}
+          caption={[
+            tn("{count} booking", "{count} bookings", expenses.length),
+            days && spent ? t("{amount} per day", { amount: formatCurrency(spent / days) }) : "",
+          ]
+            .filter(Boolean)
+            .join(", ")}
         />
         <StatCard
-          label="Income"
+          label={t("Income")}
           value={income}
           kind="income"
-          caption={incomes.length ? incomes.map((t) => t.description).join(", ") : "None linked"}
+          caption={
+            incomes.length ? incomes.map((tx) => tx.description).join(", ") : t("None linked")
+          }
         />
         <StatCard
-          label="Net cost"
+          label={t("Net cost")}
           value={Math.abs(net)}
           kind={net > 0 ? "expense" : "income"}
-          caption="Spent minus income"
+          caption={t("Spent minus income")}
         />
       </section>
       <div className="grid items-start gap-5 lg:grid-cols-[1fr_1.3fr]">

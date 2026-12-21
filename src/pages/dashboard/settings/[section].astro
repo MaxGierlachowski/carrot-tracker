@@ -1,6 +1,7 @@
 ---
 import { isSettingsSlug } from "@/components/settings/sections";
 import SettingsPage from "@/components/settings/SettingsPage.astro";
+import { t } from "@/lib/i18n";
 import * as trackers from "@/server/repositories/trackers";
 
 const { section } = Astro.params;
@@ -19,7 +20,7 @@ const tracker = await trackers.getById(Astro.locals.pb, trackerId);
 <SettingsPage
   section={section}
   trackerId={trackerId}
-  trackerName={tracker?.name ?? "My Tracker"}
+  trackerName={tracker?.name ?? t("My Tracker")}
   userId={user.id}
   isOwner={membership.role === "owner"}
 />

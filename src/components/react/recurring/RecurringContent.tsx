@@ -14,6 +14,7 @@ import { api } from "@/lib/api-client";
 import { getCategoryLabel } from "@/lib/categories";
 import { emit } from "@/lib/events";
 import { toDateString } from "@/lib/format";
+import { t, tn } from "@/lib/i18n";
 import { draftFromSeries, emptyDraft, type SeriesDraft } from "@/lib/recurring/draft";
 import { isSeriesActive } from "@/lib/recurring/summary";
 import type { RecurringTemplate } from "@/shared/types";
@@ -71,19 +72,21 @@ export default function RecurringContent() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Recurring"
-        description="Subscriptions, rent and salary. Future bookings are created automatically."
+        title={t("Recurring")}
+        description={t(
+          "Subscriptions, rent and salary. Future bookings are created automatically.",
+        )}
         actions={
           <Button onClick={() => setDraft(emptyDraft())}>
             <Plus />
-            New series
+            {t("New series")}
           </Button>
         }
       />
       {error ? (
         <ErrorState message={error} onRetry={() => void refetch()} />
       ) : isLoading ? (
-        <LoadingSkeleton variant="cards" count={3} label="Loading series" />
+        <LoadingSkeleton variant="cards" count={3} label={t("Loading series")} />
       ) : (
         <>
           <RecurringKpis series={series} upcoming={upcoming} today={today} />
@@ -98,17 +101,19 @@ export default function RecurringContent() {
             <div className="rounded-xl border bg-card">
               <EmptyState
                 icon={Repeat}
-                title={series.length ? "No series match" : "No recurring series yet"}
+                title={series.length ? t("No series match") : t("No recurring series yet")}
                 description={
                   series.length
-                    ? "Try another search or filter."
-                    : "Add rent, subscriptions or salary once and every booking follows on its own."
+                    ? t("Try another search or filter.")
+                    : t(
+                        "Add rent, subscriptions or salary once and every booking follows on its own.",
+                      )
                 }
                 action={
                   !series.length && (
                     <Button onClick={() => setDraft(emptyDraft())}>
                       <Plus />
-                      New series
+                      {t("New series")}
                     </Button>
                   )
                 }
@@ -116,14 +121,19 @@ export default function RecurringContent() {
             </div>
           ) : (
             <section
-              aria-label="Series"
+              aria-label={t("Series")}
               className="overflow-hidden rounded-xl border bg-card text-card-foreground"
             >
               {expenses.length > 0 && (
-                <SeriesGroup title="Expenses" type="expense" series={expenses} context={context} />
+                <SeriesGroup
+                  title={t("Expenses")}
+                  type="expense"
+                  series={expenses}
+                  context={context}
+                />
               )}
               {incomes.length > 0 && (
-                <SeriesGroup title="Income" type="income" series={incomes} context={context} />
+                <SeriesGroup title={t("Income")} type="income" series={incomes} context={context} />
               )}
             </section>
           )}
@@ -139,9 +149,11 @@ export default function RecurringContent() {
       <SeriesPickerDialog
         open={merging !== null}
         onOpenChange={(open) => !open && setMerging(null)}
-        title={merging ? `Merge ${merging.description} into…` : ""}
-        description="Its bookings move to the series you pick and it is removed. A payment both series counted stays once, and bookings under its name are recognised from now on."
-        confirmLabel="Merge"
+        title={merging ? t("Merge {description} into…", { description: merging.description }) : ""}
+        description={t(
+          "Its bookings move to the series you pick and it is removed. A payment both series counted stays once, and bookings under its name are recognised from now on.",
+        )}
+        confirmLabel={t("Merge")}
         options={series.filter((s) => s.type === merging?.type && s.id !== merging?.id)}
         onConfirm={async (targetId) => {
           if (!merging) return;
@@ -151,10 +163,17 @@ export default function RecurringContent() {
           );
           emit("recurring-changed");
           emit("transactions-changed");
-          const target = series.find((s) => s.id === targetId)?.description ?? "the series";
+          const target = series.find((s) => s.id === targetId)?.description ?? t("the series");
           toast.success(
-            `Merged into ${target}: ${result.moved} bookings moved` +
-              (result.removed ? `, ${result.removed} duplicates removed` : ""),
+            tn(
+              "Merged into {target}: {count} booking moved",
+              "Merged into {target}: {count} bookings moved",
+              result.moved,
+              { target },
+            ) +
+              (result.removed
+                ? `, ${tn("{count} duplicate removed", "{count} duplicates removed", result.removed)}`
+                : ""),
           );
         }}
       />

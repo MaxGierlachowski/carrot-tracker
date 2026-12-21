@@ -1,11 +1,14 @@
 ---
 import { CarrotLogo } from "@/components/react/shell/CarrotLogo";
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import { formatDate } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { env } from "@/server/env";
 
 interface Props {
   title: string;
   description: string;
+  /** `YYYY-MM-DD` */
   updated: string;
 }
 
@@ -24,20 +27,20 @@ const path = Astro.url.pathname;
         <CarrotLogo className="size-6" />
         Carrot Tracker
       </a>
-      <nav aria-label="Legal" class="flex gap-1 text-sm">
+      <nav aria-label={t("Legal")} class="flex gap-1 text-sm">
         <a
           href="/privacy"
           aria-current={path === "/privacy" ? "page" : undefined}
           class="hover:bg-muted aria-[current=page]:bg-muted inline-flex h-10 items-center rounded-md px-3 aria-[current=page]:font-semibold"
         >
-          Privacy
+          {t("Privacy")}
         </a>
         <a
           href="/terms"
           aria-current={path === "/terms" ? "page" : undefined}
           class="hover:bg-muted aria-[current=page]:bg-muted inline-flex h-10 items-center rounded-md px-3 aria-[current=page]:font-semibold"
         >
-          Terms
+          {t("Terms")}
         </a>
       </nav>
     </header>
@@ -47,18 +50,18 @@ const path = Astro.url.pathname;
     >
       <h1 class="text-3xl leading-[1.15] font-semibold tracking-[-0.02em]">{title}</h1>
       <p class="text-muted-foreground mt-1! text-sm">
-        {host} · last updated {updated}
+        {host} · {t("last updated {date}", { date: formatDate(updated, "long") })}
       </p>
       <slot />
-      <h2>Contact</h2>
+      <h2>{t("Contact")}</h2>
       <p>
         {env.CONTACT_EMAIL ? (
           <>
-            Questions or requests about this instance and your data:{" "}
+            {t("Questions or requests about this instance and your data:")}{" "}
             <a href={`mailto:${env.CONTACT_EMAIL}`}>{env.CONTACT_EMAIL}</a>.
           </>
         ) : (
-          <>Questions or requests about this instance and your data go to its operator.</>
+          <>{t("Questions or requests about this instance and your data go to its operator.")}</>
         )}
       </p>
     </main>

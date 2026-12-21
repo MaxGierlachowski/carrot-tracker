@@ -1,8 +1,9 @@
+import { type Message, msg, t } from "@/lib/i18n";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 
 import { errorMessage } from "@/lib/api-client";
-import { checkEmailText, signUp, signUpProblem } from "@/lib/signUp";
+import { checkEmailMessage, signUp, signUpProblem } from "@/lib/signUp";
 import type { AuthUser } from "@/shared/types";
 
 import { SafeAreaView } from "~/components/SafeAreaView";
@@ -16,9 +17,9 @@ import { session, useSession } from "~/lib/session";
 
 type Mode = "signin" | "signup";
 
-const modes: { value: Mode; label: string }[] = [
-  { value: "signin", label: "Sign in" },
-  { value: "signup", label: "Create account" },
+const modes: { value: Mode; label: Message }[] = [
+  { value: "signin", label: msg("Sign in") },
+  { value: "signup", label: msg("Create account") },
 ];
 
 /** Sign in with the web account, or create one. The server sets the same cookies it gives a browser. */
@@ -44,7 +45,7 @@ export default function SignIn() {
       await signUp(api, email.trim(), password);
       setSentTo(email.trim());
     } catch (err) {
-      setError(errorMessage(err, "The account could not be created. Try again."));
+      setError(errorMessage(err, t("The account could not be created. Try again.")));
     } finally {
       setIsSubmitting(false);
     }
@@ -60,9 +61,10 @@ export default function SignIn() {
         password,
       });
       session.setUser(user);
-      if (!session.isSignedIn()) setError("The server did not start a session. Check the address.");
+      if (!session.isSignedIn())
+        setError(t("The server did not start a session. Check the address."));
     } catch (err) {
-      setError(errorMessage(err, "Could not sign in"));
+      setError(errorMessage(err, t("Could not sign in")));
     } finally {
       setIsSubmitting(false);
     }
@@ -84,14 +86,16 @@ export default function SignIn() {
               Carrot Tracker
             </Text>
             <Text className="text-center text-sm text-muted-foreground">
-              Sign in with your Carrot Tracker account.
+              {t("Sign in with your Carrot Tracker account.")}
             </Text>
           </View>
 
           {sentTo ? (
             <Card className="gap-4 p-5">
-              <Text variant="heading">Check your email</Text>
-              <Text className="text-sm text-muted-foreground">{checkEmailText(sentTo)}</Text>
+              <Text variant="heading">{t("Check your email")}</Text>
+              <Text className="text-sm text-muted-foreground">
+                {t(checkEmailMessage, { email: sentTo })}
+              </Text>
               <Button
                 variant="outline"
                 onPress={() => {
@@ -101,13 +105,13 @@ export default function SignIn() {
                   setRepeat("");
                 }}
               >
-                Back to sign in
+                {t("Back to sign in")}
               </Button>
             </Card>
           ) : (
             <Card className="gap-4 p-5">
               <Segmented
-                label="Sign in or create an account"
+                label={t("Sign in or create an account")}
                 value={mode}
                 options={modes}
                 onChange={(next) => {
@@ -115,23 +119,23 @@ export default function SignIn() {
                   setError(null);
                 }}
               />
-              <Field label="Email">
+              <Field label={t("Email")}>
                 <Input
                   value={email}
                   onChangeText={setEmail}
-                  accessibilityLabel="Email"
+                  accessibilityLabel={t("Email")}
                   autoCapitalize="none"
                   autoComplete="email"
                   keyboardType="email-address"
                   textContentType="emailAddress"
-                  placeholder="you@example.com"
+                  placeholder={t("you@example.com")}
                 />
               </Field>
-              <Field label="Password">
+              <Field label={t("Password")}>
                 <Input
                   value={password}
                   onChangeText={setPassword}
-                  accessibilityLabel="Password"
+                  accessibilityLabel={t("Password")}
                   secureTextEntry
                   autoComplete={mode === "signin" ? "password" : "new-password"}
                   textContentType={mode === "signin" ? "password" : "newPassword"}
@@ -139,11 +143,11 @@ export default function SignIn() {
                 />
               </Field>
               {mode === "signup" && (
-                <Field label="Repeat password" hint="At least 8 characters.">
+                <Field label={t("Repeat password")} hint={t("At least 8 characters.")}>
                   <Input
                     value={repeat}
                     onChangeText={setRepeat}
-                    accessibilityLabel="Repeat password"
+                    accessibilityLabel={t("Repeat password")}
                     secureTextEntry
                     autoComplete="new-password"
                     textContentType="newPassword"
@@ -152,18 +156,21 @@ export default function SignIn() {
                 </Field>
               )}
               {isServerOpen ? (
-                <Field label="Server" hint="The address you open Carrot Tracker at in the browser.">
+                <Field
+                  label={t("Server")}
+                  hint={t("The address you open Carrot Tracker at in the browser.")}
+                >
                   <Input
                     value={server}
                     onChangeText={setServer}
-                    accessibilityLabel="Server address"
+                    accessibilityLabel={t("Server address")}
                     autoCapitalize="none"
                     keyboardType="url"
                   />
                 </Field>
               ) : (
                 <Pressable accessibilityRole="button" onPress={() => setIsServerOpen(true)}>
-                  <Text variant="caption">Server: {serverUrl}. Change</Text>
+                  <Text variant="caption">{t("Server: {serverUrl}. Change", { serverUrl })}</Text>
                 </Pressable>
               )}
               {error && (
@@ -177,7 +184,7 @@ export default function SignIn() {
                 isLoading={isSubmitting}
                 disabled={!email || !password}
               >
-                {mode === "signin" ? "Sign in" : "Create account"}
+                {mode === "signin" ? t("Sign in") : t("Create account")}
               </Button>
             </Card>
           )}

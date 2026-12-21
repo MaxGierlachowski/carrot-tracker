@@ -1,6 +1,7 @@
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { EditMode } from "@/lib/edit-types";
 import { formatCurrency } from "@/lib/format";
+import { t, tn } from "@/lib/i18n";
 import { formatShortDay } from "@/lib/transactionDisplay";
 import { cn } from "@/lib/utils";
 
@@ -16,8 +17,8 @@ interface SeriesScopeFieldsetProps {
 }
 
 function bookings(count: number | null): string {
-  if (count === null) return "bookings";
-  return `${count} ${count === 1 ? "booking" : "bookings"}`;
+  if (count === null) return t("bookings");
+  return tn("{count} booking", "{count} bookings", count);
 }
 
 /** "Apply changes to": only this booking, this and future ones, or the whole series. */
@@ -33,24 +34,31 @@ export function SeriesScopeFieldset({
   const options: { mode: EditMode; title: string; body: string }[] = [
     {
       mode: "single",
-      title: "Only this booking",
-      body: `${day} stays an exception, the series is unchanged.`,
+      title: t("Only this booking"),
+      body: t("{day} stays an exception, the series is unchanged.", { day }),
     },
     {
       mode: "future",
-      title: "This and all future bookings",
-      body: `From ${day} on. ${pastCount === 0 ? "No past bookings change." : `${bookings(pastCount)} before it keep ${formatCurrency(amount)}.`}`,
+      title: t("This and all future bookings"),
+      body:
+        pastCount === 0
+          ? t("From {day} on. No past bookings change.", { day })
+          : t("From {day} on. {bookings} before it keep {amount}.", {
+              day,
+              bookings: bookings(pastCount),
+              amount: formatCurrency(amount),
+            }),
     },
     {
       mode: "all",
-      title: "All bookings in the series",
-      body: `Changes all ${bookings(totalCount)}, including past ones.`,
+      title: t("All bookings in the series"),
+      body: t("Changes all {bookings}, including past ones.", { bookings: bookings(totalCount) }),
     },
   ];
 
   return (
     <fieldset className="grid gap-2">
-      <legend className="mb-2 text-sm font-medium">Apply changes to</legend>
+      <legend className="mb-2 text-sm font-medium">{t("Apply changes to")}</legend>
       <RadioGroup
         value={value}
         onValueChange={(next) => onChange(next as EditMode)}

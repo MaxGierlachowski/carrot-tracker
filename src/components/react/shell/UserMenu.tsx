@@ -12,6 +12,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useLanguagePreference } from "@/hooks/useLanguagePreference";
+import { languageOptions, type LanguagePreference, type Message, msg, t } from "@/lib/i18n";
 import { getThemePreference, setThemePreference, type ThemePreference } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
@@ -20,10 +22,10 @@ export interface ShellUser {
   name: string | null;
 }
 
-const themes: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor },
+const themes: { value: ThemePreference; label: Message; icon: typeof Sun }[] = [
+  { value: "light", label: msg("Light"), icon: Sun },
+  { value: "dark", label: msg("Dark"), icon: Moon },
+  { value: "system", label: msg("System"), icon: Monitor },
 ];
 
 function useThemePreference() {
@@ -56,9 +58,10 @@ function SignOutForm({ formRef }: { formRef: React.RefObject<HTMLFormElement | n
   return <form ref={formRef} action="/auth/signout" method="POST" className="hidden" />;
 }
 
-/** The sidebar's user row: a menu with the theme choice and Sign out. */
+/** The sidebar's user row: a menu with the theme, the language and Sign out. */
 export function UserMenu({ user }: { user: ShellUser }) {
   const [theme, setTheme] = useThemePreference();
+  const [language, setLanguage] = useLanguagePreference();
   const signOut = useRef<HTMLFormElement>(null);
 
   return (
@@ -69,13 +72,13 @@ export function UserMenu({ user }: { user: ShellUser }) {
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold">{displayName(user)}</span>
             <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
-            <span className="sr-only">, theme and sign out</span>
+            <span className="sr-only">{`, ${t("theme, language and sign out")}`}</span>
           </span>
           <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="start" className="w-60">
           <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-            Theme
+            {t("Theme")}
           </DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={theme}
@@ -84,14 +87,28 @@ export function UserMenu({ user }: { user: ShellUser }) {
             {themes.map(({ value, label, icon: Icon }) => (
               <DropdownMenuRadioItem key={value} value={value} className="min-h-9">
                 <Icon />
-                {label}
+                {t(label)}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+            {t("Language")}
+          </DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={language}
+            onValueChange={(value) => setLanguage(value as LanguagePreference)}
+          >
+            {languageOptions.map(({ value, label }) => (
+              <DropdownMenuRadioItem key={value} value={value} className="min-h-9">
+                {t(label)}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem className="min-h-9" onSelect={() => signOut.current?.requestSubmit()}>
             <LogOut />
-            Sign out
+            {t("Sign out")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -103,11 +120,12 @@ export function UserMenu({ user }: { user: ShellUser }) {
 /** The same choices laid out flat, for the mobile More sheet. */
 export function UserPanel({ user, className }: { user: ShellUser; className?: string }) {
   const [theme, setTheme] = useThemePreference();
+  const [language, setLanguage] = useLanguagePreference();
   return (
     <div className={cn("flex flex-col gap-4", className)}>
       <div className="flex flex-col gap-2">
         <span id="theme-label" className="text-sm font-medium">
-          Theme
+          {t("Theme")}
         </span>
         <ToggleGroup
           type="single"
@@ -119,7 +137,25 @@ export function UserPanel({ user, className }: { user: ShellUser; className?: st
           {themes.map(({ value, label, icon: Icon }) => (
             <ToggleGroupItem key={value} value={value}>
               <Icon />
-              {label}
+              {t(label)}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+      <div className="flex flex-col gap-2">
+        <span id="language-label" className="text-sm font-medium">
+          {t("Language")}
+        </span>
+        <ToggleGroup
+          type="single"
+          aria-labelledby="language-label"
+          value={language}
+          onValueChange={(value) => value && setLanguage(value as LanguagePreference)}
+          className="w-full"
+        >
+          {languageOptions.map(({ value, label }) => (
+            <ToggleGroupItem key={value} value={value}>
+              {t(label)}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -136,7 +172,7 @@ export function UserPanel({ user, className }: { user: ShellUser; className?: st
             className="inline-flex h-11 items-center gap-2 rounded-md border border-input bg-card px-4 text-sm font-medium transition-colors outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <LogOut className="size-4" />
-            Sign out
+            {t("Sign out")}
           </button>
         </form>
       </div>

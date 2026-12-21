@@ -1,3 +1,5 @@
+import { tRich } from "@/lib/i18n/rich";
+import { t } from "@/lib/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Mail, Plus } from "lucide-react-native";
 import { useState } from "react";
@@ -25,7 +27,7 @@ export function TrackerBar() {
   const [newName, setNewName] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const trackers = data?.data ?? [];
-  const current = trackers.find((t) => t.id === data?.currentTrackerId);
+  const current = trackers.find((tx) => tx.id === data?.currentTrackerId);
   const name = current?.name ?? "Carrot Tracker";
 
   // Every cached answer belongs to the tracker that was active.
@@ -61,7 +63,7 @@ export function TrackerBar() {
     <View className="gap-2 px-4 pt-2">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Tracker ${name}. Switch or create a tracker`}
+        accessibilityLabel={t("Tracker {name}. Switch or create a tracker", { name })}
         onPress={() => setIsOpen(true)}
         className="h-11 flex-row items-center gap-2.5 self-start rounded-md pr-2 active:bg-muted"
       >
@@ -76,25 +78,31 @@ export function TrackerBar() {
 
       <Invitations onJoined={afterSwitch} />
 
-      <Sheet title="Trackers" isOpen={isOpen} onClose={() => setIsOpen(false)}>
+      <Sheet title={t("Trackers")} isOpen={isOpen} onClose={() => setIsOpen(false)}>
         {trackers.map((tracker) => (
           <SheetOption
             key={tracker.id}
             label={tracker.name}
-            detail={tracker.id === current?.id ? "Active" : tracker.role}
+            detail={
+              tracker.id === current?.id
+                ? t("Active")
+                : tracker.role === "owner"
+                  ? t("Owner")
+                  : t("Member")
+            }
             isSelected={tracker.id === current?.id}
             onPress={() => switchTo(tracker.id)}
           />
         ))}
         <View className="gap-2 px-3 pt-4">
-          <Text variant="label">New tracker</Text>
+          <Text variant="label">{t("New tracker")}</Text>
           <View className="flex-row items-center gap-2">
             <Input
               className="flex-1"
               value={newName}
               onChangeText={setNewName}
-              placeholder="e.g. Household"
-              accessibilityLabel="New tracker name"
+              placeholder={t("e.g. Household")}
+              accessibilityLabel={t("New tracker name")}
             />
             <Button
               size="sm"
@@ -103,7 +111,7 @@ export function TrackerBar() {
               disabled={!newName.trim()}
               onPress={create}
             >
-              Create
+              {t("Create")}
             </Button>
           </View>
         </View>
@@ -127,10 +135,10 @@ function Invitations({ onJoined }: { onJoined: () => Promise<void> }) {
       await api.post(`/api/invitations/${invitation.id}/${action}`);
       await invitations.refetch();
       if (action === "accept") {
-        notify(`You joined ${invitation.trackerName}`);
+        notify(t("You joined {trackerName}", { trackerName: invitation.trackerName }));
         await onJoined();
       } else {
-        notify("Invitation declined");
+        notify(t("Invitation declined"));
       }
     } catch (err) {
       notifyError(err);
@@ -144,7 +152,9 @@ function Invitations({ onJoined }: { onJoined: () => Promise<void> }) {
       <View className="flex-row items-center gap-2">
         <Icon as={Mail} color="muted-foreground" size={16} />
         <Text className="flex-1 text-sm">
-          You are invited to <Text className="text-sm font-semibold">{invitation.trackerName}</Text>
+          {tRich("You are invited to {tracker}", {
+            tracker: <Text className="text-sm font-semibold">{invitation.trackerName}</Text>,
+          })}
         </Text>
       </View>
       <View className="flex-row gap-2">
@@ -154,7 +164,7 @@ function Invitations({ onJoined }: { onJoined: () => Promise<void> }) {
           isLoading={busy === invitation.id}
           onPress={() => respond(invitation, "accept")}
         >
-          Join
+          {t("Join")}
         </Button>
         <Button
           size="sm"
@@ -163,7 +173,7 @@ function Invitations({ onJoined }: { onJoined: () => Promise<void> }) {
           disabled={busy === invitation.id}
           onPress={() => respond(invitation, "decline")}
         >
-          Decline
+          {t("Decline")}
         </Button>
       </View>
     </Card>

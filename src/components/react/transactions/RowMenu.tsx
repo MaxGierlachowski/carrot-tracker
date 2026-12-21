@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { TransactionRow } from "@/hooks/useTransactions";
+import { t } from "@/lib/i18n";
 
 import { rowName } from "./rowInfo";
 
@@ -40,7 +41,7 @@ export function RowMenu({ row, onAction }: RowMenuProps) {
         <Button
           variant="ghost"
           size="icon"
-          aria-label={`Actions for ${rowName(row)}`}
+          aria-label={t("Actions for {rowName}", { rowName: rowName(row) })}
           className="text-muted-foreground hover:text-foreground"
           onClick={(e) => e.stopPropagation()}
         >
@@ -55,31 +56,31 @@ export function RowMenu({ row, onAction }: RowMenuProps) {
         {isTransfer ? (
           <DropdownMenuItem className={itemClass} onSelect={() => onAction("transfer")}>
             <ArrowLeftRight />
-            Show transfer details
+            {t("Show transfer details")}
           </DropdownMenuItem>
         ) : (
           <>
             <DropdownMenuItem className={itemClass} onSelect={() => onAction("edit")}>
               <Pencil />
-              Edit
+              {t("Edit")}
             </DropdownMenuItem>
             {!row.recurringId && (
               <DropdownMenuItem className={itemClass} onSelect={() => onAction("convert")}>
                 <Repeat />
-                Convert to recurring
+                {t("Convert to recurring")}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem className={itemClass} onSelect={() => onAction("assignSeries")}>
               <ListPlus />
-              {row.recurringId ? "Move to another series" : "Add to existing series"}
+              {row.recurringId ? t("Move to another series") : t("Add to existing series")}
             </DropdownMenuItem>
             <DropdownMenuItem className={itemClass} onSelect={() => onAction("changeType")}>
               <ArrowUpRight />
-              Change to {row.type === "expense" ? "income" : "expense"}
+              {row.type === "expense" ? t("Change to income") : t("Change to expense")}
             </DropdownMenuItem>
             <DropdownMenuItem className={itemClass} onSelect={() => onAction("assignTrip")}>
               <Plane />
-              Assign to trip
+              {t("Assign to trip")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
@@ -87,7 +88,7 @@ export function RowMenu({ row, onAction }: RowMenuProps) {
               onSelect={() => onAction("delete")}
             >
               <Trash2 />
-              Delete
+              {t("Delete")}
             </DropdownMenuItem>
           </>
         )}

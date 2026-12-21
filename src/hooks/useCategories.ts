@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { api, errorMessage } from "@/lib/api-client";
 import type { Category } from "@/lib/category-types";
+import { t } from "@/lib/i18n";
 
 type CacheKey = "expense" | "income" | "all";
 
@@ -77,7 +78,7 @@ export function useCategories(type?: "expense" | "income") {
     try {
       setCategories(await loadCategories(cacheKey));
     } catch (err) {
-      setError(errorMessage(err, "Failed to fetch categories"));
+      setError(errorMessage(err, t("Failed to fetch categories")));
     } finally {
       setIsLoading(false);
     }

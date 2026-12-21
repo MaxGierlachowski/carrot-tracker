@@ -4,8 +4,10 @@ import { toast } from "sonner";
 import { useConfirm } from "@/hooks/useConfirm";
 import type { TransactionRow } from "@/hooks/useTransactions";
 import { api, errorMessage } from "@/lib/api-client";
-import { bulkChange, countLabel } from "@/lib/bulk";
+import { bulkChange } from "@/lib/bulk";
+import { changeTypeTexts } from "@/lib/changeType";
 import { emit } from "@/lib/events";
+import { t, tn } from "@/lib/i18n";
 import type { BulkAction, Id, Transaction, TransferPair } from "@/shared/types";
 
 import type { ValueAction } from "./BulkValueDialog";
@@ -48,7 +50,7 @@ export function useTransactionActions({ onBulkDone }: { onBulkDone?: () => void 
         close();
         onBulkDone?.();
       } catch (err) {
-        toast.error(errorMessage(err, "The change did not go through"));
+        toast.error(errorMessage(err, t("The change did not go through")));
       }
     },
     [close, onBulkDone],
@@ -62,18 +64,18 @@ export function useTransactionActions({ onBulkDone }: { onBulkDone?: () => void 
       }
       close();
       const isConfirmed = await confirm({
-        title: `Delete ${transaction.description}?`,
-        description: "The transaction is removed for everyone in this tracker.",
-        confirmLabel: "Delete",
+        title: t("Delete {description}?", { description: transaction.description }),
+        description: t("The transaction is removed for everyone in this tracker."),
+        confirmLabel: t("Delete"),
         destructive: true,
       });
       if (!isConfirmed) return;
       try {
         await api.delete(`/api/transactions/${transaction.id}`);
         emit("transactions-changed");
-        toast.success("Transaction deleted");
+        toast.success(t("Transaction deleted"));
       } catch (err) {
-        toast.error(errorMessage(err, "Could not delete the transaction"));
+        toast.error(errorMessage(err, t("Could not delete the transaction")));
       }
     },
     [close, confirm, open],
@@ -85,9 +87,9 @@ export function useTransactionActions({ onBulkDone }: { onBulkDone?: () => void 
         await api.delete(`/api/transactions/${transaction.id}?mode=${mode}`);
         emit("transactions-changed");
         emit("recurring-changed");
-        toast.success(mode === "single" ? "Booking deleted" : "Bookings deleted");
+        toast.success(mode === "single" ? t("Booking deleted") : t("Bookings deleted"));
       } catch (err) {
-        toast.error(errorMessage(err, "Could not delete the booking"));
+        toast.error(errorMessage(err, t("Could not delete the booking")));
       }
     },
     [],
@@ -96,18 +98,19 @@ export function useTransactionActions({ onBulkDone }: { onBulkDone?: () => void 
   const changeType = useCallback(
     async (transaction: Transaction) => {
       const next = transaction.type === "expense" ? "income" : "expense";
+      const texts = changeTypeTexts(next, transaction.description);
       const isConfirmed = await confirm({
-        title: `Change to ${next}?`,
-        description: `${transaction.description} becomes ${next === "income" ? "an income" : "an expense"}. Its category resets to Other, since categories belong to one direction.`,
-        confirmLabel: `Change to ${next}`,
+        title: texts.title,
+        description: texts.description,
+        confirmLabel: texts.action,
       });
       if (!isConfirmed) return;
       try {
         await api.patch(`/api/transactions/${transaction.id}`, { type: next, category: "other" });
         emit("transactions-changed");
-        toast.success(`Changed to ${next}`);
+        toast.success(texts.done);
       } catch (err) {
-        toast.error(errorMessage(err, "Could not change the type"));
+        toast.error(errorMessage(err, t("Could not change the type")));
       }
     },
     [confirm],
@@ -144,10 +147,11 @@ export function useTransactionActions({ onBulkDone }: { onBulkDone?: () => void 
   const bulkDelete = useCallback(
     async (rows: TransactionRow[]) => {
       const isConfirmed = await confirm({
-        title: `Delete ${countLabel(rows.length)}?`,
-        description:
+        title: tn("Delete {count} transaction?", "Delete {count} transactions?", rows.length),
+        description: t(
           "They are removed for everyone in this tracker. Bookings of a series are removed as single exceptions; the series keeps running.",
-        confirmLabel: "Delete",
+        ),
+        confirmLabel: t("Delete"),
         destructive: true,
       });
       if (isConfirmed)

@@ -38,6 +38,7 @@ describe("the app's API client", () => {
         credentials: "omit",
         headers: {
           Origin: "https://tracker.example.com",
+          "Accept-Language": "en",
           Cookie: "pb_auth=tok1; current_tracker_id=t1",
         },
       }),

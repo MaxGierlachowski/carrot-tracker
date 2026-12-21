@@ -5,6 +5,7 @@ import { api, errorMessage } from "@/lib/api-client";
 import { getCategoryLabel } from "@/lib/categories";
 import { acceptCategories, similarOffer } from "@/lib/categoryActions";
 import { emit } from "@/lib/events";
+import { t } from "@/lib/i18n";
 import type { Id } from "@/shared/types";
 
 /**
@@ -27,7 +28,7 @@ export function useCategoryActions() {
               emit("transactions-changed");
               toast.success(done);
             } catch (err) {
-              toast.error(errorMessage(err, "Could not apply the category"));
+              toast.error(errorMessage(err, t("Could not apply the category")));
             }
           },
         },
@@ -40,19 +41,22 @@ export function useCategoryActions() {
   const categoryChanged = useCallback(
     (transactionId: Id, previous: string, next: string) => {
       emit("transactions-changed");
-      toast.success(`Category set to ${getCategoryLabel(next)}`, {
-        action: {
-          label: "Undo",
-          onClick: async () => {
-            try {
-              await api.patch(`/api/transactions/${transactionId}`, { category: previous });
-              emit("transactions-changed");
-            } catch (err) {
-              toast.error(errorMessage(err, "Could not undo the change"));
-            }
+      toast.success(
+        t("Category set to {categoryLabel}", { categoryLabel: getCategoryLabel(next) }),
+        {
+          action: {
+            label: t("Undo"),
+            onClick: async () => {
+              try {
+                await api.patch(`/api/transactions/${transactionId}`, { category: previous });
+                emit("transactions-changed");
+              } catch (err) {
+                toast.error(errorMessage(err, t("Could not undo the change")));
+              }
+            },
           },
         },
-      });
+      );
       void offerApplySimilar(transactionId);
     },
     [offerApplySimilar],
@@ -65,7 +69,7 @@ export function useCategoryActions() {
       emit("transactions-changed");
       toast.success(message);
     } catch (err) {
-      toast.error(errorMessage(err, "Could not confirm the category"));
+      toast.error(errorMessage(err, t("Could not confirm the category")));
     }
   }, []);
 

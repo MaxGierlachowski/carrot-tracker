@@ -2,9 +2,9 @@
  * How a recurring series reads on screen: its schedule in words, its next due
  * date and what it costs per month. Pure and client-safe.
  */
-import { format } from "date-fns";
 
-import { parseDateString } from "@/lib/format";
+import { formatPattern, parseDateString } from "@/lib/format";
+import { getLanguage, t } from "@/lib/i18n";
 import type { Frequency, RecurringTemplate } from "@/shared/types";
 
 import { shiftDays } from "../dates";
@@ -39,8 +39,9 @@ export function nextDue(series: SeriesSchedule, today: string): string | null {
   return nextOccurrence(schedule({ ...series }), shiftDays(today, -1));
 }
 
-/** `1st`, `2nd`, `13th`, `22nd`. */
+/** `1st`, `2nd`, `13th`, `22nd`; in German `1.`. */
 export function ordinal(n: number): string {
+  if (getLanguage() === "de") return `${n}.`;
   const tens = n % 100;
   if (tens >= 11 && tens <= 13) return `${n}th`;
   return `${n}${{ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th"}`;
@@ -50,11 +51,17 @@ export function ordinal(n: number): string {
 export function repeatLabel(frequency: Frequency, interval = 1): string {
   const n = Math.max(1, interval);
   if (n === 1) {
-    return { daily: "Daily", weekly: "Weekly", monthly: "Monthly", yearly: "Yearly" }[frequency];
+    return { daily: t("Daily"), weekly: t("Weekly"), monthly: t("Monthly"), yearly: t("Yearly") }[
+      frequency
+    ];
   }
-  if (frequency === "monthly" && n === 3) return "Quarterly";
-  const unit = { daily: "days", weekly: "weeks", monthly: "months", yearly: "years" }[frequency];
-  return `Every ${n} ${unit}`;
+  if (frequency === "monthly" && n === 3) return t("Quarterly");
+  return {
+    daily: t("Every {n} days", { n }),
+    weekly: t("Every {n} weeks", { n }),
+    monthly: t("Every {n} months", { n }),
+    yearly: t("Every {n} years", { n }),
+  }[frequency];
 }
 
 /** "Monthly, 1st", "Weekly, Mon", "Yearly, 3 Mar". */
@@ -65,8 +72,8 @@ export function scheduleLabel(
   const start = parseDateString(series.startDate);
   const day = series.anchorDay ?? start.getDate();
   if (series.frequency === "monthly") return `${base}, ${ordinal(day)}`;
-  if (series.frequency === "weekly") return `${base}, ${format(start, "EEE")}`;
-  if (series.frequency === "yearly") return `${base}, ${day} ${format(start, "MMM")}`;
+  if (series.frequency === "weekly") return `${base}, ${formatPattern(start, "EEE")}`;
+  if (series.frequency === "yearly") return `${base}, ${day} ${formatPattern(start, "MMM")}`;
   return base;
 }
 

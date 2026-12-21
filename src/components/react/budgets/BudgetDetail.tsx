@@ -22,6 +22,7 @@ import {
 } from "@/lib/budgetView";
 import { emit } from "@/lib/events";
 import { formatCurrency } from "@/lib/format";
+import { t, tn } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { BudgetItem, Transaction } from "@/shared/types";
 
@@ -46,14 +47,14 @@ export function BudgetDetail({ budgetId }: BudgetDetailProps) {
   const { confirm, dialogProps } = useConfirm();
 
   if (isLoading && !data)
-    return <LoadingSkeleton variant="cards" count={3} label="Loading budget" />;
+    return <LoadingSkeleton variant="cards" count={3} label={t("Loading budget")} />;
   if (error || !data) {
     return (
       <div className="flex flex-col gap-4">
         <a href="/dashboard/budgets" className="text-sm font-medium underline underline-offset-4">
-          All budgets
+          {t("All budgets")}
         </a>
-        <ErrorState message={error ?? "Budget not found"} onRetry={() => void refetch()} />
+        <ErrorState message={error ?? t("Budget not found")} onRetry={() => void refetch()} />
       </div>
     );
   }
@@ -67,20 +68,21 @@ export function BudgetDetail({ budgetId }: BudgetDetailProps) {
   );
   const editedItem = openItem === "new" || openItem === null ? undefined : openItem;
 
-  const remove = async (t: Transaction) => {
+  const remove = async (tx: Transaction) => {
     const ok = await confirm({
-      title: `Take ${t.description} out of the budget?`,
-      description:
+      title: t("Take {description} out of the budget?", { description: tx.description }),
+      description: t(
         "The booking itself is kept. It no longer counts here, even if its category matches.",
-      confirmLabel: "Take out",
+      ),
+      confirmLabel: t("Take out"),
     });
     if (!ok) return;
     try {
-      await api.delete(`/api/budgets/${budget.id}/transactions`, { transactionIds: [t.id] });
+      await api.delete(`/api/budgets/${budget.id}/transactions`, { transactionIds: [tx.id] });
       emit("transactions-changed");
-      toast.success("Taken out of the budget");
+      toast.success(t("Taken out of the budget"));
     } catch (err) {
-      toast.error(errorMessage(err, "Could not take that out of the budget"));
+      toast.error(errorMessage(err, t("Could not take that out of the budget")));
     }
   };
 
@@ -93,16 +95,16 @@ export function BudgetDetail({ budgetId }: BudgetDetailProps) {
             className="inline-flex h-10 w-fit items-center gap-1.5 rounded-md bg-card px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
-            All budgets
+            {t("All budgets")}
           </a>
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setIsEditing(true)}>
               <Pencil />
-              Edit budget
+              {t("Edit budget")}
             </Button>
             <Button onClick={() => setIsLinking(true)}>
               <Plus />
-              Add to budget
+              {t("Add to budget")}
             </Button>
           </div>
         </div>
@@ -127,54 +129,62 @@ export function BudgetDetail({ budgetId }: BudgetDetailProps) {
           status={status}
           spentLabel={spentLabel(budget, status, true)}
           leftLabel={`${leftLabel(status, true)}${
-            perDay !== null && perDay > 0 ? ` · ${formatCurrency(perDay)} per day` : ""
+            perDay !== null && perDay > 0
+              ? ` · ${t("{amount} per day", { amount: formatCurrency(perDay) })}`
+              : ""
           }`}
         />
       </header>
 
-      <section aria-label="Totals" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatCard label="Budget" value={budget.amount} kind="neutral" signed={false} />
+      <section aria-label={t("Totals")} className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StatCard label={t("Budget")} value={budget.amount} kind="neutral" signed={false} />
         <StatCard
-          label="Spent"
+          label={t("Spent")}
           value={status.spent}
           kind="expense"
-          caption={`${status.count} ${status.count === 1 ? "booking" : "bookings"}`}
+          caption={tn("{count} booking", "{count} bookings", status.count)}
         />
         {budget.itemsEnabled ? (
           <>
             <StatCard
-              label="Still planned"
+              label={t("Still planned")}
               value={stillPlanned}
               kind="neutral"
               signed={false}
               caption={
                 items.length
-                  ? `${openCount} ${openCount === 1 ? "item" : "items"} not bought yet`
-                  : "No items yet"
+                  ? tn("{count} item not bought yet", "{count} items not bought yet", openCount)
+                  : t("No items yet")
               }
             />
             <StatCard
-              label="Free after plan"
+              label={t("Free after plan")}
               value={Math.abs(freeAfterPlan)}
               kind={freeAfterPlan < 0 ? "expense" : "income"}
               caption={
-                freeAfterPlan < 0 ? "Over, once the plan is bought" : "Left minus still planned"
+                freeAfterPlan < 0
+                  ? t("Over, once the plan is bought")
+                  : t("Left minus still planned")
               }
             />
           </>
         ) : (
           <>
             <StatCard
-              label="Money back"
+              label={t("Money back")}
               value={moneyBack}
               kind="income"
-              caption="Taken off what was spent"
+              caption={t("Taken off what was spent")}
             />
             <StatCard
-              label={status.left < 0 ? "Over" : "Left"}
+              label={status.left < 0 ? t("Over") : t("Left")}
               value={Math.abs(status.left)}
               kind={status.left < 0 ? "expense" : "income"}
-              caption={perDay !== null && perDay > 0 ? `${formatCurrency(perDay)} per day` : " "}
+              caption={
+                perDay !== null && perDay > 0
+                  ? t("{amount} per day", { amount: formatCurrency(perDay) })
+                  : " "
+              }
             />
           </>
         )}
@@ -227,7 +237,7 @@ export function BudgetDetail({ budgetId }: BudgetDetailProps) {
           title: budget.title,
           startDate: status.windowStart,
           endDate: status.windowEnd,
-          transactionIds: transactions.map((t) => t.id),
+          transactionIds: transactions.map((tx) => tx.id),
         }}
       />
       <BudgetItemDialog

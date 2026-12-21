@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 
 import { accuracyLine, aiStats } from "@/lib/categoryActions";
@@ -20,7 +21,10 @@ export function AiAccuracy() {
   if (!line || !stats.data) return null;
   return (
     <Card>
-      <CardHeader title="AI accuracy" description="How often you kept the AI's category" />
+      <CardHeader
+        title={t("AI accuracy")}
+        description={t("How often you kept the AI's category")}
+      />
       <Text className="px-5 text-3xl font-semibold">
         {Math.round(stats.data.summary.accuracy)}%
       </Text>

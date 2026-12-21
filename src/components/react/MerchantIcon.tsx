@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 
+import { t } from "@/lib/i18n";
 import { merchantColor, merchantInitials } from "@/lib/merchantAvatar";
 import { cn } from "@/lib/utils";
 
@@ -49,7 +50,7 @@ export function MerchantIcon({
   const hasValidLogo = logoUrl && !imageError;
 
   // Generate aria-label if not provided
-  const label = ariaLabel || `${name} merchant icon`;
+  const label = ariaLabel || t("{name} merchant icon", { name });
 
   return (
     <div
@@ -79,7 +80,7 @@ export function MerchantIcon({
           {/* Actual image */}
           <img
             src={logoUrl}
-            alt={`${name} logo`}
+            alt={t("{name} logo", { name })}
             className={cn(
               "h-full w-full object-contain p-1",
               "bg-white dark:bg-white", // White background for logo contrast

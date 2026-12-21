@@ -1,5 +1,6 @@
 import { Sparkles } from "lucide-react";
 
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /** At or above this the AI's category is trusted; below it asks for a check. */
@@ -24,7 +25,7 @@ export function ConfidenceChip({ confidence, className }: ConfidenceChipProps) {
       )}
     >
       <Sparkles aria-hidden="true" className="size-3" strokeWidth={2.25} />
-      AI {percent}%{!isConfident && ", check"}
+      {isConfident ? t("AI {percent}%", { percent }) : t("AI {percent}%, check", { percent })}
     </span>
   );
 }

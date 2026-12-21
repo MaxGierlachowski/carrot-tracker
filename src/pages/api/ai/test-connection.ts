@@ -1,3 +1,4 @@
+import { t, tn } from "@/lib/i18n";
 import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
 import { getAdminPb } from "@/server/db/pb";
 import { handle, json, readBody } from "@/server/http";
@@ -44,8 +45,14 @@ export const POST = handle(async ({ request, locals, cookies }) => {
     const { models, latencyMs } = await listModels(target);
     const isListed = !models.length || models.includes(target.model);
     const message = isListed
-      ? `Connected. ${models.length} model${models.length === 1 ? "" : "s"} available.`
-      : `Connected, but the provider does not list the model "${target.model}".`;
+      ? tn(
+          "Connected. {count} model available.",
+          "Connected. {count} models available.",
+          models.length,
+        )
+      : t('Connected, but the provider does not list the model "{model}".', {
+          model: target.model,
+        });
     return result({ ok: true, latencyMs, message });
   } catch (err) {
     if (!(err instanceof ModelsError)) throw err;

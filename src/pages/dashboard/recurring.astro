@@ -1,11 +1,14 @@
 ---
 import RecurringContent from "@/components/react/recurring/RecurringContent";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import { t } from "@/lib/i18n";
 ---
 
 <DashboardLayout
-  title="Recurring - Carrot Tracker"
-  description="Manage your recurring expenses and income series. View linked transactions and update series details."
+  title={`${t("Recurring")} - Carrot Tracker`}
+  description={t(
+    "Manage your recurring expenses and income series. View linked transactions and update series details.",
+  )}
   keywords={[
     "recurring",
     "subscriptions",

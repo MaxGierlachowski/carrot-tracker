@@ -7,6 +7,7 @@ import { useCategories } from "@/hooks/useCategories";
 import { api, errorMessage } from "@/lib/api-client";
 import { getCategoryLabel } from "@/lib/categories";
 import type { Category } from "@/lib/category-types";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface CategorySwitcherProps {
@@ -98,7 +99,7 @@ export default function CategorySwitcher({
       onCategoryChanged(category.name);
       setOpen(false);
     } catch (err) {
-      setSaveError(errorMessage(err, "Failed to update category"));
+      setSaveError(errorMessage(err, t("Failed to update category")));
     } finally {
       setIsSaving(false);
     }
@@ -116,7 +117,7 @@ export default function CategorySwitcher({
       onCategoryChanged(newCategory.name);
       setOpen(false);
     } catch (err) {
-      setSaveError(errorMessage(err, "Failed to create category"));
+      setSaveError(errorMessage(err, t("Failed to create category")));
     } finally {
       setIsSaving(false);
     }
@@ -131,8 +132,8 @@ export default function CategorySwitcher({
             <Search className="absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               ref={searchInputRef}
-              placeholder="Search categories..."
-              aria-label="Search categories"
+              placeholder={t("Search categories...")}
+              aria-label={t("Search categories")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="h-8 pl-8 text-sm"
@@ -154,7 +155,7 @@ export default function CategorySwitcher({
             </div>
           ) : filtered.length === 0 && !showCreateOption ? (
             <div className="px-3 py-6 text-center text-sm text-muted-foreground">
-              No categories found
+              {t("No categories found")}
             </div>
           ) : (
             <>
@@ -194,7 +195,9 @@ export default function CategorySwitcher({
                   disabled={isSaving}
                 >
                   <PlusCircle className="h-4 w-4" />
-                  <span className="flex-1">Create "{search.trim()}"</span>
+                  <span className="flex-1">
+                    {t("Create “{search}”", { search: search.trim() })}
+                  </span>
                   {isSaving && <Loader2 className="h-3 w-3 animate-spin" />}
                 </button>
               )}
@@ -204,13 +207,13 @@ export default function CategorySwitcher({
 
         <div className="flex gap-3 border-t px-2 py-1 text-xs text-muted-foreground">
           <span>
-            <kbd className="rounded border px-1 font-mono">↑↓</kbd> Navigate
+            <kbd className="rounded border px-1 font-mono">↑↓</kbd> {t("Navigate")}
           </span>
           <span>
-            <kbd className="rounded border px-1 font-mono">↵</kbd> Select
+            <kbd className="rounded border px-1 font-mono">↵</kbd> {t("Select")}
           </span>
           <span>
-            <kbd className="rounded border px-1 font-mono">Esc</kbd> Close
+            <kbd className="rounded border px-1 font-mono">{t("Esc")}</kbd> {t("Close")}
           </span>
         </div>
       </PopoverContent>

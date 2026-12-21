@@ -1,0 +1,82 @@
+<p>
+  Carrot Tracker ist eine selbst gehostete, nicht kommerzielle App für persönliche Finanzen. Diese
+  Instanz wird privat für ihren Betreiber und die Personen betrieben, die in einen Tracker
+  eingeladen wurden. Es gibt keine Werbung, keine Analyse des Nutzungsverhaltens und keinen Verkauf
+  von Daten. Die Daten dienen nur einem Zweck: dir deine eigenen Finanzen zu zeigen.
+</p>
+
+<h2>Was gespeichert wird</h2>
+<ul>
+  <li>
+    <strong>Dein Konto:</strong> E-Mail-Adresse, Anzeigename und ein gehashtes Passwort.
+  </li>
+  <li>
+    <strong>Was du eingibst oder importierst:</strong> Buchungen, Konten, Kategorien, wiederkehrende
+    Zahlungen, Reisen und die Zeilen importierter CSV-Kontoauszüge (die Datei selbst wird nicht
+    aufbewahrt).
+  </li>
+  <li>
+    <strong>Bankdaten, nur wenn du eine Bank verbindest:</strong> Name, IBAN und Währung jedes
+    Kontos, das du freigibst, und seine gebuchten Umsätze (Datum, Betrag, Gegenpartei und
+    Verwendungszweck) sowie die Gültigkeitsdauer deiner Zustimmung.
+  </li>
+  <li>
+    <strong>Zugriffstoken</strong>, die du für Claude erstellst: Gespeichert wird nur ein Hash, nie
+    das Token selbst.
+  </li>
+</ul>
+<p>Alles liegt in einer Datenbank auf dem eigenen Server des Betreibers.</p>
+
+<h2>Wer sonst noch Daten verarbeitet</h2>
+<ul>
+  <li>
+    <strong>Enable Banking Oy</strong>, ein zugelassener Kontoinformationsdienst, stellt die
+    Verbindung zu deiner Bank her, wenn du das möchtest. Den Zugriff gibst du selbst bei deiner Bank
+    frei. Er ist rein lesend: Carrot Tracker kann keine Zahlungen auslösen. Für diese Verbindung
+    gelten die <a href="https://enablebanking.com/terms/">Nutzungsbedingungen von Enable Banking</a>
+    .
+  </li>
+  <li>
+    <strong>Resend</strong> stellt Einladungen per E-Mail zu und erhält dafür die Adresse der
+    eingeladenen Person.
+  </li>
+  <li>
+    <strong>KI-Kategorisierung</strong>, nur wenn der Besitzer eines Trackers sie einschaltet:
+    Beschreibung, Betrag, Datum und Art einer Buchung werden an den eingestellten KI-Anbieter
+    gesendet, der eine Kategorie vorschlägt.
+  </li>
+  <li>
+    <strong>Claude</strong>, nur wenn du ein Zugriffstoken erstellst und Claude verbindest: Claude
+    kann die Daten dieses Trackers dann in deinem Auftrag lesen und ändern.
+  </li>
+</ul>
+
+<h2>Cookies</h2>
+<p>
+  Ein Cookie hält dich angemeldet, zwei weitere merken sich den Tracker und die Sprache, die du
+  gewählt hast. Sie sind für die App notwendig und dienen nicht dem Tracking. Cookies von
+  Drittanbietern gibt es nicht.
+</p>
+
+<h2>Wie lange Daten bleiben und wie du sie löschst</h2>
+<ul>
+  <li>Daten bleiben gespeichert, bis du sie löschst.</li>
+  <li>
+    Die Zustimmung bei der Bank läuft nach spätestens 180 Tagen von selbst ab. Trennst du eine Bank
+    unter Einstellungen → Bank-Sync, endet die Zustimmung sofort. Bereits importierte Buchungen
+    bleiben, bis du sie löschst.
+  </li>
+  <li>
+    Zugriffstoken kannst du jederzeit unter Einstellungen → Claude verbinden (MCP) widerrufen.
+  </li>
+  <li>
+    Buchungen und wiederkehrende Zahlungen kannst du in der App löschen. Um einen ganzen Tracker
+    oder dein Konto zu löschen, wende dich an den Betreiber.
+  </li>
+</ul>
+
+<h2>Deine Rechte</h2>
+<p>
+  Du kannst eine Kopie deiner Daten, ihre Berichtigung oder ihre Löschung verlangen und eine
+  Zustimmung bei der Bank jederzeit widerrufen.
+</p>

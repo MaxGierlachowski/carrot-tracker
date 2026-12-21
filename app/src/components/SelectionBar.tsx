@@ -1,3 +1,4 @@
+import { type Message, msg, t, tn } from "@/lib/i18n";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -15,10 +16,10 @@ import { Text } from "./ui/text";
 
 type ValueAction = Exclude<BulkAction, "delete">;
 
-const sheetTitles: Record<ValueAction, string> = {
-  setCategory: "Set category",
-  setAccount: "Move to account",
-  assignTrip: "Add to trip",
+const sheetTitles: Record<ValueAction, Message> = {
+  setCategory: msg("Set category"),
+  setAccount: msg("Move to account"),
+  assignTrip: msg("Add to trip"),
 };
 
 interface SelectionBarProps {
@@ -42,7 +43,7 @@ export function SelectionBar({ ids, onDone }: SelectionBarProps) {
       invalidateMoney();
       onDone();
     } catch (err) {
-      notifyError(err, "The change did not go through");
+      notifyError(err, t("The change did not go through"));
     } finally {
       setIsBusy(false);
     }
@@ -50,9 +51,9 @@ export function SelectionBar({ ids, onDone }: SelectionBarProps) {
 
   const remove = async () => {
     const ok = await confirm({
-      title: `Delete ${ids.length} ${ids.length === 1 ? "transaction" : "transactions"}?`,
-      message: "They are removed for everyone in this tracker.",
-      confirmLabel: "Delete",
+      title: tn("Delete {count} transaction?", "Delete {count} transactions?", ids.length),
+      message: t("They are removed for everyone in this tracker."),
+      confirmLabel: t("Delete"),
       isDestructive: true,
     });
     if (ok) void run("delete");
@@ -63,13 +64,13 @@ export function SelectionBar({ ids, onDone }: SelectionBarProps) {
       ? categories.map((c) => ({ value: c.name, label: `${c.emoji} ${c.name}`, detail: c.type }))
       : sheet === "setAccount"
         ? accounts.map((a) => ({ value: a.id, label: a.name, detail: undefined }))
-        : (trips?.trips ?? []).map((t) => ({ value: t.id, label: t.title, detail: undefined }));
+        : (trips?.trips ?? []).map((tx) => ({ value: tx.id, label: tx.title, detail: undefined }));
 
   const isEmpty = ids.length === 0;
   return (
     <View className="gap-2 border-t border-border bg-card px-4 pt-3 pb-6">
       <Text variant="label">
-        {isEmpty ? "Tap bookings to select them" : `${ids.length} selected`}
+        {isEmpty ? t("Tap bookings to select them") : t("{count} selected", { count: ids.length })}
       </Text>
       <View className="flex-row flex-wrap gap-2">
         {(Object.keys(sheetTitles) as ValueAction[]).map((action) => (
@@ -80,15 +81,15 @@ export function SelectionBar({ ids, onDone }: SelectionBarProps) {
             disabled={isEmpty || isBusy}
             onPress={() => setSheet(action)}
           >
-            {sheetTitles[action]}
+            {t(sheetTitles[action])}
           </Button>
         ))}
         <Button size="sm" variant="destructive" disabled={isEmpty || isBusy} onPress={remove}>
-          Delete
+          {t("Delete")}
         </Button>
       </View>
       <Sheet
-        title={sheet ? sheetTitles[sheet] : ""}
+        title={sheet ? t(sheetTitles[sheet]) : ""}
         isOpen={sheet !== null}
         onClose={() => setSheet(null)}
       >

@@ -1,10 +1,11 @@
+import { t, tn } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
 import { formatRangeLabel, toDateRange } from "@/lib/filters";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatPercent } from "@/lib/format";
 import { compactSubLine } from "@/lib/rowDisplay";
 import type { CategoryDetail, CategoryShare } from "@/shared/types";
 
@@ -55,31 +56,31 @@ export default function CategoryScreen() {
 
       <View className="flex-row gap-3 rounded-xl bg-muted p-4">
         <View className="flex-[1.7] gap-0.5">
-          <Text variant="caption">Spent</Text>
+          <Text variant="caption">{t("Spent")}</Text>
           <Amount value={data.total} kind="expense" size="kpi" />
         </View>
         <View className="flex-1 gap-0.5">
-          <Text variant="caption">Bookings</Text>
+          <Text variant="caption">{t("Bookings")}</Text>
           <Text className="text-2xl font-semibold">{data.count}</Text>
         </View>
         <View className="flex-1 gap-0.5">
-          <Text variant="caption">Share</Text>
+          <Text variant="caption">{t("Share")}</Text>
           <Text className="text-2xl font-semibold">{Math.round(data.percentage)}%</Text>
         </View>
       </View>
 
       {data.count > 0 && (
         <>
-          <Ranking title="Top merchants" shares={data.merchants} />
-          <Ranking title="Top accounts" shares={data.accounts} />
+          <Ranking title={t("Top merchants")} shares={data.merchants} />
+          <Ranking title={t("Top accounts")} shares={data.accounts} />
         </>
       )}
 
       <Card className="overflow-hidden">
-        <CardHeader title="Bookings, largest first" />
+        <CardHeader title={t("Bookings, largest first")} />
         {data.transactions.length === 0 ? (
           <Text className="px-5 pb-5 text-sm text-muted-foreground">
-            No bookings in this period.
+            {t("No bookings in this period.")}
           </Text>
         ) : (
           <View className="border-t border-border">
@@ -98,7 +99,7 @@ export default function CategoryScreen() {
       </Card>
       {!isShowingAll && data.transactions.length > firstBookings && (
         <Button variant="outline" onPress={() => setIsShowingAll(true)}>
-          {`Show all ${data.transactions.length}`}
+          {t("Show all {count}", { count: data.transactions.length })}
         </Button>
       )}
     </Page>
@@ -130,8 +131,8 @@ function Ranking({ title, shares }: { title: string; shares: CategoryShare[] }) 
             />
           </View>
           <Text variant="caption">
-            {share.count === 1 ? "1 booking" : `${share.count} bookings`} ·{" "}
-            {Math.round(share.percentage)}%
+            {tn("{count} booking", "{count} bookings", share.count)} ·{" "}
+            {formatPercent(share.percentage / 100)}
           </Text>
         </View>
       ))}

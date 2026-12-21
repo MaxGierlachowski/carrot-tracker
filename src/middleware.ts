@@ -1,7 +1,11 @@
+import type { APIContext, MiddlewareNext } from "astro";
 import { defineMiddleware } from "astro:middleware";
 
+import { LANGUAGE_COOKIE } from "@/lib/i18n";
 import { AUTH_COOKIE } from "@/server/auth";
 import { createUserPb } from "@/server/db/pb";
+import { fail } from "@/server/http";
+import { requestLanguage, respondIn } from "@/server/language";
 import { startBankSyncScheduler } from "@/server/services/banking/scheduler";
 import { clearAuthCookie, setAuthCookie, toAuthUser } from "@/server/session";
 
@@ -26,7 +30,18 @@ const PUBLIC_API = ["/api/auth/", "/api/mcp", "/api/bank/sync-all", "/api/bank/c
 // Module scope: runs once, when the server first loads the middleware.
 startBankSyncScheduler();
 
-export const onRequest = defineMiddleware(async (context, next) => {
+export const onRequest = defineMiddleware((context, next) => {
+  const { cookies, request, url } = context;
+  const language = requestLanguage(
+    url.pathname,
+    cookies.get(LANGUAGE_COOKIE)?.value,
+    request.headers.get("accept-language"),
+  );
+  return respondIn(language, () => answer(context, next));
+});
+
+/** Signs the visitor in from the cookie and guards the protected routes. */
+async function answer(context: APIContext, next: MiddlewareNext): Promise<Response> {
   const { cookies, url, redirect, locals } = context;
   const pathname = url.pathname;
 
@@ -62,13 +77,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
       pathname.startsWith("/api") &&
       !REDIRECT_INSTEAD_OF_401.some((p) => pathname.startsWith(p))
     ) {
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
+      return fail(401, "Unauthorized");
     }
     return redirect(`/?returnTo=${encodeURIComponent(pathname + url.search)}`);
   }
 
   return next();
-});
+}

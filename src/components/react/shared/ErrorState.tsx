@@ -1,6 +1,7 @@
 import { AlertCircle, RotateCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface ErrorStateProps {
@@ -14,7 +15,7 @@ interface ErrorStateProps {
 /** An inline error alert for a section that failed to load or save. */
 export function ErrorState({
   message,
-  title = "Something went wrong",
+  title = t("Something went wrong"),
   onRetry,
   className,
 }: ErrorStateProps) {
@@ -34,7 +35,7 @@ export function ErrorState({
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
           <RotateCw />
-          Try again
+          {t("Try again")}
         </Button>
       )}
     </div>

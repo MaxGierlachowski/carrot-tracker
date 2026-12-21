@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,8 +39,8 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel = t("Confirm"),
+  cancelLabel = t("Cancel"),
   destructive = false,
   busy = false,
   onConfirm,
@@ -58,7 +59,7 @@ export function ConfirmDialog({
             disabled={busy}
             className={cn(destructive && "bg-destructive text-white hover:bg-destructive/90")}
           >
-            {busy ? "Working..." : confirmLabel}
+            {busy ? t("Working...") : confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

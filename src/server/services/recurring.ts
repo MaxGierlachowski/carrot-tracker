@@ -19,6 +19,8 @@
 import type PocketBase from "pocketbase";
 
 import { daysBetween, shiftDays } from "@/lib/dates";
+import { formatDate } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { keySimilarity, merchantKey } from "@/lib/merchantKey";
 import { minDate } from "@/lib/recurring/dates";
 import { assign, type Booking, type Expectation, matchScore } from "@/lib/recurring/match";
@@ -831,7 +833,11 @@ export async function assignToSeries(
 ): Promise<AssignResult> {
   if (row.recurringId === template.id) return { replaced: 0 };
   if (row.type !== template.type) {
-    throw badRequest(`An ${row.type} cannot join an ${template.type} series`);
+    throw badRequest(
+      row.type === "income"
+        ? "Income cannot join a series of expenses"
+        : "An expense cannot join a series of income",
+    );
   }
 
   const tolerance = seriesTolerance(template);
@@ -847,7 +853,12 @@ export async function assignToSeries(
   );
   const placeholder = placeholderFor(rows, row.date, tolerance);
   if (rows.some((r) => r.date === row.date && r.id !== placeholder?.id)) {
-    throw conflict(`${template.description} already has a booking on ${row.date}`);
+    throw conflict(
+      t("{name} already has a booking on {date}", {
+        name: template.description,
+        date: formatDate(row.date),
+      }),
+    );
   }
   if (placeholder) await transactionsRepo.remove(pb, placeholder.id);
 

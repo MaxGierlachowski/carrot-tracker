@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface ModelComboboxProps {
@@ -28,7 +29,7 @@ export function ModelCombobox({
   models,
   isLoading,
   disabled,
-  defaultLabel = "Server default",
+  defaultLabel = t("Server default"),
   ariaDescribedBy,
   onChange,
   onRefresh,
@@ -70,13 +71,13 @@ export function ModelCombobox({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-1">
         <Input
-          aria-label="Search or type a model id"
-          placeholder="Search or type a model id"
+          aria-label={t("Search or type a model id")}
+          placeholder={t("Search or type a model id")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className="mb-1"
         />
-        <ul id={listId} aria-label="Models" className="max-h-60 overflow-y-auto">
+        <ul id={listId} aria-label={t("Models")} className="max-h-60 overflow-y-auto">
           <li>
             <button type="button" className={option} onClick={() => choose("")}>
               <Check aria-hidden="true" className={cn("size-4", value && "invisible")} />
@@ -84,7 +85,7 @@ export function ModelCombobox({
             </button>
           </li>
           {isLoading && (
-            <li className="px-2 py-2 text-sm text-muted-foreground">Loading models…</li>
+            <li className="px-2 py-2 text-sm text-muted-foreground">{t("Loading models…")}</li>
           )}
           {filtered.map((m) => (
             <li key={m}>
@@ -98,7 +99,7 @@ export function ModelCombobox({
             <li>
               <button type="button" className={option} onClick={() => choose(query.trim())}>
                 <span className="size-4" aria-hidden="true" />
-                Use “{query.trim()}”
+                {t("Use “{query}”", { query: query.trim() })}
               </button>
             </li>
           )}
@@ -109,7 +110,7 @@ export function ModelCombobox({
           onClick={onRefresh}
         >
           <RefreshCw aria-hidden="true" className="size-3.5" />
-          Refresh model list
+          {t("Refresh model list")}
         </button>
       </PopoverContent>
     </Popover>

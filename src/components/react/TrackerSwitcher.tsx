@@ -28,6 +28,7 @@ import { useTrackers } from "@/hooks/useTrackers";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
 import { withoutTrackerFilters } from "@/lib/filters";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Tracker } from "@/shared/types";
 
@@ -48,7 +49,7 @@ function reloadForTracker(): void {
 }
 
 function roleLabel(tracker: Tracker): string {
-  return tracker.role === "owner" ? "You own this tracker" : "Shared with you";
+  return tracker.role === "owner" ? t("You own this tracker") : t("Shared with you");
 }
 
 function TrackerAvatar({ name }: { name: string }) {
@@ -82,7 +83,7 @@ export default function TrackerSwitcher({ variant = "sidebar" }: TrackerSwitcher
       emit("tracker-changed", { trackerId });
       reloadForTracker();
     } catch (err) {
-      toast.error(errorMessage(err, "Could not switch tracker"));
+      toast.error(errorMessage(err, t("Could not switch tracker")));
       setSwitchingTo(null);
     }
   };
@@ -98,7 +99,7 @@ export default function TrackerSwitcher({ variant = "sidebar" }: TrackerSwitcher
       await api.post<Tracker>("/api/trackers", { name });
       reloadForTracker();
     } catch (err) {
-      setCreateError(errorMessage(err, "Could not create the tracker"));
+      setCreateError(errorMessage(err, t("Could not create the tracker")));
       setIsCreating(false);
     }
   };
@@ -115,7 +116,7 @@ export default function TrackerSwitcher({ variant = "sidebar" }: TrackerSwitcher
 
   const list = (
     <div className="flex flex-col gap-1 p-1">
-      <p className="px-2 pt-1 pb-0.5 text-xs font-medium text-muted-foreground">Trackers</p>
+      <p className="px-2 pt-1 pb-0.5 text-xs font-medium text-muted-foreground">{t("Trackers")}</p>
       <ul className="flex flex-col gap-0.5">
         {trackers.map((tracker) => {
           const isCurrent = tracker.id === currentTracker?.id;
@@ -138,7 +139,7 @@ export default function TrackerSwitcher({ variant = "sidebar" }: TrackerSwitcher
                 {switchingTo === tracker.id ? (
                   <Loader2 className="size-4 animate-spin" />
                 ) : (
-                  isCurrent && <Check className="size-4 text-brand" aria-label="Current" />
+                  isCurrent && <Check className="size-4 text-brand" aria-label={t("Current")} />
                 )}
               </button>
             </li>
@@ -148,16 +149,16 @@ export default function TrackerSwitcher({ variant = "sidebar" }: TrackerSwitcher
       <div className="mt-1 flex flex-col gap-0.5 border-t pt-1">
         <button type="button" className={itemClass} onClick={openCreate}>
           <Plus className="size-4 text-muted-foreground" />
-          New tracker
+          {t("New tracker")}
         </button>
         <a href="/dashboard/settings/general" className={itemClass}>
           <Settings className="size-4 text-muted-foreground" />
-          Tracker settings
+          {t("Tracker settings")}
         </a>
         {currentTracker?.role === "owner" && (
           <a href="/dashboard/settings/members" className={itemClass}>
             <UserPlus className="size-4 text-muted-foreground" />
-            Invite members
+            {t("Invite members")}
           </a>
         )}
       </div>
@@ -168,28 +169,30 @@ export default function TrackerSwitcher({ variant = "sidebar" }: TrackerSwitcher
     <ResponsiveDialog
       open={isCreateOpen}
       onOpenChange={setIsCreateOpen}
-      title="New tracker"
-      description="A tracker keeps its own accounts, categories and transactions. You can invite others to it later."
+      title={t("New tracker")}
+      description={t(
+        "A tracker keeps its own accounts, categories and transactions. You can invite others to it later.",
+      )}
     >
       <form onSubmit={create} className="flex flex-col gap-4">
-        <Field id="tracker-name" label="Name">
+        <Field id="tracker-name" label={t("Name")}>
           <Input
             id="tracker-name"
-            placeholder="e.g. Household"
+            placeholder={t("e.g. Household")}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             disabled={isCreating}
             maxLength={100}
           />
         </Field>
-        {createError && <ErrorState title="Not created" message={createError} />}
+        {createError && <ErrorState title={t("Not created")} message={createError} />}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={() => setIsCreateOpen(false)}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="submit" disabled={isCreating || !newName.trim()}>
             {isCreating && <Loader2 className="animate-spin" />}
-            Create tracker
+            {t("Create tracker")}
           </Button>
         </div>
       </form>
@@ -207,7 +210,7 @@ export default function TrackerSwitcher({ variant = "sidebar" }: TrackerSwitcher
   if (error) {
     return (
       <Button variant="ghost" className="justify-start text-destructive" onClick={refetch}>
-        Trackers unavailable. Retry
+        {t("Trackers unavailable. Retry")}
       </Button>
     );
   }
@@ -217,7 +220,7 @@ export default function TrackerSwitcher({ variant = "sidebar" }: TrackerSwitcher
       <>
         <Button variant="outline" className="w-full" onClick={openCreate}>
           <Plus />
-          New tracker
+          {t("New tracker")}
         </Button>
         {createDialog}
       </>
@@ -236,13 +239,15 @@ export default function TrackerSwitcher({ variant = "sidebar" }: TrackerSwitcher
           >
             <TrackerAvatar name={currentTracker.name} />
             <span className="truncate text-base font-semibold">{currentTracker.name}</span>
-            <span className="sr-only">, switch tracker</span>
+            <span className="sr-only">{t(", switch tracker")}</span>
             <ChevronDown className="text-muted-foreground" />
           </Button>
           <SheetContent side="bottom">
             <SheetHeader>
-              <SheetTitle>Switch tracker</SheetTitle>
-              <SheetDescription className="sr-only">Pick the tracker to work in.</SheetDescription>
+              <SheetTitle>{t("Switch tracker")}</SheetTitle>
+              <SheetDescription className="sr-only">
+                {t("Pick the tracker to work in.")}
+              </SheetDescription>
             </SheetHeader>
             <div className="overflow-y-auto px-3 pb-4">{list}</div>
           </SheetContent>
@@ -268,7 +273,7 @@ export default function TrackerSwitcher({ variant = "sidebar" }: TrackerSwitcher
               <span className="block truncate text-xs text-muted-foreground">
                 {roleLabel(currentTracker)}
               </span>
-              <span className="sr-only">, switch tracker</span>
+              <span className="sr-only">{t(", switch tracker")}</span>
             </span>
             <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
           </button>

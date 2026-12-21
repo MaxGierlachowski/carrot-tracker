@@ -7,6 +7,7 @@
  */
 import { createHash } from "node:crypto";
 
+import { type Message, msg, t } from "@/lib/i18n";
 import type { TransactionType } from "@/shared/types";
 
 import type { EbAccount, EbBalance, EbTransaction } from "./enableBanking";
@@ -183,7 +184,11 @@ export function accountLabel(account: EbAccount): string {
     (s) => s && s.toLowerCase() !== holder.toLowerCase(),
   );
   const iban = account.account_id?.iban?.replace(/\s+/g, "");
-  return distinct || holder || (iban ? `Account …${iban.slice(-4)}` : "Bank account");
+  return (
+    distinct ||
+    holder ||
+    (iban ? t("Account …{digits}", { digits: iban.slice(-4) }) : t("Bank account"))
+  );
 }
 
 /** What else the bank says about the account, beyond its label, for display. */
@@ -192,20 +197,20 @@ export function accountDetails(account: EbAccount): string | null {
   const kind = account.cash_account_type
     ? CASH_ACCOUNT_TYPES[account.cash_account_type]
     : undefined;
-  const parts = [clean(account.product), clean(account.details), kind ?? ""].filter(
+  const parts = [clean(account.product), clean(account.details), kind ? t(kind) : ""].filter(
     (s, i, all) => s && s.toLowerCase() !== label && all.indexOf(s) === i,
   );
   return parts.length ? parts.join(" · ").slice(0, 255) : null;
 }
 
 /** ISO 20022 cash account type codes, the common ones. */
-const CASH_ACCOUNT_TYPES: Record<string, string> = {
-  CACC: "Current account",
-  SVGS: "Savings",
-  CARD: "Card account",
-  LOAN: "Loan",
-  MOMA: "Money market",
-  TRAS: "Cash trading",
+const CASH_ACCOUNT_TYPES: Record<string, Message> = {
+  CACC: msg("Current account"),
+  SVGS: msg("Savings"),
+  CARD: msg("Card account"),
+  LOAN: msg("Loan"),
+  MOMA: msg("Money market"),
+  TRAS: msg("Cash trading"),
 };
 
 /**

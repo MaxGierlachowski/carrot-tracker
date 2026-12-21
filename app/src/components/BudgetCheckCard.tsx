@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
@@ -54,7 +55,7 @@ export function BudgetCheckCard() {
       invalidateMoney();
       if (isIn) notify(`${s.budgetTitle}: ${reminderLine(amountOf(s), s.status)}`);
     } catch (err) {
-      notifyError(err, "Could not update the budget");
+      notifyError(err, t("Could not update the budget"));
     } finally {
       setBusy(null);
     }
@@ -67,15 +68,15 @@ export function BudgetCheckCard() {
   return (
     <Card className="overflow-hidden">
       <CardHeader
-        title="Budget check"
-        description="New bookings and what they mean for your budgets"
+        title={t("Budget check")}
+        description={t("New bookings and what they mean for your budgets")}
       />
       {suggested.map((s) => (
         <View key={suggestionKey(s)} className="gap-3 border-t border-border px-4 py-4">
-          <BookingLine s={s} label={`Part of ${s.budgetTitle}?`} />
+          <BookingLine s={s} label={t("Part of {title}?", { title: s.budgetTitle })} />
           <BudgetMeter
             status={s.status}
-            spentLabel="If it counts"
+            spentLabel={t("If it counts")}
             leftLabel={leftLabel(s.status)}
           />
           <View className="flex-row gap-2">
@@ -85,14 +86,14 @@ export function BudgetCheckCard() {
               disabled={busy === suggestionKey(s)}
               onPress={() => void decide(s, false)}
             >
-              Not this time
+              {t("Not this time")}
             </Button>
             <Button
               size="sm"
               disabled={busy === suggestionKey(s)}
               onPress={() => void decide(s, true)}
             >
-              Count it
+              {t("Count it")}
             </Button>
           </View>
         </View>
@@ -101,7 +102,9 @@ export function BudgetCheckCard() {
         <View key={suggestionKey(s)} className="gap-3 border-t border-border px-4 py-4">
           <BookingLine
             s={s}
-            label={`Counted in ${budgetIcon({ emoji: s.budgetEmoji })} ${s.budgetTitle}`}
+            label={t("Counted in {budget}", {
+              budget: `${budgetIcon({ emoji: s.budgetEmoji })} ${s.budgetTitle}`,
+            })}
           />
           <BudgetMeter
             status={s.status}
@@ -109,7 +112,7 @@ export function BudgetCheckCard() {
             leftLabel=""
           />
           <Button variant="ghost" size="sm" className="self-end" onPress={() => dismiss(s)}>
-            Got it
+            {t("Got it")}
           </Button>
         </View>
       ))}
@@ -118,19 +121,19 @@ export function BudgetCheckCard() {
 }
 
 function BookingLine({ s, label }: { s: BudgetSuggestion; label: string }) {
-  const t = s.transaction;
+  const tx = s.transaction;
   return (
     <View className="flex-row items-center gap-3">
-      <MerchantAvatar name={t.merchant?.name ?? t.description} logoUrl={t.merchant?.logoUrl} />
+      <MerchantAvatar name={tx.merchant?.name ?? tx.description} logoUrl={tx.merchant?.logoUrl} />
       <View className="flex-1">
         <Text className="text-sm font-medium" numberOfLines={1}>
-          {t.description}
+          {tx.description}
         </Text>
         <Text variant="caption" numberOfLines={1}>
           {label}
         </Text>
       </View>
-      <Amount value={t.amount} kind={t.type} />
+      <Amount value={tx.amount} kind={tx.type} />
     </View>
   );
 }

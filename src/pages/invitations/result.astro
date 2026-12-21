@@ -1,6 +1,7 @@
 ---
 import StatusCard from "@/components/StatusCard.astro";
 import AuthLayout from "@/layouts/AuthLayout.astro";
+import { t } from "@/lib/i18n";
 
 // Get status and message from query params
 const status = Astro.url.searchParams.get("status") || "error";
@@ -27,51 +28,54 @@ let content: ResultContent;
 switch (status) {
   case "success":
     content = {
-      title: "You joined the tracker",
-      message:
+      title: t("You joined the tracker"),
+      message: t(
         "You have successfully joined the tracker. You can now start tracking expenses together.",
+      ),
       icon: "success",
       primaryAction: {
-        label: "Open the tracker",
+        label: t("Open the tracker"),
         href: trackerId ? `/dashboard?tracker=${trackerId}` : "/dashboard",
       },
     };
     break;
   case "already-member":
     content = {
-      title: "Already a member",
-      message: "You are already a member of this tracker. No changes were made.",
+      title: t("Already a member"),
+      message: t("You are already a member of this tracker. No changes were made."),
       icon: "info",
       primaryAction: {
-        label: "Go to the dashboard",
+        label: t("Go to the dashboard"),
         href: "/dashboard",
       },
     };
     break;
   case "expired":
     content = {
-      title: "Invitation expired",
-      message:
+      title: t("Invitation expired"),
+      message: t(
         "This invitation has expired. Please ask the tracker owner to send a new invitation.",
+      ),
       icon: "warning",
       primaryAction: {
-        label: "Go to the dashboard",
+        label: t("Go to the dashboard"),
         href: "/dashboard",
       },
     };
     break;
   case "wrong-email":
     content = {
-      title: "Wrong email address",
-      message:
+      title: t("Wrong email address"),
+      message: t(
         "This invitation was sent to a different email address. Please sign in with the correct email or ask the tracker owner to invite your current email address.",
+      ),
       icon: "error",
       primaryAction: {
-        label: "Go to the dashboard",
+        label: t("Go to the dashboard"),
         href: "/dashboard",
       },
       secondaryAction: {
-        label: "Sign out",
+        label: t("Sign out"),
         href: "/auth/signout",
       },
     };
@@ -79,17 +83,19 @@ switch (status) {
   case "error":
   default:
     content = {
-      title: "Something went wrong",
+      title: t("Something went wrong"),
       message:
-        message ||
-        "We couldn't process your invitation. Please try again or ask the tracker owner for a new invitation.",
+        (message && t(message)) ||
+        t(
+          "We couldn't process your invitation. Please try again or ask the tracker owner for a new invitation.",
+        ),
       icon: "error",
       primaryAction: {
-        label: "Go to the dashboard",
+        label: t("Go to the dashboard"),
         href: "/dashboard",
       },
       secondaryAction: {
-        label: "Try again",
+        label: t("Try again"),
         href: "/",
       },
     };
@@ -102,7 +108,7 @@ const button =
 
 <AuthLayout
   title={`${content.title} - Carrot Tracker`}
-  description="The result of a Carrot Tracker invitation."
+  description={t("The result of a Carrot Tracker invitation.")}
 >
   <StatusCard tone={content.icon} title={content.title}>
     <p>{content.message}</p>

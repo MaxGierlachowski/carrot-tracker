@@ -13,6 +13,7 @@ import { countedAmount } from "@/lib/budgets";
 import { setCountedAmount } from "@/lib/budgetView";
 import { emit } from "@/lib/events";
 import { formatCurrency } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import type { Budget, Transaction } from "@/shared/types";
 
 interface CountPartDialogProps {
@@ -41,10 +42,12 @@ export function CountPartDialog({ budget, transaction, onOpenChange }: CountPart
     try {
       await setCountedAmount(api, budget.id, transaction.id, part);
       emit("transactions-changed");
-      toast.success(part === null ? "The whole booking counts" : "Only part of it counts now");
+      toast.success(
+        part === null ? t("The whole booking counts") : t("Only part of it counts now"),
+      );
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, "Could not change what counts"));
+      setError(errorMessage(err, t("Could not change what counts")));
     } finally {
       setIsSaving(false);
     }
@@ -53,9 +56,13 @@ export function CountPartDialog({ budget, transaction, onOpenChange }: CountPart
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const part = parseAmountInput(amount);
-    if (!(part > 0)) return setError("Enter an amount above zero, e.g. 100.");
+    if (!(part > 0)) return setError(t("Enter an amount above zero, e.g. 100."));
     if (part > transaction.amount) {
-      return setError(`It can be at most the booking, ${formatCurrency(transaction.amount)}.`);
+      return setError(
+        t("It can be at most the booking, {amount}.", {
+          amount: formatCurrency(transaction.amount),
+        }),
+      );
     }
     void save(part);
   };
@@ -64,26 +71,29 @@ export function CountPartDialog({ budget, transaction, onOpenChange }: CountPart
     <ResponsiveDialog
       open
       onOpenChange={onOpenChange}
-      title="Count only part of it"
-      description={`${transaction.description}, ${formatCurrency(transaction.amount)}. For example your share when you paid for the whole group.`}
+      title={t("Count only part of it")}
+      description={t(
+        "{description}, {amount}. For example your share when you paid for the whole group.",
+        { description: transaction.description, amount: formatCurrency(transaction.amount) },
+      )}
       footer={
         <>
           <Button variant="ghost" className="sm:mr-auto" onClick={() => void save(null)}>
-            Count all of it
+            {t("Count all of it")}
           </Button>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="submit" form="count-part-form" disabled={isSaving}>
             {isSaving && <Loader2 className="animate-spin" />}
-            Save
+            {t("Save")}
           </Button>
         </>
       }
     >
       <form id="count-part-form" onSubmit={submit} className="grid gap-4" noValidate>
-        {error && <ErrorState title="Not saved" message={error} />}
-        <Field id="count-part" label={`Counts for ${budget.title}`}>
+        {error && <ErrorState title={t("Not saved")} message={error} />}
+        <Field id="count-part" label={t("Counts for {title}", { title: budget.title })}>
           <Input
             id="count-part"
             inputMode="decimal"
