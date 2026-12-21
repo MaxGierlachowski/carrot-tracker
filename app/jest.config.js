@@ -1,9 +1,9 @@
 module.exports = {
   preset: "jest-expo",
   setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
-  // jest-expo's list plus the ESM-only UI packages.
+  // jest-expo's list plus the packages Jest gets as ESM.
   transformIgnorePatterns: [
-    "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|react-navigation|@react-navigation/.*|react-native-svg|lucide-react-native|uniwind)",
+    "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|react-navigation|@react-navigation/.*|react-native-svg|lucide-react-native|uniwind|date-fns)",
   ],
   moduleNameMapper: {
     "^~/(.*)$": "<rootDir>/src/$1",
