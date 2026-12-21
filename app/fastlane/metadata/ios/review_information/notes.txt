@@ -1,0 +1,3 @@
+Carrot Tracker is the mobile app for a Carrot Tracker server, a personal finance tracker. The app opens on the sign in screen and connects to https://tracker.hosting.home.mxgi.io by default. Please sign in with the demo account given in the sign-in information. It holds test data only.
+
+Connecting a bank (More > Bank sync) is optional. It uses Enable Banking, a licensed account information service, which only reads booked transactions and cannot make payments. The demo account has no bank connected.

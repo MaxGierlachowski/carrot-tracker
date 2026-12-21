@@ -11,9 +11,10 @@ name: Android APK
 # - A numeric tag, or starting the workflow with a release number, publishes
 #   that release.
 #
-# Secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PASSWORD sign the APK with a
-# stable upload key (key alias "upload"), so every new version installs over the
-# old one. The variable API_URL overrides the server the app signs in to.
+# The shared upload key signs the APK (secrets ANDROID_KEYSTORE_BASE64, a PKCS12
+# keystore, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD),
+# so every new version installs over the old one. Google Play builds come from
+# store-android.yml. The variable API_URL overrides the server the app signs in to.
 
 on:
   push:
@@ -70,7 +71,7 @@ jobs:
         if: env.RELEASE == '' && github.ref == 'refs/heads/main' && github.event_name == 'push'
         run: |
           if [ -z "$KEYSTORE" ]; then
-            echo "::warning::No release: set ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PASSWORD (see app/README.md)."
+            echo "::warning::No release: set the ANDROID_KEYSTORE_* and ANDROID_KEY_* secrets (see app/README.md)."
             exit 0
           fi
           last=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[].tag_name | select(test("^[0-9]+$")) | tonumber] | max // 0')
@@ -89,19 +90,21 @@ jobs:
         # A release signed with the public debug key could be replaced by anyone. Test builds may use it.
         if: env.RELEASE != '' && env.KEYSTORE == ''
         run: |
-          echo "::error::Set the secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PASSWORD before publishing a release (see app/README.md)."
+          echo "::error::Set the ANDROID_KEYSTORE_* and ANDROID_KEY_* secrets before publishing a release (see app/README.md)."
           exit 1
 
       - name: Signing key
         if: env.KEYSTORE != ''
         run: |
-          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
-          echo "CARROT_STORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
-          echo "CARROT_KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.p12"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/upload.p12" >> "$GITHUB_ENV"
 
       - name: Build release APK
         working-directory: app/android
         env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           EXPO_PUBLIC_RELEASE: ${{ env.RELEASE }}
           EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://tracker.hosting.home.mxgi.io' }}
         # x86_64 as well, so the emulator in the smoke job runs the very APK that gets released.

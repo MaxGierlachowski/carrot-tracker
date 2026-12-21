@@ -1,0 +1,1 @@
+budget,expenses,spending,finance,money,bank,csv,subscriptions,recurring,trips,household,shared

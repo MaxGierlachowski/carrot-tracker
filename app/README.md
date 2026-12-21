@@ -76,14 +76,43 @@ Every merge to main then publishes a GitHub release with the next number
 numeric tag or a manual run with a release number does the same. The number
 is the Android versionCode, so each release installs over the previous one.
 
-Releases must be signed with a stable key so updates install over each other.
-Create one once and keep it safe:
+Releases are signed with the shared upload key, the same for all apps of the
+account. It lives only in the repository secrets: `ANDROID_KEYSTORE_BASE64`
+(a PKCS12 keystore, base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`
+(`upload`) and `ANDROID_KEY_PASSWORD`. `plugins/withUploadSigning.js` reads them
+at build time. Without them CI signs test builds with the public debug key and
+publishes no release.
 
-```bash
-keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
-base64 -w0 upload.jks   # -> secret ANDROID_KEYSTORE_BASE64
-```
+## Stores
 
-and add the secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEY_PASSWORD` (store
-and key password are the same) in the repository settings. Without them CI
-signs test builds with the public debug key and publishes no release.
+Both store builds are started by hand (Actions, "Run workflow"). Raise
+`expo.ios.buildNumber` and `expo.android.versionCode` in `app.json` first.
+
+| Workflow                              | Does                                                                                                                           |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `.github/workflows/ios.yml`           | Builds the iOS app and uploads it to TestFlight; optionally uploads the App Store listing                                      |
+| `.github/workflows/store-android.yml` | Builds the app bundle, checks its upload certificate, uploads it to Play internal testing; optionally uploads the Play listing |
+
+Secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (App Store Connect API
+key), `IOS_DIST_P12` and `IOS_DIST_PASSWORD` (Apple Distribution certificate),
+`APPLE_TEAM_ID` (also as a variable), `PLAY_SERVICE_ACCOUNT_JSON` and the
+Android keys above. Nothing is ever submitted for review or released to
+production by these workflows.
+
+The store listings live in `fastlane/`, in German (`de-DE`) and English (`en-US`):
+
+- `metadata/ios/<locale>/*.txt`: name, subtitle, description, keywords,
+  promotional text, release notes and URLs; `metadata/ios/*.txt` and
+  `review_information/` hold the copyright, category and review contact.
+  `rating.json` answers the age rating questionnaire.
+- `screenshots/ios/<locale>/`: App Store screenshots (iPhone 6.9", iPad 13").
+- `metadata/android/<locale>/`: Play title, short and full description, and
+  `images/` (512 px icon, feature graphic, screenshots); `details.json` holds the
+  contact details and default language. `assets/feature-graphic.html` is the
+  source of the feature graphic.
+- `whatsnew/whatsnew-<locale>`: release notes of a Play upload.
+
+`scripts/store/app-store-listing.sh` (fastlane deliver) and
+`scripts/store/play-listing.mjs` upload them; the workflows run them with the
+`listing` input. The demo login for the review is entered in App Store Connect
+and Play Console only, never in the repository.
