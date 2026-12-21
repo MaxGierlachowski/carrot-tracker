@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { View } from "react-native";
@@ -52,24 +53,26 @@ export function LinkBookings({ endpoint, startDate, endDate, linked, onDone }: L
   return (
     <Card className="gap-3 p-4">
       <View className="flex-row items-center justify-between">
-        <Text variant="heading">Add bookings</Text>
+        <Text variant="heading">{t("Add bookings")}</Text>
         <Button variant="ghost" size="sm" onPress={onDone}>
-          Done
+          {t("Done")}
         </Button>
       </View>
       <Input
         value={search}
         onChangeText={setSearch}
-        placeholder={startDate ? "Search all bookings" : "Search bookings"}
-        accessibilityLabel="Search bookings"
+        placeholder={startDate ? t("Search all bookings") : t("Search bookings")}
+        accessibilityLabel={t("Search bookings")}
       />
       {!query && startDate && (
-        <Text variant="caption">Showing bookings within these dates. Tap one to add it.</Text>
+        <Text variant="caption">
+          {t("Showing bookings within these dates. Tap one to add it.")}
+        </Text>
       )}
       {results.isLoading ? (
         <LoadingRows count={3} />
       ) : rows.length === 0 ? (
-        <Text className="text-sm text-muted-foreground">No bookings to add.</Text>
+        <Text className="text-sm text-muted-foreground">{t("No bookings to add.")}</Text>
       ) : (
         rows.map((row) => (
           <Button

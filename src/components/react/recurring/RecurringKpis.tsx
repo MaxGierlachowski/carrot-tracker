@@ -1,4 +1,5 @@
 import { StatCard } from "@/components/react/shared/StatCard";
+import { t, tn } from "@/lib/i18n";
 import { isSeriesActive, monthlyEquivalent } from "@/lib/recurring/summary";
 import type { RecurringTemplate, UpcomingPayment } from "@/shared/types";
 
@@ -7,8 +8,6 @@ interface RecurringKpisProps {
   upcoming: UpcomingPayment[];
   today: string;
 }
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** What the active series cost and bring in per month, and what is due soon. */
 export function RecurringKpis({ series, upcoming, today }: RecurringKpisProps) {
@@ -23,15 +22,15 @@ export function RecurringKpis({ series, upcoming, today }: RecurringKpisProps) {
   const dueIncome = soon.length - dueExpenses.length;
 
   return (
-    <section aria-label="Totals" className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+    <section aria-label={t("Totals")} className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
       <StatCard
-        label="Fixed costs per month"
+        label={t("Fixed costs per month")}
         value={perMonth(expenses)}
         kind="expense"
-        caption={`${expenses.length} active expense series`}
+        caption={t("{count} active expense series", { count: expenses.length })}
       />
       <StatCard
-        label="Recurring income per month"
+        label={t("Recurring income per month")}
         value={perMonth(incomes)}
         kind="income"
         caption={
@@ -40,16 +39,18 @@ export function RecurringKpis({ series, upcoming, today }: RecurringKpisProps) {
                 .slice(0, 3)
                 .map((s) => s.description)
                 .join(", ")
-            : "No income series yet"
+            : t("No income series yet")
         }
       />
       <StatCard
         className="col-span-2 sm:col-span-1"
-        label="Next 14 days"
+        label={t("Next 14 days")}
         value={dueExpenses.reduce((sum, u) => sum + u.amount, 0)}
         kind="expense"
-        caption={`${plural(dueExpenses.length, "payment due", "payments due")}${
-          dueIncome ? `, ${plural(dueIncome, "income expected", "incomes expected")}` : ""
+        caption={`${tn("{count} payment due", "{count} payments due", dueExpenses.length)}${
+          dueIncome
+            ? `, ${tn("{count} income expected", "{count} incomes expected", dueIncome)}`
+            : ""
         }`}
       />
     </section>

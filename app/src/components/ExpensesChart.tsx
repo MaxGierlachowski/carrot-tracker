@@ -1,3 +1,4 @@
+import { type Message, msg, t } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { subMonths } from "date-fns";
 import { useState } from "react";
@@ -27,9 +28,9 @@ import { Text } from "./ui/text";
 const allTimeMonths = 24;
 const chartHeight = 140;
 
-const granularityOptions: { value: Granularity; label: string }[] = [
-  { value: "months", label: "Months" },
-  { value: "days", label: "Days" },
+const granularityOptions: { value: Granularity; label: Message }[] = [
+  { value: "months", label: msg("Months") },
+  { value: "days", label: msg("Days") },
 ];
 
 /** The web's Statistics KPIs and "Expenses over time": fixed and flexible, per month or day. */
@@ -39,7 +40,9 @@ export function ExpensesOverTime({ filters }: { filters: Filters }) {
   const isAllTime = !filters.startDate || !filters.endDate;
   const start = filters.startDate ?? toDateString(subMonths(new Date(), allTimeMonths));
   const end = filters.endDate ?? today;
-  const length = isAllTime ? `last ${allTimeMonths} months` : periodLength(start, end);
+  const length = isAllTime
+    ? t("last {count} months", { count: allTimeMonths })
+    : periodLength(start, end);
   const stats = useQuery({
     queryKey: ["statistics", granularity, start, end, filters.accountId],
     queryFn: () =>
@@ -67,41 +70,44 @@ export function ExpensesOverTime({ filters }: { filters: Filters }) {
       <View className="flex-row gap-3">
         <StatCard
           className="flex-1"
-          label="Fixed expenses"
+          label={t("Fixed expenses")}
           value={sumPoints(data.static.expenses)}
           kind="expense"
-          caption={`Recurring, ${length}`}
+          caption={t("Recurring, {period}", { period: length })}
         />
         <StatCard
           className="flex-1"
-          label="Flexible expenses"
+          label={t("Flexible expenses")}
           value={sumPoints(data.dynamic.expenses)}
           kind="expense"
-          caption={`One-time, ${length}`}
+          caption={t("One-time, {period}", { period: length })}
         />
       </View>
       <View className="flex-row gap-3">
         <StatCard
           className="flex-1"
-          label="Fixed income"
+          label={t("Fixed income")}
           value={sumPoints(data.static.income)}
           kind="income"
-          caption={`Recurring, ${length}`}
+          caption={t("Recurring, {period}", { period: length })}
         />
         <StatCard
           className="flex-1"
-          label="Flexible income"
+          label={t("Flexible income")}
           value={sumPoints(data.dynamic.income)}
           kind="income"
-          caption={`One-time, ${length}`}
+          caption={t("One-time, {period}", { period: length })}
         />
       </View>
 
       <Card>
-        <CardHeader title="Expenses over time" description="Fixed from series, flexible one-off" />
+        <CardHeader
+          title={t("Expenses over time")}
+          description={t("Fixed from series, flexible one-off")}
+        />
         <View className="gap-3 px-5 pb-5">
           <Segmented
-            label="Group by"
+            label={t("Group by")}
             value={granularity}
             options={granularityOptions}
             onChange={setGranularity}
@@ -114,7 +120,11 @@ export function ExpensesOverTime({ filters }: { filters: Filters }) {
                   <View
                     key={b.key}
                     accessible
-                    accessibilityLabel={`${bucketLabel(b.key, granularity, spansYears)}: ${formatCurrency(total)}, fixed ${formatCurrency(b.fixed)}`}
+                    accessibilityLabel={t("{period}: {total}, fixed {fixed}", {
+                      period: bucketLabel(b.key, granularity, spansYears),
+                      total: formatCurrency(total),
+                      fixed: formatCurrency(b.fixed),
+                    })}
                     className="w-7 items-center gap-1"
                   >
                     <View className="w-5 justify-end" style={{ height: chartHeight }}>
@@ -136,8 +146,8 @@ export function ExpensesOverTime({ filters }: { filters: Filters }) {
             </View>
           </ScrollView>
           <View className="flex-row gap-4">
-            <Legend className="bg-chart-3" label="Fixed" />
-            <Legend className="bg-chart-1" label="Flexible" />
+            <Legend className="bg-chart-3" label={t("Fixed")} />
+            <Legend className="bg-chart-1" label={t("Flexible")} />
           </View>
         </View>
       </Card>

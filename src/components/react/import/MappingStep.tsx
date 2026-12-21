@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { t, tn } from "@/lib/i18n";
 import type { ColumnMapping, ParseError } from "@/lib/parsers/types";
 import {
   type ColumnKey,
@@ -58,19 +59,19 @@ export function MappingStep({
 
   return (
     <SectionCard
-      title="Map columns"
-      description="The columns of this file could not be detected. Tell us which one is which."
+      title={t("Map columns")}
+      description={t("The columns of this file could not be detected. Tell us which one is which.")}
     >
       <div className="flex flex-col gap-5">
         {errors.length > 0 && (
           <div role="alert" className="rounded-lg bg-expense-soft px-4 py-3 text-sm">
             <p className="font-semibold text-expense">
-              {errors.length} {errors.length === 1 ? "row was" : "rows were"} rejected
+              {tn("{count} row was rejected", "{count} rows were rejected", errors.length)}
             </p>
             <ul className="mt-1 list-inside list-disc text-foreground">
               {errors.slice(0, 3).map((e, i) => (
                 <li key={i}>
-                  {e.row > 0 ? `Row ${e.row}: ` : ""}
+                  {e.row > 0 ? `${t("Row {row}", { row: e.row })}: ` : ""}
                   {e.message}
                 </li>
               ))}
@@ -82,7 +83,12 @@ export function MappingStep({
           {fields.map((field) => {
             const id = `map-${field.key}`;
             return (
-              <Field key={field.key} id={id} label={field.label} hint={field.hint}>
+              <Field
+                key={field.key}
+                id={id}
+                label={t(field.label)}
+                hint={field.hint && t(field.hint)}
+              >
                 <Select
                   value={mapping[field.key] ?? ignore}
                   onValueChange={(v) => set(field.key, v)}
@@ -95,7 +101,7 @@ export function MappingStep({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={ignore}>Not in this file</SelectItem>
+                    <SelectItem value={ignore}>{t("Not in this file")}</SelectItem>
                     {headers.map((h) => (
                       <SelectItem key={h} value={h}>
                         {h}
@@ -110,17 +116,17 @@ export function MappingStep({
 
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full text-sm">
-            <caption className="sr-only">Preview of the first three rows</caption>
+            <caption className="sr-only">{t("Preview of the first three rows")}</caption>
             <thead className="bg-muted text-left text-xs font-semibold text-muted-foreground">
               <tr>
                 <th scope="col" className="px-3 py-2.5">
-                  Date
+                  {t("Date")}
                 </th>
                 <th scope="col" className="px-3 py-2.5">
-                  Description
+                  {t("Description")}
                 </th>
                 <th scope="col" className="px-3 py-2.5 text-right">
-                  Amount
+                  {t("Amount")}
                 </th>
               </tr>
             </thead>
@@ -145,14 +151,14 @@ export function MappingStep({
         <div className="flex flex-wrap items-center justify-end gap-2">
           {!complete && (
             <p className="mr-auto text-sm text-muted-foreground">
-              Pick a date, a description and an amount (or debit and credit).
+              {t("Pick a date, a description and an amount (or debit and credit).")}
             </p>
           )}
           <Button variant="ghost" onClick={onBack}>
-            Back
+            {t("Back")}
           </Button>
           <Button disabled={!complete || isBusy} onClick={() => complete && onContinue(complete)}>
-            {isBusy ? "Reading…" : "Continue"}
+            {isBusy ? t("Reading…") : t("Continue")}
           </Button>
         </div>
       </div>

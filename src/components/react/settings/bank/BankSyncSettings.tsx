@@ -12,6 +12,7 @@ import { useApi } from "@/hooks/useApi";
 import { useConfirm } from "@/hooks/useConfirm";
 import { api, errorMessage } from "@/lib/api-client";
 import { summarizeSync, type SyncOutcome } from "@/lib/bankSync";
+import { t } from "@/lib/i18n";
 import type { BankConnection } from "@/shared/types";
 
 import { BankConnectionCard } from "./BankConnectionCard";
@@ -25,10 +26,10 @@ interface ConnectionsResponse {
 /** `?bank=` is what the bank's consent page sent the user back with. */
 const callbackMessages: Record<string, () => void> = {
   connected: () =>
-    toast.success("Bank connected. Choose which account each bank account books into."),
-  cancelled: () => toast.info("Bank connection cancelled."),
-  invalid: () => toast.error("That bank link was not valid. Start again from here."),
-  error: () => toast.error("The bank connection could not be completed. Try again."),
+    toast.success(t("Bank connected. Choose which account each bank account books into.")),
+  cancelled: () => toast.info(t("Bank connection cancelled.")),
+  invalid: () => toast.error(t("That bank link was not valid. Start again from here.")),
+  error: () => toast.error(t("The bank connection could not be completed. Try again.")),
 };
 
 interface BankSyncSettingsProps {
@@ -84,23 +85,25 @@ export default function BankSyncSettings({ isOwner }: BankSyncSettingsProps) {
 
   const disconnect = async (c: BankConnection) => {
     const ok = await confirm({
-      title: `Disconnect ${c.bankName}?`,
-      description:
+      title: t("Disconnect {bankName}?", { bankName: c.bankName }),
+      description: t(
         "The bank consent ends and syncing stops. Transactions already imported stay in the tracker.",
-      confirmLabel: "Disconnect",
+      ),
+      confirmLabel: t("Disconnect"),
       destructive: true,
     });
     if (!ok) return;
     try {
       await api.delete(`/api/bank/connections/${c.id}`);
-      toast.success("Bank disconnected");
+      toast.success(t("Bank disconnected"));
       await refetch();
     } catch (err) {
       toast.error(errorMessage(err));
     }
   };
 
-  if (isLoading) return <LoadingSkeleton variant="cards" count={2} label="Loading bank sync" />;
+  if (isLoading)
+    return <LoadingSkeleton variant="cards" count={2} label={t("Loading bank sync")} />;
   if (error) return <ErrorState message={error} onRetry={refetch} />;
 
   const connections = data?.data ?? [];
@@ -112,14 +115,18 @@ export default function BankSyncSettings({ isOwner }: BankSyncSettingsProps) {
           <IconTile icon={Landmark} kind="brand" />
           <p>
             {data?.configured
-              ? "Booked transactions sync about every 6 hours through Enable Banking (PSD2). Banks allow about 4 automatic fetches a day."
-              : "Bank sync is not set up on this server yet. The operator sets ENABLE_BANKING_APP_ID and ENABLE_BANKING_PRIVATE_KEY (see docs/BANK_SYNC.md)."}
+              ? t(
+                  "Booked transactions sync about every 6 hours through Enable Banking (PSD2). Banks allow about 4 automatic fetches a day.",
+                )
+              : t(
+                  "Bank sync is not set up on this server yet. The operator sets ENABLE_BANKING_APP_ID and ENABLE_BANKING_PRIVATE_KEY (see docs/BANK_SYNC.md).",
+                )}
           </p>
         </div>
         {isOwner && data?.configured && !isPicking && (
           <Button onClick={() => setIsPicking(true)}>
             <Plus aria-hidden="true" />
-            Connect a bank
+            {t("Connect a bank")}
           </Button>
         )}
       </div>
@@ -133,7 +140,7 @@ export default function BankSyncSettings({ isOwner }: BankSyncSettingsProps) {
       )}
 
       {data?.configured && connections.length === 0 && !isPicking && (
-        <p className="px-1 text-sm text-muted-foreground">No bank connected yet.</p>
+        <p className="px-1 text-sm text-muted-foreground">{t("No bank connected yet.")}</p>
       )}
 
       {connections.map((c) => (

@@ -5,6 +5,7 @@ import { CategoryChip } from "@/components/react/shared/CategoryChip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { Category } from "@/lib/category-types";
 import { getCategoryEmoji } from "@/lib/category-types";
+import { t } from "@/lib/i18n";
 import type { ReviewRow } from "@/lib/statementImport";
 import { cn } from "@/lib/utils";
 
@@ -47,7 +48,7 @@ export function ReviewCategory({ row, categories, onChange }: ReviewCategoryProp
           />
         </PopoverTrigger>
         <PopoverContent align="start" className="w-56 p-1">
-          <ul aria-label="Categories" className="max-h-64 overflow-y-auto">
+          <ul aria-label={t("Categories")} className="max-h-64 overflow-y-auto">
             {categories.map((c) => (
               <li key={c.id}>
                 <button
@@ -63,7 +64,9 @@ export function ReviewCategory({ row, categories, onChange }: ReviewCategoryProp
                 >
                   <span aria-hidden="true">{c.emoji}</span>
                   <span className="flex-1 truncate">{c.name}</span>
-                  {c.name === row.category && <Check aria-label="Selected" className="size-4" />}
+                  {c.name === row.category && (
+                    <Check aria-label={t("Selected")} className="size-4" />
+                  )}
                 </button>
               </li>
             ))}
@@ -73,7 +76,7 @@ export function ReviewCategory({ row, categories, onChange }: ReviewCategoryProp
       {needsReview && row.category !== "other" && (
         <span className="inline-flex items-center gap-1 text-xs font-medium text-warning">
           <AlertTriangle aria-hidden="true" className="size-3" />
-          Check
+          {t("Check")}
         </span>
       )}
     </span>

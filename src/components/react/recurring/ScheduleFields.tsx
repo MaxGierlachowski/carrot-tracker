@@ -7,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { t } from "@/lib/i18n";
 import type { SeriesDraft } from "@/lib/recurring/draft";
 import { parseRepeatKey, repeatKey, repeatLabel, repeatPresets } from "@/lib/recurring/summary";
 
@@ -29,7 +30,7 @@ export function ScheduleFields({ draft, set }: ScheduleFieldsProps) {
   return (
     <>
       <div className="grid items-start gap-4 sm:grid-cols-2">
-        <Field id="series-repeats" label="Repeats">
+        <Field id="series-repeats" label={t("Repeats")}>
           <Select value={current} onValueChange={(key) => set(parseRepeatKey(key))}>
             <SelectTrigger id="series-repeats" className="w-full">
               <SelectValue />
@@ -49,22 +50,22 @@ export function ScheduleFields({ draft, set }: ScheduleFieldsProps) {
         {usesDay && (
           <Field
             id="series-day"
-            label="On day (optional)"
-            hint="Empty: the start date's day. 31 means the month's last day."
+            label={t("On day (optional)")}
+            hint={t("Empty: the start date's day. 31 means the month's last day.")}
           >
             <Input
               id="series-day"
               inputMode="numeric"
               value={draft.anchorDay}
               onChange={(e) => set({ anchorDay: e.target.value })}
-              placeholder="e.g. 1"
+              placeholder={t("e.g. {example}", { example: 1 })}
               aria-describedby="series-day-hint"
             />
           </Field>
         )}
       </div>
       <div className="grid items-start gap-4 sm:grid-cols-2">
-        <Field id="series-start" label="Starts">
+        <Field id="series-start" label={t("Starts")}>
           <Input
             id="series-start"
             type="date"
@@ -72,7 +73,7 @@ export function ScheduleFields({ draft, set }: ScheduleFieldsProps) {
             onChange={(e) => set({ startDate: e.target.value })}
           />
         </Field>
-        <Field id="series-end" label="Ends (optional)">
+        <Field id="series-end" label={t("Ends (optional)")}>
           <Input
             id="series-end"
             type="date"

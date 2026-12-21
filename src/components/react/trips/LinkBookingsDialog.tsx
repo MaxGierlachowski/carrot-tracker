@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { Loader2, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -13,7 +12,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useApi } from "@/hooks/useApi";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
-import { parseDateString } from "@/lib/format";
+import { formatPattern, parseDateString } from "@/lib/format";
+import { t, tn } from "@/lib/i18n";
 import { formatTripDates } from "@/lib/trips";
 import type { Transaction, Trip } from "@/shared/types";
 
@@ -77,7 +77,7 @@ export function LinkBookingsDialog({
     },
   });
   const linked = new Set(trip.transactionIds);
-  const rows = (data?.data ?? []).filter((t) => !linked.has(t.id));
+  const rows = (data?.data ?? []).filter((tx) => !linked.has(tx.id));
 
   const toggle = (id: string) =>
     setSelected((prev) => {
@@ -93,10 +93,10 @@ export function LinkBookingsDialog({
     try {
       await api.post(endpoint, { transactionIds: [...selected] });
       emit("transactions-changed");
-      toast.success(`${selected.size} ${selected.size === 1 ? "booking" : "bookings"} added`);
+      toast.success(tn("{count} booking added", "{count} bookings added", selected.size));
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, "Could not add those bookings"));
+      setError(errorMessage(err, t("Could not add those bookings")));
     } finally {
       setIsSaving(false);
     }
@@ -106,16 +106,18 @@ export function LinkBookingsDialog({
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Add bookings"
-      description={`Pick the bookings that belong to ${trip.title}.`}
+      title={t("Add bookings")}
+      description={t("Pick the bookings that belong to {title}.", { title: trip.title })}
       footer={
         <>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button onClick={add} disabled={isSaving || selected.size === 0}>
             {isSaving && <Loader2 className="animate-spin" />}
-            Add {selected.size || ""} {selected.size === 1 ? "booking" : "bookings"}
+            {selected.size === 0
+              ? t("Add bookings")
+              : tn("Add {count} booking", "Add {count} bookings", selected.size)}
           </Button>
         </>
       }
@@ -128,23 +130,23 @@ export function LinkBookingsDialog({
           />
           <Input
             type="search"
-            aria-label="Search bookings"
+            aria-label={t("Search bookings")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name, e.g. Deutsche Bahn"
+            placeholder={t("Search by name, e.g. Deutsche Bahn")}
             className="pl-9"
           />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <ToggleGroup
             type="single"
-            aria-label="Booking type"
+            aria-label={t("Booking type")}
             value={type}
             onValueChange={(value) => value && setType(value as TypeFilter)}
           >
-            <ToggleGroupItem value="all">All</ToggleGroupItem>
-            <ToggleGroupItem value="expense">Expenses</ToggleGroupItem>
-            <ToggleGroupItem value="income">Income</ToggleGroupItem>
+            <ToggleGroupItem value="all">{t("All")}</ToggleGroupItem>
+            <ToggleGroupItem value="expense">{t("Expenses")}</ToggleGroupItem>
+            <ToggleGroupItem value="income">{t("Income")}</ToggleGroupItem>
           </ToggleGroup>
           {trip.startDate && (
             <Label htmlFor="link-in-dates" className="flex min-h-10 items-center gap-2 font-normal">
@@ -153,7 +155,7 @@ export function LinkBookingsDialog({
                 checked={isInDates}
                 onCheckedChange={(checked) => setIsInDates(checked === true)}
               />
-              Only {formatTripDates(trip)}
+              {t("Only {date}", { date: formatTripDates(trip) })}
             </Label>
           )}
         </div>
@@ -161,35 +163,35 @@ export function LinkBookingsDialog({
         <div aria-live="polite" aria-busy={isLoading} className="min-h-40 rounded-lg border">
           {isLoading && !data ? (
             <p className="flex items-center gap-2 px-4 py-6 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> Loading bookings…
+              <Loader2 className="size-4 animate-spin" /> {t("Loading bookings…")}
             </p>
           ) : rows.length === 0 ? (
             <p className="px-4 py-6 text-center text-sm text-muted-foreground">
               {isInDates
-                ? "No bookings in these dates match. Untick the date filter to search all."
-                : "No bookings match."}
+                ? t("No bookings in these dates match. Untick the date filter to search all.")
+                : t("No bookings match.")}
             </p>
           ) : (
             <ul className="max-h-[45dvh] overflow-y-auto">
-              {rows.map((t) => (
-                <li key={t.id} className="border-b last:border-b-0">
+              {rows.map((tx) => (
+                <li key={tx.id} className="border-b last:border-b-0">
                   <label
-                    htmlFor={`link-${t.id}`}
+                    htmlFor={`link-${tx.id}`}
                     className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-muted/60"
                   >
                     <Checkbox
-                      id={`link-${t.id}`}
-                      checked={selected.has(t.id)}
-                      onCheckedChange={() => toggle(t.id)}
+                      id={`link-${tx.id}`}
+                      checked={selected.has(tx.id)}
+                      onCheckedChange={() => toggle(tx.id)}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{t.description}</span>
+                      <span className="block truncate font-medium">{tx.description}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {format(parseDateString(t.date), "d MMM yyyy")}
-                        {t.accountName && ` · ${t.accountName}`}
+                        {formatPattern(parseDateString(tx.date), "d MMM yyyy")}
+                        {tx.accountName && ` · ${tx.accountName}`}
                       </span>
                     </span>
-                    <Amount value={t.amount} kind={t.type} />
+                    <Amount value={tx.amount} kind={tx.type} />
                   </label>
                 </li>
               ))}
@@ -198,7 +200,10 @@ export function LinkBookingsDialog({
         </div>
         {data && data.total > perPage && (
           <p className="text-xs text-muted-foreground">
-            Showing the newest {perPage} of {data.total}. Search to narrow it down.
+            {t("Showing the newest {perPage} of {total}. Search to narrow it down.", {
+              perPage,
+              total: data.total,
+            })}
           </p>
         )}
       </div>

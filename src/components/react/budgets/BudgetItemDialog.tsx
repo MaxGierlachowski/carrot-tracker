@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { Loader2, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -15,7 +14,8 @@ import { Label } from "@/components/ui/label";
 import { api, errorMessage } from "@/lib/api-client";
 import { itemBody, itemDraftOf, saveItem } from "@/lib/budgetView";
 import { emit } from "@/lib/events";
-import { parseDateString } from "@/lib/format";
+import { formatPattern, parseDateString } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import type { BudgetItem, Transaction } from "@/shared/types";
 
 interface BudgetItemDialogProps {
@@ -80,10 +80,10 @@ export function BudgetItemDialog({
     try {
       await saveItem(api, budgetId, item, body, [...linked]);
       emit("transactions-changed");
-      toast.success(item ? "Item saved" : `${body.title} added`);
+      toast.success(item ? t("Item saved") : t("{title} added", { title: body.title }));
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, "Could not save the item"));
+      setError(errorMessage(err, t("Could not save the item")));
     } finally {
       setIsBusy(false);
     }
@@ -95,10 +95,10 @@ export function BudgetItemDialog({
     try {
       await api.delete(`${base}/${item.id}`);
       emit("transactions-changed");
-      toast.success(`${item.title} removed from the list`);
+      toast.success(t("{title} removed from the list", { title: item.title }));
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, "Could not remove the item"));
+      setError(errorMessage(err, t("Could not remove the item")));
     } finally {
       setIsBusy(false);
     }
@@ -108,8 +108,8 @@ export function BudgetItemDialog({
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={item ? "Edit item" : "Add to the list"}
-      description="Plan an amount, then link the booking once it is bought."
+      title={item ? t("Edit item") : t("Add to the list")}
+      description={t("Plan an amount, then link the booking once it is bought.")}
       footer={
         <>
           {item && (
@@ -120,31 +120,31 @@ export function BudgetItemDialog({
               disabled={isBusy}
             >
               <Trash2 />
-              Remove
+              {t("Remove")}
             </Button>
           )}
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isBusy}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="submit" form="budget-item-form" disabled={isBusy}>
             {isBusy && <Loader2 className="animate-spin" />}
-            {item ? "Save" : "Add item"}
+            {item ? t("Save") : t("Add item")}
           </Button>
         </>
       }
     >
       <form id="budget-item-form" onSubmit={save} className="flex flex-col gap-4" noValidate>
-        {error && <ErrorState title="Check the item" message={error} />}
+        {error && <ErrorState title={t("Check the item")} message={error} />}
         <div className="grid items-start gap-4 sm:grid-cols-[1fr_140px]">
-          <Field id="item-title" label="For">
+          <Field id="item-title" label={t("For")}>
             <Input
               id="item-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Mum"
+              placeholder={t("e.g. Mum")}
             />
           </Field>
-          <Field id="item-planned" label="Planned">
+          <Field id="item-planned" label={t("Planned")}>
             <Input
               id="item-planned"
               inputMode="decimal"
@@ -154,40 +154,40 @@ export function BudgetItemDialog({
             />
           </Field>
         </div>
-        <Field id="item-note" label="Idea (optional)">
+        <Field id="item-note" label={t("Idea (optional)")}>
           <Input
             id="item-note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. Cookbook and apron"
+            placeholder={t("e.g. Cookbook and apron")}
           />
         </Field>
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium">Paid with</span>
+          <span className="text-sm font-medium">{t("Paid with")}</span>
           {choices.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              No counted booking is free to link yet. Add the booking to the budget first.
+              {t("No counted booking is free to link yet. Add the booking to the budget first.")}
             </p>
           ) : (
             <ul className="max-h-[35dvh] overflow-y-auto rounded-lg border">
-              {choices.map((t) => (
-                <li key={t.id} className="border-b last:border-b-0">
+              {choices.map((tx) => (
+                <li key={tx.id} className="border-b last:border-b-0">
                   <Label
-                    htmlFor={`item-tx-${t.id}`}
+                    htmlFor={`item-tx-${tx.id}`}
                     className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2 font-normal hover:bg-muted/60"
                   >
                     <Checkbox
-                      id={`item-tx-${t.id}`}
-                      checked={linked.has(t.id)}
-                      onCheckedChange={() => toggle(t.id)}
+                      id={`item-tx-${tx.id}`}
+                      checked={linked.has(tx.id)}
+                      onCheckedChange={() => toggle(tx.id)}
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{t.description}</span>
+                      <span className="block truncate font-medium">{tx.description}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {format(parseDateString(t.date), "d MMM yyyy")}
+                        {formatPattern(parseDateString(tx.date), "d MMM yyyy")}
                       </span>
                     </span>
-                    <Amount value={t.amount} kind={t.type} />
+                    <Amount value={tx.amount} kind={tx.type} />
                   </Label>
                 </li>
               ))}

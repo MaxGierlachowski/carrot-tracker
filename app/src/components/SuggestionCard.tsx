@@ -1,9 +1,10 @@
-import { format } from "date-fns";
+import { t, tn } from "@/lib/i18n";
+import { formatPattern, formatCurrency, parseDateString } from "@/lib/format";
+
 import { useState } from "react";
 import { View } from "react-native";
 
 import { getCategoryLabel } from "@/lib/categories";
-import { formatCurrency, parseDateString } from "@/lib/format";
 import { repeatLabel } from "@/lib/recurring/summary";
 import type { RecurringSuggestion } from "@/shared/types";
 
@@ -20,7 +21,7 @@ import { Card } from "./ui/card";
 import { Field, Input } from "./ui/input";
 import { Text } from "./ui/text";
 
-const short = (date: string) => format(parseDateString(date), "d MMM yyyy");
+const short = (date: string) => formatPattern(parseDateString(date), "d MMM yyyy");
 
 /** One payment pattern found in the bookings: add it as a series, or say it is not one. */
 export function SuggestionCard({ suggestion: s }: { suggestion: RecurringSuggestion }) {
@@ -44,14 +45,14 @@ export function SuggestionCard({ suggestion: s }: { suggestion: RecurringSuggest
             amount: Number.isFinite(value) && value > 0 ? value : undefined,
           }),
         });
-        notify(`${name.trim() || s.description} is now a series`);
+        notify(t("{name} is now a series", { name: name.trim() || s.description }));
       } else {
         await api.post("/api/recurring/suggestions/dismiss", {
           merchantKey: s.merchantKey,
           type: s.type,
           amount: s.amount,
         });
-        notify(`We won't suggest ${s.description} again`);
+        notify(t("We won't suggest {description} again", { description: s.description }));
       }
       await invalidateMoney();
     } catch (err) {
@@ -62,8 +63,19 @@ export function SuggestionCard({ suggestion: s }: { suggestion: RecurringSuggest
 
   const range =
     s.minAmount !== s.maxAmount
-      ? ` · ${formatCurrency(s.minAmount)} to ${formatCurrency(s.maxAmount)}`
+      ? ` · ${t("{from} to {to}", { from: formatCurrency(s.minAmount), to: formatCurrency(s.maxAmount) })}`
       : "";
+
+  const line = [
+    repeatLabel(s.frequency, s.interval),
+    tn("{count} booking since {date}", "{count} bookings since {date}", s.occurrences, {
+      date: short(s.firstDate),
+    }),
+    s.nextExpectedDate && t("next {date}", { date: short(s.nextExpectedDate) }),
+    range,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <Card className="gap-3 p-4">
@@ -73,23 +85,18 @@ export function SuggestionCard({ suggestion: s }: { suggestion: RecurringSuggest
           <Text className="text-base font-medium" numberOfLines={1}>
             {s.description}
           </Text>
-          <Text variant="caption">
-            {repeatLabel(s.frequency, s.interval)} · {s.occurrences} bookings since{" "}
-            {short(s.firstDate)}
-            {s.nextExpectedDate ? ` · next ${short(s.nextExpectedDate)}` : ""}
-            {range}
-          </Text>
+          <Text variant="caption">{line}</Text>
         </View>
         <Amount value={s.amount} kind={s.type} />
       </View>
       {isEditing && (
         <>
-          <Field label="Name">
-            <Input value={name} onChangeText={setName} accessibilityLabel="Name" />
+          <Field label={t("Name")}>
+            <Input value={name} onChangeText={setName} accessibilityLabel={t("Name")} />
           </Field>
-          <Field label="Category">
+          <Field label={t("Category")}>
             <ChipPicker
-              label="Category"
+              label={t("Category")}
               value={category}
               options={categories.map((c) => ({
                 value: c.name,
@@ -99,12 +106,12 @@ export function SuggestionCard({ suggestion: s }: { suggestion: RecurringSuggest
               onChange={setCategory}
             />
           </Field>
-          <Field label="Amount (€)">
+          <Field label={t("Amount (€)")}>
             <Input
               value={amount}
               onChangeText={setAmount}
               keyboardType="decimal-pad"
-              accessibilityLabel="Amount"
+              accessibilityLabel={t("Amount")}
             />
           </Field>
         </>
@@ -116,11 +123,11 @@ export function SuggestionCard({ suggestion: s }: { suggestion: RecurringSuggest
           disabled={busy !== null}
           onPress={() => run("accept")}
         >
-          Add as series
+          {t("Add as series")}
         </Button>
         {!isEditing && (
           <Button size="sm" variant="outline" onPress={() => setIsEditing(true)}>
-            Edit first
+            {t("Edit first")}
           </Button>
         )}
         <Button
@@ -130,7 +137,7 @@ export function SuggestionCard({ suggestion: s }: { suggestion: RecurringSuggest
           disabled={busy !== null}
           onPress={() => run("dismiss")}
         >
-          Not recurring
+          {t("Not recurring")}
         </Button>
       </View>
     </Card>

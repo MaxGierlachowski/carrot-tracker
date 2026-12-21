@@ -8,6 +8,8 @@ import { useApi } from "@/hooks/useApi";
 import type { TransactionPage } from "@/hooks/useTransactions";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
+import { t, tn } from "@/lib/i18n";
+import { tRich } from "@/lib/i18n/rich";
 import type { CategorizeResponse, TrackerSettings } from "@/shared/types";
 
 interface ReviewBannerProps {
@@ -49,11 +51,11 @@ export function ReviewBanner({ stacked, reviewHref, className }: ReviewBannerPro
       <AiBanner
         stacked={stacked}
         className={className}
-        title="Let the AI sort your bookings"
-        description="Turn on AI categorization and new bookings get a category on their own."
+        title={t("Let the AI sort your bookings")}
+        description={t("Turn on AI categorization and new bookings get a category on their own.")}
         action={
           <Button variant="outline" size="sm" asChild>
-            <a href="/dashboard/settings/ai">Open AI settings</a>
+            <a href="/dashboard/settings/ai">{t("Open AI settings")}</a>
           </Button>
         }
         onDismiss={dismiss}
@@ -65,50 +67,58 @@ export function ReviewBanner({ stacked, reviewHref, className }: ReviewBannerPro
     setIsRunning(true);
     try {
       const { results, aiStatus } = await api.post<CategorizeResponse>("/api/ai/categorize", {
-        transactionIds: review.data.map((t) => t.id),
+        transactionIds: review.data.map((tx) => tx.id),
       });
       const stillUnsure = results.filter((r) => r.categoryStatus === "review").length;
       if (aiStatus === "failed") {
-        toast.warning("AI unavailable", {
-          description: `${results.length} sorted by rules and keywords instead. They stay marked for review.`,
+        toast.warning(t("AI unavailable"), {
+          description: t(
+            "{count} sorted by rules and keywords instead. They stay marked for review.",
+            { count: results.length },
+          ),
         });
       } else {
-        toast.success(`Categorized ${results.length}`, {
-          description: stillUnsure ? `${stillUnsure} still need a check.` : undefined,
+        toast.success(t("Categorized {count}", { count: results.length }), {
+          description: stillUnsure
+            ? t("{count} still need a check.", { count: stillUnsure })
+            : undefined,
         });
       }
       emit("transactions-changed");
     } catch (err) {
-      toast.error(errorMessage(err, "Categorization failed"));
+      toast.error(errorMessage(err, t("Categorization failed")));
     } finally {
       setIsRunning(false);
     }
   };
 
-  const noun = count === 1 ? "transaction needs" : "transactions need";
   return (
     <AiBanner
       stacked={stacked}
       className={className}
-      title={`${count} ${noun} a category check`}
+      title={tn(
+        "{count} transaction needs a category check",
+        "{count} transactions need a category check",
+        count,
+      )}
       description={
-        <>
-          The AI was unsure. Let it try again
-          {reviewHref ? (
-            <>
-              , or{" "}
-              <a href={reviewHref} className="text-foreground underline underline-offset-4">
-                check them yourself
-              </a>
-            </>
-          ) : null}
-          . You can change any of them afterwards.
-        </>
+        reviewHref
+          ? tRich(
+              "The AI was unsure. Let it try again, or {link}. You can change any of them afterwards.",
+              {
+                link: (
+                  <a href={reviewHref} className="text-foreground underline underline-offset-4">
+                    {t("check them yourself")}
+                  </a>
+                ),
+              },
+            )
+          : t("The AI was unsure. Let it try again. You can change any of them afterwards.")
       }
       action={
         <Button variant="outline" size="sm" onClick={categorize} disabled={isRunning}>
           {isRunning && <Loader2 className="animate-spin" />}
-          Categorize {count}
+          {t("Categorize {count}", { count })}
         </Button>
       }
       onDismiss={dismiss}

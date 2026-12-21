@@ -4,6 +4,7 @@
 // here instead (see scripts/pb-build-schema.mjs).
 import StatusCard from "@/components/StatusCard.astro";
 import AuthLayout from "@/layouts/AuthLayout.astro";
+import { t } from "@/lib/i18n";
 import { createUserPb } from "@/server/db/pb";
 
 const token = Astro.url.searchParams.get("token");
@@ -22,32 +23,33 @@ const button =
 ---
 
 <AuthLayout
-  title={isVerified ? "Email confirmed - Carrot Tracker" : "Link expired - Carrot Tracker"}
-  description="Confirm the email address of your Carrot Tracker account."
+  title={`${isVerified ? t("Email confirmed") : t("Link expired")} - Carrot Tracker`}
+  description={t("Confirm the email address of your Carrot Tracker account.")}
 >
   {isVerified ? (
-    <StatusCard tone="success" title="Email confirmed">
-      <p>Your account is ready. Sign in to set up your first tracker.</p>
+    <StatusCard tone="success" title={t("Email confirmed")}>
+      <p>{t("Your account is ready. Sign in to set up your first tracker.")}</p>
       <a
         slot="actions"
         href="/?verified=1"
         class:list={[button, "bg-primary text-primary-foreground"]}
       >
-        Sign in
+        {t("Sign in")}
       </a>
     </StatusCard>
   ) : (
-    <StatusCard tone="error" title="This link does not work">
+    <StatusCard tone="error" title={t("This link does not work")}>
       <p>
-        The verification link is invalid or has expired. Sign up again with the same address and a
-        fresh link is sent.
+        {t(
+          "The verification link is invalid or has expired. Sign up again with the same address and a fresh link is sent.",
+        )}
       </p>
       <a
         slot="actions"
         href="/"
         class:list={[button, "border-input bg-card hover:bg-muted border"]}
       >
-        Back to sign in
+        {t("Back to sign in")}
       </a>
     </StatusCard>
   )}

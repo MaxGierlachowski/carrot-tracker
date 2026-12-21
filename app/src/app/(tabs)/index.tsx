@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { router } from "expo-router";
 import { ArrowLeftRight, Receipt } from "lucide-react-native";
 import { View } from "react-native";
@@ -50,29 +51,38 @@ export default function Overview() {
 
   return (
     <View className="flex-1">
-      <Screen top={<TrackerBar />} title="Overview" onRefresh={refresh} isRefreshing={isRefreshing}>
+      <Screen
+        top={<TrackerBar />}
+        title={t("Overview")}
+        onRefresh={refresh}
+        isRefreshing={isRefreshing}
+      >
         <FilterBar />
 
         <View className="gap-3 px-4 pt-4">
           <StatCard
             variant="hero"
-            label="Balance"
+            label={t("Balance")}
             value={summary.data?.balance ?? 0}
             kind="neutral"
-            caption={`Income minus spending ${!filters.startDate ? "across all time" : `in ${label}`}`}
+            caption={
+              filters.startDate
+                ? t("Income minus spending in {period}", { period: label })
+                : t("Income minus spending across all time")
+            }
             isLoading={summary.isLoading}
           />
           <View className="flex-row gap-3">
             <StatCard
               className="flex-1"
-              label="Spent"
+              label={t("Spent")}
               value={summary.data?.totalExpenses ?? 0}
               kind="expense"
               isLoading={summary.isLoading}
             />
             <StatCard
               className="flex-1"
-              label="Income"
+              label={t("Income")}
               value={summary.data?.totalIncome ?? 0}
               kind="income"
               isLoading={summary.isLoading}
@@ -81,8 +91,8 @@ export default function Overview() {
           <View className="flex-row items-center gap-3 rounded-xl border border-border bg-card px-4 py-3">
             <IconTile icon={ArrowLeftRight} tone="transfer" />
             <View className="flex-1">
-              <Text variant="label">Transferred</Text>
-              <Text variant="caption">Own accounts, not counted</Text>
+              <Text variant="label">{t("Transferred")}</Text>
+              <Text variant="caption">{t("Own accounts, not counted")}</Text>
             </View>
             {summary.isLoading ? (
               <Skeleton className="h-4 w-16" />
@@ -94,7 +104,7 @@ export default function Overview() {
         </View>
 
         <Text variant="heading" className="px-4 pt-7">
-          Transactions
+          {t("Transactions")}
         </Text>
         {recent.isLoading ? (
           <LoadingRows />
@@ -103,8 +113,8 @@ export default function Overview() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon={Receipt}
-            title="No transactions in this period"
-            description="Add one with the plus button, or pick another period."
+            title={t("No transactions in this period")}
+            description={t("Add one with the plus button, or pick another period.")}
           />
         ) : (
           <>
@@ -116,7 +126,7 @@ export default function Overview() {
                   size="lg"
                   onPress={() => router.navigate("/transactions")}
                 >
-                  {`View all ${total} transactions`}
+                  {t("View all {total} transactions", { total })}
                 </Button>
               </View>
             )}
@@ -125,7 +135,10 @@ export default function Overview() {
 
         <View className="gap-4 px-4 pt-7">
           <Card>
-            <CardHeader title="Where the money went" description="Top categories this period" />
+            <CardHeader
+              title={t("Where the money went")}
+              description={t("Top categories this period")}
+            />
             <View className="px-5 pb-5">
               {byCategory.isLoading ? (
                 <View className="gap-3.5">
@@ -135,7 +148,7 @@ export default function Overview() {
                 </View>
               ) : bars.length === 0 ? (
                 <Text className="py-6 text-center text-sm text-muted-foreground">
-                  No spending in this period.
+                  {t("No spending in this period.")}
                 </Text>
               ) : (
                 <SpendingBars bars={bars} />
@@ -145,17 +158,17 @@ export default function Overview() {
 
           <Card>
             <CardHeader
-              title="Coming up"
-              description="Recurring bookings in the next 14 days"
+              title={t("Coming up")}
+              description={t("Recurring bookings in the next 14 days")}
               action={
                 <Button variant="outline" size="sm" onPress={() => router.push("/recurring")}>
-                  All series
+                  {t("All series")}
                 </Button>
               }
             />
             {(upcoming.data ?? []).length === 0 ? (
               <Text className="px-5 pb-5 text-sm text-muted-foreground">
-                Nothing due in the next two weeks.
+                {t("Nothing due in the next two weeks.")}
               </Text>
             ) : (
               <View className="pb-2">

@@ -8,6 +8,7 @@
 import { Resend } from "resend";
 
 import { formatDate } from "@/lib/format";
+import { getLanguage, t } from "@/lib/i18n";
 
 import { env } from "../env";
 
@@ -100,11 +101,11 @@ export function invitationEmailHtml(options: TrackerInvitationEmailOptions): str
 
   return `
 <!DOCTYPE html>
-<html>
+<html lang="${getLanguage()}">
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>Tracker Invitation</title>
+	<title>${t("Tracker Invitation")}</title>
 	<style>
 		body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; }
 		.container { background: #f9fafb; border-radius: 8px; padding: 32px; }
@@ -123,23 +124,27 @@ export function invitationEmailHtml(options: TrackerInvitationEmailOptions): str
 			<div class="logo">🥕 Carrot Tracker</div>
 		</div>
 		<div class="content">
-			<h2>You've Been Invited!</h2>
-			<p>Hi there,</p>
-			<p><strong>${inviterName}</strong> (${inviterEmail}) has invited you to join the tracker <strong>${trackerName}</strong> on Carrot Tracker.</p>
-			<p>Click the button below to accept the invitation and start collaborating:</p>
+			<h2>${t("You've been invited!")}</h2>
+			<p>${t("Hi there,")}</p>
+			<p>${t("{inviter} ({email}) has invited you to join the tracker {tracker} on Carrot Tracker.", {
+        inviter: `<strong>${inviterName}</strong>`,
+        email: inviterEmail,
+        tracker: `<strong>${trackerName}</strong>`,
+      })}</p>
+			<p>${t("Click the button below to accept the invitation and start collaborating:")}</p>
 			<center>
-				<a href="${confirmationUrl}" class="button">Accept Invitation</a>
+				<a href="${confirmationUrl}" class="button">${t("Accept invitation")}</a>
 			</center>
-			<p style="margin-top: 24px;">Or copy and paste this link into your browser:</p>
+			<p style="margin-top: 24px;">${t("Or copy and paste this link into your browser:")}</p>
 			<p style="word-break: break-all; color: #6b7280; font-size: 14px;">${confirmationUrl}</p>
 			<div class="expiration">
-				<strong>⏰ Expires on ${expirationDate}</strong><br>
-				This invitation will expire in 7 days. Don't miss out!
+				<strong>⏰ ${t("Expires on {date}", { date: expirationDate })}</strong><br>
+				${t("This invitation will expire in 7 days. Don't miss out!")}
 			</div>
 		</div>
 		<div class="footer">
-			<p>If you didn't expect this invitation, you can safely ignore this email.</p>
-			<p>Carrot Tracker - Personal Finance Made Simple</p>
+			<p>${t("If you didn't expect this invitation, you can safely ignore this email.")}</p>
+			<p>Carrot Tracker - ${t("Personal finance made simple")}</p>
 		</div>
 	</div>
 </body>
@@ -153,7 +158,9 @@ export async function sendTrackerInvitationEmail(
 ): Promise<void> {
   await sendEmail({
     to: options.to,
-    subject: `You've been invited to join ${options.trackerName} on Carrot Tracker`,
+    subject: t("You've been invited to join {tracker} on Carrot Tracker", {
+      tracker: options.trackerName,
+    }),
     html: invitationEmailHtml(options),
   });
 }

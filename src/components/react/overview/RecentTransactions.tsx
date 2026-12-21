@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 import { useTransactions } from "@/hooks/useTransactions";
 import type { Filters } from "@/lib/filters";
+import { t } from "@/lib/i18n";
 
 interface RecentTransactionsProps {
   filters: Filters;
@@ -38,10 +39,10 @@ export function RecentTransactions({ filters, query }: RecentTransactionsProps) 
         <ReviewBanner stacked reviewHref={reviewHref} />
         <div className="flex items-center justify-between pt-3">
           <h2 id="recent-heading" className="text-xl font-semibold">
-            Transactions
+            {t("Transactions")}
           </h2>
           <Button variant="ghost" size="icon-lg" asChild>
-            <a href={allHref} aria-label="Search transactions">
+            <a href={allHref} aria-label={t("Search transactions")}>
               <Search />
             </a>
           </Button>
@@ -50,7 +51,7 @@ export function RecentTransactions({ filters, query }: RecentTransactionsProps) 
         <TransactionList list={list} variant="compact" />
         {list.total > list.transactions.length && (
           <Button variant="outline" size="lg" asChild>
-            <a href={allHref}>View all {list.total} transactions</a>
+            <a href={allHref}>{t("View all {total} transactions", { total: list.total })}</a>
           </Button>
         )}
       </section>
@@ -64,7 +65,7 @@ export function RecentTransactions({ filters, query }: RecentTransactionsProps) 
     >
       <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
         <h2 id="recent-heading" className="text-base font-semibold">
-          Recent transactions
+          {t("Recent transactions")}
         </h2>
         {tabs}
       </div>
@@ -78,7 +79,7 @@ export function RecentTransactions({ filters, query }: RecentTransactionsProps) 
               href={allHref}
               className="flex h-12 items-center justify-center gap-1 border-t text-sm font-medium outline-none hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             >
-              View all {list.total} transactions
+              {t("View all {total} transactions", { total: list.total })}
               <ChevronRight aria-hidden="true" className="size-4" />
             </a>
           )

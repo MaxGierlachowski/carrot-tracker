@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { router } from "expo-router";
 import { Alert } from "react-native";
 
@@ -17,31 +18,31 @@ export function showTransfer(row: TransactionRow) {
   if (!pair) return;
   const unlink = async (linkId: string) => {
     const ok = await confirm({
-      title: "Unlink these bookings?",
-      message: "They count again as an expense and an income.",
-      confirmLabel: "Unlink",
+      title: t("Unlink these bookings?"),
+      message: t("They count again as an expense and an income."),
+      confirmLabel: t("Unlink"),
       isDestructive: true,
     });
     if (!ok) return;
     try {
       await unlinkTransfer(api, linkId);
       invalidateMoney();
-      notify("Transfer unlinked");
+      notify(t("Transfer unlinked"));
     } catch (err) {
-      notifyError(err, "Could not unlink the transfer");
+      notifyError(err, t("Could not unlink the transfer"));
     }
   };
-  Alert.alert(`Transfer: ${transferRoute(row)}`, transferDetails(pair), [
-    { text: "Open outgoing", onPress: () => open(pair.expenseId) },
-    { text: "Open incoming", onPress: () => open(pair.incomeId) },
+  Alert.alert(t("Transfer: {route}", { route: transferRoute(row) }), transferDetails(pair), [
+    { text: t("Open outgoing"), onPress: () => open(pair.expenseId) },
+    { text: t("Open incoming"), onPress: () => open(pair.incomeId) },
     ...(pair.linkId
       ? [
           {
-            text: "Unlink",
+            text: t("Unlink"),
             style: "destructive" as const,
             onPress: () => void unlink(pair.linkId!),
           },
         ]
-      : [{ text: "Close", style: "cancel" as const }]),
+      : [{ text: t("Close"), style: "cancel" as const }]),
   ]);
 }

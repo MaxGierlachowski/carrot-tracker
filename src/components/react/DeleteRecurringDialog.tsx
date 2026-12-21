@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import { ResponsiveDialog } from "@/components/react/shared/ResponsiveDialog";
 import { Button } from "@/components/ui/button";
+import { t } from "@/lib/i18n";
 
 import { ChoiceCards } from "./recurring/ChoiceCards";
 
@@ -42,36 +43,36 @@ export default function DeleteRecurringDialog({
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`Delete recurring ${itemType}`}
-      description="This booking belongs to a series. What should be deleted?"
+      title={itemType === "expense" ? t("Delete recurring expense") : t("Delete recurring income")}
+      description={t("This booking belongs to a series. What should be deleted?")}
       footer={
         <>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isBusy}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button variant="destructive" onClick={confirm} disabled={isBusy}>
             {isBusy && <Loader2 className="animate-spin" />}
-            Delete
+            {t("Delete")}
           </Button>
         </>
       }
     >
       <ChoiceCards
-        label="Delete"
+        label={t("Delete")}
         idPrefix="delete-scope"
         value={mode}
         onChange={setMode}
         choices={[
-          { value: "single", title: "Only this booking", hint: "The series goes on." },
+          { value: "single", title: t("Only this booking"), hint: t("The series goes on.") },
           {
             value: "future",
-            title: "This and all later bookings",
-            hint: "The series ends before this booking.",
+            title: t("This and all later bookings"),
+            hint: t("The series ends before this booking."),
           },
           {
             value: "all",
-            title: "Every booking of the series",
-            hint: "The series and all its bookings are removed.",
+            title: t("Every booking of the series"),
+            hint: t("The series and all its bookings are removed."),
           },
         ]}
       />

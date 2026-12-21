@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useConfirm } from "@/hooks/useConfirm";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
+import { t } from "@/lib/i18n";
 import type { Trip } from "@/shared/types";
 
 interface TripFormDialogProps {
@@ -63,9 +64,9 @@ export function TripFormDialog({
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title.trim()) return setError("Give the trip a name.");
+    if (!form.title.trim()) return setError(t("Give the trip a name."));
     if (form.startDate && form.endDate && form.endDate < form.startDate) {
-      return setError("The trip cannot end before it starts.");
+      return setError(t("The trip cannot end before it starts."));
     }
     setIsBusy(true);
     setError(null);
@@ -81,11 +82,11 @@ export function TripFormDialog({
         ? await api.patch<Trip>(`/api/trips/${trip.id}`, body)
         : await api.post<Trip>("/api/trips", body);
       emit("transactions-changed");
-      toast.success(trip ? "Trip saved" : `${saved.title} created`);
+      toast.success(trip ? t("Trip saved") : t("{title} created", { title: saved.title }));
       onSaved(saved);
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, "Could not save the trip"));
+      setError(errorMessage(err, t("Could not save the trip")));
     } finally {
       setIsBusy(false);
     }
@@ -94,19 +95,21 @@ export function TripFormDialog({
   const remove = async () => {
     if (!trip) return;
     const ok = await confirm({
-      title: `Delete ${trip.title}?`,
-      description: "Its bookings are kept; only the trip is removed for everyone in the tracker.",
-      confirmLabel: "Delete trip",
+      title: t("Delete {title}?", { title: trip.title }),
+      description: t(
+        "Its bookings are kept; only the trip is removed for everyone in the tracker.",
+      ),
+      confirmLabel: t("Delete trip"),
       destructive: true,
     });
     if (!ok) return;
     setIsBusy(true);
     try {
       await api.delete(`/api/trips/${trip.id}`);
-      toast.success(`${trip.title} deleted`);
+      toast.success(t("{title} deleted", { title: trip.title }));
       onDeleted?.();
     } catch (err) {
-      setError(errorMessage(err, "Could not delete the trip"));
+      setError(errorMessage(err, t("Could not delete the trip")));
       setIsBusy(false);
     }
   };
@@ -116,8 +119,8 @@ export function TripFormDialog({
       <ResponsiveDialog
         open={open}
         onOpenChange={onOpenChange}
-        title={trip ? "Edit trip" : "New trip"}
-        description="Everyone in this tracker sees the trip and its bookings."
+        title={trip ? t("Edit trip") : t("New trip")}
+        description={t("Everyone in this tracker sees the trip and its bookings.")}
         footer={
           <>
             {trip && onDeleted && (
@@ -128,31 +131,31 @@ export function TripFormDialog({
                 disabled={isBusy}
               >
                 <Trash2 />
-                Delete trip
+                {t("Delete trip")}
               </Button>
             )}
             <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isBusy}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button type="submit" form="trip-form" disabled={isBusy}>
               {isBusy && <Loader2 className="animate-spin" />}
-              {trip ? "Save changes" : "Create trip"}
+              {trip ? t("Save changes") : t("Create trip")}
             </Button>
           </>
         }
       >
         <form id="trip-form" onSubmit={save} className="flex flex-col gap-4" noValidate>
-          {error && <ErrorState title="Check the trip" message={error} />}
-          <Field id="trip-title" label="Name">
+          {error && <ErrorState title={t("Check the trip")} message={error} />}
+          <Field id="trip-title" label={t("Name")}>
             <Input
               id="trip-title"
               value={form.title}
               onChange={(e) => set({ title: e.target.value })}
-              placeholder="e.g. Berlin Weekend"
+              placeholder={t("e.g. Berlin Weekend")}
             />
           </Field>
           <div className="grid items-start gap-4 sm:grid-cols-2">
-            <Field id="trip-start" label="Starts">
+            <Field id="trip-start" label={t("Starts")}>
               <Input
                 id="trip-start"
                 type="date"
@@ -160,7 +163,7 @@ export function TripFormDialog({
                 onChange={(e) => set({ startDate: e.target.value })}
               />
             </Field>
-            <Field id="trip-end" label="Ends">
+            <Field id="trip-end" label={t("Ends")}>
               <Input
                 id="trip-end"
                 type="date"
@@ -170,26 +173,26 @@ export function TripFormDialog({
               />
             </Field>
           </div>
-          <Field id="trip-description" label="Note (optional)">
+          <Field id="trip-description" label={t("Note (optional)")}>
             <Textarea
               id="trip-description"
               value={form.description}
               onChange={(e) => set({ description: e.target.value })}
-              placeholder="e.g. Christmas markets and the Philharmonie"
+              placeholder={t("e.g. Christmas markets and the Philharmonie")}
               rows={2}
             />
           </Field>
           <Field
             id="trip-cover"
-            label="Cover photo link (optional)"
-            hint="A link to an image, shown on the trip card."
+            label={t("Cover photo link (optional)")}
+            hint={t("A link to an image, shown on the trip card.")}
           >
             <Input
               id="trip-cover"
               type="url"
               value={form.coverPhotoUrl}
               onChange={(e) => set({ coverPhotoUrl: e.target.value })}
-              placeholder="https://"
+              placeholder={t("https://")}
               aria-describedby="trip-cover-hint"
             />
           </Field>

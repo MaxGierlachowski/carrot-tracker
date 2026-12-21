@@ -1,3 +1,4 @@
+import { getLanguage, t } from "@/lib/i18n";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { Calendar } from "lucide-react-native";
 import { Platform, Pressable } from "react-native";
@@ -24,6 +25,7 @@ export function DateField({ value, onChange, label }: DateFieldProps) {
         value={date}
         mode="date"
         display="compact"
+        locale={getLanguage()}
         accessibilityLabel={label}
         onValueChange={(_, picked) => onChange(toDateString(picked))}
       />
@@ -33,7 +35,9 @@ export function DateField({ value, onChange, label }: DateFieldProps) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
-        value ? `${label}: ${formatDate(value, "long")}. Change` : `${label}: pick a date`
+        value
+          ? t("{label}: {date}. Change", { label, date: formatDate(value, "long") })
+          : t("{label}: pick a date", { label })
       }
       onPress={() =>
         DateTimePickerAndroid.open({
@@ -45,7 +49,7 @@ export function DateField({ value, onChange, label }: DateFieldProps) {
       className="h-11 flex-row items-center justify-between rounded-md border border-input bg-card px-3 active:bg-muted"
     >
       <Text className={value ? "text-base" : "text-base text-muted-foreground"}>
-        {value ? formatDate(value) : "Pick a date"}
+        {value ? formatDate(value) : t("Pick a date")}
       </Text>
       <Icon as={Calendar} color="muted-foreground" size={16} />
     </Pressable>

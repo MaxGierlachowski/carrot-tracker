@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { useAccounts } from "@/hooks/useAccounts";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
+import { t } from "@/lib/i18n";
 import { draftProblem, saveDraft, useTransactionDraft } from "@/lib/transactionDraft";
 import { cn } from "@/lib/utils";
 import type { TransactionType } from "@/shared/types";
@@ -41,7 +42,7 @@ export default function TransactionForm({
   const { accounts } = useAccounts();
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const noun = type === "expense" ? "expense" : "income";
+  const isExpense = type === "expense";
 
   // A new booking goes to the first account unless the user picks another.
   useEffect(() => {
@@ -62,10 +63,12 @@ export default function TransactionForm({
       emit("transactions-changed");
       toast.success(
         draft.isRecurring
-          ? `Recurring ${noun} added`
-          : type === "expense"
-            ? "Expense saved"
-            : "Income saved",
+          ? isExpense
+            ? t("Recurring expense added")
+            : t("Recurring income added")
+          : isExpense
+            ? t("Expense saved")
+            : t("Income saved"),
       );
       // Before navigating: the reminder is queued and shown on the next page.
       if (saved) await remindBudgets(saved.id);
@@ -78,7 +81,12 @@ export default function TransactionForm({
         window.location.href = "/dashboard/transactions";
       }
     } catch (err) {
-      setError(errorMessage(err, `Could not save the ${noun}`));
+      setError(
+        errorMessage(
+          err,
+          isExpense ? t("Could not save the expense") : t("Could not save the income"),
+        ),
+      );
     } finally {
       setIsSaving(false);
     }
@@ -89,7 +97,7 @@ export default function TransactionForm({
     void save(false);
   };
 
-  const saveLabel = `Save ${noun}`;
+  const saveLabel = isExpense ? t("Save expense") : t("Save income");
 
   return (
     <form
@@ -97,18 +105,18 @@ export default function TransactionForm({
       noValidate
       className={cn("flex flex-col gap-5 max-lg:gap-4", isSheet && "flex-1")}
     >
-      {error && <ErrorState title="Not saved yet" message={error} />}
+      {error && <ErrorState title={t("Not saved yet")} message={error} />}
       <AmountField id="tx-amount" value={draft.amount} onChange={set("amount")} />
       <Field
         id="tx-description"
-        label="Description"
-        hint={isSheet ? undefined : "Shown in lists and used to find the merchant."}
+        label={t("Description")}
+        hint={isSheet ? undefined : t("Shown in lists and used to find the merchant.")}
       >
         <Input
           id="tx-description"
           value={draft.description}
           onChange={(e) => set("description")(e.target.value)}
-          placeholder={type === "expense" ? "e.g. REWE Markt" : "e.g. Salary December"}
+          placeholder={type === "expense" ? t("e.g. REWE Markt") : t("e.g. Salary December")}
           aria-describedby={isSheet ? undefined : "tx-description-hint"}
           required
         />
@@ -123,7 +131,7 @@ export default function TransactionForm({
       )}
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
         {!draft.isRecurring && (
-          <Field id="tx-date" label="Date">
+          <Field id="tx-date" label={t("Date")}>
             <Input
               id="tx-date"
               type="date"
@@ -133,22 +141,26 @@ export default function TransactionForm({
             />
           </Field>
         )}
-        <Field id="tx-account" label="Account" className={cn(draft.isRecurring && "col-span-2")}>
+        <Field
+          id="tx-account"
+          label={t("Account")}
+          className={cn(draft.isRecurring && "col-span-2")}
+        >
           <AccountSelect id="tx-account" value={draft.accountId} onChange={set("accountId")} />
         </Field>
       </div>
       {!isSheet && (
         <Field
           id="tx-category"
-          label="Category"
-          hint="Leave empty to have one picked automatically after saving."
+          label={t("Category")}
+          hint={t("Leave empty to have one picked automatically after saving.")}
         >
           <CategorySelect
             id="tx-category"
             type={type}
             value={draft.category}
             onChange={set("category")}
-            placeholder="Pick automatically"
+            placeholder={t("Pick automatically")}
           />
         </Field>
       )}
@@ -173,11 +185,11 @@ export default function TransactionForm({
         <div className="flex flex-wrap justify-end gap-2 border-t pt-5">
           {onCancel ? (
             <Button type="button" variant="ghost" onClick={onCancel}>
-              Cancel
+              {t("Cancel")}
             </Button>
           ) : (
             <Button type="button" variant="ghost" asChild>
-              <a href="/dashboard/transactions">Cancel</a>
+              <a href="/dashboard/transactions">{t("Cancel")}</a>
             </Button>
           )}
           <Button
@@ -186,7 +198,7 @@ export default function TransactionForm({
             disabled={isSaving}
             onClick={() => void save(true)}
           >
-            Save and add another
+            {t("Save and add another")}
           </Button>
           <Button type="submit" disabled={isSaving}>
             {isSaving ? <Loader2 className="animate-spin" /> : <Check />}

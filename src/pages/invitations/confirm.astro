@@ -6,6 +6,7 @@
  */
 import StatusCard from "@/components/StatusCard.astro";
 import AuthLayout from "@/layouts/AuthLayout.astro";
+import { t } from "@/lib/i18n";
 import { getAdminPb } from "@/server/db/pb";
 import * as invitations from "@/server/repositories/invitations";
 
@@ -23,24 +24,26 @@ if (!invitation) {
   });
   return Astro.redirect(`/invitations/result?${params.toString()}`);
 }
-const trackerName = invitation.trackerName || "a tracker";
+const trackerName = invitation.trackerName || t("My Tracker");
 const button =
   "focus-visible:outline-ring inline-flex h-11 w-full items-center justify-center rounded-md px-5 text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2";
 ---
 
 <AuthLayout
-  title="Join tracker - Carrot Tracker"
-  description="Confirm a Carrot Tracker invitation."
+  title={`${t("Join tracker")} - Carrot Tracker`}
+  description={t("Confirm a Carrot Tracker invitation.")}
 >
-  <StatusCard tone="info" title={`Join ${trackerName}?`}>
+  <StatusCard tone="info" title={t("Join {name}?", { name: trackerName })}>
     <p>
-      You were invited to share the tracker <strong>{trackerName}</strong>. You will see and edit
-      its bookings together with its members.
+      {t(
+        "You were invited to share the tracker {name}. You will see and edit its bookings together with its members.",
+        { name: trackerName },
+      )}
     </p>
     <form slot="actions" method="post" action="/api/invitations/confirm" data-astro-reload>
       <input type="hidden" name="token" value={token} />
       <button type="submit" class:list={[button, "bg-primary text-primary-foreground"]}>
-        Accept invitation
+        {t("Accept invitation")}
       </button>
     </form>
     <a
@@ -48,7 +51,7 @@ const button =
       href="/dashboard"
       class:list={[button, "border-input bg-card hover:bg-muted border"]}
     >
-      Not now
+      {t("Not now")}
     </a>
   </StatusCard>
 </AuthLayout>

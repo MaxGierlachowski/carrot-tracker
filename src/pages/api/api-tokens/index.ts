@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
 import { getAdminPb } from "@/server/db/pb";
 import { badRequest, handle, json, readBody } from "@/server/http";
@@ -25,7 +26,9 @@ export const POST = handle(async ({ request, locals, cookies }) => {
   const { name } = await readBody(request, createApiTokenBody);
   const existing = await apiTokens.listForUser(locals.pb, user.id);
   if (existing.length >= MAX_TOKENS) {
-    throw badRequest(`You already have ${MAX_TOKENS} tokens. Revoke one first.`);
+    throw badRequest(
+      t("You already have {count} tokens. Revoke one first.", { count: MAX_TOKENS }),
+    );
   }
 
   const adminPb = await getAdminPb();

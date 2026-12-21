@@ -5,8 +5,10 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useApi } from "@/hooks/useApi";
 import { api, errorMessage } from "@/lib/api-client";
+import { accuracyLine } from "@/lib/categoryActions";
 import { describeCategorizeAll } from "@/lib/categoryActions";
 import { emit } from "@/lib/events";
+import { t } from "@/lib/i18n";
 import type { AiAccuracyStats, CategorizeAllResponse } from "@/shared/types";
 
 interface CategorizeAllStripProps {
@@ -34,32 +36,30 @@ export function CategorizeAllStrip({ trackerId, isAiEnabled }: CategorizeAllStri
       emit("transactions-changed");
       void refetch();
     } catch (err) {
-      setResult({ ok: false, text: errorMessage(err, "Re-categorizing failed.") });
+      setResult({ ok: false, text: errorMessage(err, t("Re-categorizing failed.")) });
     } finally {
       setIsRunning(false);
     }
   };
 
-  const s = stats?.summary;
+  const accuracy = accuracyLine(stats);
   return (
     <div className="flex flex-col gap-3 rounded-lg bg-ai-soft px-3.5 py-3 text-sm sm:flex-row sm:items-center">
       <BarChart3 aria-hidden="true" className="size-[18px] shrink-0 text-ai max-sm:hidden" />
       <div className="flex-1" aria-live="polite">
-        {s && s.total > 0 ? (
-          <p>
-            <span className="font-semibold">{Math.round(s.accuracy)}% kept</span> over the last 30
-            days, {s.total} bookings categorized. {s.corrected} changed by you, the model learns
-            from those.
-          </p>
+        {accuracy ? (
+          <p>{accuracy}</p>
         ) : (
-          <p>No AI categorizations in the last 30 days yet.</p>
+          <p>{t("No AI categorizations in the last 30 days yet.")}</p>
         )}
         {!isAiEnabled && (
           <p id="categorize-all-hint" className="mt-1 text-muted-foreground">
-            Turn on AI categorization above to re-categorize with the AI.
+            {t("Turn on AI categorization above to re-categorize with the AI.")}
           </p>
         )}
-        {isRunning && <p className="mt-1 text-muted-foreground">Re-categorizing all bookings…</p>}
+        {isRunning && (
+          <p className="mt-1 text-muted-foreground">{t("Re-categorizing all bookings…")}</p>
+        )}
         {result && (
           <p
             role={result.ok ? undefined : "alert"}
@@ -77,7 +77,7 @@ export function CategorizeAllStrip({ trackerId, isAiEnabled }: CategorizeAllStri
           disabled={isRunning || !isAiEnabled}
           aria-describedby={isAiEnabled ? undefined : "categorize-all-hint"}
         >
-          {isRunning ? "Working…" : "Re-categorize all"}
+          {isRunning ? t("Working…") : t("Re-categorize all")}
         </Button>
         <Button
           variant="ghost"
@@ -86,15 +86,17 @@ export function CategorizeAllStrip({ trackerId, isAiEnabled }: CategorizeAllStri
           disabled={isRunning || !isAiEnabled}
           aria-describedby={isAiEnabled ? undefined : "categorize-all-hint"}
         >
-          Start fresh
+          {t("Start fresh")}
         </Button>
       </div>
       <ConfirmDialog
         open={isConfirmingFresh}
         onOpenChange={setIsConfirmingFresh}
-        title="Re-categorize everything from scratch?"
-        description="The AI decides every booking again, including the categories you set yourself and those set by learned rules. Your learned rules stay saved and still apply to new bookings. Rows the AI is unsure about are marked for review."
-        confirmLabel="Start fresh"
+        title={t("Re-categorize everything from scratch?")}
+        description={t(
+          "The AI decides every booking again, including the categories you set yourself and those set by learned rules. Your learned rules stay saved and still apply to new bookings. Rows the AI is unsure about are marked for review.",
+        )}
+        confirmLabel={t("Start fresh")}
         destructive
         onConfirm={() => run(true)}
       />

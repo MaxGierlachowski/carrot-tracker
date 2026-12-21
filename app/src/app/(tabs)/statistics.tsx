@@ -1,3 +1,4 @@
+import { t, tn } from "@/lib/i18n";
 import { router } from "expo-router";
 import { ChartColumn, ChevronRight } from "lucide-react-native";
 import { Pressable, View } from "react-native";
@@ -32,7 +33,7 @@ export default function Statistics() {
   return (
     <Screen
       top={<TrackerBar />}
-      title="Statistics"
+      title={t("Statistics")}
       subtitle={formatRangeLabel(toDateRange(filters))}
       onRefresh={() => {
         summary.refetch();
@@ -45,14 +46,14 @@ export default function Statistics() {
         <View className="flex-row gap-3">
           <StatCard
             className="flex-1"
-            label="Spent"
+            label={t("Spent")}
             value={summary.data?.totalExpenses ?? 0}
             kind="expense"
             isLoading={summary.isLoading}
           />
           <StatCard
             className="flex-1"
-            label="Income"
+            label={t("Income")}
             value={summary.data?.totalIncome ?? 0}
             kind="income"
             isLoading={summary.isLoading}
@@ -62,13 +63,13 @@ export default function Statistics() {
         <ExpensesOverTime filters={filters} />
 
         <Card>
-          <CardHeader title="Spending by category" description="Largest first" />
+          <CardHeader title={t("Spending by category")} description={t("Largest first")} />
           {byCategory.isLoading ? (
             <LoadingRows count={5} />
           ) : byCategory.error ? (
             <ErrorState error={byCategory.error} onRetry={() => byCategory.refetch()} />
           ) : categories.length === 0 ? (
-            <EmptyState icon={ChartColumn} title="No spending in this period" />
+            <EmptyState icon={ChartColumn} title={t("No spending in this period")} />
           ) : (
             <View className="gap-5 px-5 pb-5">
               <SpendingBars bars={spendingBars(categories, describe)} />
@@ -79,7 +80,10 @@ export default function Statistics() {
                     <Pressable
                       key={total.category}
                       accessibilityRole="button"
-                      accessibilityLabel={`${category.label}, ${formatCurrency(total.amount)}. Open`}
+                      accessibilityLabel={t("{label}, {amount}. Open", {
+                        label: category.label,
+                        amount: formatCurrency(total.amount),
+                      })}
                       onPress={() =>
                         router.push({
                           pathname: "/category/[name]",
@@ -92,7 +96,7 @@ export default function Statistics() {
                       <View className="flex-1">
                         <Text className="text-base font-medium">{category.label}</Text>
                         <Text variant="caption">
-                          {total.count} {total.count === 1 ? "booking" : "bookings"} ·{" "}
+                          {tn("{count} booking", "{count} bookings", total.count)} ·{" "}
                           {formatPercent(total.percentage / 100)}
                         </Text>
                       </View>

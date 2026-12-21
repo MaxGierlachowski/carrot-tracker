@@ -1,50 +1,51 @@
 /**
- * Labels and grouping for transaction lists. Dates in list chrome are English
- * ("14 Dec", "Yesterday, 13 Dec") to match the UI copy; amounts stay German.
+ * Labels and grouping for transaction lists. Dates in list chrome follow the
+ * UI language ("14 Dec", "Yesterday, 13 Dec"); amounts stay German.
  */
-import { differenceInCalendarDays, format } from "date-fns";
+import { differenceInCalendarDays } from "date-fns";
 
-import { parseDateString } from "@/lib/format";
+import { formatPattern, parseDateString } from "@/lib/format";
+import { type Message, msg, t } from "@/lib/i18n";
 import type { Frequency } from "@/shared/types";
 
 /** `2026-12-14` -> `14 Dec`. */
 export function formatShortDay(date: string): string {
-  return format(parseDateString(date), "d MMM");
+  return formatPattern(parseDateString(date), "d MMM");
 }
 
 /** `Today, 14 Dec`, `Yesterday, 13 Dec`, `Friday, 12 Dec`, or `3 Nov 2025` in another year. */
 export function formatDayHeading(date: string, today = new Date()): string {
   const day = parseDateString(date);
   const daysAgo = differenceInCalendarDays(today, day);
-  if (daysAgo === 0) return `Today, ${format(day, "d MMM")}`;
-  if (daysAgo === 1) return `Yesterday, ${format(day, "d MMM")}`;
-  if (day.getFullYear() !== today.getFullYear()) return format(day, "EEEE, d MMM yyyy");
-  return format(day, "EEEE, d MMM");
+  if (daysAgo === 0) return t("Today, {date}", { date: formatPattern(day, "d MMM") });
+  if (daysAgo === 1) return t("Yesterday, {date}", { date: formatPattern(day, "d MMM") });
+  if (day.getFullYear() !== today.getFullYear()) return formatPattern(day, "EEEE, d MMM yyyy");
+  return formatPattern(day, "EEEE, d MMM");
 }
 
 /** `2026-12` -> `December 2026`. */
 export function formatMonthHeading(month: string): string {
-  return format(parseDateString(`${month}-01`), "MMMM yyyy");
+  return formatPattern(parseDateString(`${month}-01`), "MMMM yyyy");
 }
 
 /** When a payment is due: `Today`, `Tomorrow`, or `18 Dec`. */
 export function formatDue(date: string, daysUntil: number): string {
-  if (daysUntil <= 0) return "Today";
-  if (daysUntil === 1) return "Tomorrow";
+  if (daysUntil <= 0) return t("Today");
+  if (daysUntil === 1) return t("Tomorrow");
   return formatShortDay(date);
 }
 
-const units: Record<Frequency, [string, string]> = {
-  daily: ["daily", "days"],
-  weekly: ["weekly", "weeks"],
-  monthly: ["monthly", "months"],
-  yearly: ["yearly", "years"],
+const frequencyLabels: Record<Frequency, [one: Message, other: Message]> = {
+  daily: [msg("daily"), msg("every {interval} days")],
+  weekly: [msg("weekly"), msg("every {interval} weeks")],
+  monthly: [msg("monthly"), msg("every {interval} months")],
+  yearly: [msg("yearly"), msg("every {interval} years")],
 };
 
 /** `monthly`, `every 2 weeks`, `every 3 months`. */
 export function frequencyLabel(frequency: Frequency, interval = 1): string {
-  const [single, plural] = units[frequency];
-  return interval > 1 ? `every ${interval} ${plural}` : single;
+  const [one, other] = frequencyLabels[frequency];
+  return interval > 1 ? t(other, { interval }) : t(one);
 }
 
 /** Consecutive runs of rows sharing a key, in the order given. */

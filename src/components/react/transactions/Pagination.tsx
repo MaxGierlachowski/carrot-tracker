@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import type { useTransactions } from "@/hooks/useTransactions";
+import { t } from "@/lib/i18n";
 
 interface PaginationProps {
   list: ReturnType<typeof useTransactions>;
@@ -12,11 +13,11 @@ export function Pagination({ list }: PaginationProps) {
   const last = Math.min(list.total, list.page * list.pageSize);
   return (
     <nav
-      aria-label="Pages"
+      aria-label={t("Pages")}
       className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm text-muted-foreground max-lg:px-0 lg:border-t"
     >
       <p aria-live="polite">
-        Showing {first} to {last} of {list.total}
+        {t("Showing {first} to {last} of {total}", { first, last, total: list.total })}
       </p>
       <div className="flex gap-2">
         <Button
@@ -26,7 +27,7 @@ export function Pagination({ list }: PaginationProps) {
           disabled={list.page <= 1}
           onClick={() => list.setPage(list.page - 1)}
         >
-          Previous
+          {t("Previous")}
         </Button>
         <Button
           variant="outline"
@@ -35,7 +36,7 @@ export function Pagination({ list }: PaginationProps) {
           disabled={list.page >= list.totalPages}
           onClick={() => list.setPage(list.page + 1)}
         >
-          Next
+          {t("Next")}
         </Button>
       </div>
     </nav>

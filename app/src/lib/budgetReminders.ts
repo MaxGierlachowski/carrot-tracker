@@ -3,6 +3,7 @@
  * "88 € of 500 € left, 14 days to go", or "Part of Christmas gifts?" with a
  * button that counts it. The notes themselves come from src/lib/budgetView.
  */
+import { t } from "@/lib/i18n";
 import { Alert } from "react-native";
 
 import { type BudgetNote, budgetNotes } from "@/lib/budgetView";
@@ -20,17 +21,17 @@ function show(note: BudgetNote) {
   }
   const { budgetId, transactionId } = note.include;
   Alert.alert(note.title, note.description, [
-    { text: "Not this time", style: "cancel" },
+    { text: t("Not this time"), style: "cancel" },
     {
-      text: "Count it",
+      text: t("Count it"),
       onPress: () =>
         api
           .post(`/api/budgets/${budgetId}/transactions`, { transactionIds: [transactionId] })
           .then(() => {
             invalidateMoney();
-            notify("Counted in the budget");
+            notify(t("Counted in the budget"));
           })
-          .catch((err) => notifyError(err, "Could not add it to the budget")),
+          .catch((err) => notifyError(err, t("Could not add it to the budget"))),
     },
   ]);
 }

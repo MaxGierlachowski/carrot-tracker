@@ -1,3 +1,4 @@
+import { t, tn } from "@/lib/i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Pencil, Plus, Trash2 } from "lucide-react-native";
@@ -54,15 +55,15 @@ export default function TripDetail() {
   const { trip, transactions } = data;
 
   const spent = transactions
-    .filter((t) => t.type === "expense")
-    .reduce((sum, t) => sum + t.amount, 0);
+    .filter((tx) => tx.type === "expense")
+    .reduce((sum, tx) => sum + tx.amount, 0);
   const sorted = [...transactions].sort((a, b) => b.date.localeCompare(a.date));
 
   const remove = async () => {
     const ok = await confirm({
-      title: `Delete ${trip.title}?`,
-      message: "The bookings stay in the tracker, only the trip goes.",
-      confirmLabel: "Delete",
+      title: t("Delete {title}?", { title: trip.title }),
+      message: t("The bookings stay in the tracker, only the trip goes."),
+      confirmLabel: t("Delete"),
       isDestructive: true,
     });
     if (!ok) return;
@@ -78,11 +79,11 @@ export default function TripDetail() {
   const openRow = (row: Transaction) =>
     Alert.alert(row.description, undefined, [
       {
-        text: "Open",
+        text: t("Open"),
         onPress: () => router.push({ pathname: "/transaction/[id]", params: { id: row.id } }),
       },
-      { text: "Remove from trip", style: "destructive", onPress: () => unlink.mutate(row.id) },
-      { text: "Cancel", style: "cancel" },
+      { text: t("Remove from trip"), style: "destructive", onPress: () => unlink.mutate(row.id) },
+      { text: t("Cancel"), style: "cancel" },
     ]);
 
   return (
@@ -91,10 +92,10 @@ export default function TripDetail() {
 
       {isEditing ? (
         <Card className="gap-4 p-4">
-          <Text variant="heading">Edit trip</Text>
+          <Text variant="heading">{t("Edit trip")}</Text>
           <TripForm
             trip={trip}
-            submitLabel="Save"
+            submitLabel={t("Save")}
             isSaving={save.isPending}
             onSubmit={(values) => save.mutate(values)}
             onCancel={() => setIsEditing(false)}
@@ -105,10 +106,10 @@ export default function TripDetail() {
           <Text className="text-sm text-muted-foreground">{formatTripSpan(trip)}</Text>
           {trip.description && <Text className="text-base">{trip.description}</Text>}
           <StatCard
-            label="Spent"
+            label={t("Spent")}
             value={spent}
             kind="expense"
-            caption={`${transactions.length} ${transactions.length === 1 ? "booking" : "bookings"}`}
+            caption={tn("{count} booking", "{count} bookings", transactions.length)}
           />
           <View className="flex-row gap-3">
             <Button
@@ -117,10 +118,10 @@ export default function TripDetail() {
               className="flex-1"
               onPress={() => setIsEditing(true)}
             >
-              Edit
+              {t("Edit")}
             </Button>
             <Button variant="outline" icon={Trash2} className="flex-1" onPress={remove}>
-              Delete
+              {t("Delete")}
             </Button>
           </View>
         </View>
@@ -136,15 +137,15 @@ export default function TripDetail() {
         />
       ) : (
         <Button icon={Plus} onPress={() => setIsLinking(true)}>
-          Add bookings
+          {t("Add bookings")}
         </Button>
       )}
 
       <Card className="overflow-hidden">
-        <CardHeader title="Bookings" />
+        <CardHeader title={t("Bookings")} />
         {sorted.length === 0 ? (
           <Text className="px-5 pb-5 text-sm text-muted-foreground">
-            Nothing linked yet. Add the bookings of this trip.
+            {t("Nothing linked yet. Add the bookings of this trip.")}
           </Text>
         ) : (
           <View className="border-t border-border">

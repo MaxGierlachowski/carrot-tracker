@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Sparkles } from "lucide-react-native";
 import { useState } from "react";
@@ -33,13 +34,18 @@ export function ReviewBar({ isActive, onToggle }: ReviewBarProps) {
     setIsRunning(true);
     try {
       const { results, aiStatus } = await api.post<CategorizeResponse>("/api/ai/categorize", {
-        transactionIds: review.data?.data.map((t) => t.id) ?? [],
+        transactionIds: review.data?.data.map((tx) => tx.id) ?? [],
       });
       const unsure = results.filter((r) => r.categoryStatus === "review").length;
       notify(
         aiStatus === "failed"
-          ? "AI unavailable. Sorted by rules instead; they stay marked for review."
-          : `Categorized ${results.length}${unsure ? `, ${unsure} still need a check` : ""}.`,
+          ? t("AI unavailable. Sorted by rules instead; they stay marked for review.")
+          : unsure
+            ? t("Categorized {count}, {unsure} still need a check.", {
+                count: results.length,
+                unsure,
+              })
+            : t("Categorized {count}.", { count: results.length }),
       );
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
     } catch (err) {
@@ -51,7 +57,11 @@ export function ReviewBar({ isActive, onToggle }: ReviewBarProps) {
 
   return (
     <View className="flex-row items-center gap-2">
-      <Chip label={`Needs review · ${count}`} isSelected={isActive} onPress={onToggle} />
+      <Chip
+        label={t("Needs review · {count}", { count })}
+        isSelected={isActive}
+        onPress={onToggle}
+      />
       {count > 0 && review.data?.aiEnabled && (
         <Button
           variant="ghost"
@@ -60,7 +70,7 @@ export function ReviewBar({ isActive, onToggle }: ReviewBarProps) {
           isLoading={isRunning}
           onPress={categorize}
         >
-          Let the AI try again
+          {t("Let the AI try again")}
         </Button>
       )}
     </View>

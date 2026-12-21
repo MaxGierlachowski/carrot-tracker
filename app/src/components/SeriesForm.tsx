@@ -1,3 +1,4 @@
+import { type Message, msg, t } from "@/lib/i18n";
 import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
@@ -24,15 +25,15 @@ import { Text } from "./ui/text";
 
 const NONE = "none";
 
-const typeOptions: { value: TransactionType; label: string }[] = [
-  { value: "expense", label: "Expense" },
-  { value: "income", label: "Income" },
+const typeOptions: { value: TransactionType; label: Message }[] = [
+  { value: "expense", label: msg("Expense") },
+  { value: "income", label: msg("Income") },
 ];
 
-const weekendOptions: { value: WeekendRoll; label: string }[] = [
-  { value: "none", label: "Keep the date" },
-  { value: "preceding", label: "Friday before" },
-  { value: "following", label: "Monday after" },
+const weekendOptions: { value: WeekendRoll; label: Message }[] = [
+  { value: "none", label: msg("Keep the date") },
+  { value: "preceding", label: msg("Friday before") },
+  { value: "following", label: msg("Monday after") },
 ];
 
 /** The web's SeriesFormDialog: create a series or edit every field of one. */
@@ -64,12 +65,16 @@ export function SeriesForm({ initial }: { initial: SeriesDraft }) {
       const { type, ...body } = draftToBody(draft);
       if (draft.id) await api.put(`/api/recurring/${draft.id}`, body);
       else await api.post("/api/recurring", { type, ...body });
-      notify(isEdit ? "Series saved" : `${body.description} is now a series`);
+      notify(
+        isEdit
+          ? t("Series saved")
+          : t("{description} is now a series", { description: body.description }),
+      );
       // The server rewrites the bookings a series produced, so the money views refresh too.
       await invalidateMoney();
       router.back();
     } catch (err) {
-      setError(errorMessage(err, "Could not save the series"));
+      setError(errorMessage(err, t("Could not save the series")));
     } finally {
       setIsSaving(false);
     }
@@ -79,36 +84,36 @@ export function SeriesForm({ initial }: { initial: SeriesDraft }) {
     <Card className="gap-4 p-4">
       <Text variant="caption">
         {isEdit
-          ? "Changes also apply to the bookings this series already created."
-          : "Bookings are created from this series on their due dates."}
+          ? t("Changes also apply to the bookings this series already created.")
+          : t("Bookings are created from this series on their due dates.")}
       </Text>
       {!isEdit && (
         <Segmented
-          label="Type"
+          label={t("Type")}
           value={draft.type}
           options={typeOptions}
           // Categories differ per direction, so a switch clears the pick.
           onChange={(type) => set({ type, category: "" })}
         />
       )}
-      <Field label="Name">
+      <Field label={t("Name")}>
         <Input
           value={draft.description}
           onChangeText={(description) => set({ description })}
-          placeholder="e.g. Netflix or Rent"
-          accessibilityLabel="Name"
+          placeholder={t("e.g. Netflix or Rent")}
+          accessibilityLabel={t("Name")}
         />
       </Field>
-      <Field label="Amount (€)">
+      <Field label={t("Amount (€)")}>
         <Input
           value={draft.amount}
           onChangeText={(amount) => set({ amount })}
           keyboardType="decimal-pad"
           placeholder="0,00"
-          accessibilityLabel="Amount"
+          accessibilityLabel={t("Amount")}
         />
       </Field>
-      <Field label="Category">
+      <Field label={t("Category")}>
         <CategoryPicker
           type={draft.type}
           value={draft.category}
@@ -116,22 +121,22 @@ export function SeriesForm({ initial }: { initial: SeriesDraft }) {
         />
       </Field>
       {accounts.length > 0 && (
-        <Field label="Account">
+        <Field label={t("Account")}>
           <ChipPicker
-            label="Account"
+            label={t("Account")}
             value={draft.accountId || NONE}
             options={[
-              { value: NONE, label: "No account" },
+              { value: NONE, label: t("No account") },
               ...accounts.map((a) => ({ value: a.id, label: a.name })),
             ]}
             onChange={(id) => set({ accountId: id === NONE ? "" : id })}
           />
         </Field>
       )}
-      <Field label="Repeats">
+      <Field label={t("Repeats")}>
         <ChipPicker
           wrap
-          label="Repeats"
+          label={t("Repeats")}
           value={current}
           options={repeats.map((p) => ({
             value: repeatKey(p.frequency, p.interval),
@@ -142,75 +147,82 @@ export function SeriesForm({ initial }: { initial: SeriesDraft }) {
       </Field>
       {usesDay && (
         <Field
-          label="On day (optional)"
-          hint="Empty: the start date's day. 31 means the month's last day."
+          label={t("On day (optional)")}
+          hint={t("Empty: the start date's day. 31 means the month's last day.")}
         >
           <Input
             value={draft.anchorDay}
             onChangeText={(anchorDay) => set({ anchorDay })}
             keyboardType="number-pad"
-            placeholder="e.g. 1"
-            accessibilityLabel="On day"
+            placeholder={t("e.g. {example}", { example: 1 })}
+            accessibilityLabel={t("On day")}
           />
         </Field>
       )}
-      <Field label="Starts">
+      <Field label={t("Starts")}>
         <DateField
-          label="Starts"
+          label={t("Starts")}
           value={draft.startDate}
           onChange={(startDate) => set({ startDate })}
         />
       </Field>
       <View className="flex-row items-center justify-between">
-        <Text variant="label">Ends</Text>
+        <Text variant="label">{t("Ends")}</Text>
         <Switch
-          accessibilityLabel="Ends"
+          accessibilityLabel={t("Ends")}
           value={Boolean(draft.endDate)}
           onValueChange={(on) => set({ endDate: on ? draft.startDate : "" })}
         />
       </View>
       {draft.endDate !== "" && (
-        <DateField label="Ends" value={draft.endDate} onChange={(endDate) => set({ endDate })} />
+        <DateField
+          label={t("Ends")}
+          value={draft.endDate}
+          onChange={(endDate) => set({ endDate })}
+        />
       )}
 
       <View className="flex-row items-center justify-between border-t border-border pt-4">
         <View className="flex-1">
-          <Text variant="label">Matching bank bookings</Text>
-          <Text variant="caption">Weekends, late payments and price changes</Text>
+          <Text variant="label">{t("Matching bank bookings")}</Text>
+          <Text variant="caption">{t("Weekends, late payments and price changes")}</Text>
         </View>
         <Switch
-          accessibilityLabel="Matching bank bookings"
+          accessibilityLabel={t("Matching bank bookings")}
           value={hasMatching}
           onValueChange={setHasMatching}
         />
       </View>
       {hasMatching && (
         <>
-          <Field label="When the date falls on a weekend">
+          <Field label={t("When the date falls on a weekend")}>
             <ChipPicker
               wrap
-              label="Weekend"
+              label={t("Weekend")}
               value={draft.weekendRoll}
-              options={weekendOptions}
+              options={weekendOptions.map((o) => ({ ...o, label: t(o.label) }))}
               onChange={(weekendRoll) => set({ weekendRoll })}
             />
           </Field>
-          <Field label="Days early or late" hint="Empty: up to 5 days.">
+          <Field label={t("Days early or late")} hint={t("Empty: up to 5 days.")}>
             <Input
               value={draft.toleranceDays}
               onChangeText={(toleranceDays) => set({ toleranceDays })}
               keyboardType="number-pad"
-              placeholder="Automatic"
-              accessibilityLabel="Days early or late"
+              placeholder={t("Automatic")}
+              accessibilityLabel={t("Days early or late")}
             />
           </Field>
-          <Field label="Amount may differ by (€)" hint="Empty: learned from past bookings.">
+          <Field
+            label={t("Amount may differ by (€)")}
+            hint={t("Empty: learned from past bookings.")}
+          >
             <Input
               value={draft.amountTolerance}
               onChangeText={(amountTolerance) => set({ amountTolerance })}
               keyboardType="decimal-pad"
-              placeholder="Automatic"
-              accessibilityLabel="Amount may differ by"
+              placeholder={t("Automatic")}
+              accessibilityLabel={t("Amount may differ by")}
             />
           </Field>
         </>
@@ -222,7 +234,7 @@ export function SeriesForm({ initial }: { initial: SeriesDraft }) {
         </View>
       )}
       <Button isLoading={isSaving} onPress={save}>
-        {isEdit ? "Save changes" : "Create series"}
+        {isEdit ? t("Save changes") : t("Create series")}
       </Button>
     </Card>
   );

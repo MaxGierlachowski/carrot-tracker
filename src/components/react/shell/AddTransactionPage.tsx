@@ -6,6 +6,8 @@ import { Kbd } from "@/components/react/shared/Kbd";
 import { PageHeader } from "@/components/react/shared/PageHeader";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useCurrentTracker } from "@/hooks/useTrackers";
+import { t } from "@/lib/i18n";
+import { tRich } from "@/lib/i18n/rich";
 import type { TransactionType } from "@/shared/types";
 
 interface AddTransactionPageProps {
@@ -33,31 +35,31 @@ export default function AddTransactionPage({ initialType }: AddTransactionPagePr
         className="inline-flex h-10 w-fit items-center gap-1 rounded-md text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <ChevronLeft className="size-4" />
-        Back to transactions
+        {t("Back to transactions")}
       </a>
       <PageHeader
-        title="Add transaction"
+        title={t("Add transaction")}
         description={
           tracker
-            ? `Saved to ${tracker.name}. Everyone in it sees it right away.`
-            : "Record a one-time or recurring booking."
+            ? t("Saved to {name}. Everyone in it sees it right away.", { name: tracker.name })
+            : t("Record a one-time or recurring booking.")
         }
       />
       <div className="flex flex-col gap-5 rounded-xl border bg-card p-4 sm:p-6">
         <ToggleGroup
           type="single"
-          aria-label="Transaction type"
+          aria-label={t("Transaction type")}
           value={type}
           onValueChange={(value) => value && changeType(value as TransactionType)}
           className="w-full"
         >
-          <ToggleGroupItem value="expense">Expense</ToggleGroupItem>
-          <ToggleGroupItem value="income">Income</ToggleGroupItem>
+          <ToggleGroupItem value="expense">{t("Expense")}</ToggleGroupItem>
+          <ToggleGroupItem value="income">{t("Income")}</ToggleGroupItem>
         </ToggleGroup>
         <TransactionForm key={type} type={type} />
       </div>
       <p className="text-center text-xs text-muted-foreground">
-        Tip: press <Kbd>N</Kbd> anywhere to add a transaction.
+        {tRich("Tip: press {key} anywhere to add a transaction.", { key: <Kbd>N</Kbd> })}
       </p>
     </>
   );

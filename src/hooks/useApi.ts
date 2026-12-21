@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, errorMessage, withQuery } from "@/lib/api-client";
 import { type AppEvent, onAppEvent } from "@/lib/events";
+import { t } from "@/lib/i18n";
 
 /**
  * Responses shared by every island on the page. Islands are separate React
@@ -94,7 +95,7 @@ export function useApi<T>(path: string | null, options: UseApiOptions = {}): Use
         setError(null);
       } catch (err) {
         if (currentUrl.current !== url) return;
-        setError(errorMessage(err, "Could not load data"));
+        setError(errorMessage(err, t("Could not load data")));
       } finally {
         if (currentUrl.current === url) {
           setIsLoading(false);

@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Layers } from "lucide-react-native";
 import { useState } from "react";
@@ -29,8 +30,10 @@ export function OpenGroups() {
   return (
     <Card className="overflow-hidden">
       <CardHeader
-        title="Sort out open bookings"
-        description="Bookings in Other or marked for review, grouped by similar merchant. Pick a category once per group."
+        title={t("Sort out open bookings")}
+        description={t(
+          "Bookings in Other or marked for review, grouped by similar merchant. Pick a category once per group.",
+        )}
       />
       {groups.isLoading ? (
         <LoadingRows count={3} />
@@ -39,8 +42,8 @@ export function OpenGroups() {
       ) : (groups.data ?? []).length === 0 ? (
         <EmptyState
           icon={Layers}
-          title="Nothing left to sort out"
-          description="Every booking has a category you or the AI are sure about."
+          title={t("Nothing left to sort out")}
+          description={t("Every booking has a category you or the AI are sure about.")}
         />
       ) : (
         (groups.data ?? []).map((group) => (
@@ -59,7 +62,7 @@ function GroupRow({ group }: { group: OpenGroup }) {
       notify(message);
       invalidateMoney();
     },
-    onError: (err) => notifyError(err, "The group could not be filed."),
+    onError: (err) => notifyError(err, t("The group could not be filed.")),
   });
   return (
     <View className="gap-2 border-t border-border px-4 py-3">
@@ -80,7 +83,7 @@ function GroupRow({ group }: { group: OpenGroup }) {
         isLoading={file.isPending}
         onPress={() => file.mutate()}
       >
-        Apply
+        {t("Apply")}
       </Button>
     </View>
   );

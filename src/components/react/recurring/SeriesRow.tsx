@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { ArrowUpRight, ChevronUp, Merge, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
@@ -13,7 +12,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { getCategoryEmoji, getCategoryLabel } from "@/lib/categories";
-import { parseDateString } from "@/lib/format";
+import { formatPattern, parseDateString } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { isSeriesActive, nextDue, scheduleLabel } from "@/lib/recurring/summary";
 import { cn } from "@/lib/utils";
 import type { RecurringTemplate } from "@/shared/types";
@@ -26,17 +26,20 @@ interface SeriesRowProps {
   context: SeriesContext;
 }
 
-const shortDate = (date: string) => format(parseDateString(date), "d MMM");
-const longDate = (date: string) => format(parseDateString(date), "d MMM yyyy");
+const shortDate = (date: string) => formatPattern(parseDateString(date), "d MMM");
+const longDate = (date: string) => formatPattern(parseDateString(date), "d MMM yyyy");
 
 function StatusBadge({ series, today }: { series: RecurringTemplate; today: string }) {
   if (series.endDate && !isSeriesActive(series, today)) {
-    return <Badge variant="outline">Ended {longDate(series.endDate)}</Badge>;
+    return <Badge variant="outline">{t("Ended {date}", { date: longDate(series.endDate) })}</Badge>;
   }
-  if (series.endDate) return <Badge variant="warning">Ends {longDate(series.endDate)}</Badge>;
+  if (series.endDate)
+    return <Badge variant="warning">{t("Ends {date}", { date: longDate(series.endDate) })}</Badge>;
   return (
     <Badge variant="outline">
-      Since {format(parseDateString(series.startDate), "MMM yyyy")}, no end
+      {t("Since {date}, no end", {
+        date: formatPattern(parseDateString(series.startDate), "MMM yyyy"),
+      })}
     </Badge>
   );
 }
@@ -89,14 +92,14 @@ export function SeriesRow({ series, context }: SeriesRowProps) {
             <p className="hidden truncate text-xs text-muted-foreground lg:block">{sub}</p>
             <p className="truncate text-xs text-muted-foreground lg:hidden">
               {schedule}
-              {next && ` · Next ${shortDate(next)}`}
+              {next && ` · ${t("Next {date}", { date: shortDate(next) })}`}
               {` · ${sub}`}
             </p>
           </div>
         </div>
         <p className="hidden truncate lg:block">{schedule}</p>
         <p className="hidden text-muted-foreground lg:block">
-          {next ? `Next ${shortDate(next)}` : "No more"}
+          {next ? t("Next {date}", { date: shortDate(next) }) : t("No more")}
         </p>
         <div className="hidden min-w-0 lg:block">
           <StatusBadge series={series} today={context.today} />
@@ -106,7 +109,7 @@ export function SeriesRow({ series, context }: SeriesRowProps) {
           <Button
             variant="ghost"
             size="icon"
-            aria-label={`Collapse ${series.description}`}
+            aria-label={t("Collapse {description}", { description: series.description })}
             onClick={(e) => {
               e.stopPropagation();
               setIsOpen(false);
@@ -137,7 +140,7 @@ function SeriesMenu({ series, context }: SeriesRowProps) {
         <Button
           variant="ghost"
           size="icon"
-          aria-label={`Actions for ${series.description}`}
+          aria-label={t("Actions for {description}", { description: series.description })}
           onClick={(e) => e.stopPropagation()}
         >
           <MoreHorizontal strokeWidth={2.5} />
@@ -146,15 +149,15 @@ function SeriesMenu({ series, context }: SeriesRowProps) {
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
         <DropdownMenuItem onSelect={() => context.onEdit(series)}>
           <Pencil />
-          Edit series
+          {t("Edit series")}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => context.onMerge(series)}>
           <Merge />
-          Merge into another series
+          {t("Merge into another series")}
         </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onSelect={() => context.onEnd(series)}>
           <Trash2 />
-          {isSeriesActive(series, context.today) ? "End or delete series" : "Delete series"}
+          {isSeriesActive(series, context.today) ? t("End or delete series") : t("Delete series")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

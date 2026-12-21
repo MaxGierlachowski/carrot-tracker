@@ -8,6 +8,8 @@
  * map every key, so a missing icon is a type error.
  */
 
+import { type Message, msg } from "@/lib/i18n";
+
 export type ScreenKey =
   | "overview"
   | "transactions"
@@ -25,8 +27,8 @@ export type ScreenKey =
   | "admin";
 
 export interface ScreenInfo {
-  label: string;
-  description: string;
+  label: Message;
+  description: Message;
   /** The page in the web app. */
   web: string;
   /** The route in the native app (expo-router). */
@@ -38,90 +40,90 @@ export interface ScreenInfo {
 
 export const screens: Record<ScreenKey, ScreenInfo> = {
   overview: {
-    label: "Overview",
-    description: "Balance, spending and what is coming up",
+    label: msg("Overview"),
+    description: msg("Balance, spending and what is coming up"),
     web: "/dashboard/tracker",
     app: "/",
     keepsFilters: true,
   },
   transactions: {
-    label: "Transactions",
-    description: "Every booking, searchable",
+    label: msg("Transactions"),
+    description: msg("Every booking, searchable"),
     web: "/dashboard/transactions",
     app: "/transactions",
     keepsFilters: true,
   },
   statistics: {
-    label: "Statistics",
-    description: "Where the money goes",
+    label: msg("Statistics"),
+    description: msg("Where the money goes"),
     web: "/dashboard/statistics",
     app: "/statistics",
     keepsFilters: true,
   },
   recurring: {
-    label: "Recurring",
-    description: "Subscriptions and regular payments",
+    label: msg("Recurring"),
+    description: msg("Subscriptions and regular payments"),
     web: "/dashboard/recurring",
     app: "/recurring",
   },
   trips: {
-    label: "Trips",
-    description: "What each journey cost",
+    label: msg("Trips"),
+    description: msg("What each journey cost"),
     web: "/dashboard/trips",
     app: "/trips",
   },
   budgets: {
-    label: "Budgets",
-    description: "Limits for a goal or a season, with a gift list",
+    label: msg("Budgets"),
+    description: msg("Limits for a goal or a season, with a gift list"),
     web: "/dashboard/budgets",
     app: "/budgets",
   },
   import: {
-    label: "Import CSV",
-    description: "Add bookings from a bank statement",
+    label: msg("Import CSV"),
+    description: msg("Add bookings from a bank statement"),
     web: "/dashboard/upload-statement",
     app: "/import",
   },
   bank: {
-    label: "Bank sync",
-    description: "Connected banks and accounts",
+    label: msg("Bank sync"),
+    description: msg("Connected banks and accounts"),
     web: "/dashboard/settings/bank-sync",
     app: "/bank",
   },
   general: {
-    label: "General",
-    description: "Name of the tracker, switching and leaving",
+    label: msg("General"),
+    description: msg("Name of the tracker, switching and leaving"),
     web: "/dashboard/settings/general",
     app: "/settings/tracker",
   },
   members: {
-    label: "Members",
-    description: "Who has access, invitations",
+    label: msg("Members"),
+    description: msg("Who has access, invitations"),
     web: "/dashboard/settings/members",
     app: "/settings/tracker",
   },
   accounts: {
-    label: "Accounts",
-    description: "Where bookings are kept",
+    label: msg("Accounts"),
+    description: msg("Where bookings are kept"),
     web: "/dashboard/settings/accounts",
     app: "/settings/accounts",
   },
   ai: {
-    label: "AI categorization",
-    description: "Provider, model and learned rules",
+    label: msg("AI categorization"),
+    description: msg("Provider, model and learned rules"),
     web: "/dashboard/settings/ai",
     app: "/settings/ai",
     ownerOnly: true,
   },
   mcp: {
-    label: "Connect Claude (MCP)",
-    description: "Tokens for the MCP connector",
+    label: msg("Connect Claude (MCP)"),
+    description: msg("Tokens for the MCP connector"),
     web: "/dashboard/settings/mcp",
     app: "/settings/claude",
   },
   admin: {
-    label: "Admin and data",
-    description: "Merchant logos, deleting data",
+    label: msg("Admin and data"),
+    description: msg("Merchant logos, deleting data"),
     web: "/dashboard/settings/admin",
     app: "/settings/admin",
     ownerOnly: true,

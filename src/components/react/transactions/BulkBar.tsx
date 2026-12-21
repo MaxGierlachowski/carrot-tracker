@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { TransactionRow } from "@/hooks/useTransactions";
 import { formatSignedCurrency } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { netTotal } from "@/lib/transactionDisplay";
 
 import type { ValueAction } from "./BulkValueDialog";
@@ -20,7 +21,7 @@ const actionClass =
 /** The selection toolbar: how many, their signed sum, and what to do with them. */
 export function BulkBar({ rows, onValueAction, onDelete, onClear }: BulkBarProps) {
   const sum = netTotal(rows);
-  const label = `${rows.length} selected`;
+  const label = t("{count} selected", { count: rows.length });
   return (
     <div
       role="toolbar"
@@ -37,21 +38,21 @@ export function BulkBar({ rows, onValueAction, onDelete, onClear }: BulkBarProps
         )}
       </p>
       <Button className={actionClass} onClick={() => onValueAction("setCategory")}>
-        Set category
+        {t("Set category")}
       </Button>
       <Button className={actionClass} onClick={() => onValueAction("setAccount")}>
-        Set account
+        {t("Set account")}
       </Button>
       <Button className={actionClass} onClick={() => onValueAction("assignTrip")}>
-        Assign to trip
+        {t("Assign to trip")}
       </Button>
       <Button className={actionClass} onClick={onDelete}>
-        Delete
+        {t("Delete")}
       </Button>
       <Button
         size="icon-sm"
         className="bg-transparent text-primary-foreground hover:bg-primary-foreground/15 focus-visible:outline-primary-foreground"
-        aria-label="Clear selection"
+        aria-label={t("Clear selection")}
         onClick={onClear}
       >
         <X />

@@ -11,6 +11,8 @@
  */
 import Papa from "papaparse";
 
+import { t } from "@/lib/i18n";
+
 import { decodeBytes } from "./decode";
 import type { ColumnMapping, ParsedDocument, ParsedTransaction, ParseError } from "./types";
 import {
@@ -388,7 +390,7 @@ export function parseCSVText(text: string, options: ParseOptions = {}): ParsedDo
     (cells) => cells.map((c) => c.trim()),
   );
   if (!table.length) {
-    return { transactions: [], errors: [{ row: 0, message: "The file is empty." }], delimiter };
+    return { transactions: [], errors: [{ row: 0, message: t("The file is empty.") }], delimiter };
   }
 
   const headerIndex = findHeaderRow(table);
@@ -408,7 +410,10 @@ export function parseCSVText(text: string, options: ParseOptions = {}): ParsedDo
     return {
       transactions: [],
       errors: [
-        { row: 0, message: "Could not auto-detect column mapping. Please map columns manually." },
+        {
+          row: 0,
+          message: t("Could not auto-detect column mapping. Please map columns manually."),
+        },
       ],
       rawHeaders: headers,
       sampleRows,
@@ -436,7 +441,7 @@ export function parseCSVText(text: string, options: ParseOptions = {}): ParsedDo
     const rawData = JSON.stringify(row);
     const dateValue = row[mapping.dateColumn] ?? "";
     if (!dateValue) {
-      errors.push({ row: line, column: mapping.dateColumn, message: "Missing date", rawData });
+      errors.push({ row: line, column: mapping.dateColumn, message: t("Missing date"), rawData });
       continue;
     }
     const date = parseDate(dateValue, dateOrder);
@@ -444,7 +449,7 @@ export function parseCSVText(text: string, options: ParseOptions = {}): ParsedDo
       errors.push({
         row: line,
         column: mapping.dateColumn,
-        message: `Invalid date format: ${dateValue}`,
+        message: t("Invalid date format: {value}", { value: dateValue }),
         rawData: dateValue,
       });
       continue;
@@ -461,7 +466,7 @@ export function parseCSVText(text: string, options: ParseOptions = {}): ParsedDo
       errors.push({
         row: line,
         column: mapping.descriptionColumn,
-        message: "Missing description",
+        message: t("Missing description"),
         rawData,
       });
       continue;
@@ -472,7 +477,7 @@ export function parseCSVText(text: string, options: ParseOptions = {}): ParsedDo
       errors.push({
         row: line,
         column: mapping.amountColumn ?? `${mapping.debitColumn}/${mapping.creditColumn}`,
-        message: "Invalid or missing amount",
+        message: t("Invalid or missing amount"),
         rawData,
       });
       continue;

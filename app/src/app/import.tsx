@@ -1,3 +1,4 @@
+import { type Message, msg, t } from "@/lib/i18n";
 import * as DocumentPicker from "expo-document-picker";
 import { router } from "expo-router";
 import { Check, FileUp } from "lucide-react-native";
@@ -42,11 +43,11 @@ type Phase =
   | { step: "review"; rows: ReviewRow[] }
   | { step: "done"; outcome: ImportOutcome };
 
-const resultLabels: Record<RowResult, string> = {
-  new: "New",
-  match: "Matches existing",
-  series: "Series payment",
-  duplicate: "Already imported",
+const resultLabels: Record<RowResult, Message> = {
+  new: msg("New"),
+  match: msg("Matches existing"),
+  series: msg("Series payment"),
+  duplicate: msg("Already imported"),
 };
 
 function upload(file: PickedFile, accountId: string, mapping?: ColumnMapping) {
@@ -82,7 +83,7 @@ export default function ImportStatement() {
         setPhase({ step: "review", rows });
       }
     } catch (err) {
-      notifyError(err, "Could not read the file");
+      notifyError(err, t("Could not read the file"));
     } finally {
       setIsBusy(false);
     }
@@ -107,7 +108,7 @@ export default function ImportStatement() {
       invalidateMoney();
       setPhase({ step: "done", outcome });
     } catch (err) {
-      notifyError(err, "Could not import");
+      notifyError(err, t("Could not import"));
     } finally {
       setIsBusy(false);
     }
@@ -144,15 +145,20 @@ export default function ImportStatement() {
       <Page>
         <Card className="items-center gap-3 p-6">
           <IconTile icon={Check} tone="income" size="lg" />
-          <Text variant="heading">Import finished</Text>
+          <Text variant="heading">{t("Import finished")}</Text>
           <Text className="text-center text-sm text-muted-foreground">
-            {created} added, {merged} merged into existing bookings
-            {skipped ? `, ${skipped} already there` : ""}.
+            {[
+              t("{created} added", { created }),
+              t("{merged} merged into existing bookings", { merged }),
+              ...(skipped ? [t("{skipped} already in the account, skipped", { skipped })] : []),
+            ].join(", ")}
           </Text>
         </Card>
-        <Button onPress={() => router.replace("/(tabs)/transactions")}>View transactions</Button>
+        <Button onPress={() => router.replace("/(tabs)/transactions")}>
+          {t("View transactions")}
+        </Button>
         <Button variant="outline" onPress={() => setPhase({ step: "pick" })}>
-          Import another file
+          {t("Import another file")}
         </Button>
       </Page>
     );
@@ -162,24 +168,29 @@ export default function ImportStatement() {
     <Page>
       <Card>
         <CardHeader
-          title="Import a statement"
-          description="A CSV export from your bank. Nothing is saved until you have checked the rows."
+          title={t("Import a statement")}
+          description={t(
+            "A CSV export from your bank. Nothing is saved until you have checked the rows.",
+          )}
         />
         <View className="gap-4 px-5 pb-5">
-          <Field label="Account" hint="Rows are added to this account and matched against it.">
+          <Field
+            label={t("Account")}
+            hint={t("Rows are added to this account and matched against it.")}
+          >
             <ChipPicker
               wrap
-              label="Account"
+              label={t("Account")}
               value={accountId}
               options={[
-                { value: "", label: "No account" },
+                { value: "", label: t("No account") },
                 ...(accounts ?? []).map((a) => ({ value: a.id, label: a.name })),
               ]}
               onChange={setAccountId}
             />
           </Field>
           <Button icon={FileUp} isLoading={isBusy} onPress={pick}>
-            Choose CSV file
+            {t("Choose CSV file")}
           </Button>
         </View>
       </Card>
@@ -199,7 +210,7 @@ interface MappingProps {
 function Mapping({ headers, initial, isBusy, onBack, onContinue }: MappingProps) {
   const [mapping, setMapping] = useState<Partial<ColumnMapping>>(initial ?? {});
   const options = [
-    { value: "", label: "Not in file" },
+    { value: "", label: t("Not in file") },
     ...headers.map((h) => ({ value: h, label: h })),
   ];
 
@@ -207,15 +218,15 @@ function Mapping({ headers, initial, isBusy, onBack, onContinue }: MappingProps)
     <Page>
       <Card>
         <CardHeader
-          title="Which column is which?"
-          description="The columns of this file could not be recognised. Pick them once."
+          title={t("Which column is which?")}
+          description={t("The columns of this file could not be recognised. Pick them once.")}
         />
         <View className="gap-4 px-5 pb-5">
           {mappingFields.map((field) => (
-            <Field key={field.key} label={field.label} hint={field.hint}>
+            <Field key={field.key} label={t(field.label)} hint={field.hint && t(field.hint)}>
               <ChipPicker
                 wrap
-                label={field.label}
+                label={t(field.label)}
                 value={mapping[field.key] ?? ""}
                 options={options}
                 onChange={(value) => setMapping({ ...mapping, [field.key]: value || undefined })}
@@ -226,7 +237,7 @@ function Mapping({ headers, initial, isBusy, onBack, onContinue }: MappingProps)
       </Card>
       <View className="flex-row gap-3">
         <Button variant="outline" className="flex-1" onPress={onBack}>
-          Back
+          {t("Back")}
         </Button>
         <Button
           className="flex-1"
@@ -234,7 +245,7 @@ function Mapping({ headers, initial, isBusy, onBack, onContinue }: MappingProps)
           disabled={!isMappingComplete(mapping)}
           onPress={() => isMappingComplete(mapping) && onContinue(mapping)}
         >
-          Continue
+          {t("Continue")}
         </Button>
       </View>
     </Page>
@@ -264,8 +275,10 @@ function Review({ rows, selected, onSelectedChange, isBusy, onBack, onImport }: 
   return (
     <Page>
       <Text className="text-sm text-muted-foreground">
-        {counts.new} new, {counts.match + counts.series} matching existing bookings,{" "}
-        {counts.duplicate} already imported. Tap a row to leave it out.
+        {t(
+          "{new} new, {match} matching existing bookings, {duplicate} already imported. Tap a row to leave it out.",
+          { new: counts.new, match: counts.match + counts.series, duplicate: counts.duplicate },
+        )}
       </Text>
       <Card className="overflow-hidden">
         {rows.map((row, index) => {
@@ -296,7 +309,7 @@ function Review({ rows, selected, onSelectedChange, isBusy, onBack, onImport }: 
                   {row.description}
                 </Text>
                 <Text variant="caption" numberOfLines={1}>
-                  {row.date} · {resultLabels[row.result]} · {category.emoji} {category.label}
+                  {row.date} · {t(resultLabels[row.result])} · {category.emoji} {category.label}
                 </Text>
               </View>
               <Amount value={row.amount} kind={row.type} />
@@ -306,7 +319,7 @@ function Review({ rows, selected, onSelectedChange, isBusy, onBack, onImport }: 
       </Card>
       <View className="flex-row gap-3">
         <Button variant="outline" className="flex-1" onPress={onBack}>
-          Back
+          {t("Back")}
         </Button>
         <Button
           className="flex-1"
@@ -314,7 +327,7 @@ function Review({ rows, selected, onSelectedChange, isBusy, onBack, onImport }: 
           disabled={selected.size === 0}
           onPress={onImport}
         >
-          {`Import ${selected.size}`}
+          {t("Import {count}", { count: selected.size })}
         </Button>
       </View>
     </Page>

@@ -6,6 +6,8 @@
 import type { APIContext, APIRoute } from "astro";
 import { type output, ZodError, type ZodType } from "zod";
 
+import { t } from "@/lib/i18n";
+
 import { isNotFound, isPbError, isRuleDenial, isUniqueViolation } from "./db/errors";
 
 const JSON_HEADERS = { "Content-Type": "application/json" } as const;
@@ -14,8 +16,9 @@ export function json<T>(data: T, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
 }
 
+/** An error answer. The message is translated here, so routes throw it in English. */
 export function fail(status: number, message: string, code?: string): Response {
-  return new Response(JSON.stringify({ error: message, code }), {
+  return new Response(JSON.stringify({ error: t(message), code }), {
     status,
     headers: JSON_HEADERS,
   });
@@ -71,7 +74,7 @@ export function parse<S extends ZodType>(schema: S, value: unknown): output<S> {
   if (result.success) return result.data;
   const first = result.error.issues[0];
   const where = first?.path.length ? `${first.path.join(".")}: ` : "";
-  throw badRequest(`${where}${first?.message ?? "Invalid input"}`, "validation_failed");
+  throw badRequest(`${where}${t(first?.message ?? "Invalid input")}`, "validation_failed");
 }
 
 /**

@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { requireMembership, requireUser } from "@/server/auth";
 import { badRequest, found, handle, json, parse } from "@/server/http";
 import * as invitations from "@/server/repositories/invitations";
@@ -25,7 +26,10 @@ export const POST = handle(async ({ params, locals }) => {
   }
   const wait = resendWaitSeconds(invitation.lastSentAt);
   if (wait > 0) {
-    throw badRequest(`This invitation was just sent. Try again in ${wait} seconds.`, "too_soon");
+    throw badRequest(
+      t("This invitation was just sent. Try again in {wait} seconds.", { wait }),
+      "too_soon",
+    );
   }
   chargeEmailBudget(invitation.trackerId);
 

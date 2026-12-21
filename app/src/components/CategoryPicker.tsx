@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { View } from "react-native";
@@ -49,7 +50,7 @@ export function CategoryPicker({ type, value, onChange, leading = [] }: Category
   return (
     <View className="gap-2">
       <ChipPicker
-        label="Category"
+        label={t("Category")}
         value={isCreating ? NEW : value}
         options={[
           ...leading,
@@ -58,7 +59,7 @@ export function CategoryPicker({ type, value, onChange, leading = [] }: Category
             label: getCategoryLabel(c.name),
             emoji: c.emoji,
           })),
-          { value: NEW, label: "+ New category" },
+          { value: NEW, label: t("+ New category") },
         ]}
         onChange={(next) => {
           setIsCreating(next === NEW);
@@ -71,12 +72,12 @@ export function CategoryPicker({ type, value, onChange, leading = [] }: Category
             className="flex-1"
             value={name}
             onChangeText={setName}
-            placeholder="Category name"
-            accessibilityLabel="New category name"
+            placeholder={t("Category name")}
+            accessibilityLabel={t("New category name")}
             autoFocus
           />
           <Button size="sm" isLoading={isSaving} disabled={!name.trim()} onPress={create}>
-            Add
+            {t("Add")}
           </Button>
         </View>
       )}

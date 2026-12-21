@@ -1,5 +1,6 @@
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface AmountFieldProps {
@@ -13,7 +14,7 @@ interface AmountFieldProps {
 /** Input v2 `amount`: 64px tall, 30px figures, a euro sign after the number. */
 export function AmountField({ id, value, onChange, isInvalid, className }: AmountFieldProps) {
   return (
-    <Field id={id} label="Amount" className={className}>
+    <Field id={id} label={t("Amount")} className={className}>
       <div className="relative">
         <Input
           id={id}

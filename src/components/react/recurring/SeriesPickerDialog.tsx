@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { errorMessage } from "@/lib/api-client";
 import { formatCurrency } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { scheduleLabel } from "@/lib/recurring/summary";
 import type { Id, RecurringTemplate } from "@/shared/types";
 
@@ -58,7 +59,7 @@ export function SeriesPickerDialog({
       await onConfirm(seriesId);
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, "The change did not go through"));
+      setError(errorMessage(err, t("The change did not go through")));
     } finally {
       setIsBusy(false);
     }
@@ -73,7 +74,7 @@ export function SeriesPickerDialog({
       footer={
         <>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isBusy}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button onClick={confirm} disabled={!seriesId || isBusy}>
             {isBusy && <Loader2 className="animate-spin" />}
@@ -84,10 +85,10 @@ export function SeriesPickerDialog({
     >
       <div className="flex flex-col gap-4">
         {error && <ErrorState message={error} />}
-        <Field id="series-picker" label="Series">
+        <Field id="series-picker" label={t("Series")}>
           <Select value={seriesId} onValueChange={setSeriesId} disabled={isLoading}>
             <SelectTrigger id="series-picker" className="w-full">
-              <SelectValue placeholder={isLoading ? "Loading series" : "Choose a series"} />
+              <SelectValue placeholder={isLoading ? t("Loading series") : t("Choose a series")} />
             </SelectTrigger>
             <SelectContent>
               {sorted.map((s) => (
@@ -102,7 +103,7 @@ export function SeriesPickerDialog({
           </Select>
         </Field>
         {!isLoading && sorted.length === 0 && (
-          <p className="text-sm text-muted-foreground">No other series of this kind yet.</p>
+          <p className="text-sm text-muted-foreground">{t("No other series of this kind yet.")}</p>
         )}
       </div>
     </ResponsiveDialog>

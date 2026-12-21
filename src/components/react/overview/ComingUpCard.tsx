@@ -7,6 +7,7 @@ import { MerchantAvatar } from "@/components/react/shared/MerchantAvatar";
 import { SectionCard } from "@/components/react/shared/SectionCard";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/hooks/useApi";
+import { t, tn } from "@/lib/i18n";
 import { formatDue, frequencyLabel } from "@/lib/transactionDisplay";
 import type { RecurringSuggestion, UpcomingPayment } from "@/shared/types";
 
@@ -33,23 +34,23 @@ export function ComingUpCard() {
   return (
     <SectionCard
       flush
-      title="Coming up"
-      description={`Recurring bookings in the next ${days} days`}
+      title={t("Coming up")}
+      description={t("Recurring bookings in the next {days} days", { days })}
       action={
         <Button variant="outline" size="sm" asChild>
-          <a href="/dashboard/recurring">All series</a>
+          <a href="/dashboard/recurring">{t("All series")}</a>
         </Button>
       }
       className="flex flex-col"
       contentClassName="flex flex-1 flex-col"
     >
       {isLoading ? (
-        <LoadingSkeleton count={3} label="Loading upcoming payments" />
+        <LoadingSkeleton count={3} label={t("Loading upcoming payments")} />
       ) : error ? (
         <p className="px-5 py-4 text-sm text-expense">{error}</p>
       ) : payments.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-muted-foreground">
-          Nothing due in the next {days} days.
+          {t("Nothing due in the next {days} days.", { days })}
         </p>
       ) : (
         <ul className="flex-1">
@@ -82,10 +83,13 @@ export function ComingUpCard() {
         >
           <span className="size-2 rounded-full bg-brand" aria-hidden="true" />
           <span className="flex-1">
-            {suggestionCount} recurring {suggestionCount === 1 ? "payment" : "payments"} found in
-            your history
+            {tn(
+              "{count} recurring payment found in your history",
+              "{count} recurring payments found in your history",
+              suggestionCount,
+            )}
           </span>
-          <span className="text-muted-foreground">Review</span>
+          <span className="text-muted-foreground">{t("Review")}</span>
           <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />
         </button>
       )}

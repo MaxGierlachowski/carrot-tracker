@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useConfirm } from "@/hooks/useConfirm";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
+import { t } from "@/lib/i18n";
 
 interface LeaveTrackerCardProps {
   trackerId: string;
@@ -25,9 +26,9 @@ export function LeaveTrackerCard({ trackerId, trackerName }: LeaveTrackerCardPro
 
   const leave = async () => {
     const ok = await confirm({
-      title: `Leave ${trackerName}?`,
-      description: "You lose access to its transactions. The owner can invite you again.",
-      confirmLabel: "Leave tracker",
+      title: t("Leave {trackerName}?", { trackerName }),
+      description: t("You lose access to its transactions. The owner can invite you again."),
+      confirmLabel: t("Leave tracker"),
       destructive: true,
     });
     if (!ok) return;
@@ -39,18 +40,20 @@ export function LeaveTrackerCard({ trackerId, trackerName }: LeaveTrackerCardPro
       // The session now acts in another tracker (or none); start over there.
       window.location.href = "/dashboard";
     } catch (err) {
-      setError(errorMessage(err, "You could not leave this tracker."));
+      setError(errorMessage(err, t("You could not leave this tracker.")));
       setIsLeaving(false);
     }
   };
 
   return (
     <SectionCard
-      title="Leave tracker"
-      description={`Stop sharing ${trackerName}. Your own bookings in it stay with the tracker.`}
+      title={t("Leave tracker")}
+      description={t("Stop sharing {trackerName}. Your own bookings in it stay with the tracker.", {
+        trackerName,
+      })}
       action={
         <Button variant="outline" onClick={leave} disabled={isLeaving}>
-          {isLeaving ? "Leaving…" : `Leave ${trackerName}`}
+          {isLeaving ? t("Leaving…") : t("Leave {trackerName}", { trackerName })}
         </Button>
       }
     >

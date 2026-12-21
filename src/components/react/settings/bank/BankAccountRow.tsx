@@ -14,9 +14,11 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { api, errorMessage } from "@/lib/api-client";
+import { bankNote } from "@/lib/bankNotes";
 import { summarizeSync, type SyncOutcome } from "@/lib/bankSync";
 import { emit } from "@/lib/events";
 import { formatCurrency } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { relativeDay } from "@/lib/relativeDay";
 import type { Account, BankAccount } from "@/shared/types";
 
@@ -32,11 +34,13 @@ function groupIban(iban: string): string {
 }
 
 function StatusBadge({ account }: { account: BankAccount }) {
-  if (account.lastError) return <Badge variant="expense">Error</Badge>;
-  if (!account.accountId) return <Badge variant="outline">Skipped</Badge>;
-  if (!account.syncEnabled) return <Badge variant="neutral">Paused</Badge>;
-  if (!account.lastSynced) return <Badge variant="neutral">Not synced yet</Badge>;
-  return <Badge variant="income">Synced {relativeDay(account.lastSynced)}</Badge>;
+  if (account.lastError) return <Badge variant="expense">{t("Error")}</Badge>;
+  if (!account.accountId) return <Badge variant="outline">{t("Skipped")}</Badge>;
+  if (!account.syncEnabled) return <Badge variant="neutral">{t("Paused")}</Badge>;
+  if (!account.lastSynced) return <Badge variant="neutral">{t("Not synced yet")}</Badge>;
+  return (
+    <Badge variant="income">{t("Synced {date}", { date: relativeDay(account.lastSynced) })}</Badge>
+  );
 }
 
 interface BankAccountRowProps {
@@ -59,7 +63,7 @@ export function BankAccountRow({ account, accounts, isOwner, onSaved }: BankAcco
     setIsSaving(true);
     try {
       const res = await api.patch<{ sync: SyncOutcome | null }>(`/api/bank/accounts/${id}`, body);
-      toast.success(res?.sync ? summarizeSync(res.sync) : "Saved");
+      toast.success(res?.sync ? summarizeSync(res.sync) : t("Saved"));
       if (body.createAccountName) emit("accounts-changed");
       await onSaved();
       return true;
@@ -86,8 +90,10 @@ export function BankAccountRow({ account, accounts, isOwner, onSaved }: BankAcco
   };
 
   const facts = [
-    account.iban ? groupIban(account.iban) : (account.details ?? "No IBAN"),
-    account.balance !== null ? `balance ${formatCurrency(account.balance)}` : null,
+    account.iban ? groupIban(account.iban) : (account.details ?? t("No IBAN")),
+    account.balance !== null
+      ? t("balance {amount}", { amount: formatCurrency(account.balance) })
+      : null,
   ].filter(Boolean);
   const target = accounts.find((a) => a.id === account.accountId);
 
@@ -97,7 +103,7 @@ export function BankAccountRow({ account, accounts, isOwner, onSaved }: BankAcco
         {isRenaming ? (
           <form onSubmit={rename} className="flex items-center gap-1">
             <Input
-              aria-label="Account name"
+              aria-label={t("Account name")}
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
               onKeyDown={(e) => e.key === "Escape" && setIsRenaming(false)}
@@ -106,10 +112,10 @@ export function BankAccountRow({ account, accounts, isOwner, onSaved }: BankAcco
               autoFocus
             />
             <Button type="submit" size="sm" disabled={isSaving}>
-              Save
+              {t("Save")}
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => setIsRenaming(false)}>
-              Cancel
+              {t("Cancel")}
             </Button>
           </form>
         ) : (
@@ -123,9 +129,9 @@ export function BankAccountRow({ account, accounts, isOwner, onSaved }: BankAcco
                   setIsRenaming(true);
                 }}
                 className="shrink-0 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                aria-label={`Rename ${account.name}`}
+                aria-label={t("Rename {name}", { name: account.name })}
               >
-                Rename
+                {t("Rename")}
               </button>
             )}
           </p>
@@ -133,14 +139,14 @@ export function BankAccountRow({ account, accounts, isOwner, onSaved }: BankAcco
         <p className="font-mono text-xs break-words text-muted-foreground">{facts.join(" · ")}</p>
         {account.lastError && (
           <p role="alert" className="mt-1 text-xs font-medium text-destructive">
-            {account.lastError}
+            {bankNote(account.lastError)}
           </p>
         )}
       </div>
 
       {isOwner ? (
         <>
-          <Field id={`target-${id}`} label="Book into">
+          <Field id={`target-${id}`} label={t("Book into")}>
             <Select
               value={isCreating ? newAccount : (account.accountId ?? none)}
               onValueChange={chooseTarget}
@@ -150,17 +156,17 @@ export function BankAccountRow({ account, accounts, isOwner, onSaved }: BankAcco
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={none}>Don’t import</SelectItem>
+                <SelectItem value={none}>{t("Don’t import")}</SelectItem>
                 {accounts.map((a) => (
                   <SelectItem key={a.id} value={a.id}>
                     {a.name}
                   </SelectItem>
                 ))}
-                <SelectItem value={newAccount}>New account…</SelectItem>
+                <SelectItem value={newAccount}>{t("New account…")}</SelectItem>
               </SelectContent>
             </Select>
           </Field>
-          <Field id={`from-${id}`} label="Import from">
+          <Field id={`from-${id}`} label={t("Import from")}>
             <Input
               id={`from-${id}`}
               type="date"
@@ -175,7 +181,7 @@ export function BankAccountRow({ account, accounts, isOwner, onSaved }: BankAcco
         </>
       ) : (
         <p className="text-muted-foreground lg:col-span-2 lg:self-center">
-          {target ? `Books into ${target.name}` : "Not imported"}
+          {target ? t("Books into {name}", { name: target.name }) : t("Not imported")}
         </p>
       )}
 
@@ -183,7 +189,7 @@ export function BankAccountRow({ account, accounts, isOwner, onSaved }: BankAcco
         <StatusBadge account={account} />
         {isOwner && account.accountId && (
           <span className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span id={`auto-${id}`}>Auto-sync</span>
+            <span id={`auto-${id}`}>{t("Auto-sync")}</span>
             <Switch
               aria-labelledby={`auto-${id}`}
               checked={account.syncEnabled}
@@ -202,7 +208,7 @@ export function BankAccountRow({ account, accounts, isOwner, onSaved }: BankAcco
             if (await patch({ createAccountName: newName.trim() })) setIsCreating(false);
           }}
         >
-          <Field id={`new-${id}`} label="New account name" className="flex-1">
+          <Field id={`new-${id}`} label={t("New account name")} className="flex-1">
             <Input
               id={`new-${id}`}
               value={newName}
@@ -211,10 +217,10 @@ export function BankAccountRow({ account, accounts, isOwner, onSaved }: BankAcco
             />
           </Field>
           <Button type="submit" disabled={isSaving || !newName.trim()}>
-            Create and import
+            {t("Create and import")}
           </Button>
           <Button type="button" variant="ghost" onClick={() => setIsCreating(false)}>
-            Cancel
+            {t("Cancel")}
           </Button>
         </form>
       )}

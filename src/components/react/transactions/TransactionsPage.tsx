@@ -12,6 +12,7 @@ import { type SortField, useTransactions } from "@/hooks/useTransactions";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
 import { formatSignedCurrency } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import type { CategorizeResponse } from "@/shared/types";
 
 import { allCategories, byAi, ListToolbar, needsReview, type SortValue } from "./ListToolbar";
@@ -63,7 +64,9 @@ export default function TransactionsPage({
   const { summary } = useSummary(filters);
 
   const recategorize = async () => {
-    const transactionIds = list.transactions.filter((t) => t.type !== "transfer").map((t) => t.id);
+    const transactionIds = list.transactions
+      .filter((tx) => tx.type !== "transfer")
+      .map((tx) => tx.id);
     if (!transactionIds.length) return;
     setIsCategorizing(true);
     try {
@@ -72,43 +75,52 @@ export default function TransactionsPage({
       });
       const byModel = results.filter((r) => r.source === "ai").length;
       if (aiStatus === "failed") {
-        toast.warning("AI unavailable", {
-          description: `${results.length} categorized without it and marked for review.`,
+        toast.warning(t("AI unavailable"), {
+          description: t("{count} categorized without it and marked for review.", {
+            count: results.length,
+          }),
         });
       } else {
-        toast.success(`Categorized ${results.length} on this page`, {
-          description: `${byModel} by AI, ${results.length - byModel} from rules, history or keywords.`,
+        toast.success(t("Categorized {count} on this page", { count: results.length }), {
+          description: t("{byModel} by AI, {count} from rules, history or keywords.", {
+            byModel,
+            count: results.length - byModel,
+          }),
         });
       }
       emit("transactions-changed");
     } catch (err) {
-      toast.error(errorMessage(err, "Re-categorization failed"));
+      toast.error(errorMessage(err, t("Re-categorization failed")));
     } finally {
       setIsCategorizing(false);
     }
   };
 
   const description = summary
-    ? `${summary.transactionCount} bookings · ${formatSignedCurrency(summary.totalExpenses, "expense")} spent, ${formatSignedCurrency(summary.totalIncome, "income")} income`
-    : "Every booking in the selected period.";
+    ? t("{count} bookings · {spent} spent, {income} income", {
+        count: summary.transactionCount,
+        spent: formatSignedCurrency(summary.totalExpenses, "expense"),
+        income: formatSignedCurrency(summary.totalIncome, "income"),
+      })
+    : t("Every booking in the selected period.");
 
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title="Transactions"
+        title={t("Transactions")}
         description={description}
         actions={
           <>
             {list.aiEnabled && (
               <Button variant="outline" onClick={recategorize} disabled={isCategorizing}>
                 {isCategorizing ? <Loader2 className="animate-spin" /> : <Sparkles />}
-                Re-categorize with AI
+                {t("Re-categorize with AI")}
               </Button>
             )}
             <Button variant="outline" asChild className="max-lg:hidden">
               <a href="/dashboard/upload-statement">
                 <Upload />
-                Import CSV
+                {t("Import CSV")}
               </a>
             </Button>
           </>

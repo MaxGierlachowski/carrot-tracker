@@ -1,6 +1,7 @@
 ---
 import { TripDetail } from "@/components/react/trips/TripDetail";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import { t } from "@/lib/i18n";
 
 const { id } = Astro.params;
 
@@ -10,8 +11,10 @@ if (!id) {
 ---
 
 <DashboardLayout
-  title="Trip Details - Carrot Tracker"
-  description="View and manage trip details, track expenses and income, and visualize spending patterns."
+  title={`${t("Trip Details")} - Carrot Tracker`}
+  description={t(
+    "View and manage trip details, track expenses and income, and visualize spending patterns.",
+  )}
 >
   {/* client:only: the trip loads in the browser, so there is nothing to render on the server. */}
   <TripDetail client:only="react" tripId={id} />

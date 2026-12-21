@@ -4,6 +4,7 @@ import { SectionCard } from "@/components/react/shared/SectionCard";
 import { Button } from "@/components/ui/button";
 import { budgetTotals, isBought, itemLine, itemSpent } from "@/lib/budgetView";
 import { formatCurrency } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Budget, BudgetItem, BudgetStatus, Transaction } from "@/shared/types";
 
@@ -18,40 +19,45 @@ interface ItemListProps {
 
 /** The planned purchases with what each cost, plus what was bought off the list. */
 export function ItemList({ budget, items, transactions, status, onAdd, onOpen }: ItemListProps) {
-  const byId = new Map(transactions.map((t) => [t.id, t]));
+  const byId = new Map(transactions.map((tx) => [tx.id, tx]));
   const { planned, bought, offList } = budgetTotals(status, items, transactions, budget.amounts);
 
   return (
     <SectionCard
-      title="Items"
+      title={t("Items")}
       description={
         items.length
-          ? `Planned ${formatCurrency(planned)} · bought ${bought} of ${items.length}`
-          : "Plan what you want to buy"
+          ? t("Planned {amount} · bought {bought} of {count}", {
+              amount: formatCurrency(planned),
+              bought,
+              count: items.length,
+            })
+          : t("Plan what you want to buy")
       }
       flush
       action={
         <Button variant="outline" size="sm" onClick={onAdd}>
           <Plus />
-          Add item
+          {t("Add item")}
         </Button>
       }
     >
       {items.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-muted-foreground">
-          Add who or what you are buying for, with a planned amount. Tick items off by linking the
-          booking that paid for them.
+          {t(
+            "Add who or what you are buying for, with a planned amount. Tick items off by linking the booking that paid for them.",
+          )}
         </p>
       ) : (
         <table className="w-full text-sm">
           <thead>
             <tr className="text-xs text-muted-foreground">
               <th className="w-12 py-2 pl-5">
-                <span className="sr-only">Bought</span>
+                <span className="sr-only">{t("Bought")}</span>
               </th>
-              <th className="py-2 text-left font-normal">For</th>
-              <th className="py-2 text-right font-normal">Planned</th>
-              <th className="py-2 pr-5 text-right font-normal">Spent</th>
+              <th className="py-2 text-left font-normal">{t("For")}</th>
+              <th className="py-2 text-right font-normal">{t("Planned")}</th>
+              <th className="py-2 pr-5 text-right font-normal">{t("Spent")}</th>
             </tr>
           </thead>
           <tbody>
@@ -67,7 +73,9 @@ export function ItemList({ budget, items, transactions, status, onAdd, onOpen }:
                         isDone ? "border-income bg-income text-white" : "border-input",
                       )}
                     >
-                      {isDone && <Check className="size-3" strokeWidth={3} aria-label="Bought" />}
+                      {isDone && (
+                        <Check className="size-3" strokeWidth={3} aria-label={t("Bought")} />
+                      )}
                     </span>
                   </td>
                   <td className="py-2.5">
@@ -100,8 +108,10 @@ export function ItemList({ budget, items, transactions, status, onAdd, onOpen }:
                 <td />
                 <td className="py-2.5">
                   <span className="flex flex-col">
-                    Not on the list
-                    <span className="text-xs text-muted-foreground">Other counted bookings</span>
+                    {t("Not on the list")}
+                    <span className="text-xs text-muted-foreground">
+                      {t("Other counted bookings")}
+                    </span>
                   </span>
                 </td>
                 <td className="py-2.5 text-right text-muted-foreground tabular-nums">

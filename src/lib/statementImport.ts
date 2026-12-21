@@ -1,4 +1,5 @@
 import type { ApiClient } from "@/lib/api-client";
+import { type Message, msg } from "@/lib/i18n";
 import type {
   ColumnMapping,
   MerchantPreview,
@@ -129,17 +130,25 @@ export interface ImportOutcome {
 export type ColumnKey = keyof ColumnMapping;
 
 /** The columns a statement needs, for picking them by hand when detection fails. */
-export const mappingFields: { key: ColumnKey; label: string; hint?: string }[] = [
-  { key: "dateColumn", label: "Date (required)" },
-  { key: "descriptionColumn", label: "Description (required)" },
-  { key: "amountColumn", label: "Amount", hint: "One signed column. Or use debit and credit." },
-  { key: "debitColumn", label: "Debit (money out)" },
-  { key: "creditColumn", label: "Credit (money in)" },
-  { key: "counterpartyColumn", label: "Payee or payer", hint: "Preferred over the description." },
+export const mappingFields: { key: ColumnKey; label: Message; hint?: Message }[] = [
+  { key: "dateColumn", label: msg("Date (required)") },
+  { key: "descriptionColumn", label: msg("Description (required)") },
+  {
+    key: "amountColumn",
+    label: msg("Amount"),
+    hint: msg("One signed column. Or use debit and credit."),
+  },
+  { key: "debitColumn", label: msg("Debit (money out)") },
+  { key: "creditColumn", label: msg("Credit (money in)") },
+  {
+    key: "counterpartyColumn",
+    label: msg("Payee or payer"),
+    hint: msg("Preferred over the description."),
+  },
   {
     key: "indicatorColumn",
-    label: "Debit/credit marker",
-    hint: "S/H column for unsigned amounts.",
+    label: msg("Debit/credit marker"),
+    hint: msg("S/H column for unsigned amounts."),
   },
 ];
 

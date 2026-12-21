@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -43,10 +44,10 @@ export function BudgetForm({ budget, onSaved, onCancel }: BudgetFormProps) {
         ? await api.patch<Budget>(`/api/budgets/${budget.id}`, body)
         : await api.post<Budget>("/api/budgets", body);
       invalidateMoney();
-      notify(budget ? "Budget saved" : `${saved.title} created`);
+      notify(budget ? t("Budget saved") : t("{title} created", { title: saved.title }));
       onSaved(saved);
     } catch (err) {
-      setError(errorMessage(err, "Could not save the budget"));
+      setError(errorMessage(err, t("Could not save the budget")));
     } finally {
       setIsSaving(false);
     }
@@ -56,7 +57,7 @@ export function BudgetForm({ budget, onSaved, onCancel }: BudgetFormProps) {
     <View className="gap-4">
       {error && <Text className="text-sm text-expense">{error}</Text>}
       <View className="flex-row gap-3">
-        <Field label="Icon" className="w-20">
+        <Field label={t("Icon")} className="w-20">
           <Input
             value={draft.emoji}
             maxLength={4}
@@ -65,15 +66,15 @@ export function BudgetForm({ budget, onSaved, onCancel }: BudgetFormProps) {
             className="text-center"
           />
         </Field>
-        <Field label="Name" className="flex-1">
+        <Field label={t("Name")} className="flex-1">
           <Input
             value={draft.title}
             onChangeText={(title) => set({ title })}
-            placeholder="e.g. Christmas gifts 2027"
+            placeholder={t("e.g. Christmas gifts 2027")}
           />
         </Field>
       </View>
-      <Field label="Budget">
+      <Field label={t("Budget")}>
         <Input
           value={draft.amount}
           onChangeText={(amount) => set({ amount })}
@@ -81,9 +82,9 @@ export function BudgetForm({ budget, onSaved, onCancel }: BudgetFormProps) {
           placeholder="500,00 €"
         />
       </Field>
-      <Field label="Period">
+      <Field label={t("Period")}>
         <Segmented
-          label="Period"
+          label={t("Period")}
           value={draft.period}
           options={periodOptions}
           onChange={(period) => set({ period })}
@@ -91,22 +92,28 @@ export function BudgetForm({ budget, onSaved, onCancel }: BudgetFormProps) {
       </Field>
       {draft.period === "range" && (
         <View className="flex-row gap-3">
-          <Field label="From" className="flex-1">
+          <Field label={t("From")} className="flex-1">
             <DateField
-              label="From"
+              label={t("From")}
               value={draft.startDate}
               onChange={(startDate) => set({ startDate })}
             />
           </Field>
-          <Field label="To" className="flex-1">
-            <DateField label="To" value={draft.endDate} onChange={(endDate) => set({ endDate })} />
+          <Field label={t("To")} className="flex-1">
+            <DateField
+              label={t("To")}
+              value={draft.endDate}
+              onChange={(endDate) => set({ endDate })}
+            />
           </Field>
         </View>
       )}
 
       <Field
-        label="What counts"
-        hint="Every expense in these categories and dates counts automatically. You can add other bookings by hand."
+        label={t("What counts")}
+        hint={t(
+          "Every expense in these categories and dates counts automatically. You can add other bookings by hand.",
+        )}
       >
         <View className="flex-row flex-wrap gap-2">
           {categories.map((c) => (
@@ -121,30 +128,32 @@ export function BudgetForm({ budget, onSaved, onCancel }: BudgetFormProps) {
         </View>
       </Field>
       <SwitchRow
-        label="Suggest matching bookings"
-        hint="When a booking from a shop already in the budget comes in, we ask instead of guessing."
+        label={t("Suggest matching bookings")}
+        hint={t(
+          "When a booking from a shop already in the budget comes in, we ask instead of guessing.",
+        )}
         value={draft.askOnMatch}
         onChange={(askOnMatch) => set({ askOnMatch })}
       />
       <SwitchRow
-        label="Item list"
-        hint="Plan what you want to buy with an amount each, like gifts per person."
+        label={t("Item list")}
+        hint={t("Plan what you want to buy with an amount each, like gifts per person.")}
         value={draft.itemsEnabled}
         onChange={(itemsEnabled) => set({ itemsEnabled })}
       />
 
       <Text variant="overline" className="border-t border-border pt-4">
-        Reminders
+        {t("Reminders")}
       </Text>
       <SwitchRow
-        label="After every booking"
-        hint={'For example "88 € of 500 € left, 14 days to go"'}
+        label={t("After every booking")}
+        hint={t('For example "88 € of 500 € left, 14 days to go"')}
         value={draft.notifyEach}
         onChange={(notifyEach) => set({ notifyEach })}
       />
-      <Field label="Warn at" hint="Turns amber from this share">
+      <Field label={t("Warn at")} hint={t("Turns amber from this share")}>
         <Segmented
-          label="Warn at"
+          label={t("Warn at")}
           value={draft.warnAt}
           options={warnOptions.map((value) => ({ value, label: `${value} %` }))}
           onChange={(warnAt) => set({ warnAt })}
@@ -153,10 +162,10 @@ export function BudgetForm({ budget, onSaved, onCancel }: BudgetFormProps) {
 
       <View className="flex-row gap-3">
         <Button variant="outline" className="flex-1" onPress={onCancel} disabled={isSaving}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button className="flex-1" onPress={save} isLoading={isSaving}>
-          {budget ? "Save changes" : "Create budget"}
+          {budget ? t("Save changes") : t("Create budget")}
         </Button>
       </View>
     </View>

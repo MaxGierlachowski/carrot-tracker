@@ -4,6 +4,7 @@ import { ErrorState } from "@/components/react/shared/ErrorState";
 import { useAccounts } from "@/hooks/useAccounts";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
+import { t } from "@/lib/i18n";
 import type { ColumnMapping, ParseError } from "@/lib/parsers/types";
 import {
   defaultSelection,
@@ -79,7 +80,7 @@ export default function BankStatementUpload({
     try {
       show(await uploadStatement(target, accountId, columns));
     } catch (err) {
-      setError(errorMessage(err, "The file could not be read."));
+      setError(errorMessage(err, t("The file could not be read.")));
     } finally {
       setIsBusy(false);
     }
@@ -105,7 +106,7 @@ export default function BankStatementUpload({
       emit("transactions-changed");
       setPhase({ step: "done", outcome });
     } catch (err) {
-      setError(errorMessage(err, "The import failed. Nothing was lost; try again."));
+      setError(errorMessage(err, t("The import failed. Nothing was lost; try again.")));
     } finally {
       setIsBusy(false);
     }
@@ -115,23 +116,23 @@ export default function BankStatementUpload({
   const rowCount = phase.step === "review" ? phase.rows.length : null;
   const steps: StepInfo[] = [
     {
-      title: "Upload file",
+      title: t("Upload file"),
       detail: file
-        ? `${file.name}${rowCount !== null ? ` · ${rowCount} rows` : ""}`
-        : "CSV, up to 5 MB",
+        ? `${file.name}${rowCount !== null ? ` · ${t("{rowCount} rows", { rowCount })}` : ""}`
+        : t("CSV, up to 5 MB"),
     },
     {
-      title: "Map columns",
+      title: t("Map columns"),
       detail:
         phase.step === "mapping"
-          ? "Pick date, description and amount"
+          ? t("Pick date, description and amount")
           : mapping
-            ? "Mapped by hand"
-            : "Detected automatically",
+            ? t("Mapped by hand")
+            : t("Detected automatically"),
     },
     {
-      title: "Review and import",
-      detail: accountName ? `Into account ${accountName}` : "Into no account",
+      title: t("Review and import"),
+      detail: accountName ? t("Into account {accountName}", { accountName }) : t("Into no account"),
     },
   ];
 
@@ -155,7 +156,7 @@ export default function BankStatementUpload({
         />
       )}
 
-      {phase.step === "mapping" && error && <ErrorState title="Not read" message={error} />}
+      {phase.step === "mapping" && error && <ErrorState title={t("Not read")} message={error} />}
 
       {phase.step === "mapping" && file && (
         <MappingStep
