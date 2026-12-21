@@ -7,13 +7,29 @@
 #
 # Needs fastlane and the App Store Connect API key:
 #   ASC_KEY_ID, ASC_ISSUER_ID and either ASC_KEY_P8 (the key itself) or ASC_KEY_PATH.
+# The review contact (fastlane/review) is only sent when ASC_REVIEW_PHONE is set,
+# because App Store Connect requires a phone number with it. ASC_REVIEW_DEMO_USER
+# and ASC_REVIEW_DEMO_PASSWORD add the demo login; neither is kept in the repository.
 # Run from app/: scripts/store/app-store-listing.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 : "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}"
 key_json=$(mktemp)
-trap 'rm -f "$key_json"' EXIT
+metadata=$(mktemp -d)
+trap 'rm -rf "$key_json" "$metadata"' EXIT
+cp -R fastlane/metadata/ios/. "$metadata"
+if [ -n "${ASC_REVIEW_PHONE:-}" ]; then
+  mkdir "$metadata/review_information"
+  cp fastlane/review/*.txt "$metadata/review_information/"
+  printf '%s' "$ASC_REVIEW_PHONE" > "$metadata/review_information/phone_number.txt"
+  if [ -n "${ASC_REVIEW_DEMO_USER:-}" ]; then
+    printf '%s' "$ASC_REVIEW_DEMO_USER" > "$metadata/review_information/demo_user.txt"
+    printf '%s' "${ASC_REVIEW_DEMO_PASSWORD:-}" > "$metadata/review_information/demo_password.txt"
+  fi
+else
+  echo "ASC_REVIEW_PHONE is not set: the review contact is left as it is in App Store Connect."
+fi
 node -e '
   const fs = require("fs");
   let key = process.env.ASC_KEY_P8 || fs.readFileSync(process.env.ASC_KEY_PATH, "utf8");
@@ -33,7 +49,7 @@ fastlane deliver \
   --app_identifier "$bundle_id" \
   --app_version "$version" \
   --platform ios \
-  --metadata_path fastlane/metadata/ios \
+  --metadata_path "$metadata" \
   --screenshots_path fastlane/screenshots/ios \
   --app_rating_config_path fastlane/rating.json \
   --skip_binary_upload true \
