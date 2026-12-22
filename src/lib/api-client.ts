@@ -61,7 +61,7 @@ export interface ApiClientOptions {
   /** Sees every response before its body is read, e.g. to keep a session. */
   onResponse?: (response: Response) => void;
   /** Defaults to the global `fetch`. */
-  fetch?: typeof fetch;
+  fetch?: (url: string, init: RequestInit) => Promise<Response>;
   /** Fetch credentials mode. The native app manages its cookies itself. */
   credentials?: RequestCredentials;
 }
@@ -139,8 +139,16 @@ export function createApiClient(options: ApiClientOptions = {}) {
 
 export type ApiClient = ReturnType<typeof createApiClient>;
 
+/** The server marks a demo page on <html>; its data then stays in the browser. */
+async function browserFetch(url: string, init: RequestInit): Promise<Response> {
+  const demoId = typeof document === "undefined" ? null : document.documentElement.dataset.demo;
+  if (!demoId) return fetch(url, init);
+  const { browserDemoFetch } = await import("@/lib/demo/browser");
+  return browserDemoFetch(demoId)(url, init);
+}
+
 /** The web app's client: same origin, cookie session. */
-export const api = createApiClient();
+export const api = createApiClient({ fetch: browserFetch });
 
 /** The message to show a user for any thrown value. */
 export function errorMessage(err: unknown, fallback = t("Something went wrong")): string {

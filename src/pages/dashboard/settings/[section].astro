@@ -1,8 +1,7 @@
 ---
 import { isSettingsSlug } from "@/components/settings/sections";
 import SettingsPage from "@/components/settings/SettingsPage.astro";
-import { t } from "@/lib/i18n";
-import * as trackers from "@/server/repositories/trackers";
+import { currentTracker } from "@/server/currentTracker";
 
 const { section } = Astro.params;
 if (!isSettingsSlug(section)) return Astro.redirect("/dashboard/settings");
@@ -10,18 +9,15 @@ if (!isSettingsSlug(section)) return Astro.redirect("/dashboard/settings");
 // Membership is confirmed here so the page cannot render settings for a
 // tracker the user has left.
 const user = Astro.locals.user;
-const trackerId = Astro.cookies.get("current_tracker_id")?.value ?? null;
-if (!trackerId || !user) return Astro.redirect("/dashboard");
-const membership = await trackers.getMembership(Astro.locals.pb, trackerId, user.id);
-if (!membership) return Astro.redirect("/dashboard");
-const tracker = await trackers.getById(Astro.locals.pb, trackerId);
+const tracker = await currentTracker(Astro.locals, Astro.cookies);
+if (!tracker || !user) return Astro.redirect("/dashboard");
 ---
 
 <SettingsPage
   section={section}
-  trackerId={trackerId}
-  trackerName={tracker?.name ?? t("My Tracker")}
+  trackerId={tracker.id}
+  trackerName={tracker.name}
   userId={user.id}
   email={user.email}
-  isOwner={membership.role === "owner"}
+  isOwner={tracker.isOwner}
 />

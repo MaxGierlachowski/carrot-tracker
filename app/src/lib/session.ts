@@ -5,6 +5,7 @@
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 
+import { demoUser } from "@/lib/demo/session";
 import type { AuthUser } from "@/shared/types";
 
 import { applyCookieChanges, type CookieChanges, type CookieJar } from "./cookies";
@@ -14,6 +15,9 @@ export const DEFAULT_SERVER_URL =
   process.env.EXPO_PUBLIC_API_URL ?? "https://tracker.hosting.home.mxgi.io";
 
 const STORAGE_KEY = "carrot-session";
+
+/** Stands in for the session cookie while the demo runs; no server ever sees it. */
+const DEMO_SESSION = "demo";
 
 export interface SessionState {
   serverUrl: string;
@@ -40,6 +44,13 @@ export const session = {
   get: () => state,
 
   isSignedIn: () => Boolean(state.jar.pb_auth),
+
+  isDemo: () => state.jar.pb_auth === DEMO_SESSION,
+
+  /** Opens the app with sample data. `signOut` ends it. */
+  startDemo() {
+    update({ jar: { pb_auth: DEMO_SESSION }, user: demoUser });
+  },
 
   async load() {
     try {

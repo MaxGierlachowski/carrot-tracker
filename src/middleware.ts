@@ -1,6 +1,7 @@
 import type { APIContext, MiddlewareNext } from "astro";
 import { defineMiddleware } from "astro:middleware";
 
+import { DEMO_COOKIE, demoUser } from "@/lib/demo/session";
 import { LANGUAGE_COOKIE } from "@/lib/i18n";
 import { AUTH_COOKIE } from "@/server/auth";
 import { createUserPb } from "@/server/db/pb";
@@ -74,6 +75,15 @@ async function answer(context: APIContext, next: MiddlewareNext): Promise<Respon
   }
 
   locals.pb = pb;
+
+  // The demo needs no account: its pages open, its data never leaves the
+  // browser, and /api stays closed. Signing in ends it.
+  const demoId = cookies.get(DEMO_COOKIE)?.value;
+  if (demoId && locals.user) cookies.delete(DEMO_COOKIE, { path: "/" });
+  else if (demoId && /^\/dashboard(\/|$)/.test(pathname)) {
+    locals.user = demoUser;
+    locals.demoId = demoId;
+  }
 
   const isPublicApi = PUBLIC_API.some((p) => pathname.startsWith(p));
   const isProtected =

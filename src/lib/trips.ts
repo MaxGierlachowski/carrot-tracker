@@ -6,7 +6,7 @@ import { format } from "date-fns";
 
 import { formatPattern, parseDateString } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import type { Trip } from "@/shared/types";
+import type { Transaction, Trip, TripTotals } from "@/shared/types";
 
 import { daysBetween } from "./dates";
 
@@ -72,5 +72,26 @@ export function tripDates(trip: TripDates, max = 31): string[] | null {
     const d = new Date(start);
     d.setDate(start.getDate() + i);
     return format(d, "yyyy-MM-dd");
+  });
+}
+
+const cents = (n: number) => Math.round(n * 100);
+
+/** Count, spending and income of each trip, from the linked bookings in `rows`. */
+export function totalsOfTrips(trips: readonly Trip[], rows: readonly Transaction[]): TripTotals[] {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+
+  return trips.map((trip) => {
+    let count = 0;
+    let expenses = 0;
+    let income = 0;
+    for (const id of trip.transactionIds) {
+      const row = byId.get(id);
+      if (!row) continue;
+      count++;
+      if (row.type === "expense") expenses += cents(row.amount);
+      else income += cents(row.amount);
+    }
+    return { tripId: trip.id, count, expenses: expenses / 100, income: income / 100 };
   });
 }

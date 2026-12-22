@@ -300,6 +300,21 @@ product. Every feature ships on both in the same pull request.
   web only goes into its `webOnly` list with the reason; keep that list short.
 - After changing shared code, run both `npm run ci` and `cd app && npm run ci`.
 
+## Demo mode
+
+App reviewers and visitors open the whole app without an account: "Try the demo" on the
+sign in screen, `carrottracker://demo` (`?screen=budgets` for a screen) or `/demo` on the web.
+
+- `src/lib/demo/` stands in for `fetch` in the API client and answers every `/api` call from
+  made-up data on the device. No server is asked, and `/api` stays closed to demo visitors.
+- A new or changed API route needs its answer in `src/lib/demo/routes.ts`, built on the same
+  schemas and `src/lib` rules as the real one. `src/parity.test.ts` fails when one is missing;
+  what needs a bank or an email goes into its `notInDemo` list and says so to the visitor.
+- A new screen should have something to show: add it to `src/lib/demo/seed.ts`, in English and
+  German, with invented names only.
+- Pages find their tracker with `currentTracker()` from `@/server/currentTracker`, which knows
+  the demo.
+
 ## German and English
 
 Every text people see exists in English and German, on the web, in the app and in
