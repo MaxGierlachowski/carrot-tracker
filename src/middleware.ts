@@ -23,9 +23,16 @@ const REDIRECT_INSTEAD_OF_401 = ["/api/invitations/confirm"];
  * Reachable without a session cookie. Auth endpoints must work while signed
  * out; the MCP endpoint and the bank-sync trigger authenticate with their own
  * tokens. The bank callback hands app connections on to the app, which has no
- * browser session, and sends signed-out browsers to sign in itself.
+ * browser session, and sends signed-out browsers to sign in itself. Chatwoot's
+ * webhook carries its secret in the path.
  */
-const PUBLIC_API = ["/api/auth/", "/api/mcp", "/api/bank/sync-all", "/api/bank/callback"];
+const PUBLIC_API = [
+  "/api/auth/",
+  "/api/mcp",
+  "/api/bank/sync-all",
+  "/api/bank/callback",
+  "/api/support/webhook/",
+];
 
 // Module scope: runs once, when the server first loads the middleware.
 startBankSyncScheduler();

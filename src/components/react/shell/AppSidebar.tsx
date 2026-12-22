@@ -24,10 +24,12 @@ interface AppSidebarProps {
   active: NavKey | null;
   /** The filter query of the server-rendered page. */
   initialQuery: string;
+  /** Whether this server has a support chat. */
+  hasSupport: boolean;
 }
 
 /** The desktop navigation (lg and up). */
-export default function AppSidebar({ user, active, initialQuery }: AppSidebarProps) {
+export default function AppSidebar({ user, active, initialQuery, hasSupport }: AppSidebarProps) {
   const query = useFilterQuery(initialQuery);
 
   // On desktop "new transaction" is the full add page; MobileChrome opens a
@@ -99,6 +101,9 @@ export default function AppSidebar({ user, active, initialQuery }: AppSidebarPro
       </nav>
 
       <div className="mt-auto flex flex-col gap-1 border-t pt-3">
+        {hasSupport && (
+          <NavLink item={navItems.support} query={query} isActive={active === "support"} />
+        )}
         <InvitationNotifications variant="sidebar" />
         <UserMenu user={user} />
       </div>

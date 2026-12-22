@@ -5,6 +5,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import type { Filters } from "@/lib/filters";
+import { supportPollMs } from "@/lib/support";
 import { listParams, type TransactionPage, type TransactionQuery } from "@/lib/transactionQuery";
 import type {
   Account,
@@ -15,6 +16,7 @@ import type {
   CategoryTotal,
   RecurringTemplate,
   Summary,
+  SupportMessage,
   Tracker,
   Transaction,
   TransactionType,
@@ -141,5 +143,22 @@ export function usePendingBudgets() {
   return useQuery({
     queryKey: ["budgets", "pending"],
     queryFn: () => api.get<BudgetCheck>("/api/budgets/pending"),
+  });
+}
+
+/** Whether this server offers the support chat. */
+export function useHasSupport() {
+  return useQuery({
+    queryKey: ["support", "status"],
+    queryFn: async () => (await api.get<{ enabled: boolean }>("/api/support/status")).enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useSupportMessages() {
+  return useQuery({
+    queryKey: ["support", "messages"],
+    queryFn: () => api.get<SupportMessage[]>("/api/support/messages"),
+    refetchInterval: supportPollMs,
   });
 }

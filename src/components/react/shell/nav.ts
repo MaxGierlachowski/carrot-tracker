@@ -4,6 +4,7 @@ import {
   Landmark,
   List,
   type LucideIcon,
+  MessageCircle,
   PiggyBank,
   Plane,
   Repeat,
@@ -23,6 +24,7 @@ export type NavKey =
   | "budgets"
   | "import"
   | "bank"
+  | "support"
   | "settings";
 
 export interface NavItem {
@@ -51,6 +53,7 @@ export const navItems: Record<NavKey, NavItem> = {
   budgets: item("budgets", PiggyBank),
   import: item("import", Upload),
   bank: item("bank", Landmark),
+  support: item("support", MessageCircle),
   settings: { key: "settings", label: msg("Settings"), href: screens.general.web, icon: Settings },
 };
 
@@ -64,7 +67,15 @@ export const mainNav: NavKey[] = [
 ];
 export const dataNav: NavKey[] = ["import", "bank"];
 /** What the mobile "More" sheet holds: everything not in the tab bar. */
-export const moreNav: NavKey[] = ["recurring", "trips", "budgets", "import", "bank", "settings"];
+export const moreNav: NavKey[] = [
+  "recurring",
+  "trips",
+  "budgets",
+  "import",
+  "bank",
+  "support",
+  "settings",
+];
 
 /** Which nav item a path belongs to. Bank sync lives under settings but has its own item. */
 export function navKeyForPath(pathname: string): NavKey | null {
@@ -76,7 +87,7 @@ export function navKeyForPath(pathname: string): NavKey | null {
   if (path.startsWith("/dashboard/add-") || path.startsWith("/dashboard/transactions")) {
     return "transactions";
   }
-  for (const key of ["recurring", "statistics", "trips", "budgets"] as const) {
+  for (const key of ["recurring", "statistics", "trips", "budgets", "support"] as const) {
     if (path.startsWith(`/dashboard/${key}`)) return key;
   }
   return null;

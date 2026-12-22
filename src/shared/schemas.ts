@@ -619,3 +619,18 @@ export const updateBudgetItemBody = z.object({
 });
 
 export const budgetCheckQuery = z.object({ transactionId: recordId });
+
+export const supportMessageBody = z.object({ text: z.string().trim().min(1).max(4000) });
+
+/** The part of Chatwoot's `message_created` webhook that the reply email needs. */
+export const supportWebhookBody = z.object({
+  event: z.string(),
+  message_type: z.string().optional(),
+  private: z.boolean().optional(),
+  conversation: z
+    .object({
+      custom_attributes: z.object({ language: z.string().optional() }).nullish(),
+      meta: z.object({ sender: z.object({ email: z.string().nullish() }) }),
+    })
+    .optional(),
+});

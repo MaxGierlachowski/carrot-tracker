@@ -4,6 +4,7 @@ import MobileChrome from "@/components/react/shell/MobileChrome";
 import { filterQuery, type NavKey, navKeyForPath } from "@/components/react/shell/nav";
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import { t } from "@/lib/i18n";
+import { isSupportConfigured } from "@/server/services/support";
 
 interface Props {
   title: string;
@@ -54,6 +55,7 @@ const initialQuery = filterQuery(Astro.url.search);
         user={shellUser}
         active={activeKey}
         initialQuery={initialQuery}
+        hasSupport={isSupportConfigured}
       />
     </aside>
     <div class="min-w-0 flex-1 lg:py-2 lg:pr-2">
@@ -63,6 +65,7 @@ const initialQuery = filterQuery(Astro.url.search);
         user={shellUser}
         active={activeKey}
         initialQuery={initialQuery}
+        hasSupport={isSupportConfigured}
       />
       <main
         id="main"

@@ -20,6 +20,9 @@ export function requestLanguage(
   return isLanguage(chosen) ? chosen : parseAcceptLanguage(header);
 }
 
+/** Runs something outside a request, such as an email, in `language`. */
+export const inLanguage = <T>(language: Language, run: () => T): T => current.run(language, run);
+
 /**
  * Answers a request in `language`. Astro renders a page while its body is
  * read, which happens after the middleware returned, so the HTML is read here
