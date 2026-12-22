@@ -1,1 +1,1 @@
-app-store@alias.mxgi.io
+play-store@alias.mxgi.io
