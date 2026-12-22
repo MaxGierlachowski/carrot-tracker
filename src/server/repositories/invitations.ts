@@ -134,6 +134,15 @@ export async function remove(pb: PocketBase, id: Id): Promise<void> {
   await pb.collection(COLLECTION).delete(id);
 }
 
+/** Forgets every invitation sent to an address, answered or not. */
+export async function removeForEmail(adminPb: PocketBase, email: string): Promise<void> {
+  const rows = await adminPb.collection(COLLECTION).getFullList<{ id: Id }>({
+    filter: f("invited_email = {:email}", { email: email.toLowerCase() }),
+    fields: "id",
+  });
+  for (const row of rows) await remove(adminPb, row.id);
+}
+
 export function isExpired(invitation: { expiresAt: string }): boolean {
   return new Date(invitation.expiresAt).getTime() < Date.now();
 }
