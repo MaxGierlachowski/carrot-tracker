@@ -63,6 +63,20 @@ export async function rename(pb: PocketBase, trackerId: Id, name: string): Promi
   await pb.collection("trackers").update(trackerId, { name: name.trim() });
 }
 
+/** Trackers the user created, including ones they no longer belong to. */
+export async function listCreatedBy(adminPb: PocketBase, userId: Id): Promise<Id[]> {
+  const rows = await adminPb.collection("trackers").getFullList<{ id: Id }>({
+    filter: f("created_by = {:user}", { user: userId }),
+    fields: "id",
+  });
+  return rows.map((r) => r.id);
+}
+
+/** Deletes a tracker; everything in it cascades. */
+export async function remove(pb: PocketBase, trackerId: Id): Promise<void> {
+  await pb.collection("trackers").delete(trackerId);
+}
+
 /** Members of a tracker, with emails. Needs the superuser client: the `users`
  *  view rule hides other users, so `expand` would come back empty otherwise. */
 export async function listMembers(adminPb: PocketBase, trackerId: Id): Promise<TrackerMember[]> {

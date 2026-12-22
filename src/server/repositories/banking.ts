@@ -18,7 +18,7 @@ import type {
 } from "@/shared/types";
 
 import { isNotFound } from "../db/errors";
-import { f } from "../db/filter";
+import { f, inList, or } from "../db/filter";
 
 interface ConnectionRecord {
   id: string;
@@ -172,6 +172,18 @@ export async function listActive(adminPb: PocketBase): Promise<ConnectionSecrets
   const rows = await adminPb
     .collection("bank_connections")
     .getFullList<ConnectionRecord>({ filter: "status = 'active'" });
+  return rows.map(toSecrets);
+}
+
+/** The user's own connections, plus everyone's in trackers about to be deleted. */
+export async function listForDeletion(
+  adminPb: PocketBase,
+  userId: Id,
+  trackerIds: readonly Id[],
+): Promise<ConnectionSecrets[]> {
+  const rows = await adminPb.collection("bank_connections").getFullList<ConnectionRecord>({
+    filter: or(f("user = {:user}", { user: userId }), inList("tracker", trackerIds)),
+  });
   return rows.map(toSecrets);
 }
 

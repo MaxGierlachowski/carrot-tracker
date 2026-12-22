@@ -24,7 +24,8 @@ export type ScreenKey =
   | "accounts"
   | "ai"
   | "mcp"
-  | "admin";
+  | "admin"
+  | "account";
 
 export interface ScreenInfo {
   label: Message;
@@ -128,6 +129,12 @@ export const screens: Record<ScreenKey, ScreenInfo> = {
     app: "/settings/admin",
     ownerOnly: true,
   },
+  account: {
+    label: msg("Your account"),
+    description: msg("Deleting your account"),
+    web: "/dashboard/settings/account",
+    app: "/settings/account",
+  },
 };
 
 /** The sidebar on the web and the tab bar plus "Money" group in the app. */
@@ -148,6 +155,7 @@ export const settingsScreens: ScreenKey[] = [
   "ai",
   "mcp",
   "admin",
+  "account",
 ];
 /** The app's tab bar; everything else is reached through More. */
 export const tabScreens: ScreenKey[] = ["overview", "transactions", "statistics"];

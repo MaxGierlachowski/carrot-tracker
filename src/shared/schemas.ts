@@ -267,6 +267,11 @@ export const signupBody = z
   });
 export type SignupBody = z.infer<typeof signupBody>;
 
+/** The password again, to confirm deleting the account. */
+export const deleteAccountBody = z.object({
+  password: z.string().min(1, "Password is required"),
+});
+
 // ----------------------------------------------------------------- settings
 
 export const aiProviderChoice = z.enum(["auto", "litellm", "jev"]);

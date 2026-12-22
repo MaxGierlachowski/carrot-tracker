@@ -1,0 +1,16 @@
+---
+import DeleteAccountDe from "@/components/legal/DeleteAccountDe.astro";
+import DeleteAccountEn from "@/components/legal/DeleteAccountEn.astro";
+import LegalPage from "@/components/LegalPage.astro";
+import { getLanguage, t } from "@/lib/i18n";
+---
+
+<LegalPage
+  title={t("Delete your account")}
+  description={t(
+    "How to delete your Carrot Tracker account, what is deleted with it and what stays.",
+  )}
+  updated="2026-12-22"
+>
+  {getLanguage() === "de" ? <DeleteAccountDe /> : <DeleteAccountEn />}
+</LegalPage>

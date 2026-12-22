@@ -168,6 +168,7 @@ describe.skipIf(!live)("API routes (live PocketBase)", () => {
       addNew: await import("@/pages/api/statements/add-new"),
       summary: await import("@/pages/api/summary"),
       settings: await import("@/pages/api/tracker-settings"),
+      deletion: await import("@/pages/api/account/deletion"),
     } as unknown as Record<string, Record<string, APIRoute>>;
 
     alice = await makeUser("alice");
@@ -276,6 +277,129 @@ describe.skipIf(!live)("API routes (live PocketBase)", () => {
         query: { startDate: "01.03.2026" },
       });
       expect(res.status).toBe(400);
+    });
+  });
+
+  describe("deleting an account", () => {
+    const password = "route-test-password";
+    const exists = (collection: string, id: string) =>
+      admin
+        .collection(collection)
+        .getOne(id)
+        .then(
+          () => true,
+          () => false,
+        );
+    const roleOf = async (tracker: string, who: TestUser) =>
+      (
+        await admin
+          .collection("tracker_memberships")
+          .getFirstListItem(`tracker = "${tracker}" && user = "${who.user.id}"`)
+      ).role;
+
+    it("knows every relation to a user, so no shared row is lost with the account", async () => {
+      const { default: schema } = await import("../../pocketbase/schema.json");
+      const { handedOverRelations } = await import("./repositories/users");
+      const users = schema.find((c) => c.name === "users")!.id;
+      const relations = schema.flatMap((c) =>
+        c.fields
+          .filter((field) => "collectionId" in field && field.collectionId === users)
+          .map((field) => `${c.name}.${field.name}`),
+      );
+      const gone = [
+        "trackers.created_by",
+        "tracker_memberships.user",
+        "tracker_memberships.invited_by",
+        "api_tokens.user",
+        "bank_connections.user",
+      ];
+      expect([...handedOverRelations.map((r) => r.join(".")), ...gone].sort()).toEqual(
+        relations.sort(),
+      );
+    });
+
+    it("keeps shared trackers whole, passes on ownership and deletes the rest", async () => {
+      const [owner, partner, late] = [
+        await makeUser("owner"),
+        await makeUser("partner"),
+        await makeUser("late"),
+      ];
+      const home = await makeTracker(owner, "Home");
+      const alone = await makeTracker(owner, "Alone");
+      const joined = await makeTracker(late, "Joined");
+      const left = await makeTracker(late, "Left");
+      const join = (tracker: string, who: TestUser) =>
+        admin
+          .collection("tracker_memberships")
+          .create({ tracker, user: who.user.id, role: "member" });
+      await join(home, partner);
+      await join(home, late);
+      await join(joined, owner);
+
+      const user = owner.user.id;
+      const create = async (collection: string, data: Record<string, unknown>) =>
+        (await admin.collection(collection).create(data)).id;
+      const expense = await makeTx(home, owner);
+      const income = await makeTx(home, owner, { type: "income" });
+      const inJoined = await makeTx(joined, owner);
+      const inLeft = await makeTx(left, owner);
+      const inAlone = await makeTx(alone, owner);
+      const partnerTx = await makeTx(home, partner);
+      const link = await create("transfer_links", {
+        tracker: home,
+        user,
+        expense,
+        income,
+        matched_by: "manual",
+        status: "active",
+      });
+      const trip = await create("trips", { tracker: home, user, title: "Rome" });
+      const bank = { aspsp_name: "N26", aspsp_country: "DE", status: "active" };
+      const ownBank = await create("bank_connections", { ...bank, tracker: home, user });
+      const partnerBank = await create("bank_connections", {
+        ...bank,
+        tracker: home,
+        user: partner.user.id,
+      });
+
+      const preview = await call(routes.deletion!.GET!, { as: owner });
+      expect(preview.body?.data).toEqual({
+        deleted: ["Alone"],
+        kept: [
+          { name: "Home", newOwner: "partner" },
+          { name: "Joined", newOwner: null },
+        ],
+      });
+
+      const wrong = await call(routes.deletion!.POST!, { as: owner, body: { password: "nope" } });
+      expect(wrong.status).toBe(400);
+      expect(await exists("users", user)).toBe(true);
+
+      const res = await call(routes.deletion!.POST!, {
+        as: owner,
+        tracker: home,
+        body: { password },
+      });
+      expect(res.status).toBe(200);
+      expect(res.cookies.has("current_tracker_id")).toBe(false);
+
+      expect(await exists("users", user)).toBe(false);
+      expect(await exists("trackers", alone)).toBe(false);
+      expect(await exists("transactions", inAlone)).toBe(false);
+      expect(await exists("bank_connections", ownBank)).toBe(false);
+      expect(await exists("bank_connections", partnerBank)).toBe(true);
+      expect(await exists("transfer_links", link)).toBe(true);
+      expect(await exists("trips", trip)).toBe(true);
+
+      const ownerOf = async (id: string) =>
+        (await admin.collection("transactions").getOne(id)).user;
+      expect(await ownerOf(expense)).toBe(partner.user.id);
+      expect(await ownerOf(partnerTx)).toBe(partner.user.id);
+      expect(await ownerOf(inJoined)).toBe(late.user.id);
+      expect(await ownerOf(inLeft)).toBe(late.user.id);
+      expect(await roleOf(home, partner)).toBe("owner");
+      expect(await roleOf(home, late)).toBe("member");
+      expect((await admin.collection("trackers").getOne(home)).created_by).toBe(partner.user.id);
     });
   });
 

@@ -28,5 +28,6 @@ const tracker = await trackers.getById(Astro.locals.pb, trackerId);
   trackerId={trackerId}
   trackerName={tracker?.name ?? t("My Tracker")}
   userId={user.id}
+  email={user.email}
   isOwner={membership.role === "owner"}
 />
