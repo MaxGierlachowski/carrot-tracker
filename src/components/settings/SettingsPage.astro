@@ -2,6 +2,7 @@
 import PageHeader from "@/components/PageHeader.astro";
 import AccountsManager from "@/components/react/AccountsManager";
 import ClaudeConnectPanel from "@/components/react/ClaudeConnectPanel";
+import AccountSettings from "@/components/react/settings/AccountSettings";
 import AdminSettings from "@/components/react/settings/AdminSettings";
 import AiSettings from "@/components/react/settings/ai/AiSettings";
 import BankSyncSettings from "@/components/react/settings/bank/BankSyncSettings";
@@ -23,10 +24,11 @@ interface Props {
   trackerId: string;
   trackerName: string;
   userId: string;
+  email: string;
   isOwner: boolean;
 }
 
-const { section, trackerId, trackerName, userId, isOwner } = Astro.props;
+const { section, trackerId, trackerName, userId, email, isOwner } = Astro.props;
 const shown = section ?? "general";
 const ownerOnly = (shown === "ai" || shown === "admin") && !isOwner;
 ---
@@ -78,6 +80,8 @@ const ownerOnly = (shown === "ai" || shown === "admin") && !isOwner;
         <AiSettings client:load trackerId={trackerId} />
       ) : shown === "mcp" ? (
         <ClaudeConnectPanel client:load trackerId={trackerId} trackerName={trackerName} />
+      ) : shown === "account" ? (
+        <AccountSettings client:load email={email} />
       ) : (
         <AdminSettings client:load trackerName={trackerName} />
       )}

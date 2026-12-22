@@ -2173,4 +2173,30 @@ export const de: Record<string, string> = {
   "Group the bookings of a journey to see what it cost.":
     "Bündle die Buchungen einer Reise, um zu sehen, was sie gekostet hat.",
   now: "jetzt",
+  // src/lib/accountDeletion.ts
+  "{name} is deleted with all its bookings.": "{name} wird mit allen Buchungen gelöscht.",
+  "{name} stays, including your bookings. {newOwner} becomes the owner.":
+    "{name} bleibt, auch mit deinen Buchungen. {newOwner} wird Besitzer.",
+  "{name} stays for the other members, including your bookings.":
+    "{name} bleibt für die anderen Mitglieder, auch mit deinen Buchungen.",
+  // src/lib/navigation.ts, your account
+  "Your account": "Dein Konto",
+  "Deleting your account": "Dein Konto löschen",
+  // src/pages/api/account/deletion.ts
+  "That password is not right.": "Das Passwort stimmt nicht.",
+  // src/components/react/settings/AccountSettings.tsx
+  "Deletes the account {email} for good, with its bank connections and access tokens.":
+    "Löscht das Konto {email} endgültig, mit seinen Bankverbindungen und Zugriffstoken.",
+  "Delete account…": "Konto löschen…",
+  "Delete your account?": "Dein Konto löschen?",
+  "This cannot be undone. Enter your password to confirm.":
+    "Das lässt sich nicht rückgängig machen. Gib zur Bestätigung dein Passwort ein.",
+  // src/pages/delete-account.astro
+  "Delete your account": "Dein Konto löschen",
+  "How to delete your Carrot Tracker account, what is deleted with it and what stays.":
+    "Wie du dein Konto bei Carrot Tracker löschst, was dabei gelöscht wird und was bleibt.",
+  // app/src/app/settings/account.tsx
+  "This cannot be undone.": "Das lässt sich nicht rückgängig machen.",
+  "Your account is deleted.": "Dein Konto ist gelöscht.",
+  "Enter your password to confirm.": "Gib zur Bestätigung dein Passwort ein.",
 };

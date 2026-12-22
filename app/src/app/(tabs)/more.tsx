@@ -5,6 +5,7 @@ import { type Href, router } from "expo-router";
 import {
   Bot,
   ChartColumn,
+  CircleUserRound,
   House,
   List,
   PiggyBank,
@@ -66,6 +67,7 @@ const icons: Record<ScreenKey, LucideIcon> = {
   ai: Sparkles,
   mcp: Bot,
   admin: ShieldAlert,
+  account: CircleUserRound,
 };
 
 interface Entry {

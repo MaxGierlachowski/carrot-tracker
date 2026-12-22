@@ -10,6 +10,7 @@ export const settingsSections = (
     ["ai", "ai"],
     ["mcp", "mcp"],
     ["admin", "admin"],
+    ["account", "account"],
   ] as const
 ).map(([slug, key]) => ({
   slug,
