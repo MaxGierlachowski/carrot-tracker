@@ -5,9 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# A pull request from a fork never runs on the self-hosted Mac: the repository is public.
 jobs:
   ci:
-    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork != true && vars.RUNNER) || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -22,7 +23,7 @@ jobs:
 
   # The native app in app/: lint, types (shared web code included) and Jest.
   app:
-    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork != true && vars.RUNNER) || 'ubuntu-latest' }}
     defaults:
       run:
         working-directory: app
@@ -42,7 +43,7 @@ jobs:
   # The schema, its API rules and the repository/route integration tests,
   # against a throwaway PocketBase of the version production runs.
   integration:
-    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork != true && vars.RUNNER) || 'ubuntu-latest' }}
     env:
       PB_VERSION: "0.40.3"
       # Not 8090: on the self-hosted Mac that port is the local dev PocketBase.
