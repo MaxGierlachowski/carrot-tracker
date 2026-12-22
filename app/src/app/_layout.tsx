@@ -42,6 +42,7 @@ const pushed = [
   ["settings/claude", screens.mcp.label],
   ["settings/admin", screens.admin.label],
   ["settings/account", screens.account.label],
+  ["support", screens.support.label],
 ] as const;
 
 /** A crash while rendering shows a message with retry instead of closing the app. */

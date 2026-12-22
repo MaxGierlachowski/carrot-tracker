@@ -45,6 +45,11 @@ const schema = z.object({
   TYPESAFE_MODEL: z.string().default("jev-latest"),
   TYPESAFE_BASE_URL: z.url().default("https://api.typesafe.ai"),
 
+  // Support chat through a self-hosted Chatwoot (an API inbox). Unset hides the chat.
+  CHATWOOT_URL: z.url().optional(),
+  CHATWOOT_INBOX_IDENTIFIER: z.string().optional(),
+  CHATWOOT_HMAC_TOKEN: z.string().optional(),
+
   // Open banking through Enable Banking. Both unset disables bank sync.
   ENABLE_BANKING_APP_ID: z.uuid("ENABLE_BANKING_APP_ID must be the application id").optional(),
   /** The application's RSA private key: PEM, PEM with literal \n, or base64 of the PEM. */

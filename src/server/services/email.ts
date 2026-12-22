@@ -164,3 +164,17 @@ export async function sendTrackerInvitationEmail(
     html: invitationEmailHtml(options),
   });
 }
+
+/** Tells someone that support answered. The answer itself stays in the app. */
+export async function sendSupportReplyEmail(to: string): Promise<void> {
+  const chatUrl = escapeHtml(`${env.PUBLIC_SITE_URL}/dashboard/support`);
+  await sendEmail({
+    to,
+    subject: t("New reply from Carrot Tracker support"),
+    html: `
+<p>${t("Hi there,")}</p>
+<p>${t("We answered your message. You can read the reply under Support in Carrot Tracker.")}</p>
+<p><a href="${chatUrl}">${t("Open the support chat")}</a></p>
+    `.trim(),
+  });
+}
