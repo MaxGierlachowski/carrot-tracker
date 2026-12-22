@@ -7,7 +7,7 @@ on:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -22,7 +22,7 @@ jobs:
 
   # The native app in app/: lint, types (shared web code included) and Jest.
   app:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     defaults:
       run:
         working-directory: app
@@ -42,7 +42,7 @@ jobs:
   # The schema, its API rules and the repository/route integration tests,
   # against a throwaway PocketBase of the version production runs.
   integration:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     env:
       PB_VERSION: "0.40.3"
       POCKETBASE_URL: http://127.0.0.1:8090
@@ -62,9 +62,12 @@ jobs:
 
       - name: Start PocketBase
         run: |
-          curl -fsSL -o /tmp/pb.zip \
-            "https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/pocketbase_${PB_VERSION}_linux_amd64.zip"
-          unzip -q /tmp/pb.zip pocketbase -d /tmp/pb
+          # The build for this runner (GitHub's Linux x64, or a self-hosted Mac), in the job's own temp folder.
+          os=$(uname -s | tr '[:upper:]' '[:lower:]'); arch=$(uname -m)
+          case "$arch" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
+          curl -fsSL -o "$RUNNER_TEMP/pb.zip" \
+            "https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/pocketbase_${PB_VERSION}_${os}_${arch}.zip"
+          rm -rf /tmp/pb && unzip -q "$RUNNER_TEMP/pb.zip" pocketbase -d /tmp/pb
           /tmp/pb/pocketbase superuser upsert "$POCKETBASE_ADMIN_EMAIL" "$POCKETBASE_ADMIN_PASSWORD" --dir /tmp/pb/pb_data
           nohup /tmp/pb/pocketbase serve --http=127.0.0.1:8090 --dir /tmp/pb/pb_data > /tmp/pb/pb.log 2>&1 &
           for i in $(seq 1 30); do
