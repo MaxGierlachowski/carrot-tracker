@@ -16,6 +16,31 @@ export const de: Record<string, string> = {
   "Questions or requests about this instance and your data go to its operator.":
     "Fragen oder Anliegen zu dieser Instanz und deinen Daten richtest du an den Betreiber.",
   // src/lib/navigation.ts
+  "Ask a question or report a problem": "Stelle eine Frage oder melde ein Problem",
+  Support: "Support",
+  // src/lib/support.ts
+  "People answer here, usually within a day. We also email you.":
+    "Hier antworten Menschen, meist innerhalb eines Tages. Du bekommst dann auch eine E-Mail.",
+  "Hi! How can we help? Tell us what is missing or what bothers you, too.":
+    "Hallo! Wobei können wir helfen? Erzähl uns gern auch, was dir fehlt oder dich stört.",
+  // src/components/react/support/SupportChat.tsx
+  "Chat with support": "Chat mit dem Support",
+  Message: "Nachricht",
+  "Write a message": "Nachricht schreiben",
+  Send: "Senden",
+  // src/server/services/support.ts
+  "The support chat is not set up on this server.":
+    "Der Support Chat ist auf diesem Server nicht eingerichtet.",
+  "Support is not reachable right now. Please try again later.":
+    "Der Support ist gerade nicht erreichbar. Bitte versuche es später noch einmal.",
+  "Too many messages. Please wait a few minutes.":
+    "Zu viele Nachrichten. Bitte warte ein paar Minuten.",
+  "New reply from Carrot Tracker support": "Neue Antwort vom Carrot Tracker Support",
+  "We answered your message. You can read the reply under Support in Carrot Tracker.":
+    "Wir haben auf deine Nachricht geantwortet. Du findest die Antwort in Carrot Tracker unter Support.",
+  "Open the support chat": "Support Chat öffnen",
+  // app/src/app/(tabs)/more.tsx
+  Help: "Hilfe",
   Trips: "Reisen",
   // src/hooks/useApi.ts
   "Could not load data": "Die Daten konnten nicht geladen werden",

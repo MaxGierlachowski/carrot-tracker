@@ -737,3 +737,13 @@ export interface BudgetCheck {
   /** Budgets it might belong to. */
   suggested: BudgetSuggestion[];
 }
+
+/** One message of the support chat, GET /api/support/messages. */
+export interface SupportMessage {
+  id: number;
+  text: string;
+  isFromTeam: boolean;
+  /** Who answered; null for the user's own messages. */
+  author: string | null;
+  sentAt: string;
+}

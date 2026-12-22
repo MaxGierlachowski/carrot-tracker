@@ -1,0 +1,17 @@
+---
+import SupportChat from "@/components/react/support/SupportChat";
+import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import { t } from "@/lib/i18n";
+import { isSupportConfigured } from "@/server/services/support";
+
+if (!isSupportConfigured) return Astro.redirect("/dashboard");
+---
+
+<DashboardLayout
+  title={`${t("Support")} - Carrot Tracker`}
+  description={t("Ask a question or report a problem")}
+  keywords={["support", "help", "contact", "feedback"]}
+  variant="focused"
+>
+  <SupportChat client:load />
+</DashboardLayout>
