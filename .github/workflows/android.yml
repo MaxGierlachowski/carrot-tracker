@@ -125,9 +125,11 @@ jobs:
   smoke:
     # Opens the built APK on an Android emulator, signs in to a throwaway server
     # with demo data on this runner and walks through every tab and menu entry.
+    # It needs KVM, so it runs on GitHub's Linux runners only and is skipped
+    # while the jobs run on the self-hosted Mac (vars.RUNNER).
     needs: apk
-    if: needs.apk.result == 'success'
-    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    if: needs.apk.result == 'success' && vars.RUNNER == ''
+    runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
       PB_VERSION: "0.40.3"
@@ -153,12 +155,9 @@ jobs:
 
       - name: Start PocketBase and the server, seed demo data
         run: |
-          # The build for this runner (GitHub's Linux x64, or a self-hosted Mac), in the job's own temp folder.
-          os=$(uname -s | tr '[:upper:]' '[:lower:]'); arch=$(uname -m)
-          case "$arch" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; esac
-          curl -fsSL -o "$RUNNER_TEMP/pb.zip" \
-            "https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/pocketbase_${PB_VERSION}_${os}_${arch}.zip"
-          rm -rf /tmp/pb && unzip -q "$RUNNER_TEMP/pb.zip" pocketbase -d /tmp/pb
+          curl -fsSL -o /tmp/pb.zip \
+            "https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/pocketbase_${PB_VERSION}_linux_amd64.zip"
+          unzip -q /tmp/pb.zip pocketbase -d /tmp/pb
           /tmp/pb/pocketbase superuser upsert "$POCKETBASE_ADMIN_EMAIL" "$POCKETBASE_ADMIN_PASSWORD" --dir /tmp/pb/pb_data
           nohup /tmp/pb/pocketbase serve --http=127.0.0.1:8090 --dir /tmp/pb/pb_data > /tmp/pb/pb.log 2>&1 &
           for i in $(seq 1 30); do curl -fs "$POCKETBASE_URL/api/health" && break; sleep 1; done
@@ -168,7 +167,6 @@ jobs:
           APP_URL=http://localhost:4321 node scripts/seed-demo.mjs
 
       - name: Enable KVM
-        if: runner.os == 'Linux'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -176,10 +174,9 @@ jobs:
 
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          # On a self-hosted Apple Silicon Mac: the arm64 image (the APK has arm64 too).
-          api-level: ${{ runner.arch == 'ARM64' && 35 || 34 }}
+          api-level: 34
           target: google_apis
-          arch: ${{ runner.arch == 'ARM64' && 'arm64-v8a' || 'x86_64' }}
+          arch: x86_64
           disable-animations: true
           # adb reverse: localhost:4321 on the emulator is the server on this runner.
           script: |
@@ -191,9 +188,12 @@ jobs:
         run: tail -100 /tmp/server.log
 
   release:
-    # Only an APK that started on the emulator is published.
+    # Only an APK that started on the emulator is published, except on the
+    # self-hosted Mac, where the emulator check cannot run.
     needs: [apk, smoke]
-    if: needs.apk.outputs.release != ''
+    if: >-
+      !cancelled() && needs.apk.result == 'success' && needs.apk.outputs.release != '' &&
+      (needs.smoke.result == 'success' || (needs.smoke.result == 'skipped' && vars.RUNNER != ''))
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/download-artifact@v4
