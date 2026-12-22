@@ -39,7 +39,7 @@ env:
 jobs:
   bundle:
     if: inputs.bundle
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     defaults:
       run:
@@ -110,7 +110,7 @@ jobs:
 
   listing:
     if: inputs.listing
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     defaults:
       run:

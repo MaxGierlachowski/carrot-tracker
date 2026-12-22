@@ -44,7 +44,7 @@ env:
 
 jobs:
   apk:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     outputs:
       release: ${{ steps.number.outputs.release }}
@@ -128,8 +128,10 @@ jobs:
   smoke:
     # Opens the built APK on an Android emulator, signs in to a throwaway server
     # with demo data on this runner and walks through every tab and menu entry.
+    # It needs KVM, so it runs on GitHub's Linux runners only and is skipped
+    # while the jobs run on the self-hosted Mac (vars.RUNNER).
     needs: apk
-    if: needs.apk.result == 'success'
+    if: needs.apk.result == 'success' && vars.RUNNER == ''
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -189,10 +191,13 @@ jobs:
         run: tail -100 /tmp/server.log
 
   release:
-    # Only an APK that started on the emulator is published.
+    # Only an APK that started on the emulator is published, except on the
+    # self-hosted Mac, where the emulator check cannot run.
     needs: [apk, smoke]
-    if: needs.apk.outputs.release != ''
-    runs-on: ubuntu-latest
+    if: >-
+      !cancelled() && needs.apk.result == 'success' && needs.apk.outputs.release != '' &&
+      (needs.smoke.result == 'success' || (needs.smoke.result == 'skipped' && vars.RUNNER != ''))
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/download-artifact@v4
         with:
