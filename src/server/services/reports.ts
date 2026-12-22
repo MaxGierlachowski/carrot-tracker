@@ -10,6 +10,7 @@
 import type PocketBase from "pocketbase";
 
 import { buildCategoryDetail } from "@/lib/categoryDetail";
+import { summarizeRows, totalsByCategory } from "@/lib/reports";
 import type { CategoryDetail, CategoryTotal, DateString, Id, Summary } from "@/shared/types";
 
 import * as accountsRepo from "../repositories/accounts";
@@ -25,12 +26,6 @@ export interface ReportScope {
   endDate?: DateString;
   accountId?: Id;
 }
-
-/** Sums in integer cents, so repeated addition cannot drift. */
-const sumCents = (values: number[]): number =>
-  values.reduce((total, n) => total + Math.round(n * 100), 0) / 100;
-
-const cents = (n: number) => Math.round(n * 100);
 
 /** The rows of a period, with recurring occurrences materialized and transfer
  *  legs identified. */
@@ -67,17 +62,7 @@ export async function summarize(pb: PocketBase, scope: ReportScope): Promise<Sum
   // Transfers between the user's own accounts are not income or spending.
   const counted = rows.filter((t) => !hiddenIds.has(t.id));
 
-  const totalExpenses = sumCents(counted.filter((t) => t.type === "expense").map((t) => t.amount));
-  const totalIncome = sumCents(counted.filter((t) => t.type === "income").map((t) => t.amount));
-
-  return {
-    totalIncome,
-    totalExpenses,
-    // Every pair is hidden from the totals, so this is the whole amount moved.
-    transferAmount: sumCents(pairs.map((p) => p.amount)),
-    balance: Math.round((totalIncome - totalExpenses) * 100) / 100,
-    transactionCount: counted.length,
-  };
+  return summarizeRows(counted, pairs);
 }
 
 /** Spending grouped by category, largest first. */
@@ -87,26 +72,7 @@ export async function spendingByCategory(
 ): Promise<{ categories: CategoryTotal[]; total: number }> {
   const { rows, hiddenIds } = await load(pb, scope);
 
-  const totals = new Map<string, { cents: number; count: number }>();
-  for (const t of rows) {
-    if (t.type !== "expense" || hiddenIds.has(t.id)) continue;
-    const entry = totals.get(t.category) ?? { cents: 0, count: 0 };
-    entry.cents += cents(t.amount);
-    entry.count += 1;
-    totals.set(t.category, entry);
-  }
-
-  const grandTotal = [...totals.values()].reduce((s, v) => s + v.cents, 0);
-  const categories = [...totals.entries()]
-    .map(([category, v]) => ({
-      category,
-      amount: v.cents / 100,
-      count: v.count,
-      percentage: grandTotal ? Math.round((v.cents / grandTotal) * 1000) / 10 : 0,
-    }))
-    .sort((a, b) => b.amount - a.amount);
-
-  return { categories, total: grandTotal / 100 };
+  return totalsByCategory(rows.filter((t) => !hiddenIds.has(t.id)));
 }
 
 /**

@@ -72,7 +72,7 @@ function Navigator({ isSignedIn }: { isSignedIn: boolean }) {
         headerShadowVisible: false,
       }}
     >
-      <Stack.Protected guard={isSignedIn}>
+      <Stack.Protected guard={isSignedIn} redirectTo="/sign-in">
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="add"
@@ -94,6 +94,7 @@ function Navigator({ isSignedIn }: { isSignedIn: boolean }) {
       <Stack.Protected guard={!isSignedIn}>
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
+      <Stack.Screen name="demo" />
     </Stack>
   );
 }

@@ -30,6 +30,7 @@ import { Icon } from "~/components/ui/icon";
 import { Text } from "~/components/ui/text";
 import { api } from "~/lib/api";
 import { notifyError } from "~/lib/feedback";
+import { session } from "~/lib/session";
 import { invalidateMoney } from "~/lib/queryClient";
 import { useAccounts } from "~/lib/queries";
 import { useDescribeCategory } from "~/lib/useDescribeCategory";
@@ -90,6 +91,8 @@ export default function ImportStatement() {
   };
 
   const pick = async () => {
+    // The demo answers with its own statement, whatever is sent.
+    if (session.isDemo()) return read({ name: "demo.csv", uri: "", lastModified: 0 });
     const result = await DocumentPicker.getDocumentAsync({
       type: ["text/csv", "text/comma-separated-values", "text/plain", "application/vnd.ms-excel"],
       copyToCacheDirectory: true,
@@ -190,7 +193,7 @@ export default function ImportStatement() {
             />
           </Field>
           <Button icon={FileUp} isLoading={isBusy} onPress={pick}>
-            {t("Choose CSV file")}
+            {session.isDemo() ? t("Use the sample statement") : t("Choose CSV file")}
           </Button>
         </View>
       </Card>

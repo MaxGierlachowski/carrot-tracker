@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 
+import { DEMO_COOKIE } from "@/lib/demo/session";
 import { clearAuthCookie, clearTrackerCookie } from "@/server/session";
 
 /**
@@ -11,6 +12,7 @@ import { clearAuthCookie, clearTrackerCookie } from "@/server/session";
 export const POST: APIRoute = async ({ cookies, redirect }) => {
   clearAuthCookie(cookies);
   clearTrackerCookie(cookies);
+  cookies.delete(DEMO_COOKIE, { path: "/" });
   return redirect("/", 303);
 };
 

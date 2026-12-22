@@ -7,6 +7,8 @@ declare namespace App {
     /** PocketBase client acting as the signed-in user, or anonymous. */
     pb: import("pocketbase").default;
     user: import("@/shared/types").AuthUser | null;
+    /** Set while a signed-out visitor looks around the demo. */
+    demoId?: string;
   }
 }
 

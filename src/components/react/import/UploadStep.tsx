@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useIsDemo } from "@/hooks/useIsDemo";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Account } from "@/shared/types";
@@ -50,6 +51,7 @@ export function UploadStep({
   const [isDragging, setIsDragging] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const hintId = useId();
+  const isDemo = useIsDemo();
 
   const pick = (file: File | undefined) => {
     if (!file) return;
@@ -94,6 +96,7 @@ export function UploadStep({
           onDrop={(e) => {
             e.preventDefault();
             setIsDragging(false);
+            if (isDemo) return;
             pick(e.dataTransfer.files[0]);
           }}
           className={cn(
@@ -110,7 +113,11 @@ export function UploadStep({
           </span>
           <div className="flex flex-col gap-1">
             <p className="font-semibold">
-              {isUploading ? t("Reading your statement…") : t("Drop a CSV file here")}
+              {isUploading
+                ? t("Reading your statement…")
+                : isDemo
+                  ? t("The demo brings its own statement")
+                  : t("Drop a CSV file here")}
             </p>
             <p id={hintId} className="text-sm text-muted-foreground">
               {t("N26, Erste, George, Sparkasse and most other banks. Up to 5 MB.")}
@@ -132,9 +139,13 @@ export function UploadStep({
             variant="outline"
             aria-describedby={hintId}
             disabled={isUploading}
-            onClick={() => inputRef.current?.click()}
+            onClick={() =>
+              isDemo
+                ? onFile(new File([], `${t("Sample statement")}.csv`))
+                : inputRef.current?.click()
+            }
           >
-            {t("Choose file")}
+            {isDemo ? t("Use the sample statement") : t("Choose file")}
           </Button>
         </div>
         {message && (

@@ -25,7 +25,12 @@ const { title, description, image, type, keywords, active, variant = "full" } = 
 
 // Verified user, set by the auth middleware, which guards every /dashboard page.
 const user = Astro.locals.user;
-const shellUser = { email: user?.email ?? "", name: user?.name ?? null };
+const isDemo = Boolean(Astro.locals.demoId);
+const shellUser = {
+  email: isDemo ? t("Sample data") : (user?.email ?? ""),
+  name: user?.name ?? null,
+  isDemo,
+};
 const activeKey = active === undefined ? navKeyForPath(Astro.url.pathname) : active;
 const initialQuery = filterQuery(Astro.url.search);
 ---

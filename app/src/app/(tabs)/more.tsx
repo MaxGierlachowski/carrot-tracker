@@ -105,6 +105,7 @@ const groups = [
 /** Every page without a tab of its own, the settings, appearance and the account. */
 export default function More() {
   const { user, serverUrl } = useSession();
+  const isDemo = session.isDemo();
   const { isOwner } = useCurrentTracker();
   const { data: hasSupport = false } = useHasSupport();
   const language = useLanguagePreference();
@@ -119,7 +120,9 @@ export default function More() {
       <View className="gap-4 px-4">
         <Card className="gap-1 p-4">
           <Text className="text-base font-semibold">{user?.name || t("Signed in")}</Text>
-          {user?.email && <Text className="text-sm text-muted-foreground">{user.email}</Text>}
+          <Text className="text-sm text-muted-foreground">
+            {isDemo ? t("Sample data. Nothing you do here leaves this device.") : user?.email}
+          </Text>
         </Card>
 
         {groups
@@ -167,18 +170,20 @@ export default function More() {
           />
         </Card>
 
-        <Card className="overflow-hidden">
-          <ListRow
-            icon={ExternalLink}
-            label={t("Open the web app")}
-            description={serverUrl}
-            trailing={<Icon as={ExternalLink} color="muted-foreground" size={18} />}
-            onPress={() => Linking.openURL(`${serverUrl}/dashboard`)}
-          />
-        </Card>
+        {!isDemo && (
+          <Card className="overflow-hidden">
+            <ListRow
+              icon={ExternalLink}
+              label={t("Open the web app")}
+              description={serverUrl}
+              trailing={<Icon as={ExternalLink} color="muted-foreground" size={18} />}
+              onPress={() => Linking.openURL(`${serverUrl}/dashboard`)}
+            />
+          </Card>
+        )}
 
         <Button variant="outline" icon={LogOut} onPress={() => session.signOut()}>
-          {t("Sign out")}
+          {isDemo ? t("End demo") : t("Sign out")}
         </Button>
 
         <Text variant="caption" className="text-center">
