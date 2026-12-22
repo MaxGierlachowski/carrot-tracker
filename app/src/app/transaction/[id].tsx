@@ -1,3 +1,4 @@
+import { type Message, msg, t } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { Trash2 } from "lucide-react-native";
@@ -27,10 +28,10 @@ import { notify } from "~/lib/feedback";
 import { useAccounts } from "~/lib/queries";
 import { invalidateMoney } from "~/lib/queryClient";
 
-const scopeOptions: { value: SeriesMode; label: string }[] = [
-  { value: "single", label: "This one" },
-  { value: "future", label: "Future" },
-  { value: "all", label: "All" },
+const scopeOptions: { value: SeriesMode; label: Message }[] = [
+  { value: "single", label: msg("This one") },
+  { value: "future", label: msg("Future") },
+  { value: "all", label: msg("All") },
 ];
 
 /** Edit or delete one booking; for a series booking, choose how far the change reaches. */
@@ -83,8 +84,8 @@ function EditForm({ transaction }: { transaction: Transaction }) {
   const save = () => {
     const value = parseAmountInput(amount);
     if (!Number.isFinite(value) || value <= 0)
-      return setError("Enter an amount above zero, e.g. 42,90.");
-    if (!description.trim()) return setError("Add a description.");
+      return setError(t("Enter an amount above zero, e.g. 42,90."));
+    if (!description.trim()) return setError(t("Add a description."));
     run(() =>
       api.patch(
         withQuery(`/api/transactions/${transaction.id}`, { mode: isSeries ? scope : undefined }),
@@ -103,12 +104,14 @@ function EditForm({ transaction }: { transaction: Transaction }) {
 
   const remove = () =>
     Alert.alert(
-      "Delete this transaction?",
-      isSeries ? scopeOptions.find((o) => o.value === scope)?.label : undefined,
+      t("Delete this transaction?"),
+      isSeries
+        ? scopeOptions.filter((o) => o.value === scope).map((o) => t(o.label))[0]
+        : undefined,
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("Cancel"), style: "cancel" },
         {
-          text: "Delete",
+          text: t("Delete"),
           style: "destructive",
           onPress: () =>
             run(() =>
@@ -131,64 +134,73 @@ function EditForm({ transaction }: { transaction: Transaction }) {
         {transaction.isHidden && transaction.surpriseUntil && (
           <View className="rounded-md bg-muted p-3">
             <Text className="text-sm">
-              Someone in this tracker keeps this booking a surprise until{" "}
-              {formatDate(transaction.surpriseUntil, "long")}. Only they can change it until then.
+              {t(
+                "Someone in this tracker keeps this booking a surprise until {date}. Only they can change it until then.",
+                { date: formatDate(transaction.surpriseUntil, "long") },
+              )}
             </Text>
           </View>
         )}
         {transaction.merchant && (
-          <Text variant="caption">Merchant: {transaction.merchant.name}</Text>
+          <Text variant="caption">
+            {t("Merchant: {name}", { name: transaction.merchant.name })}
+          </Text>
         )}
-        <Field label="Amount">
+        <Field label={t("Amount")}>
           <Input
             value={amount}
             onChangeText={setAmount}
             keyboardType="decimal-pad"
-            accessibilityLabel="Amount in euros"
+            accessibilityLabel={t("Amount in euros")}
           />
         </Field>
-        <Field label="Description">
+        <Field label={t("Description")}>
           <Input
             value={description}
             onChangeText={setDescription}
-            accessibilityLabel="Description"
+            accessibilityLabel={t("Description")}
           />
         </Field>
         {scope === "single" && (
-          <Field label="Date">
-            <DateField label="Date" value={date} onChange={setDate} />
+          <Field label={t("Date")}>
+            <DateField label={t("Date")} value={date} onChange={setDate} />
           </Field>
         )}
         {accounts.length > 0 && (
-          <Field label="Account">
+          <Field label={t("Account")}>
             <ChipPicker
-              label="Account"
+              label={t("Account")}
               value={accountId}
               options={accounts.map((a) => ({ value: a.id, label: a.name }))}
               onChange={setAccountId}
             />
           </Field>
         )}
-        <Field label="Category">
+        <Field label={t("Category")}>
           <CategoryPicker type={transaction.type} value={category} onChange={setCategory} />
         </Field>
         {transaction.categoryStatus === "review" && category === transaction.category && (
           <View className="flex-row items-center gap-3 rounded-md bg-warning-surface p-3">
             <Text className="flex-1 text-sm">
-              Needs review: the AI was not sure about this one.
+              {t("Needs review: the AI was not sure about this one.")}
             </Text>
             <Button size="sm" variant="outline" onPress={() => run(() => confirmCategory())}>
-              Confirm category
+              {t("Confirm category")}
             </Button>
           </View>
         )}
         {isSeries && (
-          <Field label="Apply to" hint="This booking belongs to a recurring series.">
-            <Segmented label="Apply to" value={scope} options={scopeOptions} onChange={setScope} />
+          <Field label={t("Apply to")} hint={t("This booking belongs to a recurring series.")}>
+            <Segmented
+              label={t("Apply to")}
+              value={scope}
+              options={scopeOptions}
+              onChange={setScope}
+            />
           </Field>
         )}
         {transaction.remittance && (
-          <Field label="Bank text">
+          <Field label={t("Bank text")}>
             <Text selectable className="text-sm text-muted-foreground">
               {transaction.remittance}
             </Text>
@@ -203,11 +215,11 @@ function EditForm({ transaction }: { transaction: Transaction }) {
           </View>
         )}
         <Button size="lg" onPress={save} isLoading={isBusy} disabled={transaction.isHidden}>
-          Save changes
+          {t("Save changes")}
         </Button>
         <TransactionActions transaction={transaction} />
         <Button variant="destructive" icon={Trash2} onPress={remove} disabled={isBusy}>
-          Delete
+          {t("Delete")}
         </Button>
       </ScrollView>
     </KeyboardAvoidingView>

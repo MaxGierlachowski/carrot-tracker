@@ -23,6 +23,7 @@
  */
 import type PocketBase from "pocketbase";
 
+import { fillNote, foreignNote, limitedNote } from "@/lib/bankNotes";
 import type { ParsedTransaction } from "@/lib/parsers/types";
 import type { BankSyncResult, Id } from "@/shared/types";
 
@@ -263,10 +264,9 @@ async function syncAccount(
   );
   if (isLimited) result.limitedFrom = earliest ?? today;
   const notes = [
-    isLimited
-      ? `${account.name}: the bank only returned bookings from ${result.limitedFrom} on, not from ${from}`
-      : null,
-    foreign.length ? `${foreign.length} booking(s) in another currency were skipped` : null,
+    isLimited &&
+      fillNote(limitedNote, { name: account.name, start: result.limitedFrom!, wanted: from }),
+    foreign.length && fillNote(foreignNote, { count: foreign.length }),
   ].filter(Boolean);
   await banking.updateAccount(ctx.adminPb, account.id, {
     lastSynced: new Date().toISOString(),
@@ -274,7 +274,7 @@ async function syncAccount(
       latest && (!account.lastBookingDate || latest > account.lastBookingDate)
         ? latest
         : account.lastBookingDate,
-    lastError: notes.length ? notes.join(". ") : null,
+    lastError: notes.length ? notes.join("\n") : null,
   });
   return result;
 }

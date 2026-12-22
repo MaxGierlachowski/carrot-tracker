@@ -16,7 +16,10 @@ import {
 import { useAccounts } from "@/hooks/useAccounts";
 import { useCategories } from "@/hooks/useCategories";
 import type { ListLookups } from "@/hooks/useListLookups";
+import { countLabel } from "@/lib/bulk";
 import { getCategoryLabel } from "@/lib/categories";
+import { type Message, msg, t } from "@/lib/i18n";
+import { tRich } from "@/lib/i18n/rich";
 import type { BulkAction, TransactionType } from "@/shared/types";
 
 export type ValueAction = Exclude<BulkAction, "delete">;
@@ -31,10 +34,28 @@ interface BulkValueDialogProps {
   onApply: (action: ValueAction, value: string | null) => Promise<void>;
 }
 
-const copy: Record<ValueAction, { title: string; label: string; button: string }> = {
-  setCategory: { title: "Set category", label: "Category", button: "Set category" },
-  setAccount: { title: "Move to account", label: "Account", button: "Move" },
-  assignTrip: { title: "Assign to trip", label: "Trip", button: "Assign" },
+const copy: Record<
+  ValueAction,
+  { title: Message; label: Message; button: Message; placeholder: Message }
+> = {
+  setCategory: {
+    title: msg("Set category"),
+    label: msg("Category"),
+    button: msg("Set category"),
+    placeholder: msg("Choose a category"),
+  },
+  setAccount: {
+    title: msg("Move to account"),
+    label: msg("Account"),
+    button: msg("Move"),
+    placeholder: msg("Choose an account"),
+  },
+  assignTrip: {
+    title: msg("Assign to trip"),
+    label: msg("Trip"),
+    button: msg("Assign"),
+    placeholder: msg("Choose a trip"),
+  },
 };
 
 /** Asks for the one value a bulk action needs: a category, an account or a trip. */
@@ -55,7 +76,7 @@ export function BulkValueDialog({
 
   if (!action) return null;
   const text = copy[action];
-  const target = count === 1 ? "1 transaction" : `${count} transactions`;
+  const target = countLabel(count);
 
   const apply = async () => {
     setIsApplying(true);
@@ -70,31 +91,31 @@ export function BulkValueDialog({
     <ResponsiveDialog
       open
       onOpenChange={onOpenChange}
-      title={text.title}
-      description={`Applies to ${target}.`}
+      title={t(text.title)}
+      description={t("Applies to {transactions}.", { transactions: target })}
       footer={
         <>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button onClick={apply} disabled={!value || isApplying}>
             {isApplying && <Loader2 className="animate-spin" />}
-            {text.button}
+            {t(text.button)}
           </Button>
         </>
       }
     >
-      <Field id="bulk-value" label={text.label}>
+      <Field id="bulk-value" label={t(text.label)}>
         <Select value={value} onValueChange={setValue}>
           <SelectTrigger id="bulk-value" className="w-full">
-            <SelectValue placeholder={`Choose a ${text.label.toLowerCase()}`} />
+            <SelectValue placeholder={t(text.placeholder)} />
           </SelectTrigger>
           <SelectContent>
             {action === "setCategory" &&
               types.map((type) => (
                 <SelectGroup key={type}>
                   {types.length > 1 && (
-                    <SelectLabel>{type === "expense" ? "Expenses" : "Income"}</SelectLabel>
+                    <SelectLabel>{type === "expense" ? t("Expenses") : t("Income")}</SelectLabel>
                   )}
                   {categories
                     .filter((c) => c.type === type)
@@ -112,9 +133,9 @@ export function BulkValueDialog({
                 </SelectItem>
               ))}
             {action === "assignTrip" &&
-              lookups.trips.map((t) => (
-                <SelectItem key={t.id} value={t.id}>
-                  {t.title}
+              lookups.trips.map((tx) => (
+                <SelectItem key={tx.id} value={tx.id}>
+                  {tx.title}
                 </SelectItem>
               ))}
           </SelectContent>
@@ -122,7 +143,9 @@ export function BulkValueDialog({
       </Field>
       {action === "assignTrip" && lookups.trips.length === 0 && (
         <p className="mt-2 text-sm text-muted-foreground">
-          No trips yet. Create one under <a href="/dashboard/trips">Trips</a> first.
+          {tRich("No trips yet. Create one under {trips} first.", {
+            trips: <a href="/dashboard/trips">{t("Trips")}</a>,
+          })}
         </p>
       )}
     </ResponsiveDialog>

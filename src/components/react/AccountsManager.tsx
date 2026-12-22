@@ -16,6 +16,7 @@ import { useAccounts } from "@/hooks/useAccounts";
 import { useConfirm } from "@/hooks/useConfirm";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
+import { t } from "@/lib/i18n";
 import type { Account } from "@/shared/types";
 
 /** null: closed. An account: editing it. "new": creating one. */
@@ -47,10 +48,10 @@ export default function AccountsManager() {
       if (editing === "new") await api.post("/api/accounts", body);
       else await api.patch(`/api/accounts/${editing.id}`, body);
       emit("accounts-changed");
-      toast.success(editing === "new" ? "Account created" : "Account saved");
+      toast.success(editing === "new" ? t("Account created") : t("Account saved"));
       setEditing(null);
     } catch (err) {
-      setSaveError(errorMessage(err, "Could not save the account"));
+      setSaveError(errorMessage(err, t("Could not save the account")));
     } finally {
       setIsSaving(false);
     }
@@ -58,18 +59,18 @@ export default function AccountsManager() {
 
   const remove = async (account: Account) => {
     const ok = await confirm({
-      title: `Delete ${account.name}?`,
-      description: "Only an account without transactions can be deleted.",
-      confirmLabel: "Delete account",
+      title: t("Delete {name}?", { name: account.name }),
+      description: t("Only an account without transactions can be deleted."),
+      confirmLabel: t("Delete account"),
       destructive: true,
     });
     if (!ok) return;
     try {
       await api.delete(`/api/accounts/${account.id}`);
       emit("accounts-changed");
-      toast.success("Account deleted");
+      toast.success(t("Account deleted"));
     } catch (err) {
-      toast.error(errorMessage(err, "Could not delete the account"));
+      toast.error(errorMessage(err, t("Could not delete the account")));
     }
   };
 
@@ -77,24 +78,26 @@ export default function AccountsManager() {
     <>
       <SectionCard
         flush
-        title="Accounts"
-        description="Bank accounts in this tracker. The IBAN is used to match statement imports."
+        title={t("Accounts")}
+        description={t(
+          "Bank accounts in this tracker. The IBAN is used to match statement imports.",
+        )}
         action={
           <Button size="sm" onClick={() => open("new")}>
             <Plus />
-            New account
+            {t("New account")}
           </Button>
         }
       >
         {isLoading ? (
-          <LoadingSkeleton count={2} label="Loading accounts" />
+          <LoadingSkeleton count={2} label={t("Loading accounts")} />
         ) : error ? (
           <ErrorState message={error} onRetry={refetch} className="m-4" />
         ) : accounts.length === 0 ? (
           <EmptyState
             icon={Wallet}
-            title="No accounts yet"
-            description="Add one to book transactions into it."
+            title={t("No accounts yet")}
+            description={t("Add one to book transactions into it.")}
           />
         ) : (
           <ul>
@@ -107,13 +110,13 @@ export default function AccountsManager() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{account.name}</p>
                   <p className="truncate font-mono text-xs text-muted-foreground">
-                    {account.iban ?? "No IBAN"}
+                    {account.iban ?? t("No IBAN")}
                   </p>
                 </div>
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={`Edit ${account.name}`}
+                  aria-label={t("Edit {name}", { name: account.name })}
                   onClick={() => open(account)}
                 >
                   <Pencil />
@@ -121,7 +124,7 @@ export default function AccountsManager() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={`Delete ${account.name}`}
+                  aria-label={t("Delete {name}", { name: account.name })}
                   disabled={accounts.length <= 1}
                   onClick={() => remove(account)}
                 >
@@ -136,14 +139,14 @@ export default function AccountsManager() {
       <ResponsiveDialog
         open={editing !== null}
         onOpenChange={(isOpen) => !isOpen && setEditing(null)}
-        title={editing === "new" ? "New account" : "Edit account"}
-        description="Track a bank account's transactions separately."
+        title={editing === "new" ? t("New account") : t("Edit account")}
+        description={t("Track a bank account's transactions separately.")}
       >
         <form onSubmit={save} className="flex flex-col gap-4">
-          <Field id="account-name" label="Name">
+          <Field id="account-name" label={t("Name")}>
             <Input
               id="account-name"
-              placeholder="e.g. N26 Main"
+              placeholder={t("e.g. N26 Main")}
               value={name}
               onChange={(e) => setName(e.target.value)}
               disabled={isSaving}
@@ -152,26 +155,26 @@ export default function AccountsManager() {
           </Field>
           <Field
             id="account-iban"
-            label="IBAN (optional)"
-            hint="Used to match bank statement imports."
+            label={t("IBAN (optional)")}
+            hint={t("Used to match bank statement imports.")}
           >
             <Input
               id="account-iban"
               aria-describedby="account-iban-hint"
               className="font-mono"
-              placeholder="DE00 0000 0000 0000 0000 00"
+              placeholder={t("DE00 0000 0000 0000 0000 00")}
               value={iban}
               onChange={(e) => setIban(e.target.value)}
               disabled={isSaving}
             />
           </Field>
-          {saveError && <ErrorState title="Not saved" message={saveError} />}
+          {saveError && <ErrorState title={t("Not saved")} message={saveError} />}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setEditing(null)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={isSaving || !name.trim()}>
-              {editing === "new" ? "Create account" : "Save changes"}
+              {editing === "new" ? t("Create account") : t("Save changes")}
             </Button>
           </div>
         </form>

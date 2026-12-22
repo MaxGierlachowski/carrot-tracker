@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { useApi } from "@/hooks/useApi";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
+import { t } from "@/lib/i18n";
 import type { MerchantBackfillStatus } from "@/shared/types";
 
 interface DangerZoneProps {
@@ -47,14 +48,18 @@ export function DangerZone({ trackerName }: DangerZoneProps) {
     try {
       const r = await api.post<ClearResult>("/api/admin/clear-data");
       toast.success(
-        `${r.transactionsDeleted} bookings and ${r.seriesDeleted} series deleted from ${trackerName}`,
+        t("{bookings} bookings and {series} series deleted from {trackerName}", {
+          bookings: r.transactionsDeleted,
+          series: r.seriesDeleted,
+          trackerName,
+        }),
       );
       emit("transactions-changed");
       emit("recurring-changed");
       setIsOpen(false);
       void refetch();
     } catch (err) {
-      setError(errorMessage(err, "Nothing was deleted."));
+      setError(errorMessage(err, t("Nothing was deleted.")));
     } finally {
       setIsDeleting(false);
     }
@@ -67,18 +72,25 @@ export function DangerZone({ trackerName }: DangerZoneProps) {
     >
       <div className="px-5 py-4">
         <h2 id={titleId} className="text-base font-semibold text-expense">
-          Danger zone
+          {t("Danger zone")}
         </h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          These actions cannot be undone. You will be asked to type the tracker name.
+          {t("These actions cannot be undone. You will be asked to type the tracker name.")}
         </p>
       </div>
       <div className={row}>
         <div className="flex-1">
-          <p className="font-medium">Delete all transactions</p>
+          <p className="font-medium">{t("Delete all transactions")}</p>
           <p className="text-muted-foreground">
-            Removes {counts ? `${counts.total.toLocaleString("de-DE")} bookings` : "every booking"}{" "}
-            and all recurring series in {trackerName}. Accounts and categories stay.
+            {counts
+              ? t(
+                  "Removes {count} bookings and all recurring series in {trackerName}. Accounts and categories stay.",
+                  { count: counts.total.toLocaleString("de-DE"), trackerName },
+                )
+              : t(
+                  "Removes every booking and all recurring series in {trackerName}. Accounts and categories stay.",
+                  { trackerName },
+                )}
           </p>
         </div>
         <Button
@@ -89,18 +101,18 @@ export function DangerZone({ trackerName }: DangerZoneProps) {
             setIsOpen(true);
           }}
         >
-          Delete transactions…
+          {t("Delete transactions…")}
         </Button>
       </div>
       <div className={row}>
         <div className="flex-1">
-          <p className="font-medium">Leave tracker</p>
+          <p className="font-medium">{t("Leave tracker")}</p>
           <p className="text-muted-foreground">
-            The owner cannot leave. Remove the other members first, or keep the tracker.
+            {t("The owner cannot leave. Remove the other members first, or keep the tracker.")}
           </p>
         </div>
         <Button variant="outline" disabled>
-          Leave {trackerName}
+          {t("Leave {trackerName}", { trackerName })}
         </Button>
       </div>
 
@@ -108,15 +120,17 @@ export function DangerZone({ trackerName }: DangerZoneProps) {
         <DialogContent>
           <form onSubmit={clear} className="flex flex-col gap-4">
             <DialogHeader>
-              <DialogTitle>Delete all transactions?</DialogTitle>
+              <DialogTitle>{t("Delete all transactions?")}</DialogTitle>
               <DialogDescription>
-                Every booking and recurring series in {trackerName} is deleted for every member.
-                This cannot be undone.
+                {t(
+                  "Every booking and recurring series in {trackerName} is deleted for every member. This cannot be undone.",
+                  { trackerName },
+                )}
               </DialogDescription>
             </DialogHeader>
             <Field
               id="confirm-tracker-name"
-              label={`Type “${trackerName}” to confirm`}
+              label={t("Type “{trackerName}” to confirm", { trackerName })}
               error={error}
             >
               <Input
@@ -130,10 +144,10 @@ export function DangerZone({ trackerName }: DangerZoneProps) {
             </Field>
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>
-                Cancel
+                {t("Cancel")}
               </Button>
               <Button type="submit" variant="destructive" disabled={!matches || isDeleting}>
-                {isDeleting ? "Deleting…" : "Delete transactions"}
+                {isDeleting ? t("Deleting…") : t("Delete transactions")}
               </Button>
             </DialogFooter>
           </form>

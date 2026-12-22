@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import type { LucideIcon } from "lucide-react-native";
 import { TriangleAlert } from "lucide-react-native";
 import { View } from "react-native";
@@ -36,11 +37,11 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
     <View className="items-center gap-3 px-6 py-10" accessibilityRole="alert">
       <IconTile icon={TriangleAlert} size="lg" tone="expense" />
       <Text className="text-center text-sm text-muted-foreground">
-        {errorMessage(error, "Could not load this.")}
+        {errorMessage(error, t("Could not load this."))}
       </Text>
       {onRetry && (
         <Button variant="outline" size="sm" onPress={onRetry}>
-          Try again
+          {t("Try again")}
         </Button>
       )}
     </View>
@@ -50,7 +51,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 /** Row placeholders while a list loads. */
 export function LoadingRows({ count = 6 }: { count?: number }) {
   return (
-    <View className="gap-3 px-4 py-4" accessibilityLabel="Loading">
+    <View className="gap-3 px-4 py-4" accessibilityLabel={t("Loading")}>
       {Array.from({ length: count }, (_, i) => (
         <View key={i} className="flex-row items-center gap-3">
           <Skeleton className="size-9 rounded-lg" />

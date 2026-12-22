@@ -3,9 +3,10 @@
  * from the others until a reveal day. The amount still counts everywhere, only
  * what was bought (description, merchant, note) is withheld.
  */
+import { msg } from "@/lib/i18n";
 import type { DateString } from "@/shared/types";
 
-export const surpriseLabel = "Surprise";
+export const surpriseLabel = msg("Surprise");
 
 export const todayUtc = (): DateString => new Date().toISOString().slice(0, 10);
 

@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { Loader2, Trash2 } from "lucide-react";
 import { type SubmitEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -17,7 +16,8 @@ import { parseAmountInput, toAmountInput } from "@/lib/amountInput";
 import { api, errorMessage } from "@/lib/api-client";
 import type { EditMode } from "@/lib/edit-types";
 import { emit } from "@/lib/events";
-import { formatCurrency, parseDateString } from "@/lib/format";
+import { formatCurrency, formatPattern, parseDateString } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { frequencyLabel } from "@/lib/transactionDisplay";
 import type { RecurringTemplate, Transaction } from "@/shared/types";
 
@@ -87,7 +87,7 @@ export function EditTransactionDialog({
   const save = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      setError("Enter an amount above zero, e.g. 42,90.");
+      setError(t("Enter an amount above zero, e.g. 42,90."));
       return;
     }
     setIsSaving(true);
@@ -104,13 +104,13 @@ export function EditTransactionDialog({
       });
       emit("transactions-changed");
       if (recurringId) emit("recurring-changed");
-      toast.success("Changes saved");
+      toast.success(t("Changes saved"));
       onOpenChange(false);
       if (mode === "single" && category !== transaction.category) {
         void offerApplySimilar(transaction.id);
       }
     } catch (err) {
-      setError(errorMessage(err, "Could not save the changes"));
+      setError(errorMessage(err, t("Could not save the changes")));
     } finally {
       setIsSaving(false);
     }
@@ -122,13 +122,17 @@ export function EditTransactionDialog({
       onOpenChange={onOpenChange}
       sectioned
       icon={<TxLead row={transaction} />}
-      title={`Edit ${transaction.description}`}
+      title={t("Edit {description}", { description: transaction.description })}
       description={
         series
-          ? `Part of the series ${series.description}, ${frequencyLabel(series.frequency, series.interval)} since ${format(parseDateString(series.startDate), "MMMM yyyy")}`
+          ? t("Part of the series {description}, {frequency} since {date}", {
+              description: series.description,
+              frequency: frequencyLabel(series.frequency, series.interval),
+              date: formatPattern(parseDateString(series.startDate), "MMMM yyyy"),
+            })
           : transaction.type === "expense"
-            ? "Expense"
-            : "Income"
+            ? t("Expense")
+            : t("Income")
       }
       footer={
         <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:items-center">
@@ -139,28 +143,29 @@ export function EditTransactionDialog({
             onClick={() => onDelete(transaction)}
           >
             <Trash2 />
-            Delete…
+            {t("Delete…")}
           </Button>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="submit" form={formId} disabled={isSaving || transaction.isHidden}>
             {isSaving && <Loader2 className="animate-spin" />}
-            Save changes
+            {t("Save changes")}
           </Button>
         </div>
       }
     >
       <form id={formId} onSubmit={save} className="grid gap-4">
-        {error && <ErrorState title="Not saved" message={error} />}
+        {error && <ErrorState title={t("Not saved")} message={error} />}
         {transaction.isHidden && (
           <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
-            Someone in this tracker keeps this booking a surprise until{" "}
-            {format(parseDateString(transaction.surpriseUntil!), "d MMMM")}. Only they can change it
-            before then.
+            {t(
+              "Someone in this tracker keeps this booking a surprise until {date}. Only they can change it before then.",
+              { date: formatPattern(parseDateString(transaction.surpriseUntil!), "d MMMM") },
+            )}
           </p>
         )}
-        <Field id="edit-description" label="Description">
+        <Field id="edit-description" label={t("Description")}>
           <Input
             id="edit-description"
             value={description}
@@ -171,9 +176,13 @@ export function EditTransactionDialog({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             id="edit-amount"
-            label="Amount"
-            error={isAmountInvalid ? "Use digits and a decimal comma, e.g. 15,99." : undefined}
-            hint={isAmountChanged ? `Was ${formatCurrency(transaction.amount)}` : undefined}
+            label={t("Amount")}
+            error={isAmountInvalid ? t("Use digits and a decimal comma, e.g. 15,99.") : undefined}
+            hint={
+              isAmountChanged
+                ? t("Was {amount}", { amount: formatCurrency(transaction.amount) })
+                : undefined
+            }
           >
             <Input
               id="edit-amount"
@@ -187,8 +196,10 @@ export function EditTransactionDialog({
           </Field>
           <Field
             id="edit-date"
-            label="Date"
-            hint={mode === "single" ? undefined : "Only a single booking can move to another day."}
+            label={t("Date")}
+            hint={
+              mode === "single" ? undefined : t("Only a single booking can move to another day.")
+            }
           >
             <Input
               id="edit-date"
@@ -202,7 +213,7 @@ export function EditTransactionDialog({
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="edit-category" label="Category">
+          <Field id="edit-category" label={t("Category")}>
             <CategorySelect
               id="edit-category"
               type={transaction.type}
@@ -210,7 +221,7 @@ export function EditTransactionDialog({
               onChange={setCategory}
             />
           </Field>
-          <Field id="edit-account" label="Account">
+          <Field id="edit-account" label={t("Account")}>
             <AccountSelect id="edit-account" value={accountId} onChange={setAccountId} />
           </Field>
         </div>

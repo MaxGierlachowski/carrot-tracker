@@ -10,6 +10,7 @@ import GeneralSection from "@/components/settings/GeneralSection.astro";
 import { type SettingsSlug } from "@/components/settings/sections";
 import SettingsNav from "@/components/settings/SettingsNav.astro";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import { t } from "@/lib/i18n";
 
 /**
  * The shared settings layout: header, the section nav and one section. On
@@ -31,8 +32,8 @@ const ownerOnly = (shown === "ai" || shown === "admin") && !isOwner;
 ---
 
 <DashboardLayout
-  title="Settings - Carrot Tracker"
-  description="Manage your tracker settings, members, accounts and integrations."
+  title={`${t("Settings")} - Carrot Tracker`}
+  description={t("Manage your tracker settings, members, accounts and integrations.")}
   keywords={["tracker settings", "members", "invitations", "sharing"]}
   active={shown === "bank-sync" && section ? "bank" : "settings"}
 >
@@ -41,12 +42,12 @@ const ownerOnly = (shown === "ai" || shown === "admin") && !isOwner;
       href="/dashboard/settings"
       class="text-muted-foreground hover:text-foreground focus-visible:outline-ring -mb-2 inline-flex h-11 w-fit items-center gap-1 text-sm focus-visible:outline-2 lg:hidden"
     >
-      <span aria-hidden="true">‹</span> Settings
+      <span aria-hidden="true">‹</span> {t("Settings")}
     </a>
   )}
   <PageHeader
-    title="Settings"
-    description={`${trackerName} · you are ${isOwner ? "the owner" : "a member"}`}
+    title={t("Settings")}
+    description={`${trackerName} · ${isOwner ? t("you are the owner") : t("you are a member")}`}
   />
   <div class="grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
     <SettingsNav
@@ -57,7 +58,7 @@ const ownerOnly = (shown === "ai" || shown === "admin") && !isOwner;
     <div class:list={["flex min-w-0 flex-col gap-4", !section && "max-lg:hidden"]}>
       {ownerOnly ? (
         <p class="bg-muted rounded-xl px-4 py-3.5 text-sm">
-          Only the owner of {trackerName} can change this section.
+          {t("Only the owner of {name} can change this section.", { name: trackerName })}
         </p>
       ) : shown === "general" ? (
         <GeneralSection trackerName={trackerName} isOwner={isOwner} />

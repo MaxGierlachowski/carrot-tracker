@@ -23,7 +23,8 @@ import {
 } from "date-fns";
 
 import { emit } from "@/lib/events";
-import { parseDateString, toDateString } from "@/lib/format";
+import { formatPattern, parseDateString, toDateString } from "@/lib/format";
+import { type Message, msg, t } from "@/lib/i18n";
 import type { Account } from "@/shared/types";
 
 export interface DateRangeValue {
@@ -132,23 +133,40 @@ export function formatRangeLabel(
   range: DateRangeValue | undefined,
   opts: { short?: boolean } = {},
 ): string {
-  if (!range) return "All time";
+  if (!range) return t("All time");
   const { from, to } = range;
   if (isWholeMonths(range)) {
-    if (isSameMonth(from, to)) return format(from, opts.short ? "MMM yyyy" : "MMMM yyyy");
+    if (isSameMonth(from, to)) return formatPattern(from, opts.short ? "MMM yyyy" : "MMMM yyyy");
     if (isSameYear(from, to) && from.getMonth() === 0 && to.getMonth() === 11) {
       return format(from, "yyyy");
     }
-    if (opts.short && isSameYear(from, to)) return `${format(from, "MMM")}–${format(to, "MMM")}`;
+    if (opts.short && isSameYear(from, to))
+      return `${formatPattern(from, "MMM")}–${formatPattern(to, "MMM")}`;
     return isSameYear(from, to)
-      ? `${format(from, "MMM")} to ${format(to, "MMM yyyy")}`
-      : `${format(from, "MMM yyyy")} to ${format(to, "MMM yyyy")}`;
+      ? t("{from} to {to}", {
+          from: formatPattern(from, "MMM"),
+          to: formatPattern(to, "MMM yyyy"),
+        })
+      : t("{from} to {to}", {
+          from: formatPattern(from, "MMM yyyy"),
+          to: formatPattern(to, "MMM yyyy"),
+        });
   }
-  if (isSameDay(from, to)) return format(from, "d MMM yyyy");
-  if (isSameMonth(from, to)) return `${format(from, "d")} to ${format(to, "d MMM yyyy")}`;
+  if (isSameDay(from, to)) return formatPattern(from, "d MMM yyyy");
+  if (isSameMonth(from, to))
+    return t("{from} to {to}", {
+      from: formatPattern(from, "d"),
+      to: formatPattern(to, "d MMM yyyy"),
+    });
   return isSameYear(from, to)
-    ? `${format(from, "d MMM")} to ${format(to, "d MMM yyyy")}`
-    : `${format(from, "d MMM yyyy")} to ${format(to, "d MMM yyyy")}`;
+    ? t("{from} to {to}", {
+        from: formatPattern(from, "d MMM"),
+        to: formatPattern(to, "d MMM yyyy"),
+      })
+    : t("{from} to {to}", {
+        from: formatPattern(from, "d MMM yyyy"),
+        to: formatPattern(to, "d MMM yyyy"),
+      });
 }
 
 const months = (today: Date, back: number): DateRangeValue => ({
@@ -158,19 +176,19 @@ const months = (today: Date, back: number): DateRangeValue => ({
 
 /** The period picker's shortcuts, on the web and in the app. All time has no range. */
 export const rangePresets: {
-  label: string;
+  label: Message;
   range: (today?: Date) => DateRangeValue | undefined;
 }[] = [
-  { label: "This month", range: (today = new Date()) => months(today, 0) },
+  { label: msg("This month"), range: (today = new Date()) => months(today, 0) },
   {
-    label: "Last month",
+    label: msg("Last month"),
     range: (today = new Date()) => months(subMonths(today, 1), 0),
   },
-  { label: "Last 3 months", range: (today = new Date()) => months(today, 2) },
-  { label: "Last 6 months", range: (today = new Date()) => months(today, 5) },
+  { label: msg("Last 3 months"), range: (today = new Date()) => months(today, 2) },
+  { label: msg("Last 6 months"), range: (today = new Date()) => months(today, 5) },
   {
-    label: "This year",
+    label: msg("This year"),
     range: (today = new Date()) => ({ from: startOfYear(today), to: endOfYear(today) }),
   },
-  { label: "All time", range: () => undefined },
+  { label: msg("All time"), range: () => undefined },
 ];

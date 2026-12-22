@@ -8,7 +8,8 @@ import { MerchantAvatar } from "@/components/react/shared/MerchantAvatar";
 import { ResponsiveDialog } from "@/components/react/shared/ResponsiveDialog";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/hooks/useApi";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, formatPercent } from "@/lib/format";
+import { t, tn } from "@/lib/i18n";
 import { formatShortDay } from "@/lib/transactionDisplay";
 import type { CategoryDetail, CategoryShare } from "@/shared/types";
 
@@ -55,8 +56,8 @@ function Ranking({ title, shares }: RankingProps) {
               />
             </span>
             <span className="text-xs text-muted-foreground">
-              {share.count === 1 ? "1 booking" : `${share.count} bookings`} ·{" "}
-              {Math.round(share.percentage)}%
+              {tn("{count} booking", "{count} bookings", share.count)} ·{" "}
+              {formatPercent(share.percentage / 100)}
             </span>
           </li>
         ))}
@@ -102,76 +103,79 @@ export function CategoryDetailDialog({
           {category?.label}
         </>
       }
-      description={`${formatDate(startDate)} to ${formatDate(endDate)}`}
+      description={t("{from} to {to}", {
+        from: formatDate(startDate),
+        to: formatDate(endDate),
+      })}
       className="sm:max-w-[640px]"
     >
       {error ? (
         <ErrorState message={error} onRetry={() => void refetch()} />
       ) : isLoading || !data ? (
-        <LoadingSkeleton variant="text" count={5} label="Loading category" />
+        <LoadingSkeleton variant="text" count={5} label={t("Loading category")} />
       ) : (
         <div className="flex flex-col gap-6">
           <dl className="grid grid-cols-[minmax(0,1.7fr)_1fr_1fr] gap-3 rounded-lg bg-muted/60 p-3 text-sm">
             <div className="flex flex-col gap-0.5">
-              <dt className="text-muted-foreground">Spent</dt>
+              <dt className="text-muted-foreground">{t("Spent")}</dt>
               <dd>
                 <Amount value={data.total} kind="expense" size="kpi" />
               </dd>
             </div>
             <div className="flex flex-col gap-0.5">
-              <dt className="text-muted-foreground">Bookings</dt>
+              <dt className="text-muted-foreground">{t("Bookings")}</dt>
               <dd className="text-xl font-semibold tabular-nums sm:text-2xl">{data.count}</dd>
             </div>
             <div className="flex flex-col gap-0.5">
-              <dt className="text-muted-foreground">Share</dt>
+              <dt className="text-muted-foreground">{t("Share")}</dt>
               <dd className="text-xl font-semibold tabular-nums sm:text-2xl">
-                {Math.round(data.percentage)}%
+                {formatPercent(data.percentage / 100)}
               </dd>
             </div>
           </dl>
 
           {data.count > 0 && (
             <div className="grid gap-6 sm:grid-cols-2">
-              <Ranking title="Top merchants" shares={data.merchants} />
-              <Ranking title="Top accounts" shares={data.accounts} />
+              <Ranking title={t("Top merchants")} shares={data.merchants} />
+              <Ranking title={t("Top accounts")} shares={data.accounts} />
             </div>
           )}
 
-          <section aria-label="Bookings" className="flex flex-col gap-2">
+          <section aria-label={t("Bookings")} className="flex flex-col gap-2">
             <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-              Bookings, largest first
+              {t("Bookings, largest first")}
             </h3>
             {bookings.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No bookings in this period.</p>
+              <p className="text-sm text-muted-foreground">{t("No bookings in this period.")}</p>
             ) : (
               <ul className="flex flex-col divide-y divide-border">
-                {shown.map((t) => (
-                  <li key={t.id} className="flex items-center gap-3 py-2.5 text-sm">
-                    {t.merchant ? (
-                      <MerchantAvatar name={t.merchant.name} logoUrl={t.merchant.logoUrl} />
+                {shown.map((tx) => (
+                  <li key={tx.id} className="flex items-center gap-3 py-2.5 text-sm">
+                    {tx.merchant ? (
+                      <MerchantAvatar name={tx.merchant.name} logoUrl={tx.merchant.logoUrl} />
                     ) : (
                       <MerchantAvatar fallbackIcon={CreditCard} />
                     )}
                     <div className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate font-medium">
-                        {t.merchant?.name ?? t.description}
+                        {tx.merchant?.name ?? tx.description}
                       </span>
                       <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-                        {formatShortDay(t.date)}
-                        {t.accountName && ` · ${t.accountName}`}
-                        {t.recurringId && (
-                          <Repeat aria-label="Recurring" className="size-3 shrink-0" />
+                        {formatShortDay(tx.date)}
+                        {tx.accountName && ` · ${tx.accountName}`}
+                        {tx.recurringId && (
+                          <Repeat aria-label={t("Recurring")} className="size-3 shrink-0" />
                         )}
                       </span>
                     </div>
-                    <Amount value={t.amount} kind="expense" />
+                    <Amount value={tx.amount} kind="expense" />
                   </li>
                 ))}
               </ul>
             )}
             {bookings.length > firstBookings && (
               <Button variant="outline" onClick={() => setIsShowingAll(!isShowingAll)}>
-                {isShowingAll ? "Show fewer" : `Show all ${bookings.length}`}
+                {isShowingAll ? t("Show fewer") : t("Show all {count}", { count: bookings.length })}
               </Button>
             )}
           </section>

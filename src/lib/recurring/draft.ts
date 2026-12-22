@@ -3,6 +3,7 @@
  * them (strings), the first problem with them, and the request body they make.
  */
 import { toDateString } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import type { CreateRecurringBody } from "@/shared/schemas";
 import type { Frequency, RecurringTemplate, TransactionType, WeekendRoll } from "@/shared/types";
 
@@ -76,20 +77,21 @@ function optionalNumber(value: string, min: number, max: number, integer: boolea
 
 /** The first problem with the draft, as the user should read it, or null. */
 export function validateDraft(draft: SeriesDraft): string | null {
-  if (!draft.description.trim()) return "Give the series a name.";
+  if (!draft.description.trim()) return t("Give the series a name.");
   const amount = Number(draft.amount.replace(",", "."));
-  if (!Number.isFinite(amount) || amount <= 0) return "Enter an amount greater than zero.";
-  if (!draft.category) return "Choose a category.";
-  if (!draft.startDate) return "Choose a start date.";
+  if (!Number.isFinite(amount) || amount <= 0) return t("Enter an amount greater than zero.");
+  if (!draft.category) return t("Choose a category.");
+  if (!draft.startDate) return t("Choose a start date.");
   if (draft.endDate && draft.endDate < draft.startDate) {
-    return "The end date cannot be before the start date.";
+    return t("The end date cannot be before the start date.");
   }
-  if (!optionalNumber(draft.anchorDay, 1, 31, true).ok) return "The day must be between 1 and 31.";
+  if (!optionalNumber(draft.anchorDay, 1, 31, true).ok)
+    return t("The day must be between 1 and 31.");
   if (!optionalNumber(draft.toleranceDays, 0, 15, true).ok) {
-    return "Days early or late must be a whole number from 0 to 15.";
+    return t("Days early or late must be a whole number from 0 to 15.");
   }
   if (!optionalNumber(draft.amountTolerance, 0, 99_999_999, false).ok) {
-    return "The amount difference must be zero or more.";
+    return t("The amount difference must be zero or more.");
   }
   return null;
 }

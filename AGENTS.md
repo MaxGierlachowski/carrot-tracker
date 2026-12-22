@@ -300,6 +300,24 @@ product. Every feature ships on both in the same pull request.
   web only goes into its `webOnly` list with the reason; keep that list short.
 - After changing shared code, run both `npm run ci` and `cd app && npm run ci`.
 
+## German and English
+
+Every text people see exists in English and German, on the web, in the app and in
+messages from the server.
+
+- The English text is the key: `t("Save changes")` from `@/lib/i18n`, with values as
+  `t("Delete {name}?", { name })` and counts as `tn("{count} booking", "{count} bookings", n)`.
+  Translate whole sentences, never pieces glued together. `tRich()` places elements in one.
+- Add the German text to `src/lib/i18n/de.ts`. `src/i18n.test.ts` fails when one is missing,
+  unused or has other placeholders.
+- In module constants use `msg("...")` and call `t()` where the text is shown: the language is
+  not known while a module loads.
+- Routes throw errors in English and `fail()` translates them; a message with values uses `t()`
+  where it is thrown. Text stored in the database stays English and is translated when shown.
+- Format dates with `@/lib/format`. AI prompts and the MCP tools stay English.
+- The web keeps the choice in the `language` cookie, the app in secure storage. Without one, the
+  browser or the device decides.
+
 ## Component and page conventions
 
 Folded in from the per-tool rule files, which now only point back here.

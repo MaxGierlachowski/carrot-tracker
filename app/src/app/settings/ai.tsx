@@ -1,3 +1,4 @@
+import { type Message, msg, t } from "@/lib/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Sparkles, Trash2 } from "lucide-react-native";
 import { useState } from "react";
@@ -30,10 +31,10 @@ import { useCurrentTracker } from "~/lib/queries";
 import { invalidateMoney } from "~/lib/queryClient";
 import { useDescribeCategory } from "~/lib/useDescribeCategory";
 
-const providers: { value: AiProviderChoice; label: string }[] = [
-  { value: "auto", label: "Automatic" },
-  { value: "jev", label: "Jev" },
-  { value: "litellm", label: "LiteLLM" },
+const providers: { value: AiProviderChoice; label: Message }[] = [
+  { value: "auto", label: msg("Automatic") },
+  { value: "jev", label: msg("Jev") },
+  { value: "litellm", label: msg("LiteLLM") },
 ];
 
 const providerNames = { jev: "Jev", litellm: "LiteLLM" };
@@ -81,10 +82,11 @@ export default function AiSettings() {
 
   const startFresh = async () => {
     const ok = await confirm({
-      title: "Start fresh?",
-      message:
+      title: t("Start fresh?"),
+      message: t(
         "Every automatic category is decided again, including ones you confirmed earlier. Your own rules stay.",
-      confirmLabel: "Start fresh",
+      ),
+      confirmLabel: t("Start fresh"),
       isDestructive: true,
     });
     if (ok) categorize.mutate(true);
@@ -116,15 +118,15 @@ export default function AiSettings() {
       <Card className="gap-3 p-4">
         <View className="flex-row items-center justify-between gap-3">
           <View className="flex-1">
-            <Text className="text-base font-semibold">Categorize with AI</Text>
+            <Text className="text-base font-semibold">{t("Categorize with AI")}</Text>
             <Text variant="caption">
               {active?.provider
-                ? `${providerNames[active.provider]} · ${active.model ?? "default model"}${active.hasFallback ? " · LiteLLM as fallback" : ""}`
-                : "No provider can run. Pick Jev or LiteLLM below and add its key."}
+                ? `${providerNames[active.provider]} · ${active.model ?? t("default model")}${active.hasFallback ? ` · ${t("LiteLLM as fallback")}` : ""}`
+                : t("No provider can run. Pick Jev or LiteLLM below and add its key.")}
             </Text>
           </View>
           <Switch
-            accessibilityLabel="Categorize with AI"
+            accessibilityLabel={t("Categorize with AI")}
             value={s.aiEnabled}
             onValueChange={(aiEnabled) => patch.mutate({ aiEnabled })}
           />
@@ -136,11 +138,11 @@ export default function AiSettings() {
           disabled={!active?.provider}
           onPress={() => runTest.mutate()}
         >
-          Test connection
+          {t("Test connection")}
         </Button>
         {test && (
           <Text className={test.ok ? "text-sm text-income" : "text-sm text-destructive"}>
-            {test.ok ? `Works · ${test.latencyMs} ms` : test.message}
+            {test.ok ? t("Works · {latencyMs} ms", { latencyMs: test.latencyMs }) : test.message}
           </Text>
         )}
       </Card>
@@ -149,11 +151,11 @@ export default function AiSettings() {
 
       <Card>
         <CardHeader
-          title="Categorize all bookings"
-          description="Runs the rules and the AI over every booking you have not confirmed."
+          title={t("Categorize all bookings")}
+          description={t("Runs the rules and the AI over every booking you have not confirmed.")}
         />
         <Text className="px-5 pb-3 text-sm">
-          {accuracyLine(stats.data) ?? "No AI categorizations in the last 30 days yet."}
+          {accuracyLine(stats.data) ?? t("No AI categorizations in the last 30 days yet.")}
         </Text>
         <View className="flex-row gap-3 px-5 pb-5">
           <Button
@@ -163,7 +165,7 @@ export default function AiSettings() {
             disabled={!s.aiEnabled || categorize.isPending}
             onPress={() => categorize.mutate(false)}
           >
-            Run now
+            {t("Run now")}
           </Button>
           <Button
             variant="outline"
@@ -172,7 +174,7 @@ export default function AiSettings() {
             disabled={!s.aiEnabled || categorize.isPending}
             onPress={startFresh}
           >
-            Start fresh
+            {t("Start fresh")}
           </Button>
         </View>
       </Card>
@@ -181,11 +183,11 @@ export default function AiSettings() {
 
       <Card className="overflow-hidden">
         <CardHeader
-          title="Learned rules"
-          description="Made when you correct a category. They win over the AI."
+          title={t("Learned rules")}
+          description={t("Made when you correct a category. They win over the AI.")}
         />
         {(rules.data ?? []).length === 0 && (
-          <Text className="px-5 pb-5 text-sm text-muted-foreground">No rules yet.</Text>
+          <Text className="px-5 pb-5 text-sm text-muted-foreground">{t("No rules yet.")}</Text>
         )}
         {(rules.data ?? []).map((rule) => {
           const category = describe(rule.category);
@@ -200,7 +202,9 @@ export default function AiSettings() {
                     variant="ghost"
                     size="icon"
                     icon={Trash2}
-                    accessibilityLabel={`Delete rule for ${rule.merchantKey}`}
+                    accessibilityLabel={t("Delete rule for {merchantKey}", {
+                      merchantKey: rule.merchantKey,
+                    })}
                     onPress={() => removeRule(rule)}
                   />
                 }
@@ -248,14 +252,23 @@ function ModelCard({ settings: s }: { settings: TrackerSettings }) {
 
   return (
     <Card>
-      <CardHeader title="Model" description="Which AI answers first, and how." />
+      <CardHeader title={t("Model")} description={t("Which AI answers first, and how.")} />
       <View className="gap-4 px-5 pb-5">
-        <Segmented label="Provider" value={provider} options={providers} onChange={setProvider} />
+        <Segmented
+          label={t("Provider")}
+          value={provider}
+          options={providers}
+          onChange={setProvider}
+        />
         {provider !== "auto" && (
           <>
             <Field
-              label="Model"
-              hint={`Empty uses the server's default (${usesJev ? active?.serverDefaults.jevModel : (active?.serverDefaults.litellmModel ?? "none")}).`}
+              label={t("Model")}
+              hint={t("Empty uses the server's default ({model}).", {
+                model: usesJev
+                  ? active?.serverDefaults.jevModel
+                  : (active?.serverDefaults.litellmModel ?? t("none")),
+              })}
             >
               <Input
                 value={usesJev ? models.jev : models.litellm}
@@ -263,7 +276,7 @@ function ModelCard({ settings: s }: { settings: TrackerSettings }) {
                   setModels({ ...models, [usesJev ? "jev" : "litellm"]: value })
                 }
                 autoCapitalize="none"
-                placeholder="Server default"
+                placeholder={t("Server default")}
               />
               <ModelChips
                 provider={usesJev ? "jev" : "litellm"}
@@ -272,11 +285,11 @@ function ModelCard({ settings: s }: { settings: TrackerSettings }) {
               />
             </Field>
             <Field
-              label="API key"
+              label={t("API key")}
               hint={
                 storedKey
-                  ? `Stored key ends in ${storedKey}. Leave empty to keep it.`
-                  : "Empty uses the server's key."
+                  ? t("Stored key ends in {storedKey}. Leave empty to keep it.", { storedKey })
+                  : t("Empty uses the server's key.")
               }
             >
               <Input
@@ -284,14 +297,14 @@ function ModelCard({ settings: s }: { settings: TrackerSettings }) {
                 onChangeText={setApiKey}
                 autoCapitalize="none"
                 secureTextEntry
-                placeholder={storedKey ? `••••${storedKey}` : "Optional"}
+                placeholder={storedKey ? `••••${storedKey}` : t("Optional")}
               />
             </Field>
           </>
         )}
         <Field
-          label="Extra instructions"
-          hint="Added to the prompt, e.g. how to file supermarkets."
+          label={t("Extra instructions")}
+          hint={t("Added to the prompt, e.g. how to file supermarkets.")}
         >
           <Input
             value={prompt}
@@ -299,11 +312,11 @@ function ModelCard({ settings: s }: { settings: TrackerSettings }) {
             multiline
             className="h-24 py-2"
             textAlignVertical="top"
-            placeholder="Optional"
+            placeholder={t("Optional")}
           />
         </Field>
         <Button isLoading={patch.isPending} onPress={save}>
-          Save
+          {t("Save")}
         </Button>
       </View>
     </Card>
@@ -328,7 +341,7 @@ function ModelChips({ provider, value, onPick }: ModelChipsProps) {
   if (models.length === 0) return null;
   return (
     <ChipPicker
-      label="Available models"
+      label={t("Available models")}
       value={value}
       options={models.map((model) => ({ value: model, label: model }))}
       onChange={onPick}

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ListLookups } from "@/hooks/useListLookups";
 import type { TransactionRow } from "@/hooks/useTransactions";
+import { t } from "@/lib/i18n";
 
 interface CategoryCellProps {
   row: TransactionRow;
@@ -20,7 +21,7 @@ interface CategoryCellProps {
  * and for a row the AI was unsure about, a button to confirm it as it is.
  */
 export function CategoryCell({ row, lookups, onChanged, onAccept }: CategoryCellProps) {
-  if (row.type === "transfer") return <Badge variant="transfer">Transfer</Badge>;
+  if (row.type === "transfer") return <Badge variant="transfer">{t("Transfer")}</Badge>;
 
   const category = row.category ? lookups.categoryOf(row.category) : null;
   const confidence = row.ai?.confidence ?? null;
@@ -48,15 +49,18 @@ export function CategoryCell({ row, lookups, onChanged, onAccept }: CategoryCell
           ) : (
             <span className="inline-flex items-center gap-1 text-xs font-medium text-warning">
               <TriangleAlert aria-hidden="true" className="size-3" strokeWidth={2.25} />
-              Needs review
+              {t("Needs review")}
             </span>
           )}
           <Button
             variant="ghost"
             size="icon-sm"
             className="text-muted-foreground hover:text-foreground"
-            aria-label={`Confirm ${category?.label ?? "category"} for ${row.description}`}
-            title="Confirm category"
+            aria-label={t("Confirm {category} for {description}", {
+              category: category?.label ?? t("Category"),
+              description: row.description,
+            })}
+            title={t("Confirm category")}
             onClick={(e) => {
               e.stopPropagation();
               onAccept();

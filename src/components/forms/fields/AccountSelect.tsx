@@ -6,6 +6,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAccounts } from "@/hooks/useAccounts";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface AccountSelectProps {
@@ -22,7 +23,7 @@ export function AccountSelect({ id, value, onChange, disabled, className }: Acco
   return (
     <Select value={value} onValueChange={onChange} disabled={disabled || isLoading}>
       <SelectTrigger id={id} className={cn("w-full", className)}>
-        <SelectValue placeholder={isLoading ? "Loading…" : "Choose an account"} />
+        <SelectValue placeholder={isLoading ? t("Loading…") : t("Choose an account")} />
       </SelectTrigger>
       <SelectContent>
         {accounts.map((account) => (

@@ -1,5 +1,6 @@
 import type { ListLookups } from "@/hooks/useListLookups";
 import type { TransactionRow } from "@/hooks/useTransactions";
+import { t } from "@/lib/i18n";
 import { surpriseLine, transferRoute } from "@/lib/rowDisplay";
 import { frequencyLabel } from "@/lib/transactionDisplay";
 import type { Transaction } from "@/shared/types";
@@ -24,19 +25,22 @@ export function subLine(row: TransactionRow, lookups: ListLookups, withAccount: 
   if (isTransfer(row)) return transferRoute(row);
   const surprise = surpriseLine(row);
   if (surprise) return surprise;
-  const who = row.merchant?.name ?? "No merchant found";
+  const who = row.merchant?.name ?? t("No merchant found");
   const trip = lookups.tripOf(row.id);
   const series = lookups.seriesOf(row.recurringId);
   let context: string | null = null;
-  if (trip) context = `trip ${trip.title}`;
+  if (trip) context = t("trip {title}", { title: trip.title });
   else if (series)
-    context = `series ${series.description}, ${frequencyLabel(series.frequency, series.interval)}`;
-  else if (row.recurringId) context = "recurring";
+    context = t("series {description}, {frequency}", {
+      description: series.description,
+      frequency: frequencyLabel(series.frequency, series.interval),
+    });
+  else if (row.recurringId) context = t("recurring");
   else if (withAccount) context = row.accountName;
   return context ? `${who} · ${context}` : who;
 }
 
 /** The accessible name of a row's actions. */
 export function rowName(row: TransactionRow): string {
-  return row.description || "transaction";
+  return row.description || t("transaction");
 }

@@ -6,6 +6,7 @@ import { LoadingSkeleton } from "@/components/react/shared/LoadingSkeleton";
 import { useApi } from "@/hooks/useApi";
 import { useFilters } from "@/hooks/useFilters";
 import { toDateString } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { type Granularity, periodLength } from "@/lib/statistics";
 import type { Statistics } from "@/shared/types";
 
@@ -44,7 +45,9 @@ export default function StatisticsContent({
     end,
     // The API counts nothing after today, so neither does the chart.
     chartEnd: end < today ? end : today,
-    length: isAllTime ? `last ${allTimeMonths} months` : periodLength(start, end),
+    length: isAllTime
+      ? t("last {count} months", { count: allTimeMonths })
+      : periodLength(start, end),
     accountId: filters.accountId,
   };
 
@@ -58,7 +61,7 @@ export default function StatisticsContent({
       {error ? (
         <ErrorState message={error} onRetry={() => void refetch()} />
       ) : isLoading || !data ? (
-        <LoadingSkeleton variant="cards" count={4} label="Loading statistics" />
+        <LoadingSkeleton variant="cards" count={4} label={t("Loading statistics")} />
       ) : (
         <>
           <StatisticsKpis stats={data} periodLength={period.length} />

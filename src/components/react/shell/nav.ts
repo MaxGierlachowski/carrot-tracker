@@ -11,6 +11,7 @@ import {
   Upload,
 } from "lucide-react";
 
+import { type Message, msg } from "@/lib/i18n";
 import { screens } from "@/lib/navigation";
 
 export type NavKey =
@@ -26,7 +27,7 @@ export type NavKey =
 
 export interface NavItem {
   key: NavKey;
-  label: string;
+  label: Message;
   href: string;
   icon: LucideIcon;
   /** Carries the period and account filters along. */
@@ -50,7 +51,7 @@ export const navItems: Record<NavKey, NavItem> = {
   budgets: item("budgets", PiggyBank),
   import: item("import", Upload),
   bank: item("bank", Landmark),
-  settings: { key: "settings", label: "Settings", href: screens.general.web, icon: Settings },
+  settings: { key: "settings", label: msg("Settings"), href: screens.general.web, icon: Settings },
 };
 
 export const mainNav: NavKey[] = [

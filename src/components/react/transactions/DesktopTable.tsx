@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { TransactionRow } from "@/hooks/useTransactions";
 import { formatSignedCurrency } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { formatMonthHeading, groupBy } from "@/lib/transactionDisplay";
 import { cn } from "@/lib/utils";
 import type { MonthTotals } from "@/shared/types";
@@ -61,7 +62,7 @@ export function DesktopTable({ rows, renderRow, monthTotals, selection }: Deskto
                 <Checkbox
                   checked={selection.isAllSelected}
                   onCheckedChange={selection.toggleAll}
-                  aria-label="Select all on this page"
+                  aria-label={t("Select all on this page")}
                   className="size-[18px] rounded-[5px] border-[1.5px] border-input bg-card"
                 />
               )}
@@ -70,8 +71,10 @@ export function DesktopTable({ rows, renderRow, monthTotals, selection }: Deskto
               </h3>
               {totals && (
                 <p className="ml-auto tabular-nums">
-                  Out {formatSignedCurrency(totals.expenses, "expense")} · In{" "}
-                  {formatSignedCurrency(totals.income, "income")}
+                  {t("Out {spent} · In {income}", {
+                    spent: formatSignedCurrency(totals.expenses, "expense"),
+                    income: formatSignedCurrency(totals.income, "income"),
+                  })}
                 </p>
               )}
             </div>

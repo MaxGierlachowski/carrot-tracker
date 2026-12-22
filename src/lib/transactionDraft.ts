@@ -7,6 +7,7 @@ import { useReducer } from "react";
 import { parseAmountInput } from "@/lib/amountInput";
 import type { ApiClient } from "@/lib/api-client";
 import { toDateString } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import type { Frequency, RecurringTemplate, Transaction, TransactionType } from "@/shared/types";
 
 /** What the add form holds before it is saved. */
@@ -69,15 +70,16 @@ export function useTransactionDraft() {
 /** The first problem with the draft, in words, or null when it can be saved. */
 export function draftProblem(draft: TransactionDraft, hasAccounts: boolean): string | null {
   const amount = parseAmountInput(draft.amount);
-  if (!Number.isFinite(amount) || amount <= 0) return "Enter an amount above zero, e.g. 42,90.";
-  if (!draft.description.trim()) return "Add a description.";
-  if (hasAccounts && !draft.accountId) return "Choose an account.";
+  if (!Number.isFinite(amount) || amount <= 0) return t("Enter an amount above zero, e.g. 42,90.");
+  if (!draft.description.trim()) return t("Add a description.");
+  if (hasAccounts && !draft.accountId) return t("Choose an account.");
   if (draft.isRecurring) {
     const interval = Number(draft.interval);
     if (!Number.isInteger(interval) || interval < 1 || interval > 52) {
-      return "Repeat every 1 to 52 periods.";
+      return t("Repeat every 1 to 52 periods.");
     }
-    if (draft.endDate && draft.endDate < draft.date) return "The end cannot be before the start.";
+    if (draft.endDate && draft.endDate < draft.date)
+      return t("The end cannot be before the start.");
   }
   return null;
 }

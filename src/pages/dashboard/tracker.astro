@@ -3,6 +3,7 @@ import PageHeader from "@/components/PageHeader.astro";
 import OverviewPage from "@/components/react/overview/OverviewPage";
 import { FilterBar } from "@/components/react/shared/FilterBar";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import { t } from "@/lib/i18n";
 import * as trackers from "@/server/repositories/trackers";
 
 const startDate = Astro.url.searchParams.get("start_date") || undefined;
@@ -13,8 +14,10 @@ const tracker = trackerId ? await trackers.getById(Astro.locals.pb, trackerId) :
 ---
 
 <DashboardLayout
-  title="Overview - Carrot Tracker"
-  description="Track and manage your personal finances with ease. Monitor your spending and income, categorize transactions, and upload bank statements for automatic expense matching."
+  title={`${t("Overview")} - Carrot Tracker`}
+  description={t(
+    "Track and manage your personal finances with ease. Monitor your spending and income, categorize transactions, and upload bank statements for automatic expense matching.",
+  )}
   keywords={[
     "expense tracker",
     "spending tracker",
@@ -24,7 +27,7 @@ const tracker = trackerId ? await trackers.getById(Astro.locals.pb, trackerId) :
     "expense categories",
   ]}
 >
-  <PageHeader title="Overview" description={tracker?.name} class="max-lg:gap-3">
+  <PageHeader title={t("Overview")} description={tracker?.name} class="max-lg:gap-3">
     <FilterBar
       slot="actions"
       client:load

@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { useApi } from "@/hooks/useApi";
 import { bankCountries as countries } from "@/lib/bankSync";
+import { t } from "@/lib/i18n";
 import type { BankOption } from "@/shared/types";
 
 interface BankPickerProps {
@@ -45,17 +46,19 @@ export function BankPicker({ connectingBank, onConnect, onCancel }: BankPickerPr
 
   return (
     <SectionCard
-      title="Connect a bank"
-      description="You log in at your bank and approve read access. Carrot Tracker never sees your banking password."
+      title={t("Connect a bank")}
+      description={t(
+        "You log in at your bank and approve read access. Carrot Tracker never sees your banking password.",
+      )}
       action={
         <Button variant="ghost" onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </Button>
       }
     >
       <div className="flex flex-col gap-4">
         <div className="grid gap-3 sm:grid-cols-[200px_minmax(0,1fr)]">
-          <Field id="bank-country" label="Country">
+          <Field id="bank-country" label={t("Country")}>
             <Select value={country} onValueChange={setCountry}>
               <SelectTrigger id="bank-country" className="w-full">
                 <SelectValue />
@@ -63,13 +66,13 @@ export function BankPicker({ connectingBank, onConnect, onCancel }: BankPickerPr
               <SelectContent>
                 {countries.map((c) => (
                   <SelectItem key={c.code} value={c.code}>
-                    {c.label}
+                    {t(c.label)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </Field>
-          <Field id="bank-search" label="Bank">
+          <Field id="bank-search" label={t("Bank")}>
             <div className="relative">
               <Search
                 aria-hidden="true"
@@ -77,7 +80,7 @@ export function BankPicker({ connectingBank, onConnect, onCancel }: BankPickerPr
               />
               <Input
                 id="bank-search"
-                placeholder="Search, e.g. N26, Erste"
+                placeholder={t("Search, e.g. N26, Erste")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="pl-9"
@@ -86,15 +89,15 @@ export function BankPicker({ connectingBank, onConnect, onCancel }: BankPickerPr
           </Field>
         </div>
         {isLoading ? (
-          <LoadingSkeleton count={3} label="Loading banks" />
+          <LoadingSkeleton count={3} label={t("Loading banks")} />
         ) : error ? (
           <p role="alert" className="text-sm font-medium text-destructive">
             {error}
           </p>
         ) : filtered.length === 0 ? (
-          <EmptyState title="No bank found" description="Try another name or country." />
+          <EmptyState title={t("No bank found")} description={t("Try another name or country.")} />
         ) : (
-          <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto" aria-label="Banks">
+          <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto" aria-label={t("Banks")}>
             {filtered.map((b) => (
               <li key={`${b.country}-${b.name}`}>
                 <button
@@ -111,7 +114,7 @@ export function BankPicker({ connectingBank, onConnect, onCancel }: BankPickerPr
                   <span className="flex-1">{b.name}</span>
                   {b.beta && <Badge variant="outline">Beta</Badge>}
                   {connectingBank === b.name && (
-                    <span className="text-xs text-muted-foreground">Opening…</span>
+                    <span className="text-xs text-muted-foreground">{t("Opening…")}</span>
                   )}
                 </button>
               </li>

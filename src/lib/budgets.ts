@@ -6,7 +6,8 @@
  */
 import { format } from "date-fns";
 
-import { parseDateString } from "@/lib/format";
+import { formatPattern, parseDateString } from "@/lib/format";
+import { t, tn } from "@/lib/i18n";
 import type { Budget, BudgetStatus, BudgetTone, DateString, Transaction } from "@/shared/types";
 
 import { daysBetween } from "./dates";
@@ -43,9 +44,9 @@ export function budgetTone(share: number, warnAt: number): BudgetTone {
 /** The part of a booking that counts for the budget: all of it unless set. */
 export function countedAmount(
   budget: Pick<Budget, "amounts">,
-  t: Pick<Transaction, "id" | "amount">,
+  tx: Pick<Transaction, "id" | "amount">,
 ): number {
-  return Math.min(budget.amounts[t.id] ?? t.amount, t.amount);
+  return Math.min(budget.amounts[tx.id] ?? tx.amount, tx.amount);
 }
 
 /**
@@ -59,9 +60,9 @@ export function budgetStatus(
   today: DateString,
 ): BudgetStatus {
   const { start, end } = budgetWindow(budget, today);
-  const spentCents = counted.reduce((total, t) => {
-    const part = cents(countedAmount(budget, t));
-    return total + (t.type === "income" ? -part : part);
+  const spentCents = counted.reduce((total, tx) => {
+    const part = cents(countedAmount(budget, tx));
+    return total + (tx.type === "income" ? -part : part);
   }, 0);
   const spent = spentCents / 100;
   const length = daysBetween(start, end) + 1;
@@ -84,37 +85,48 @@ export function budgetStatus(
 /** Whether a booking counts for the budget on its category alone. */
 export function matchesBudget(
   budget: Pick<Budget, "categories" | "excludedIds">,
-  t: Pick<Transaction, "id" | "type" | "category" | "date">,
+  tx: Pick<Transaction, "id" | "type" | "category" | "date">,
   window: { start: DateString; end: DateString },
 ): boolean {
   return (
-    t.type === "expense" &&
-    t.date >= window.start &&
-    t.date <= window.end &&
-    budget.categories.includes(t.category) &&
-    !budget.excludedIds.includes(t.id)
+    tx.type === "expense" &&
+    tx.date >= window.start &&
+    tx.date <= window.end &&
+    budget.categories.includes(tx.category) &&
+    !budget.excludedIds.includes(tx.id)
   );
 }
 
 /** "1 Nov to 24 Dec 2027", "Every month", "Every year". */
 export function formatBudgetPeriod(budget: BudgetPeriodFields): string {
-  if (budget.period === "monthly") return "Every month";
-  if (budget.period === "yearly") return "Every year";
-  if (!budget.startDate) return "No dates yet";
+  if (budget.period === "monthly") return t("Every month");
+  if (budget.period === "yearly") return t("Every year");
+  if (!budget.startDate) return t("No dates yet");
   const from = parseDateString(budget.startDate);
   const to = parseDateString(budget.endDate ?? budget.startDate);
   if (from.getFullYear() !== to.getFullYear()) {
-    return `${format(from, "d MMM yyyy")} to ${format(to, "d MMM yyyy")}`;
+    return t("{from} to {to}", {
+      from: formatPattern(from, "d MMM yyyy"),
+      to: formatPattern(to, "d MMM yyyy"),
+    });
   }
-  return `${format(from, "d MMM")} to ${format(to, "d MMM yyyy")}`;
+  return t("{from} to {to}", {
+    from: formatPattern(from, "d MMM"),
+    to: formatPattern(to, "d MMM yyyy"),
+  });
 }
 
 /** "1 Nov to 24 Dec · 14 days left", "Every month · December", "… · ended". */
 export function formatBudgetSpan(budget: BudgetPeriodFields, status: BudgetStatus): string {
   const start = parseDateString(status.windowStart);
-  if (budget.period === "monthly") return `Every month · ${format(start, "MMMM")}`;
-  if (budget.period === "yearly") return `Every year · ${format(start, "yyyy")}`;
+  if (budget.period === "monthly") return `${t("Every month")} · ${formatPattern(start, "MMMM")}`;
+  if (budget.period === "yearly") return `${t("Every year")} · ${format(start, "yyyy")}`;
   const dates = formatBudgetPeriod(budget);
-  if (!status.isActive) return status.daysLeft > 0 ? `${dates} · not started` : `${dates} · ended`;
-  return `${dates} · ${status.daysLeft} ${status.daysLeft === 1 ? "day" : "days"} left`;
+  if (!status.isActive)
+    return status.daysLeft > 0
+      ? t("{dates} · not started", { dates })
+      : t("{dates} · ended", { dates });
+  return tn("{dates} · {count} day left", "{dates} · {count} days left", status.daysLeft, {
+    dates,
+  });
 }

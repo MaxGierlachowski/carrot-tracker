@@ -2,6 +2,7 @@ import { Sparkles, X } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface AiBannerProps {
@@ -46,7 +47,7 @@ export function AiBanner({
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Dismiss"
+          aria-label={t("Dismiss")}
           className="shrink-0 text-muted-foreground hover:bg-card/60"
           onClick={onDismiss}
         >

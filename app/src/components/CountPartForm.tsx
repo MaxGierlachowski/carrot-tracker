@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -34,10 +35,10 @@ export function CountPartForm({ budget, transaction, onDone }: CountPartFormProp
     try {
       await setCountedAmount(api, budget.id, transaction.id, part);
       invalidateMoney();
-      notify(part === null ? "The whole booking counts" : "Only part of it counts now");
+      notify(part === null ? t("The whole booking counts") : t("Only part of it counts now"));
       onDone();
     } catch (err) {
-      setError(errorMessage(err, "Could not change what counts"));
+      setError(errorMessage(err, t("Could not change what counts")));
     } finally {
       setIsSaving(false);
     }
@@ -45,9 +46,13 @@ export function CountPartForm({ budget, transaction, onDone }: CountPartFormProp
 
   const submit = () => {
     const part = parseAmountInput(amount);
-    if (!(part > 0)) return setError("Enter an amount above zero, e.g. 100.");
+    if (!(part > 0)) return setError(t("Enter an amount above zero, e.g. 100."));
     if (part > transaction.amount) {
-      return setError(`It can be at most the booking, ${formatCurrency(transaction.amount)}.`);
+      return setError(
+        t("It can be at most the booking, {amount}.", {
+          amount: formatCurrency(transaction.amount),
+        }),
+      );
     }
     void save(part);
   };
@@ -55,28 +60,30 @@ export function CountPartForm({ budget, transaction, onDone }: CountPartFormProp
   return (
     <View className="gap-4">
       <Text variant="caption">
-        {transaction.description}, {formatCurrency(transaction.amount)}. For example your share when
-        you paid for the whole group.
+        {t("{description}, {amount}. For example your share when you paid for the whole group.", {
+          description: transaction.description,
+          amount: formatCurrency(transaction.amount),
+        })}
       </Text>
       {error && <Text className="text-sm text-expense">{error}</Text>}
-      <Field label={`Counts for ${budget.title}`}>
+      <Field label={t("Counts for {title}", { title: budget.title })}>
         <Input
           value={amount}
           onChangeText={setAmount}
           keyboardType="decimal-pad"
-          accessibilityLabel={`Counts for ${budget.title}`}
+          accessibilityLabel={t("Counts for {title}", { title: budget.title })}
         />
       </Field>
       <View className="flex-row gap-3">
         <Button variant="outline" className="flex-1" onPress={onDone} disabled={isSaving}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button className="flex-1" onPress={submit} isLoading={isSaving}>
-          Save
+          {t("Save")}
         </Button>
       </View>
       <Button variant="ghost" onPress={() => void save(null)} disabled={isSaving}>
-        Count all of it
+        {t("Count all of it")}
       </Button>
     </View>
   );

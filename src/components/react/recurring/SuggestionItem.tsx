@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { ArrowUpRight, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -19,7 +18,8 @@ import { useCategories } from "@/hooks/useCategories";
 import { api, errorMessage } from "@/lib/api-client";
 import { getCategoryLabel } from "@/lib/categories";
 import { emit } from "@/lib/events";
-import { formatCurrency, parseDateString } from "@/lib/format";
+import { formatCurrency, formatPattern, parseDateString } from "@/lib/format";
+import { t, tn } from "@/lib/i18n";
 import { repeatLabel } from "@/lib/recurring/summary";
 import type { RecurringSuggestion } from "@/shared/types";
 
@@ -27,7 +27,7 @@ interface SuggestionItemProps {
   suggestion: RecurringSuggestion;
 }
 
-const short = (date: string) => format(parseDateString(date), "d MMM yyyy");
+const short = (date: string) => formatPattern(parseDateString(date), "d MMM yyyy");
 
 /** One found pattern: accept it (optionally renamed) or say it is not recurring. */
 export function SuggestionItem({ suggestion: s }: SuggestionItemProps) {
@@ -54,7 +54,7 @@ export function SuggestionItem({ suggestion: s }: SuggestionItemProps) {
             amount: Number.isFinite(value) && value > 0 ? value : undefined,
           }),
         });
-        toast.success(`${name.trim() || s.description} is now a series`);
+        toast.success(t("{name} is now a series", { name: name.trim() || s.description }));
         emit("recurring-changed");
         emit("transactions-changed");
       } else {
@@ -63,19 +63,33 @@ export function SuggestionItem({ suggestion: s }: SuggestionItemProps) {
           type: s.type,
           amount: s.amount,
         });
-        toast.success(`We won't suggest ${s.description} again`);
+        toast.success(t("We won't suggest {description} again", { description: s.description }));
         emit("recurring-changed");
       }
     } catch (err) {
-      setError(errorMessage(err, "That did not work. Try again."));
+      setError(errorMessage(err, t("That did not work. Try again.")));
       setBusy(null);
     }
   };
 
   const range =
     s.minAmount !== s.maxAmount
-      ? `${formatCurrency(s.minAmount)} to ${formatCurrency(s.maxAmount)}`
+      ? t("{from} to {to}", {
+          from: formatCurrency(s.minAmount),
+          to: formatCurrency(s.maxAmount),
+        })
       : null;
+
+  const line = [
+    repeatLabel(s.frequency, s.interval),
+    tn("{count} booking since {date}", "{count} bookings since {date}", s.occurrences, {
+      date: short(s.firstDate),
+    }),
+    s.nextExpectedDate && t("next {date}", { date: short(s.nextExpectedDate) }),
+    range,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <li className="flex flex-col gap-3 rounded-lg border p-4">
@@ -87,21 +101,16 @@ export function SuggestionItem({ suggestion: s }: SuggestionItemProps) {
         )}
         <div className="min-w-0 flex-1 text-sm">
           <p className="truncate font-medium">{s.description}</p>
-          <p className="text-xs text-muted-foreground">
-            {repeatLabel(s.frequency, s.interval)} · {s.occurrences} bookings since{" "}
-            {short(s.firstDate)}
-            {s.nextExpectedDate && ` · next ${short(s.nextExpectedDate)}`}
-            {range && ` · ${range}`}
-          </p>
+          <p className="text-xs text-muted-foreground">{line}</p>
         </div>
         <Amount value={s.amount} kind={s.type} />
       </div>
       {isEditing && (
         <div className="grid items-start gap-3 sm:grid-cols-[1fr_1fr_120px]">
-          <Field id={`${fieldId}-name`} label="Name">
+          <Field id={`${fieldId}-name`} label={t("Name")}>
             <Input id={`${fieldId}-name`} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field id={`${fieldId}-category`} label="Category">
+          <Field id={`${fieldId}-category`} label={t("Category")}>
             <Select value={category} onValueChange={setCategory}>
               <SelectTrigger id={`${fieldId}-category`} className="w-full">
                 <SelectValue />
@@ -115,7 +124,7 @@ export function SuggestionItem({ suggestion: s }: SuggestionItemProps) {
               </SelectContent>
             </Select>
           </Field>
-          <Field id={`${fieldId}-amount`} label="Amount (€)">
+          <Field id={`${fieldId}-amount`} label={t("Amount (€)")}>
             <Input
               id={`${fieldId}-amount`}
               inputMode="decimal"
@@ -129,11 +138,11 @@ export function SuggestionItem({ suggestion: s }: SuggestionItemProps) {
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={() => run("accept")} disabled={busy !== null}>
           {busy === "accept" && <Loader2 className="animate-spin" />}
-          Add as series
+          {t("Add as series")}
         </Button>
         {!isEditing && (
           <Button size="sm" variant="outline" onClick={() => setIsEditing(true)}>
-            Edit first
+            {t("Edit first")}
           </Button>
         )}
         <Button
@@ -144,7 +153,7 @@ export function SuggestionItem({ suggestion: s }: SuggestionItemProps) {
           disabled={busy !== null}
         >
           {busy === "dismiss" && <Loader2 className="animate-spin" />}
-          Not recurring
+          {t("Not recurring")}
         </Button>
       </div>
     </li>

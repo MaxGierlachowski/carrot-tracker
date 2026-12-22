@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/react/shared/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useCategories } from "@/hooks/useCategories";
+import { type Message, msg, t, tn } from "@/lib/i18n";
 import type { ParseError } from "@/lib/parsers/types";
 import { countByResult, type ReviewRow, type RowResult } from "@/lib/statementImport";
 import { cn } from "@/lib/utils";
@@ -29,19 +30,15 @@ interface ReviewStepProps {
 
 const filters: {
   value: Filter;
-  label: string;
+  label: Message;
   badge: React.ComponentProps<typeof Badge>["variant"];
 }[] = [
-  { value: "all", label: "All", badge: "neutral" },
-  { value: "new", label: "New", badge: "income" },
-  { value: "match", label: "Matches existing", badge: "neutral" },
-  { value: "series", label: "Series matches", badge: "ai" },
-  { value: "duplicate", label: "Duplicates, skipped", badge: "outline" },
+  { value: "all", label: msg("All"), badge: "neutral" },
+  { value: "new", label: msg("New"), badge: "income" },
+  { value: "match", label: msg("Matches existing"), badge: "neutral" },
+  { value: "series", label: msg("Series matches"), badge: "ai" },
+  { value: "duplicate", label: msg("Duplicates, skipped"), badge: "outline" },
 ];
-
-function plural(n: number, one: string, many = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
 
 /** Step 3: every row with what importing it will do; untick what to leave out. */
 export function ReviewStep({
@@ -91,12 +88,13 @@ export function ReviewStep({
           <p>
             <span className="font-semibold">
               {aiStatus === "failed"
-                ? "AI categorization is unavailable right now."
-                : "AI categorized only some rows."}
+                ? t("AI categorization is unavailable right now.")
+                : t("AI categorized only some rows.")}
             </span>{" "}
             <span className="text-muted-foreground">
-              The others got a category from your rules and keywords. Rows marked “check” are worth
-              a look.
+              {t(
+                "The others got a category from your rules and keywords. Rows marked “check” are worth a look.",
+              )}
             </span>
           </p>
         </div>
@@ -105,12 +103,16 @@ export function ReviewStep({
         <details className="rounded-xl bg-warning-surface px-4 py-3 text-sm">
           <summary className="flex cursor-pointer items-center gap-2 font-semibold text-warning">
             <AlertTriangle aria-hidden="true" className="size-4" />
-            {plural(errors.length, "row")} could not be read and will be left out
+            {tn(
+              "{count} row could not be read and will be left out",
+              "{count} rows could not be read and will be left out",
+              errors.length,
+            )}
           </summary>
           <ul className="mt-2 list-inside list-disc text-foreground">
             {errors.slice(0, 10).map((e, i) => (
               <li key={i}>
-                {e.row > 0 ? `Row ${e.row}: ` : ""}
+                {e.row > 0 ? `${t("Row {row}", { row: e.row })}: ` : ""}
                 {e.message}
               </li>
             ))}
@@ -118,10 +120,13 @@ export function ReviewStep({
         </details>
       )}
 
-      <section aria-label="Rows to import" className="overflow-hidden rounded-xl border bg-card">
+      <section
+        aria-label={t("Rows to import")}
+        className="overflow-hidden rounded-xl border bg-card"
+      >
         <div
           role="group"
-          aria-label="Show rows"
+          aria-label={t("Show rows")}
           className="flex gap-1.5 overflow-x-auto border-b bg-muted p-2"
         >
           {filters.map((f) => {
@@ -138,7 +143,7 @@ export function ReviewStep({
                   isActive && "bg-card text-foreground shadow-[0_0_0_1px_var(--border)]",
                 )}
               >
-                {f.label}
+                {t(f.label)}
                 {f.value === "all" ? (
                   <span className="tabular-nums">{count}</span>
                 ) : (
@@ -158,18 +163,29 @@ export function ReviewStep({
             onCategoryChange={onCategoryChange}
           />
         ) : (
-          <EmptyState title="Nothing here" description="No row of this file falls in this group." />
+          <EmptyState
+            title={t("Nothing here")}
+            description={t("No row of this file falls in this group.")}
+          />
         )}
       </section>
 
       <div className="flex flex-col gap-3 rounded-xl border bg-card px-4 py-3.5 text-sm sm:flex-row sm:items-center">
         <p className="flex-1" aria-live="polite">
           <span className="font-semibold">
-            {chosen.length} of {plural(rows.length, "row")} selected.
+            {tn(
+              "{chosen} of {count} row selected.",
+              "{chosen} of {count} rows selected.",
+              rows.length,
+              { chosen: chosen.length },
+            )}
           </span>{" "}
           <span className="text-muted-foreground">
-            {chosenCounts.new} new, {chosenCounts.match + chosenCounts.duplicate} update existing
-            bookings, {chosenCounts.series} join a series.
+            {t("{new} new, {match} update existing bookings, {series} join a series.", {
+              new: chosenCounts.new,
+              match: chosenCounts.match + chosenCounts.duplicate,
+              series: chosenCounts.series,
+            })}
           </span>
         </p>
         {saveError && (
@@ -179,14 +195,16 @@ export function ReviewStep({
         )}
         <div className="flex gap-2">
           <Button variant="ghost" onClick={onBack} disabled={isSaving} className="max-sm:flex-1">
-            Back
+            {t("Back")}
           </Button>
           <Button
             onClick={onImport}
             disabled={isSaving || chosen.length === 0}
             className="max-sm:flex-1"
           >
-            {isSaving ? "Importing…" : `Import ${plural(chosen.length, "row")}`}
+            {isSaving
+              ? t("Importing…")
+              : tn("Import {count} row", "Import {count} rows", chosen.length)}
           </Button>
         </div>
       </div>

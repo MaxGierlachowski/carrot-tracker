@@ -3,6 +3,7 @@
  * browser, the server sends its answer to `carrottracker://bank-callback`, and
  * the app finishes the connection with its own session.
  */
+import { type Message, msg, t } from "@/lib/i18n";
 import * as WebBrowser from "expo-web-browser";
 
 import { api } from "./api";
@@ -17,14 +18,14 @@ export interface BankAnswer {
   error?: string | null;
 }
 
-const outcomeMessages: Record<ConnectOutcome, string> = {
-  connected: "Bank connected. Choose which account each bank account books into.",
-  cancelled: "Bank connection cancelled.",
-  invalid: "That bank link was not valid. Start again from here.",
-  error: "The bank connection could not be completed. Try again.",
+const outcomeMessages: Record<ConnectOutcome, Message> = {
+  connected: msg("Bank connected. Choose which account each bank account books into."),
+  cancelled: msg("Bank connection cancelled."),
+  invalid: msg("That bank link was not valid. Start again from here."),
+  error: msg("The bank connection could not be completed. Try again."),
 };
 
-export const describeOutcome = (outcome: ConnectOutcome) => outcomeMessages[outcome];
+export const describeOutcome = (outcome: ConnectOutcome) => t(outcomeMessages[outcome]);
 
 /** The bank's answer from the return URL, or null when it is not one. */
 export function parseBankReturn(url: string): BankAnswer | null {

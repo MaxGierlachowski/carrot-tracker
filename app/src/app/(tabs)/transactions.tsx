@@ -1,3 +1,4 @@
+import { type Message, msg, t } from "@/lib/i18n";
 import { ListChecks, Receipt, Search, X } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
@@ -23,11 +24,11 @@ import { useDebounced } from "~/lib/useDebounced";
 
 type TypeFilter = ListType | "all";
 
-const typeOptions: { value: TypeFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "expense", label: "Expenses" },
-  { value: "income", label: "Income" },
-  { value: "transfer", label: "Transfers" },
+const typeOptions: { value: TypeFilter; label: Message }[] = [
+  { value: "all", label: msg("All") },
+  { value: "expense", label: msg("Expenses") },
+  { value: "income", label: msg("Income") },
+  { value: "transfer", label: msg("Transfers") },
 ];
 
 /** Every transaction, newest first, with search and the web's type tabs. */
@@ -59,8 +60,8 @@ export default function Transactions() {
     <View className="flex-1">
       <Screen
         top={<TrackerBar />}
-        title="Transactions"
-        subtitle={list.data ? `${total} in total` : undefined}
+        title={t("Transactions")}
+        subtitle={list.data ? t("{total} in total", { total }) : undefined}
         onRefresh={() => list.refetch()}
         isRefreshing={list.isRefetching && !list.isFetchingNextPage}
         onEndReached={() => {
@@ -76,13 +77,13 @@ export default function Transactions() {
             <Input
               value={search}
               onChangeText={setSearch}
-              placeholder="Search description or merchant"
-              accessibilityLabel="Search transactions"
+              placeholder={t("Search description or merchant")}
+              accessibilityLabel={t("Search transactions")}
               returnKeyType="search"
               className="pl-9"
             />
           </View>
-          <Segmented label="Show" value={type} options={typeOptions} onChange={setType} />
+          <Segmented label={t("Show")} value={type} options={typeOptions} onChange={setType} />
           <ReviewBar isActive={isReviewOnly} onToggle={() => setIsReviewOnly(!isReviewOnly)} />
           {rows.length > 0 && (
             <Button
@@ -92,7 +93,7 @@ export default function Transactions() {
               className="self-end"
               onPress={() => setSelected(selected ? null : new Set())}
             >
-              {selected ? "Done" : "Select"}
+              {selected ? t("Done") : t("Select")}
             </Button>
           )}
         </View>
@@ -104,9 +105,13 @@ export default function Transactions() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon={Receipt}
-            title={query || isReviewOnly ? "Nothing matches" : "No transactions in this period"}
+            title={
+              query || isReviewOnly ? t("Nothing matches") : t("No transactions in this period")
+            }
             description={
-              query ? "Try another word." : "Pick another period or add one with the plus button."
+              query
+                ? t("Try another word.")
+                : t("Pick another period or add one with the plus button.")
             }
           />
         ) : (

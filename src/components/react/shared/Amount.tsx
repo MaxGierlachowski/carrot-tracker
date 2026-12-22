@@ -2,6 +2,7 @@ import { ArrowLeftRight } from "lucide-react";
 
 import { amountKindText, expenseTint } from "@/lib/design/variants";
 import { type AmountKind, formatSignedCurrency } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export type AmountSize = "list" | "kpi" | "hero";
@@ -50,7 +51,7 @@ export function Amount({
     >
       {kind === "transfer" && (
         <ArrowLeftRight
-          aria-label="Transfer"
+          aria-label={t("Transfer")}
           className="size-[0.9em] shrink-0"
           strokeWidth={2.25}
         />

@@ -8,7 +8,8 @@ import { SectionCard } from "@/components/react/shared/SectionCard";
 import { useApi } from "@/hooks/useApi";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategoryEmoji, getCategoryLabel } from "@/lib/categories";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatPercent } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import type { CategoryTotal } from "@/shared/types";
 
 import { CategoryDetailDialog } from "./CategoryDetailDialog";
@@ -64,7 +65,7 @@ export function CategoryBreakdown({ startDate, endDate, accountId }: CategoryBre
   if (rest.length) {
     rows.push({
       key: "_more",
-      label: `${rest.length} more`,
+      label: t("{count} more", { count: rest.length }),
       emoji: null,
       amount: rest.reduce((sum, c) => sum + c.amount, 0),
       share: rest.reduce((sum, c) => sum + c.percentage, 0),
@@ -73,17 +74,20 @@ export function CategoryBreakdown({ startDate, endDate, accountId }: CategoryBre
   const largest = Math.max(...rows.map((r) => r.amount), 0);
 
   return (
-    <SectionCard title="By category" description="Share of all expenses. Pick one for details.">
+    <SectionCard
+      title={t("By category")}
+      description={t("Share of all expenses. Pick one for details.")}
+    >
       {error ? (
         <ErrorState message={error} onRetry={() => void refetch()} />
       ) : isLoading ? (
-        <LoadingSkeleton variant="text" count={4} label="Loading categories" />
+        <LoadingSkeleton variant="text" count={4} label={t("Loading categories")} />
       ) : rows.length === 0 ? (
         <EmptyState
           icon={PieChart}
           iconKind="neutral"
-          title="No spending in this period"
-          description="Pick another period or account."
+          title={t("No spending in this period")}
+          description={t("Pick another period or account.")}
           className="py-6"
         />
       ) : (
@@ -95,8 +99,11 @@ export function CategoryBreakdown({ startDate, endDate, accountId }: CategoryBre
                 onClick={() => (row.key === "_more" ? setIsExpanded(true) : setSelected(row))}
                 aria-label={
                   row.key === "_more"
-                    ? `Show ${row.label} categories`
-                    : `${row.label}: ${formatCurrency(row.amount)}, show details`
+                    ? t("Show {label} categories", { label: row.label })
+                    : t("{label}: {amount}, show details", {
+                        label: row.label,
+                        amount: formatCurrency(row.amount),
+                      })
                 }
                 className="group grid w-full grid-cols-[minmax(0,1fr)_auto_44px_16px] items-center gap-x-3 gap-y-1.5 rounded-md p-1 text-left text-sm hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:grid-cols-[140px_minmax(0,1fr)_80px_44px_16px]"
               >
@@ -119,7 +126,7 @@ export function CategoryBreakdown({ startDate, endDate, accountId }: CategoryBre
                   {formatCurrency(row.amount, { decimals: false })}
                 </span>
                 <span className="text-right text-xs text-muted-foreground tabular-nums">
-                  {Math.round(row.share)}%
+                  {formatPercent(row.share / 100)}
                 </span>
                 <ChevronRight
                   aria-hidden="true"

@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Store, Trash2 } from "lucide-react-native";
 import { useState } from "react";
@@ -41,7 +42,7 @@ export default function Admin() {
         updated += r.updated;
         if (r.isComplete || r.processed === 0) break;
       }
-      notify(`Merchants updated on ${updated} bookings`);
+      notify(t("Merchants updated on {updated} bookings", { updated }));
       status.refetch();
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
     } catch (err) {
@@ -55,7 +56,12 @@ export default function Admin() {
     setIsClearing(true);
     try {
       const r = await api.post<ClearResult>("/api/admin/clear-data");
-      notify(`Deleted ${r.transactionsDeleted} bookings and ${r.seriesDeleted} series`);
+      notify(
+        t("Deleted {bookings} bookings and {series} series", {
+          bookings: r.transactionsDeleted,
+          series: r.seriesDeleted,
+        }),
+      );
       setTyped("");
       await queryClient.resetQueries();
     } catch (err) {
@@ -71,14 +77,18 @@ export default function Admin() {
     <Page onRefresh={() => status.refetch()} isRefreshing={status.isRefetching}>
       <Card>
         <CardHeader
-          title="Merchants and logos"
-          description="Finds the merchant and its logo for bookings that have none yet."
+          title={t("Merchants and logos")}
+          description={t("Finds the merchant and its logo for bookings that have none yet.")}
         />
         <View className="gap-3 px-5 pb-5">
           <Text className="text-sm text-muted-foreground">
             {status.data
-              ? `${status.data.done} of ${status.data.total} bookings done, ${remaining} left.`
-              : "Checking…"}
+              ? t("{done} of {total} bookings done, {remaining} left.", {
+                  done: status.data.done,
+                  total: status.data.total,
+                  remaining,
+                })
+              : t("Checking…")}
           </Text>
           <Button
             variant="outline"
@@ -87,18 +97,20 @@ export default function Admin() {
             disabled={remaining === 0}
             onPress={backfill}
           >
-            {remaining === 0 ? "All done" : "Find merchants"}
+            {remaining === 0 ? t("All done") : t("Find merchants")}
           </Button>
         </View>
       </Card>
 
       <Card className="border-destructive">
         <CardHeader
-          title="Delete all bookings"
-          description="Removes every booking and recurring series of this tracker. This cannot be undone."
+          title={t("Delete all bookings")}
+          description={t(
+            "Removes every booking and recurring series of this tracker. This cannot be undone.",
+          )}
         />
         <View className="gap-3 px-5 pb-5">
-          <Field label={`Type “${tracker?.name ?? ""}” to confirm`}>
+          <Field label={t("Type “{name}” to confirm", { name: tracker?.name ?? "" })}>
             <Input value={typed} onChangeText={setTyped} autoCapitalize="none" />
           </Field>
           <Button
@@ -108,7 +120,7 @@ export default function Admin() {
             disabled={!tracker || typed.trim() !== tracker.name}
             onPress={clear}
           >
-            Delete everything
+            {t("Delete everything")}
           </Button>
         </View>
       </Card>

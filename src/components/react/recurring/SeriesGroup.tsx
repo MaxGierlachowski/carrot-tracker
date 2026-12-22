@@ -1,4 +1,5 @@
 import { formatSignedCurrency } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { isSeriesActive, monthlyEquivalent } from "@/lib/recurring/summary";
 import type { MerchantSummary, RecurringTemplate, TransactionType } from "@/shared/types";
 
@@ -36,8 +37,7 @@ export function SeriesGroup({ title, type, series, context }: SeriesGroupProps) 
           {title} · {series.length}
         </h2>
         <p className="tabular-nums">
-          {formatSignedCurrency(monthly, type)} <span aria-hidden="true">/</span>
-          <span className="sr-only">per</span> month
+          {t("{amount} / month", { amount: formatSignedCurrency(monthly, type) })}
         </p>
       </div>
       <ul>

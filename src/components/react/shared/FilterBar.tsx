@@ -1,5 +1,6 @@
 import { CalendarIcon, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { de } from "react-day-picker/locale/de";
 
 import AccountSwitcher from "@/components/react/AccountSwitcher";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import {
   shiftDateRange,
   toDateRange,
 } from "@/lib/filters";
+import { getLanguage, t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface FilterBarProps {
@@ -69,13 +71,13 @@ export function FilterBar({
     <div className={cn("flex flex-wrap items-end gap-2", className)}>
       <div
         role="group"
-        aria-label="Period"
+        aria-label={t("Period")}
         className="flex h-11 min-w-0 flex-1 items-stretch overflow-hidden rounded-md border border-input bg-card lg:h-10 lg:flex-none"
       >
         <Button
           variant="ghost"
           className={stepButton}
-          aria-label="Previous period"
+          aria-label={t("Previous period")}
           disabled={!range}
           onClick={() => step(-1)}
         >
@@ -96,7 +98,7 @@ export function FilterBar({
               <CalendarIcon className="text-muted-foreground" />
               {/* Two short lines on a phone, as in the design ("Dec / 2026"), rather than "A…". */}
               <span className="min-w-0 text-center text-[13px] leading-[1.1] whitespace-normal sm:truncate sm:text-left sm:text-sm sm:leading-normal">
-                <span className="sr-only">Period: </span>
+                <span className="sr-only">{t("Period:")} </span>
                 <span className="sm:hidden">{formatRangeLabel(range, { short: true })}</span>
                 <span className="hidden sm:inline">{formatRangeLabel(range)}</span>
               </span>
@@ -108,7 +110,7 @@ export function FilterBar({
               <div className="flex flex-wrap gap-1 border-b p-2 sm:w-36 sm:flex-col sm:border-r sm:border-b-0">
                 {rangePresets.map((preset) => (
                   <Button
-                    key={preset.label}
+                    key={t(preset.label)}
                     variant="ghost"
                     size="sm"
                     className="justify-start"
@@ -117,12 +119,13 @@ export function FilterBar({
                       setIsOpen(false);
                     }}
                   >
-                    {preset.label}
+                    {t(preset.label)}
                   </Button>
                 ))}
               </div>
               <div className="p-3">
                 <Calendar
+                  locale={getLanguage() === "de" ? de : undefined}
                   mode="range"
                   selected={draft ?? range}
                   defaultMonth={range?.from}
@@ -147,7 +150,7 @@ export function FilterBar({
         <Button
           variant="ghost"
           className={stepButton}
-          aria-label="Next period"
+          aria-label={t("Next period")}
           disabled={!range}
           onClick={() => step(1)}
         >

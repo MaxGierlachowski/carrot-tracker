@@ -2,6 +2,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { type Message, msg, t } from "@/lib/i18n";
 import type { TransactionDraft } from "@/lib/transactionDraft";
 import type { Frequency } from "@/shared/types";
 
@@ -12,16 +13,36 @@ interface RecurrenceFieldsProps {
   isCompact?: boolean;
 }
 
-const frequencies: { value: Frequency; label: string; unit: string }[] = [
-  { value: "daily", label: "Daily", unit: "days" },
-  { value: "weekly", label: "Weekly", unit: "weeks" },
-  { value: "monthly", label: "Monthly", unit: "months" },
-  { value: "yearly", label: "Yearly", unit: "years" },
+const frequencies: { value: Frequency; label: Message; unit: Message; hint: Message }[] = [
+  {
+    value: "daily",
+    label: msg("Daily"),
+    unit: msg("days"),
+    hint: msg("1 means every day; 2 every other one."),
+  },
+  {
+    value: "weekly",
+    label: msg("Weekly"),
+    unit: msg("weeks"),
+    hint: msg("1 means every week; 2 every other one."),
+  },
+  {
+    value: "monthly",
+    label: msg("Monthly"),
+    unit: msg("months"),
+    hint: msg("1 means every month; 2 every other one."),
+  },
+  {
+    value: "yearly",
+    label: msg("Yearly"),
+    unit: msg("years"),
+    hint: msg("1 means every year; 2 every other one."),
+  },
 ];
 
 /** "Repeats" and, when on, how often (with an interval), from when and until when. */
 export function RecurrenceFields({ draft, set, isCompact = false }: RecurrenceFieldsProps) {
-  const unit = frequencies.find((f) => f.value === draft.frequency)?.unit ?? "months";
+  const frequency = frequencies.find((f) => f.value === draft.frequency) ?? frequencies[2]!;
   return (
     <div className="grid gap-4">
       <label htmlFor="tx-repeats" className="flex min-h-11 cursor-pointer items-center gap-3">
@@ -33,10 +54,10 @@ export function RecurrenceFields({ draft, set, isCompact = false }: RecurrenceFi
           className="h-6 w-11 px-0.5 data-[state=unchecked]:bg-input max-sm:order-last max-sm:ml-auto [&>span]:size-5 [&>span[data-state=checked]]:translate-x-5"
         />
         <span className="grid">
-          <span className={isCompact ? "text-base" : "text-sm font-medium"}>Repeats</span>
+          <span className={isCompact ? "text-base" : "text-sm font-medium"}>{t("Repeats")}</span>
           {!isCompact && (
             <span id="tx-repeats-hint" className="text-xs text-muted-foreground">
-              Creates a recurring series and books future dates automatically.
+              {t("Creates a recurring series and books future dates automatically.")}
             </span>
           )}
         </span>
@@ -45,7 +66,7 @@ export function RecurrenceFields({ draft, set, isCompact = false }: RecurrenceFi
         <>
           <div className="grid gap-1.5">
             <span id="tx-frequency-label" className="text-sm font-medium">
-              Frequency
+              {t("Frequency")}
             </span>
             <ToggleGroup
               type="single"
@@ -56,16 +77,12 @@ export function RecurrenceFields({ draft, set, isCompact = false }: RecurrenceFi
             >
               {frequencies.map((f) => (
                 <ToggleGroupItem key={f.value} value={f.value}>
-                  {f.label}
+                  {t(f.label)}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
           </div>
-          <Field
-            id="tx-interval"
-            label="Repeat every"
-            hint={`1 means every ${unit.replace(/s$/, "")}; 2 every other one.`}
-          >
+          <Field id="tx-interval" label={t("Repeat every")} hint={t(frequency.hint)}>
             <div className="flex items-center gap-2">
               <Input
                 id="tx-interval"
@@ -77,11 +94,11 @@ export function RecurrenceFields({ draft, set, isCompact = false }: RecurrenceFi
                 aria-describedby="tx-interval-hint"
                 className="w-24"
               />
-              <span className="text-sm text-muted-foreground">{unit}</span>
+              <span className="text-sm text-muted-foreground">{t(frequency.unit)}</span>
             </div>
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="tx-start" label="Starts">
+            <Field id="tx-start" label={t("Starts")}>
               <Input
                 id="tx-start"
                 type="date"
@@ -90,7 +107,11 @@ export function RecurrenceFields({ draft, set, isCompact = false }: RecurrenceFi
                 required
               />
             </Field>
-            <Field id="tx-end" label="Ends (optional)" hint="Leave empty for no end date.">
+            <Field
+              id="tx-end"
+              label={t("Ends (optional)")}
+              hint={t("Leave empty for no end date.")}
+            >
               <Input
                 id="tx-end"
                 type="date"

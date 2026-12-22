@@ -19,6 +19,7 @@ import { useCategories } from "@/hooks/useCategories";
 import { api, errorMessage } from "@/lib/api-client";
 import { getCategoryLabel } from "@/lib/categories";
 import { emit } from "@/lib/events";
+import { t } from "@/lib/i18n";
 import { draftToBody, type SeriesDraft, validateDraft } from "@/lib/recurring/draft";
 import type { Account, TransactionType } from "@/shared/types";
 
@@ -73,10 +74,14 @@ export function SeriesFormDialog({
       // The server rewrites the bookings a series produced, so both lists refresh.
       emit("recurring-changed");
       emit("transactions-changed");
-      toast.success(isEdit ? "Series saved" : `${body.description} is now a series`);
+      toast.success(
+        isEdit
+          ? t("Series saved")
+          : t("{description} is now a series", { description: body.description }),
+      );
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, "Could not save the series"));
+      setError(errorMessage(err, t("Could not save the series")));
     } finally {
       setIsSaving(false);
     }
@@ -86,31 +91,31 @@ export function SeriesFormDialog({
     <ResponsiveDialog
       open={initial !== null}
       onOpenChange={onOpenChange}
-      title={isEdit ? "Edit series" : "New series"}
+      title={isEdit ? t("Edit series") : t("New series")}
       description={
         isEdit
-          ? "Changes also apply to the bookings this series already created."
-          : "Bookings are created from this series on their due dates."
+          ? t("Changes also apply to the bookings this series already created.")
+          : t("Bookings are created from this series on their due dates.")
       }
       footer={
         <>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="submit" form="series-form" disabled={isSaving}>
             {isSaving && <Loader2 className="animate-spin" />}
-            {isEdit ? "Save changes" : "Create series"}
+            {isEdit ? t("Save changes") : t("Create series")}
           </Button>
         </>
       }
     >
       {draft && (
         <form id="series-form" onSubmit={save} className="flex flex-col gap-4" noValidate>
-          {error && <ErrorState title="Check the series" message={error} />}
+          {error && <ErrorState title={t("Check the series")} message={error} />}
           {!isEdit && (
             <ToggleGroup
               type="single"
-              aria-label="Type"
+              aria-label={t("Type")}
               value={draft.type}
               onValueChange={(value) =>
                 // Categories differ per direction, so a switch clears the pick.
@@ -118,21 +123,21 @@ export function SeriesFormDialog({
               }
               className="w-full"
             >
-              <ToggleGroupItem value="expense">Expense</ToggleGroupItem>
-              <ToggleGroupItem value="income">Income</ToggleGroupItem>
+              <ToggleGroupItem value="expense">{t("Expense")}</ToggleGroupItem>
+              <ToggleGroupItem value="income">{t("Income")}</ToggleGroupItem>
             </ToggleGroup>
           )}
-          <Field id="series-name" label="Name">
+          <Field id="series-name" label={t("Name")}>
             <Input
               id="series-name"
               value={draft.description}
               onChange={(e) => set({ description: e.target.value })}
-              placeholder="e.g. Netflix or Rent"
+              placeholder={t("e.g. Netflix or Rent")}
               autoComplete="off"
             />
           </Field>
           <div className="grid items-start gap-4 sm:grid-cols-2">
-            <Field id="series-amount" label="Amount (€)">
+            <Field id="series-amount" label={t("Amount (€)")}>
               <Input
                 id="series-amount"
                 inputMode="decimal"
@@ -141,10 +146,10 @@ export function SeriesFormDialog({
                 placeholder="0,00"
               />
             </Field>
-            <Field id="series-category" label="Category">
+            <Field id="series-category" label={t("Category")}>
               <Select value={draft.category} onValueChange={(category) => set({ category })}>
                 <SelectTrigger id="series-category" className="w-full">
-                  <SelectValue placeholder="Choose a category" />
+                  <SelectValue placeholder={t("Choose a category")} />
                 </SelectTrigger>
                 <SelectContent>
                   {categories.map((c) => (
@@ -156,7 +161,7 @@ export function SeriesFormDialog({
               </Select>
             </Field>
           </div>
-          <Field id="series-account" label="Account">
+          <Field id="series-account" label={t("Account")}>
             <Select
               value={draft.accountId || noAccount}
               onValueChange={(id) => set({ accountId: id === noAccount ? "" : id })}
@@ -165,7 +170,7 @@ export function SeriesFormDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={noAccount}>No account</SelectItem>
+                <SelectItem value={noAccount}>{t("No account")}</SelectItem>
                 {accounts.map((a) => (
                   <SelectItem key={a.id} value={a.id}>
                     {a.name}

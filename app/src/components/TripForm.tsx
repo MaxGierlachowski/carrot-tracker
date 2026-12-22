@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -44,29 +45,29 @@ export function TripForm({ trip, submitLabel, isSaving, onSubmit, onCancel }: Tr
 
   return (
     <View className="gap-4">
-      <Field label="Title">
-        <Input value={title} onChangeText={setTitle} placeholder="Lisbon weekend" />
+      <Field label={t("Title")}>
+        <Input value={title} onChangeText={setTitle} placeholder={t("Lisbon weekend")} />
       </Field>
-      <Field label="Note">
-        <Input value={description} onChangeText={setDescription} placeholder="Optional" />
+      <Field label={t("Note")}>
+        <Input value={description} onChangeText={setDescription} placeholder={t("Optional")} />
       </Field>
       <View className="flex-row items-center justify-between">
-        <Text variant="label">Dates</Text>
-        <Switch value={hasDates} onValueChange={setHasDates} accessibilityLabel="Dates" />
+        <Text variant="label">{t("Dates")}</Text>
+        <Switch value={hasDates} onValueChange={setHasDates} accessibilityLabel={t("Dates")} />
       </View>
       {hasDates && (
         <View className="flex-row gap-3">
-          <Field label="From" className="flex-1">
-            <DateField label="From" value={startDate} onChange={setStartDate} />
+          <Field label={t("From")} className="flex-1">
+            <DateField label={t("From")} value={startDate} onChange={setStartDate} />
           </Field>
-          <Field label="To" className="flex-1">
-            <DateField label="To" value={endDate} onChange={setEndDate} />
+          <Field label={t("To")} className="flex-1">
+            <DateField label={t("To")} value={endDate} onChange={setEndDate} />
           </Field>
         </View>
       )}
       <View className="flex-row gap-3">
         <Button variant="outline" className="flex-1" onPress={onCancel}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button className="flex-1" isLoading={isSaving} disabled={!title.trim()} onPress={submit}>
           {submitLabel}

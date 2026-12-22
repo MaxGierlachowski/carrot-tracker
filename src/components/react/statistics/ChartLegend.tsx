@@ -1,5 +1,7 @@
+import { type Message, t } from "@/lib/i18n";
+
 interface ChartLegendProps {
-  items: ReadonlyArray<{ key: string; label: string; color: string }>;
+  items: ReadonlyArray<{ key: string; label: Message; color: string }>;
 }
 
 /** Small swatches naming each series of a chart. */
@@ -13,7 +15,7 @@ export function ChartLegend({ items }: ChartLegendProps) {
             className="size-2.5 rounded-[3px]"
             style={{ backgroundColor: item.color }}
           />
-          {item.label}
+          {t(item.label)}
         </li>
       ))}
     </ul>

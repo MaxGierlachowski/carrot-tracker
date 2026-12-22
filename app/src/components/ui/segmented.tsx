@@ -1,3 +1,4 @@
+import { type Message, t } from "@/lib/i18n";
 import * as Haptics from "expo-haptics";
 import { Pressable, View } from "react-native";
 
@@ -7,7 +8,7 @@ import { Text } from "./text";
 
 interface SegmentedProps<T extends string> {
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string | Message }[];
   onChange: (value: T) => void;
   className?: string;
   label?: string;
@@ -49,7 +50,7 @@ export function Segmented<T extends string>({
               className={isActive ? "text-foreground" : "text-muted-foreground"}
               numberOfLines={1}
             >
-              {option.label}
+              {t(option.label)}
             </Text>
           </Pressable>
         );

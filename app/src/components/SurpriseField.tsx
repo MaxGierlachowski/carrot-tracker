@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { View } from "react-native";
 
 import { nextChristmas } from "@/lib/surprise";
@@ -18,14 +19,16 @@ export function SurpriseField({ value, onChange }: SurpriseFieldProps) {
   return (
     <View className="gap-3">
       <SwitchRow
-        label="Keep it a surprise"
-        hint="Others in this tracker see the amount, but not what it was, until the reveal day."
+        label={t("Keep it a surprise")}
+        hint={t(
+          "Others in this tracker see the amount, but not what it was, until the reveal day.",
+        )}
         value={isOn}
         onChange={(checked) => onChange(checked ? nextChristmas() : "")}
       />
       {isOn && (
-        <Field label="Reveal on">
-          <DateField label="Reveal on" value={value} onChange={onChange} />
+        <Field label={t("Reveal on")}>
+          <DateField label={t("Reveal on")} value={value} onChange={onChange} />
         </Field>
       )}
     </View>

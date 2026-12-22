@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { router } from "expo-router";
 import { PiggyBank, Plus } from "lucide-react-native";
 import { useState } from "react";
@@ -39,16 +40,16 @@ export default function Budgets() {
 
   const groups = groupBudgets(data);
   const filters = [
-    { value: "all" as const, label: `All ${groups.all.length}` },
-    { value: "active" as const, label: `Active ${groups.active.length}` },
-    { value: "past" as const, label: `Past ${groups.past.length}` },
+    { value: "all" as const, label: t("All {count}", { count: groups.all.length }) },
+    { value: "active" as const, label: t("Active {count}", { count: groups.active.length }) },
+    { value: "past" as const, label: t("Past {count}", { count: groups.past.length }) },
   ];
 
   return (
     <Page onRefresh={() => refetch()} isRefreshing={isRefetching}>
       {isCreating ? (
         <Card className="gap-4 p-4">
-          <Text variant="heading">New budget</Text>
+          <Text variant="heading">{t("New budget")}</Text>
           <BudgetForm
             onSaved={(budget) => {
               setIsCreating(false);
@@ -59,25 +60,33 @@ export default function Budgets() {
         </Card>
       ) : (
         <Button icon={Plus} onPress={() => setIsCreating(true)}>
-          New budget
+          {t("New budget")}
         </Button>
       )}
 
       {data.length === 0 ? (
         <EmptyState
           icon={PiggyBank}
-          title="No budgets yet"
-          description="Set a limit, for example 500 € for Christmas gifts, and see what is left after every purchase."
+          title={t("No budgets yet")}
+          description={t(
+            "Set a limit, for example 500 € for Christmas gifts, and see what is left after every purchase.",
+          )}
         />
       ) : (
         <>
-          <Segmented label="Show budgets" value={filter} options={filters} onChange={setFilter} />
+          <Segmented
+            label={t("Show budgets")}
+            value={filter}
+            options={filters}
+            onChange={setFilter}
+          />
           {groups[filter].map((summary) => (
             <BudgetCard key={summary.budget.id} summary={summary} />
           ))}
           <Text variant="caption">
-            The line shows where you would be today if the budget were spent evenly. Amber from 80
-            %, red once it is used up.
+            {t(
+              "The line shows where you would be today if the budget were spent evenly. Amber from 80 %, red once it is used up.",
+            )}
           </Text>
         </>
       )}

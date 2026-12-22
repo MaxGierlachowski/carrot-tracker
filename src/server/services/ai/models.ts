@@ -3,6 +3,7 @@
  * the "Test connection" button. One GET, the key in the Authorization header
  * only; error messages say what failed, never with which key.
  */
+import { t } from "@/lib/i18n";
 import type { AiProvider } from "@/shared/types";
 
 import type { StoredAiConfig } from "../../repositories/trackerSettings";
@@ -30,7 +31,7 @@ export function modelsTarget(
 ): ModelsTarget | { error: string } {
   if (provider === "jev") {
     const jev = resolveJev(tracker.jev, server.jev);
-    if (!jev) return { error: "No TypeSafe Jev API key is set." };
+    if (!jev) return { error: t("No TypeSafe Jev API key is set.") };
     const { baseUrl, apiKey, model } = jev.config;
     return { url: `${trimSlash(baseUrl)}/v1/models`, apiKey, model };
   }
@@ -42,22 +43,22 @@ export function modelsTarget(
   const own = tracker.litellm.baseUrl;
   const isOwn = own && trimSlash(own) !== trimSlash(server.litellm.baseUrl ?? "");
   if (isOwn && !tracker.litellm.apiKey)
-    return { error: "A custom base URL needs its own API key." };
+    return { error: t("A custom base URL needs its own API key.") };
   const unsafe = isOwn && unsafeBaseUrlReason(trimSlash(own));
-  if (unsafe) return { error: `The base URL ${unsafe}.` };
-  return { error: "No LiteLLM endpoint is configured. Enter a base URL and an API key." };
+  if (unsafe) return { error: t(unsafe) };
+  return { error: t("No LiteLLM endpoint is configured. Enter a base URL and an API key.") };
 }
 
 function describeStatus(status: number): string {
-  if (status === 401 || status === 403) return "The API key was rejected.";
-  if (status === 404) return "No models endpoint at this URL.";
-  if (status === 429) return "Rate limited by the provider. Try again shortly.";
-  return `The provider answered with HTTP ${status}.`;
+  if (status === 401 || status === 403) return t("The API key was rejected.");
+  if (status === 404) return t("No models endpoint at this URL.");
+  if (status === 429) return t("Rate limited by the provider. Try again shortly.");
+  return t("The provider answered with HTTP {status}.", { status });
 }
 
 const parseModels = (payload: unknown): string[] => {
   const list = payload && typeof payload === "object" && "data" in payload ? payload.data : payload;
-  if (!Array.isArray(list)) throw new ModelsError("The provider sent an unexpected answer.");
+  if (!Array.isArray(list)) throw new ModelsError(t("The provider sent an unexpected answer."));
   const ids = list.map((m: unknown) =>
     typeof m === "string" ? m : m && typeof m === "object" && "id" in m ? m.id : null,
   );
@@ -79,7 +80,7 @@ export async function listModels(
   } catch (err) {
     const isTimeout = err instanceof Error && err.name === "TimeoutError";
     throw new ModelsError(
-      isTimeout ? "The provider did not answer in time." : "Could not reach the provider.",
+      isTimeout ? t("The provider did not answer in time.") : t("Could not reach the provider."),
     );
   }
   const latencyMs = Math.round(performance.now() - started);

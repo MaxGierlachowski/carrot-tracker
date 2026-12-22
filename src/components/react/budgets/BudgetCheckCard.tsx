@@ -16,6 +16,7 @@ import {
   suggestionKey as keyOf,
 } from "@/lib/budgetView";
 import { emit } from "@/lib/events";
+import { t } from "@/lib/i18n";
 import type { BudgetCheck, BudgetSuggestion } from "@/shared/types";
 
 import { BudgetMeter } from "./BudgetMeter";
@@ -58,7 +59,7 @@ export function BudgetCheckCard() {
       emit("transactions-changed");
       if (isIn) toast.success(`${s.budgetTitle}: ${reminderLine(amountOf(s), s.status)}`);
     } catch (err) {
-      toast.error(errorMessage(err, "Could not update the budget"));
+      toast.error(errorMessage(err, t("Could not update the budget")));
     } finally {
       setBusy(null);
     }
@@ -70,17 +71,17 @@ export function BudgetCheckCard() {
 
   return (
     <SectionCard
-      title="Budget check"
-      description="New bookings and what they mean for your budgets"
+      title={t("Budget check")}
+      description={t("New bookings and what they mean for your budgets")}
       flush
     >
       <ul>
         {suggested.map((s) => (
           <li key={keyOf(s)} className="flex flex-col gap-3 border-b px-5 py-4 last:border-b-0">
-            <BookingLine s={s} label={`Part of ${s.budgetTitle}?`} />
+            <BookingLine s={s} label={t("Part of {title}?", { title: s.budgetTitle })} />
             <BudgetMeter
               status={s.status}
-              spentLabel="If it counts"
+              spentLabel={t("If it counts")}
               leftLabel={leftLabel(s.status)}
             />
             <div className="flex gap-2">
@@ -90,10 +91,10 @@ export function BudgetCheckCard() {
                 disabled={busy === keyOf(s)}
                 onClick={() => void decide(s, false)}
               >
-                Not this time
+                {t("Not this time")}
               </Button>
               <Button size="sm" disabled={busy === keyOf(s)} onClick={() => void decide(s, true)}>
-                Count it
+                {t("Count it")}
               </Button>
             </div>
           </li>
@@ -102,7 +103,9 @@ export function BudgetCheckCard() {
           <li key={keyOf(s)} className="flex flex-col gap-3 border-b px-5 py-4 last:border-b-0">
             <BookingLine
               s={s}
-              label={`Counted in ${budgetIcon({ emoji: s.budgetEmoji })} ${s.budgetTitle}`}
+              label={t("Counted in {budget}", {
+                budget: `${budgetIcon({ emoji: s.budgetEmoji })} ${s.budgetTitle}`,
+              })}
             />
             <div className="flex items-end gap-3">
               <BudgetMeter
@@ -112,7 +115,7 @@ export function BudgetCheckCard() {
                 leftLabel=""
               />
               <Button variant="ghost" size="sm" onClick={() => dismiss(s)}>
-                Got it
+                {t("Got it")}
               </Button>
             </div>
           </li>
@@ -123,15 +126,15 @@ export function BudgetCheckCard() {
 }
 
 function BookingLine({ s, label }: { s: BudgetSuggestion; label: string }) {
-  const t = s.transaction;
+  const tx = s.transaction;
   return (
     <div className="flex items-center gap-3">
-      <MerchantAvatar name={t.merchant?.name ?? t.description} logoUrl={t.merchant?.logoUrl} />
+      <MerchantAvatar name={tx.merchant?.name ?? tx.description} logoUrl={tx.merchant?.logoUrl} />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{t.description}</p>
+        <p className="truncate font-medium">{tx.description}</p>
         <p className="truncate text-xs text-muted-foreground">{label}</p>
       </div>
-      <Amount value={t.amount} kind={t.type} />
+      <Amount value={tx.amount} kind={tx.type} />
     </div>
   );
 }

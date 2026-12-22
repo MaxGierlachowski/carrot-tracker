@@ -7,6 +7,7 @@
  * slightly different error handling, and several that silently ignored a
  * failure. This does it once.
  */
+import { t } from "@/lib/i18n";
 import type { ApiErrorBody } from "@/shared/types";
 
 /** A non-2xx response from an API route. */
@@ -91,7 +92,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
       });
     } catch {
       // Offline, or the server went away mid-request.
-      throw new ApiError(0, "Could not reach the server. Check your connection.");
+      throw new ApiError(0, t("Could not reach the server. Check your connection."));
     }
     options.onResponse?.(response);
 
@@ -109,7 +110,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
       const err = body as ApiErrorBody | null;
       throw new ApiError(
         response.status,
-        err?.error ?? `Request failed (${response.status})`,
+        err?.error ?? t("Request failed ({status})", { status: response.status }),
         err?.code,
       );
     }
@@ -142,7 +143,7 @@ export type ApiClient = ReturnType<typeof createApiClient>;
 export const api = createApiClient();
 
 /** The message to show a user for any thrown value. */
-export function errorMessage(err: unknown, fallback = "Something went wrong"): string {
+export function errorMessage(err: unknown, fallback = t("Something went wrong")): string {
   if (err instanceof ApiError) return err.message;
   if (err instanceof Error) return err.message;
   return fallback;

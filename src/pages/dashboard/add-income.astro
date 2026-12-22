@@ -1,12 +1,13 @@
 ---
 import AddTransactionPage from "@/components/react/shell/AddTransactionPage";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import { t } from "@/lib/i18n";
 ---
 
 <DashboardLayout
   variant="focused"
-  title="Add Income - Carrot Tracker"
-  description="Add a new one-time or recurring income to your spending tracker."
+  title={`${t("Add Income")} - Carrot Tracker`}
+  description={t("Add a new one-time or recurring income to your spending tracker.")}
   keywords={["add income", "new income", "income tracker"]}
 >
   <AddTransactionPage client:load initialType="income" />

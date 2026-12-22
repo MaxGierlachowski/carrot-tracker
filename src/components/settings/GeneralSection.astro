@@ -1,4 +1,6 @@
 ---
+import { t } from "@/lib/i18n";
+
 interface Props {
   trackerName: string;
   isOwner: boolean;
@@ -11,9 +13,11 @@ const initial = trackerName.trim().charAt(0).toUpperCase() || "T";
 <section class="bg-card overflow-hidden rounded-xl border" aria-labelledby="general-title">
   <div class="px-5 py-4">
     <h2 id="general-title" class="text-base font-semibold">
-      Tracker
+      {t("Tracker")}
     </h2>
-    <p class="text-muted-foreground mt-0.5 text-sm">The tracker you are working in right now.</p>
+    <p class="text-muted-foreground mt-0.5 text-sm">
+      {t("The tracker you are working in right now.")}
+    </p>
   </div>
   <div class="flex flex-col text-sm">
     <div class="flex min-h-16 items-center gap-3 border-t px-5 py-3">
@@ -24,20 +28,24 @@ const initial = trackerName.trim().charAt(0).toUpperCase() || "T";
         {initial}
       </span>
       <div class="min-w-0 flex-1">
-        <p class="text-muted-foreground text-xs">Name</p>
+        <p class="text-muted-foreground text-xs">{t("Name")}</p>
         <p class="truncate font-medium">{trackerName}</p>
       </div>
     </div>
     <div class="flex min-h-16 items-center gap-3 border-t px-5 py-3">
       <div class="min-w-0 flex-1">
-        <p class="text-muted-foreground text-xs">Your role</p>
-        <p class="font-medium">{isOwner ? "Owner" : "Member"}</p>
+        <p class="text-muted-foreground text-xs">{t("Your role")}</p>
+        <p class="font-medium">{isOwner ? t("Owner") : t("Member")}</p>
       </div>
     </div>
   </div>
   <p class="text-muted-foreground border-t px-5 py-4 text-sm">
     {isOwner
-      ? "As the owner you invite members, connect banks, set up AI categorization and manage the data of this tracker. Renaming and deleting a tracker are not available yet."
-      : "As a member you can see, add and edit every booking in this tracker. The owner manages members, AI and data."}
+      ? t(
+          "As the owner you invite members, connect banks, set up AI categorization and manage the data of this tracker. Renaming and deleting a tracker are not available yet.",
+        )
+      : t(
+          "As a member you can see, add and edit every booking in this tracker. The owner manages members, AI and data.",
+        )}
   </p>
 </section>

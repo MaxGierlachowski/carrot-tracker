@@ -13,6 +13,7 @@ import {
 import { useHotkey } from "@/hooks/useHotkey";
 import { desktopQuery } from "@/hooks/useMediaQuery";
 import { emit, onAppEvent } from "@/lib/events";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { TransactionType } from "@/shared/types";
 
@@ -90,7 +91,7 @@ export default function MobileChrome({ user, active, initialQuery }: MobileChrom
           className={cn("size-[22px]", isActive && "text-brand")}
           strokeWidth={isActive ? 2.4 : 2}
         />
-        {item.label}
+        {t(item.label)}
       </a>
     );
   };
@@ -103,7 +104,7 @@ export default function MobileChrome({ user, active, initialQuery }: MobileChrom
       </header>
 
       <nav
-        aria-label="Main"
+        aria-label={t("Main")}
         hidden={isKeyboardOpen}
         className="fixed inset-x-0 bottom-0 z-40 grid h-[calc(72px+env(safe-area-inset-bottom))] grid-cols-5 items-start border-t bg-sidebar px-2 pt-2 pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
@@ -112,7 +113,7 @@ export default function MobileChrome({ user, active, initialQuery }: MobileChrom
         <div className="flex justify-center">
           <button
             type="button"
-            aria-label="Add transaction"
+            aria-label={t("Add transaction")}
             aria-keyshortcuts="N"
             onClick={() => emit("new-transaction-requested", { type: "expense" })}
             className="-mt-1.5 inline-flex size-[52px] items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_4px_12px_rgb(0_0_0/.18)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -132,18 +133,20 @@ export default function MobileChrome({ user, active, initialQuery }: MobileChrom
           )}
         >
           <Menu aria-hidden="true" className={cn("size-[22px]", isMoreActive && "text-brand")} />
-          More
+          {t("More")}
         </button>
       </nav>
 
       <Sheet open={isMoreOpen} onOpenChange={setIsMoreOpen}>
         <SheetContent side="bottom">
           <SheetHeader>
-            <SheetTitle>More</SheetTitle>
-            <SheetDescription className="sr-only">More sections and your account.</SheetDescription>
+            <SheetTitle>{t("More")}</SheetTitle>
+            <SheetDescription className="sr-only">
+              {t("More sections and your account.")}
+            </SheetDescription>
           </SheetHeader>
           <div className="flex flex-col gap-5 overflow-y-auto px-4 pb-6">
-            <nav aria-label="More sections">
+            <nav aria-label={t("More sections")}>
               <ul className="flex flex-col gap-0.5">
                 {moreNav.map((key) => (
                   <li key={key}>

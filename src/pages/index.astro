@@ -1,6 +1,7 @@
 ---
 import AuthForm from "@/components/react/AuthForm";
 import AuthLayout from "@/layouts/AuthLayout.astro";
+import { t } from "@/lib/i18n";
 
 const errorMessage = Astro.url.searchParams.get("error") || undefined;
 const returnTo = Astro.url.searchParams.get("returnTo") || undefined;
@@ -9,8 +10,10 @@ const isVerified = Astro.url.searchParams.get("verified") === "1";
 
 <AuthLayout
   split
-  title="Sign in - Carrot Tracker"
-  description="Sign in or create an account to track spending alone or together with the people you live with."
+  title={`${t("Sign in")} - Carrot Tracker`}
+  description={t(
+    "Sign in or create an account to track spending alone or together with the people you live with.",
+  )}
   keywords={["login", "sign up", "expense tracker", "spending tracker", "personal finance"]}
 >
   <AuthForm client:load errorMessage={errorMessage} returnTo={returnTo} isVerified={isVerified} />

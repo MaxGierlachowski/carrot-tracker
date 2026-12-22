@@ -1,5 +1,6 @@
 /** Creating an account, the same on the web and in the app. */
 import type { ApiClient } from "@/lib/api-client";
+import { msg, t } from "@/lib/i18n";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -11,9 +12,10 @@ export function signUpProblem(
   password: string,
   repeat: string,
 ): { field: SignUpField; message: string } | null {
-  if (!emailPattern.test(email)) return { field: "email", message: "Enter a valid email address." };
-  if (password.length < 8) return { field: "password", message: "Use at least 8 characters." };
-  if (password !== repeat) return { field: "repeat", message: "The passwords do not match." };
+  if (!emailPattern.test(email))
+    return { field: "email", message: t("Enter a valid email address.") };
+  if (password.length < 8) return { field: "password", message: t("Use at least 8 characters.") };
+  if (password !== repeat) return { field: "repeat", message: t("The passwords do not match.") };
   return null;
 }
 
@@ -21,5 +23,6 @@ export function signUpProblem(
 export const signUp = (client: ApiClient, email: string, password: string) =>
   client.post("/api/auth/signup", { email, password, passwordConfirm: password });
 
-export const checkEmailText = (email: string) =>
-  `If an account can be created for ${email}, a verification link is on its way. Open it, then sign in here.`;
+export const checkEmailMessage = msg(
+  "If an account can be created for {email}, a verification link is on its way. Open it, then sign in here.",
+);

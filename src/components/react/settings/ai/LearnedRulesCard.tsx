@@ -14,6 +14,7 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { api, errorMessage } from "@/lib/api-client";
 import { getCategoryEmoji } from "@/lib/category-types";
 import { formatDate } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import type { CategoryRule } from "@/shared/types";
 
 /** Merchant -> category rules learned from the user's corrections, each removable. */
@@ -29,38 +30,38 @@ export function LearnedRulesCard() {
 
   const remove = async (rule: CategoryRule) => {
     const ok = await confirm({
-      title: `Forget the rule for ${rule.merchantKey}?`,
-      description: "Bookings it already categorized keep their category.",
-      confirmLabel: "Forget rule",
+      title: t("Forget the rule for {merchantKey}?", { merchantKey: rule.merchantKey }),
+      description: t("Bookings it already categorized keep their category."),
+      confirmLabel: t("Forget rule"),
       destructive: true,
     });
     if (!ok) return;
     try {
       await api.delete(`/api/ai/rules/${rule.id}`);
       setData((prev) => (prev ?? []).filter((r) => r.id !== rule.id));
-      toast.success("Rule forgotten");
+      toast.success(t("Rule forgotten"));
     } catch (err) {
-      toast.error(errorMessage(err, "The rule could not be removed."));
+      toast.error(errorMessage(err, t("The rule could not be removed.")));
     }
   };
 
   return (
     <SectionCard
       flush
-      title="Learned rules"
-      description="When you change a category, the merchant gets that category from then on."
+      title={t("Learned rules")}
+      description={t("When you change a category, the merchant gets that category from then on.")}
       contentClassName="[&>ul>li:first-child]:border-t-0"
     >
       {isLoading ? (
-        <LoadingSkeleton count={2} label="Loading rules" />
+        <LoadingSkeleton count={2} label={t("Loading rules")} />
       ) : error ? (
         <ErrorState message={error} onRetry={refetch} className="m-4" />
       ) : rules.length === 0 ? (
         <EmptyState
           icon={GraduationCap}
           iconKind="ai"
-          title="No rules yet"
-          description="Correct a category on a booking and a rule appears here."
+          title={t("No rules yet")}
+          description={t("Correct a category on a booking and a rule appears here.")}
         />
       ) : (
         <ul>
@@ -71,7 +72,9 @@ export function LearnedRulesCard() {
             >
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{rule.merchantKey}</p>
-                <p className="text-xs text-muted-foreground">Learned {formatDate(rule.updated)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t("Learned {date}", { date: formatDate(rule.updated) })}
+                </p>
               </div>
               <Badge variant="neutral" className="max-w-[45%]">
                 <span aria-hidden="true">{emojiOf(rule)}</span>
@@ -81,7 +84,9 @@ export function LearnedRulesCard() {
                 variant="ghost"
                 size="icon"
                 onClick={() => remove(rule)}
-                aria-label={`Forget the rule for ${rule.merchantKey}`}
+                aria-label={t("Forget the rule for {merchantKey}", {
+                  merchantKey: rule.merchantKey,
+                })}
               >
                 <Trash2 />
               </Button>

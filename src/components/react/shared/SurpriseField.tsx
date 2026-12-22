@@ -1,6 +1,7 @@
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { t } from "@/lib/i18n";
 import { nextChristmas } from "@/lib/surprise";
 
 export interface SurpriseFieldProps {
@@ -24,14 +25,14 @@ export function SurpriseField({ id, value, onChange }: SurpriseFieldProps) {
           className="max-sm:order-last max-sm:ml-auto"
         />
         <span className="grid">
-          <span className="text-sm font-medium">Keep it a surprise</span>
+          <span className="text-sm font-medium">{t("Keep it a surprise")}</span>
           <span id={`${id}-hint`} className="text-xs text-muted-foreground">
-            Others in this tracker see the amount, but not what it was, until the reveal day.
+            {t("Others in this tracker see the amount, but not what it was, until the reveal day.")}
           </span>
         </span>
       </label>
       {isOn && (
-        <Field id={`${id}-until`} label="Reveal on">
+        <Field id={`${id}-until`} label={t("Reveal on")}>
           <Input
             id={`${id}-until`}
             type="date"

@@ -7,6 +7,7 @@ import { ResponsiveDialog } from "@/components/react/shared/ResponsiveDialog";
 import { Button } from "@/components/ui/button";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
+import { t } from "@/lib/i18n";
 import { isSeriesActive } from "@/lib/recurring/summary";
 import type { RecurringTemplate } from "@/shared/types";
 
@@ -39,16 +40,18 @@ export function EndSeriesDialog({ series, today, onOpenChange }: EndSeriesDialog
     try {
       if (choice === "end") {
         await api.put(`/api/recurring/${series.id}`, { endDate: today });
-        toast.success(`${series.description} ends today`);
+        toast.success(t("{description} ends today", { description: series.description }));
       } else {
         await api.delete(`/api/recurring/${series.id}`);
-        toast.success(`${series.description} deleted, its bookings are kept`);
+        toast.success(
+          t("{description} deleted, its bookings are kept", { description: series.description }),
+        );
       }
       emit("recurring-changed");
       emit("transactions-changed");
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, "Could not change the series"));
+      setError(errorMessage(err, t("Could not change the series")));
     } finally {
       setIsBusy(false);
     }
@@ -59,15 +62,15 @@ export function EndSeriesDialog({ series, today, onOpenChange }: EndSeriesDialog
       ? [
           {
             value: "end" as const,
-            title: "End it today",
-            hint: "No new bookings from tomorrow. It stays in the list under Ended.",
+            title: t("End it today"),
+            hint: t("No new bookings from tomorrow. It stays in the list under Ended."),
           },
         ]
       : []),
     {
       value: "delete",
-      title: "Delete the series",
-      hint: "The bookings it already created are kept as single bookings.",
+      title: t("Delete the series"),
+      hint: t("The bookings it already created are kept as single bookings."),
     },
   ];
 
@@ -75,11 +78,11 @@ export function EndSeriesDialog({ series, today, onOpenChange }: EndSeriesDialog
     <ResponsiveDialog
       open={series !== null}
       onOpenChange={onOpenChange}
-      title={series ? `End or delete ${series.description}?` : ""}
+      title={series ? t("End or delete {description}?", { description: series.description }) : ""}
       footer={
         <>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isBusy}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             variant={choice === "delete" ? "destructive" : "default"}
@@ -87,7 +90,7 @@ export function EndSeriesDialog({ series, today, onOpenChange }: EndSeriesDialog
             disabled={isBusy}
           >
             {isBusy && <Loader2 className="animate-spin" />}
-            {choice === "delete" ? "Delete series" : "End series"}
+            {choice === "delete" ? t("Delete series") : t("End series")}
           </Button>
         </>
       }
@@ -95,7 +98,7 @@ export function EndSeriesDialog({ series, today, onOpenChange }: EndSeriesDialog
       <div className="flex flex-col gap-4">
         {error && <ErrorState message={error} />}
         <ChoiceCards
-          label="What to do"
+          label={t("What to do")}
           idPrefix="end"
           value={choice}
           onChange={setChoice}

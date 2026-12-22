@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/select";
 import { useCategories } from "@/hooks/useCategories";
 import { EXPENSE_CATEGORIES, getCategoryLabel, INCOME_CATEGORIES } from "@/lib/categories";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { TransactionType } from "@/shared/types";
 
@@ -41,7 +42,7 @@ export function CategoryChips({ id, type, value, onChange }: CategoryChipsProps)
   return (
     <div className="grid gap-1.5">
       <span id={`${id}-label`} className="text-sm font-medium">
-        Category
+        {t("Category")}
       </span>
       <div
         role="radiogroup"
@@ -67,7 +68,7 @@ export function CategoryChips({ id, type, value, onChange }: CategoryChipsProps)
         <Select value={isOther ? value : ""} onValueChange={onChange}>
           <SelectTrigger
             id={id}
-            aria-label="More categories"
+            aria-label={t("More categories")}
             className={cn(
               chipClass,
               "w-auto data-[placeholder]:text-foreground data-[size=default]:h-10",
@@ -75,7 +76,7 @@ export function CategoryChips({ id, type, value, onChange }: CategoryChipsProps)
               isOther && "[&_svg:not([class*='text-'])]:text-primary-foreground",
             )}
           >
-            <SelectValue placeholder="More…" />
+            <SelectValue placeholder={t("More…")} />
           </SelectTrigger>
           <SelectContent>
             {categories.map((category) => (

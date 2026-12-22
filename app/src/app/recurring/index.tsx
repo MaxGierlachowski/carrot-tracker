@@ -1,12 +1,14 @@
+import { frequencyLabel } from "@/lib/transactionDisplay";
+import { type Message, msg, t, tn } from "@/lib/i18n";
+import { formatPattern, formatDate, parseDateString, toDateString } from "@/lib/format";
 import { useQuery } from "@tanstack/react-query";
-import { format } from "date-fns";
+
 import { router } from "expo-router";
 import { Plus, Repeat } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { getCategoryLabel } from "@/lib/categories";
-import { formatDate, parseDateString, toDateString } from "@/lib/format";
 import { isSeriesActive, monthlyEquivalent, repeatLabel } from "@/lib/recurring/summary";
 import type { RecurringSuggestion, RecurringTemplate, UpcomingPayment } from "@/shared/types";
 
@@ -27,10 +29,10 @@ import { useDescribeCategory } from "~/lib/useDescribeCategory";
 
 type Status = "active" | "ended" | "all";
 
-const statusOptions: { value: Status; label: string }[] = [
-  { value: "active", label: "Active" },
-  { value: "ended", label: "Ended" },
-  { value: "all", label: "All" },
+const statusOptions: { value: Status; label: Message }[] = [
+  { value: "active", label: msg("Active") },
+  { value: "ended", label: msg("Ended") },
+  { value: "all", label: msg("All") },
 ];
 
 const perMonth = (list: RecurringTemplate[]) =>
@@ -74,34 +76,34 @@ export default function Recurring() {
   return (
     <Page onRefresh={refresh} isRefreshing={series.isRefetching}>
       <Button icon={Plus} onPress={() => router.push("/recurring/new")}>
-        New series
+        {t("New series")}
       </Button>
 
       <View className="flex-row gap-3">
         <StatCard
           className="flex-1"
-          label="Fixed costs per month"
+          label={t("Fixed costs per month")}
           value={perMonth(active.filter((s) => s.type === "expense"))}
           kind="expense"
         />
         <StatCard
           className="flex-1"
-          label="Income per month"
+          label={t("Income per month")}
           value={perMonth(active.filter((s) => s.type === "income"))}
           kind="income"
         />
       </View>
       <StatCard
-        label="Next 14 days"
+        label={t("Next 14 days")}
         value={soon.reduce((sum, u) => sum + u.amount, 0)}
         kind="expense"
-        caption={`${soon.length} ${soon.length === 1 ? "payment" : "payments"} due`}
+        caption={tn("{count} payment due", "{count} payments due", soon.length)}
       />
 
       {(suggestions.data ?? []).length > 0 && (
         <View className="gap-3">
           <Text variant="overline" accessibilityRole="header">
-            Found in your bookings
+            {t("Found in your bookings")}
           </Text>
           {suggestions.data?.map((s) => (
             <SuggestionCard key={s.id} suggestion={s} />
@@ -113,20 +115,25 @@ export default function Recurring() {
         <Input
           value={query}
           onChangeText={setQuery}
-          placeholder="Search series"
-          accessibilityLabel="Search series"
+          placeholder={t("Search series")}
+          accessibilityLabel={t("Search series")}
         />
-        <Segmented label="Status" value={status} options={statusOptions} onChange={setStatus} />
+        <Segmented
+          label={t("Status")}
+          value={status}
+          options={statusOptions}
+          onChange={setStatus}
+        />
       </View>
 
       {visible.length === 0 ? (
         <EmptyState
           icon={Repeat}
-          title={all.length ? "No series match" : "No recurring series yet"}
+          title={all.length ? t("No series match") : t("No recurring series yet")}
           description={
             all.length
-              ? "Try another search or filter."
-              : "Add rent, subscriptions or salary once and every booking follows on its own."
+              ? t("Try another search or filter.")
+              : t("Add rent, subscriptions or salary once and every booking follows on its own.")
           }
         />
       ) : (
@@ -135,7 +142,7 @@ export default function Recurring() {
           if (group.length === 0) return null;
           return (
             <Card key={type} className="overflow-hidden">
-              <CardHeader title={type === "expense" ? "Expenses" : "Income"} />
+              <CardHeader title={type === "expense" ? t("Expenses") : t("Income")} />
               {group.map((s) => (
                 <SeriesRow key={s.id} series={s} today={today} />
               ))}
@@ -146,12 +153,12 @@ export default function Recurring() {
 
       <Card className="overflow-hidden">
         <CardHeader
-          title="Coming up"
-          description="Expected in the next 30 days. They count once booked."
+          title={t("Coming up")}
+          description={t("Expected in the next 30 days. They count once booked.")}
         />
         {(upcoming.data ?? []).length === 0 ? (
           <Text className="px-5 pb-5 text-sm text-muted-foreground">
-            Nothing due in the next 30 days.
+            {t("Nothing due in the next 30 days.")}
           </Text>
         ) : (
           upcoming.data?.map((p) => <UpcomingRow key={`${p.seriesId}-${p.date}`} payment={p} />)
@@ -178,7 +185,9 @@ function SeriesRow({ series: s, today }: { series: RecurringTemplate; today: str
         </Text>
         <Text variant="caption" numberOfLines={1}>
           {repeatLabel(s.frequency, s.interval)} ·{" "}
-          {isActive ? `since ${formatDate(s.startDate)}` : `ended ${formatDate(s.endDate)}`}
+          {isActive
+            ? t("since {date}", { date: formatDate(s.startDate) })
+            : t("ended {date}", { date: formatDate(s.endDate) })}
         </Text>
       </View>
       <Amount value={s.amount} kind={s.type} />
@@ -187,9 +196,9 @@ function SeriesRow({ series: s, today }: { series: RecurringTemplate; today: str
 }
 
 function when(p: UpcomingPayment) {
-  if (p.daysUntil <= 0) return "Today";
-  if (p.daysUntil === 1) return "Tomorrow";
-  return format(parseDateString(p.date), "EEE d MMM");
+  if (p.daysUntil <= 0) return t("Today");
+  if (p.daysUntil === 1) return t("Tomorrow");
+  return formatPattern(parseDateString(p.date), "EEE d MMM");
 }
 
 function UpcomingRow({ payment: p }: { payment: UpcomingPayment }) {
@@ -201,7 +210,7 @@ function UpcomingRow({ payment: p }: { payment: UpcomingPayment }) {
           {p.description}
         </Text>
         <Text variant="caption">
-          {when(p)} · {repeatLabel(p.frequency, p.interval).toLowerCase()}
+          {when(p)} · {frequencyLabel(p.frequency, p.interval)}
         </Text>
       </View>
       <Amount value={p.amount} kind={p.type} />

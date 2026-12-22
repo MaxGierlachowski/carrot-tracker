@@ -4,6 +4,7 @@
  */
 import type PocketBase from "pocketbase";
 
+import { t } from "@/lib/i18n";
 import { isHiddenFrom, surpriseLabel } from "@/lib/surprise";
 import type { Budget, BudgetItem, BudgetPeriod, DateString, Id } from "@/shared/types";
 
@@ -71,7 +72,7 @@ function toItem(r: BudgetItemRecord, viewer: string | null): BudgetItem {
   return {
     id: r.id,
     budgetId: r.budget,
-    title: isHidden ? surpriseLabel : r.title,
+    title: isHidden ? t(surpriseLabel) : r.title,
     note: isHidden ? null : r.note || null,
     plannedAmount: r.planned_amount ?? 0,
     done: r.done,

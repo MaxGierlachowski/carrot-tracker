@@ -3,6 +3,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 import type { Category } from "@/lib/category-types";
 import { formatDateLabel, formatSignedCurrency } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import type { ReviewRow } from "@/lib/statementImport";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +22,7 @@ interface ReviewTableProps {
 /** The second line under a row's description. */
 function subline(row: ReviewRow): string | null {
   if (row.result === "duplicate") {
-    return row.matched?.synced ? "Already imported by bank sync" : "Already imported";
+    return row.matched?.synced ? t("Already imported by bank sync") : t("Already imported");
   }
   return row.remittance ?? null;
 }
@@ -30,7 +31,7 @@ function subline(row: ReviewRow): string | null {
 function previousAmount(row: ReviewRow): string | null {
   const m = row.matched;
   if (!m || row.result === "duplicate" || Math.abs(m.amount - row.amount) < 0.005) return null;
-  return `was ${formatSignedCurrency(m.amount, m.type)}`;
+  return t("was {amount}", { amount: formatSignedCurrency(m.amount, m.type) });
 }
 
 function RowAmount({ row }: { row: ReviewRow }) {
@@ -66,7 +67,10 @@ export function ReviewTable({
       className="size-[18px] rounded-[5px]"
       checked={selected.has(row.key)}
       onCheckedChange={() => onToggle(row.key)}
-      aria-label={`Import ${row.description} on ${formatDateLabel(row.date, "days")}`}
+      aria-label={t("Import {description} on {date}", {
+        description: row.description,
+        date: formatDateLabel(row.date, "days"),
+      })}
     />
   );
 
@@ -115,7 +119,7 @@ export function ReviewTable({
   const th = "px-3 py-2.5 text-left text-xs font-semibold text-muted-foreground";
   return (
     <table className="w-full table-fixed text-sm">
-      <caption className="sr-only">Statement rows to import</caption>
+      <caption className="sr-only">{t("Statement rows to import")}</caption>
       <thead className="border-b bg-muted">
         <tr>
           <th scope="col" className="w-11 py-2.5 pl-4">
@@ -123,23 +127,23 @@ export function ReviewTable({
               className="size-[18px] rounded-[5px]"
               checked={allChecked ? true : someChecked ? "indeterminate" : false}
               onCheckedChange={(checked) => onToggleAll(checked === true)}
-              aria-label="Select all rows shown"
+              aria-label={t("Select all rows shown")}
             />
           </th>
           <th scope="col" className={cn(th, "w-24")}>
-            Date
+            {t("Date")}
           </th>
           <th scope="col" className={th}>
-            Description
+            {t("Description")}
           </th>
           <th scope="col" className={cn(th, "w-[26%]")}>
-            Category
+            {t("Category")}
           </th>
           <th scope="col" className={cn(th, "w-[24%]")}>
-            Result
+            {t("Result")}
           </th>
           <th scope="col" className={cn(th, "w-32 pr-4 text-right")}>
-            Amount
+            {t("Amount")}
           </th>
         </tr>
       </thead>

@@ -3,6 +3,7 @@ import { Plane } from "lucide-react";
 import { Amount } from "@/components/react/shared/Amount";
 import { Badge } from "@/components/ui/badge";
 import { useImageFallback } from "@/hooks/useImageFallback";
+import { t, tn } from "@/lib/i18n";
 import { formatTripSpan, type TripPhase } from "@/lib/trips";
 import type { Trip, TripTotals } from "@/shared/types";
 
@@ -37,7 +38,7 @@ export function TripCard({ trip, totals, phase }: TripCardProps) {
         )}
         {phase === "current" && (
           <Badge variant="brand" className="absolute top-3 left-3">
-            Happening now
+            {t("Happening now")}
           </Badge>
         )}
       </div>
@@ -46,7 +47,7 @@ export function TripCard({ trip, totals, phase }: TripCardProps) {
         <p className="text-sm text-muted-foreground">{formatTripSpan(trip)}</p>
         <div className="mt-auto flex items-center justify-between gap-3 border-t pt-3 text-sm">
           <span className="text-muted-foreground">
-            {count} {count === 1 ? "booking" : "bookings"}
+            {tn("{count} booking", "{count} bookings", count)}
           </span>
           {totals && totals.expenses > 0 && <Amount value={totals.expenses} kind="expense" />}
         </div>

@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect } from "react";
@@ -37,7 +38,7 @@ export default function BankCallback() {
   return (
     <View className="flex-1 items-center justify-center gap-3 bg-background">
       <ActivityIndicator color={colors.brand} />
-      <Text className="text-sm text-muted-foreground">Finishing the bank connection…</Text>
+      <Text className="text-sm text-muted-foreground">{t("Finishing the bank connection…")}</Text>
     </View>
   );
 }

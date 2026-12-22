@@ -1,4 +1,5 @@
 import { budgetToneClasses } from "@/lib/design/variants";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { BudgetStatus } from "@/shared/types";
 
@@ -35,7 +36,7 @@ export function BudgetMeter({
       </div>
       <div
         role="meter"
-        aria-label="Budget used"
+        aria-label={t("Budget used")}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}

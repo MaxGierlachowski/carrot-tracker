@@ -1,3 +1,5 @@
+import { restoreLanguagePreference, useLanguage } from "~/lib/languagePreference";
+import { msg, t } from "@/lib/i18n";
 import "../global.css";
 
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -25,16 +27,16 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 // Screens pushed over the tabs, with the native header and its back button.
 const pushed = [
   ["recurring/index", screens.recurring.label],
-  ["recurring/new", "New series"],
-  ["recurring/[id]", "Edit series"],
+  ["recurring/new", msg("New series")],
+  ["recurring/[id]", msg("Edit series")],
   ["trips/index", screens.trips.label],
-  ["trips/[id]", "Trip"],
+  ["trips/[id]", msg("Trip")],
   ["budgets/index", screens.budgets.label],
-  ["budgets/[id]", "Budget"],
-  ["category/[name]", "Category"],
+  ["budgets/[id]", msg("Budget")],
+  ["category/[name]", msg("Category")],
   ["import", screens.import.label],
   ["bank", screens.bank.label],
-  ["settings/tracker", "General and members"],
+  ["settings/tracker", msg("General and members")],
   ["settings/accounts", screens.accounts.label],
   ["settings/ai", screens.ai.label],
   ["settings/claude", screens.mcp.label],
@@ -45,23 +47,64 @@ const pushed = [
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
     <View className="flex-1 justify-center gap-4 bg-background px-6">
-      <Text variant="heading">Something went wrong</Text>
+      <Text variant="heading">{t("Something went wrong")}</Text>
       <Text selectable className="text-sm text-muted-foreground">
         {error.message}
       </Text>
-      <Button onPress={retry}>Try again</Button>
+      <Button onPress={retry}>{t("Try again")}</Button>
     </View>
+  );
+}
+
+/** The screens. Mounted anew when the language changes, so every title follows. */
+function Navigator({ isSignedIn }: { isSignedIn: boolean }) {
+  const colors = useColors();
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.background },
+        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: colors.foreground,
+        headerTitleStyle: { fontFamily: "Geist", fontWeight: "600" },
+        headerShadowVisible: false,
+      }}
+    >
+      <Stack.Protected guard={isSignedIn}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="add"
+          options={{ presentation: "modal", headerShown: true, title: t("Add transaction") }}
+        />
+        <Stack.Screen
+          name="transaction/[id]"
+          options={{ presentation: "modal", headerShown: true, title: t("Transaction") }}
+        />
+        <Stack.Screen
+          name="transaction/convert"
+          options={{ presentation: "modal", headerShown: true, title: t("Make recurring") }}
+        />
+        {pushed.map(([name, title]) => (
+          <Stack.Screen key={name} name={name} options={{ headerShown: true, title: t(title) }} />
+        ))}
+        <Stack.Screen name="bank-callback" />
+      </Stack.Protected>
+      <Stack.Protected guard={!isSignedIn}>
+        <Stack.Screen name="sign-in" />
+      </Stack.Protected>
+    </Stack>
   );
 }
 
 export default function RootLayout() {
   const { isLoaded, jar } = useSession();
-  const colors = useColors();
   const isDark = useIsDark();
+  const language = useLanguage();
 
   useEffect(() => {
     session.load();
     restoreThemePreference();
+    restoreLanguagePreference();
   }, []);
 
   useEffect(() => {
@@ -81,39 +124,7 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <StatusBar style={isDark ? "light" : "dark"} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.background },
-          headerStyle: { backgroundColor: colors.background },
-          headerTintColor: colors.foreground,
-          headerTitleStyle: { fontFamily: "Geist", fontWeight: "600" },
-          headerShadowVisible: false,
-        }}
-      >
-        <Stack.Protected guard={isSignedIn}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen
-            name="add"
-            options={{ presentation: "modal", headerShown: true, title: "Add transaction" }}
-          />
-          <Stack.Screen
-            name="transaction/[id]"
-            options={{ presentation: "modal", headerShown: true, title: "Transaction" }}
-          />
-          <Stack.Screen
-            name="transaction/convert"
-            options={{ presentation: "modal", headerShown: true, title: "Make recurring" }}
-          />
-          {pushed.map(([name, title]) => (
-            <Stack.Screen key={name} name={name} options={{ headerShown: true, title }} />
-          ))}
-          <Stack.Screen name="bank-callback" />
-        </Stack.Protected>
-        <Stack.Protected guard={!isSignedIn}>
-          <Stack.Screen name="sign-in" />
-        </Stack.Protected>
-      </Stack>
+      <Navigator key={language} isSignedIn={isSignedIn} />
     </QueryClientProvider>
   );
 }

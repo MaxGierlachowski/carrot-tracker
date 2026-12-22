@@ -3,6 +3,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { Amount } from "@/components/react/shared/Amount";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { TransactionRow } from "@/hooks/useTransactions";
+import { t } from "@/lib/i18n";
 import { formatShortDay } from "@/lib/transactionDisplay";
 import { cn } from "@/lib/utils";
 
@@ -50,7 +51,7 @@ export function TxRow({ row, sub, category, menu, onOpen, selection }: TxRowProp
           {row.type !== "transfer" && (
             <Checkbox
               checked={selection.isSelected}
-              aria-label={`Select ${rowName(row)}`}
+              aria-label={t("Select {rowName}", { rowName: rowName(row) })}
               className="size-[18px] rounded-[5px] border-[1.5px] border-input"
               onClick={(e: MouseEvent) => {
                 e.stopPropagation();
@@ -76,7 +77,7 @@ export function TxRow({ row, sub, category, menu, onOpen, selection }: TxRowProp
       </div>
       <div className="relative z-10 min-w-0 justify-self-start">{category}</div>
       {!isCompact && (
-        <div className="truncate text-muted-foreground">{row.accountName ?? "No account"}</div>
+        <div className="truncate text-muted-foreground">{row.accountName ?? t("No account")}</div>
       )}
       <div className="text-muted-foreground tabular-nums">{formatShortDay(row.date)}</div>
       <div className="text-right">

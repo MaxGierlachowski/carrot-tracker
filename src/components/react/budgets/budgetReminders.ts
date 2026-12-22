@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { type BudgetNote, budgetNotes } from "@/lib/budgetView";
 import { emit } from "@/lib/events";
+import { t } from "@/lib/i18n";
 import type { BudgetCheck } from "@/shared/types";
 
 const storageKey = "carrot:budget-notes";
@@ -39,7 +40,7 @@ function show(note: BudgetNote) {
     onDismiss: () => forget(note.id),
     onAutoClose: () => forget(note.id),
     action: note.include && {
-      label: "Count it",
+      label: t("Count it"),
       onClick: () => {
         const { budgetId, transactionId } = note.include!;
         forget(note.id);
@@ -47,9 +48,9 @@ function show(note: BudgetNote) {
           .post(`/api/budgets/${budgetId}/transactions`, { transactionIds: [transactionId] })
           .then(() => {
             emit("transactions-changed");
-            toast.success("Counted in the budget");
+            toast.success(t("Counted in the budget"));
           })
-          .catch(() => toast.error("Could not add it to the budget"));
+          .catch(() => toast.error(t("Could not add it to the budget")));
       },
     },
   };

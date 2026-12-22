@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 
+import { t } from "@/lib/i18n";
 import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
 import { getAdminPb } from "@/server/db/pb";
 import { env } from "@/server/env";
@@ -40,7 +41,7 @@ export const POST = handle(async ({ request, locals, cookies }) => {
 
   const { bankName, country, client } = await readBody(request, connectBankBody);
   const bank = (await listAspsps(country)).find((a) => a.name === bankName);
-  if (!bank) throw badRequest(`Unknown bank "${bankName}" in ${country}`);
+  if (!bank) throw badRequest(t('Unknown bank "{name}" in {country}', { name: bankName, country }));
 
   const consentSeconds = Math.min(
     bank.maximum_consent_validity ?? MAX_CONSENT_DAYS * 86400,

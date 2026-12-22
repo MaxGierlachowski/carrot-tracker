@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface KeyFieldProps {
@@ -34,8 +35,8 @@ export function KeyField({
 }: KeyFieldProps) {
   const [isShown, setIsShown] = useState(false);
   const hint = storedHint
-    ? `Your key ${storedHint} is stored encrypted. Leave empty to keep it.`
-    : `Not set: ${fallback}.`;
+    ? t("Your key {storedHint} is stored encrypted. Leave empty to keep it.", { storedHint })
+    : t("Not set: {fallback}.", { fallback });
 
   return (
     <Field id={id} label={label} hint={hint} error={error}>
@@ -46,7 +47,7 @@ export function KeyField({
             type={isShown ? "text" : "password"}
             autoComplete="off"
             spellCheck={false}
-            placeholder={storedHint ? `${storedHint} (stored)` : "Paste a key"}
+            placeholder={storedHint ? t("{storedHint} (stored)", { storedHint }) : t("Paste a key")}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             aria-describedby={`${id}-hint`}
@@ -59,14 +60,14 @@ export function KeyField({
             size="icon"
             className="absolute top-0 right-0 max-sm:size-11"
             onClick={() => setIsShown((v) => !v)}
-            aria-label={isShown ? `Hide ${label}` : `Show ${label}`}
+            aria-label={isShown ? t("Hide {label}", { label }) : t("Show {label}", { label })}
           >
             {isShown ? <EyeOff /> : <Eye />}
           </Button>
         </div>
         {storedHint && (
           <Button type="button" variant="outline" onClick={onRemove} disabled={isBusy}>
-            Remove key
+            {t("Remove key")}
           </Button>
         )}
       </div>

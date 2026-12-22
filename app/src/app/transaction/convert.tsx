@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -64,7 +65,7 @@ function ConvertForm({ source }: { source: Transaction }) {
     try {
       setResults(await searchToLink(api, query, source, candidates));
     } catch (err) {
-      notifyError(err, "Search failed");
+      notifyError(err, t("Search failed"));
     } finally {
       setIsSearching(false);
     }
@@ -79,7 +80,7 @@ function ConvertForm({ source }: { source: Transaction }) {
     });
 
   const submit = async () => {
-    if (!name.trim()) return setError("Give the series a name.");
+    if (!name.trim()) return setError(t("Give the series a name."));
     setIsSaving(true);
     setError(null);
     try {
@@ -92,13 +93,13 @@ function ConvertForm({ source }: { source: Transaction }) {
         startDate,
         endDate: endDate || null,
         accountId: source.accountId,
-        additionalTransactionIds: candidates.map((t) => t.id).filter((id) => !excluded.has(id)),
+        additionalTransactionIds: candidates.map((tx) => tx.id).filter((id) => !excluded.has(id)),
       });
-      notify(`${name.trim()} is now a series`);
+      notify(t("{name} is now a series", { name: name.trim() }));
       await invalidateMoney();
       router.dismiss(2);
     } catch (err) {
-      setError(errorMessage(err, "Could not create the recurring series"));
+      setError(errorMessage(err, t("Could not create the recurring series")));
     } finally {
       setIsSaving(false);
     }
@@ -107,14 +108,16 @@ function ConvertForm({ source }: { source: Transaction }) {
   return (
     <Page>
       <Card className="gap-4 p-4">
-        <Text variant="caption">Create a series from this booking and link the earlier ones.</Text>
-        <Field label="Name">
-          <Input value={name} onChangeText={setName} accessibilityLabel="Name" />
+        <Text variant="caption">
+          {t("Create a series from this booking and link the earlier ones.")}
+        </Text>
+        <Field label={t("Name")}>
+          <Input value={name} onChangeText={setName} accessibilityLabel={t("Name")} />
         </Field>
-        <Field label="Repeats">
+        <Field label={t("Repeats")}>
           <ChipPicker
             wrap
-            label="Repeats"
+            label={t("Repeats")}
             value={repeat}
             options={repeatPresets.map((p) => ({
               value: repeatKey(p.frequency, p.interval),
@@ -123,41 +126,44 @@ function ConvertForm({ source }: { source: Transaction }) {
             onChange={setRepeat}
           />
         </Field>
-        <Field label="Starts">
-          <DateField label="Starts" value={startDate} onChange={setStartDate} />
+        <Field label={t("Starts")}>
+          <DateField label={t("Starts")} value={startDate} onChange={setStartDate} />
         </Field>
         <View className="flex-row items-center justify-between">
-          <Text variant="label">Ends</Text>
+          <Text variant="label">{t("Ends")}</Text>
           <Switch
-            accessibilityLabel="Ends"
+            accessibilityLabel={t("Ends")}
             value={endDate !== ""}
             onValueChange={(on) => setEndDate(on ? startDate : "")}
           />
         </View>
-        {endDate !== "" && <DateField label="Ends" value={endDate} onChange={setEndDate} />}
+        {endDate !== "" && <DateField label={t("Ends")} value={endDate} onChange={setEndDate} />}
       </Card>
 
       <Card className="gap-1 p-4">
-        <Text variant="label">Earlier bookings of it</Text>
+        <Text variant="label">{t("Earlier bookings of it")}</Text>
         {similar.isLoading ? (
           <LoadingRows count={2} />
         ) : candidates.length === 0 ? (
-          <Text variant="caption">No similar bookings found.</Text>
+          <Text variant="caption">{t("No similar bookings found.")}</Text>
         ) : (
-          candidates.map((t) => (
-            <View key={t.id} className="min-h-12 flex-row items-center gap-3">
+          candidates.map((tx) => (
+            <View key={tx.id} className="min-h-12 flex-row items-center gap-3">
               <Switch
-                accessibilityLabel={`Link ${t.description} on ${formatDate(t.date)}`}
-                value={!excluded.has(t.id)}
-                onValueChange={() => toggle(t.id)}
+                accessibilityLabel={t("Link {description} on {date}", {
+                  description: tx.description,
+                  date: formatDate(tx.date),
+                })}
+                value={!excluded.has(tx.id)}
+                onValueChange={() => toggle(tx.id)}
               />
               <View className="flex-1">
                 <Text className="text-sm" numberOfLines={1}>
-                  {t.description}
+                  {tx.description}
                 </Text>
-                <Text variant="caption">{formatDate(t.date)}</Text>
+                <Text variant="caption">{formatDate(tx.date)}</Text>
               </View>
-              <Amount value={t.amount} kind={t.type} />
+              <Amount value={tx.amount} kind={tx.type} />
             </View>
           ))
         )}
@@ -167,32 +173,32 @@ function ConvertForm({ source }: { source: Transaction }) {
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={search}
-            accessibilityLabel="Search other bookings"
-            placeholder="Find another booking"
+            accessibilityLabel={t("Search other bookings")}
+            placeholder={t("Find another booking")}
             returnKeyType="search"
           />
           <Button variant="outline" onPress={search} isLoading={isSearching}>
-            Search
+            {t("Search")}
           </Button>
         </View>
-        {results?.length === 0 && <Text variant="caption">Nothing else found.</Text>}
-        {results?.map((t) => (
+        {results?.length === 0 && <Text variant="caption">{t("Nothing else found.")}</Text>}
+        {results?.map((tx) => (
           <Button
-            key={t.id}
+            key={tx.id}
             variant="outline"
             className="h-auto justify-between py-2"
             onPress={() => {
-              setAdded((prev) => [...prev, t]);
-              setResults((prev) => prev?.filter((r) => r.id !== t.id) ?? null);
+              setAdded((prev) => [...prev, tx]);
+              setResults((prev) => prev?.filter((r) => r.id !== tx.id) ?? null);
             }}
           >
             <View className="flex-1">
               <Text className="text-sm font-medium" numberOfLines={1}>
-                {t.description}
+                {tx.description}
               </Text>
-              <Text variant="caption">{formatDate(t.date)}</Text>
+              <Text variant="caption">{formatDate(tx.date)}</Text>
             </View>
-            <Amount value={t.amount} kind={t.type} />
+            <Amount value={tx.amount} kind={tx.type} />
           </Button>
         ))}
       </Card>
@@ -203,7 +209,7 @@ function ConvertForm({ source }: { source: Transaction }) {
         </View>
       )}
       <Button isLoading={isSaving} disabled={similar.isLoading} onPress={submit}>
-        Create series
+        {t("Create series")}
       </Button>
     </Page>
   );

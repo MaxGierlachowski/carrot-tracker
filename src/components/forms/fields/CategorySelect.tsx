@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/select";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategoryLabel } from "@/lib/categories";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { TransactionType } from "@/shared/types";
 
@@ -26,7 +27,7 @@ export function CategorySelect({
   type,
   value,
   onChange,
-  placeholder = "Choose a category",
+  placeholder = t("Choose a category"),
   disabled,
   className,
 }: CategorySelectProps) {

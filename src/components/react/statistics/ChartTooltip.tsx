@@ -1,7 +1,8 @@
 import { formatSignedCurrency } from "@/lib/format";
+import { type Message, t } from "@/lib/i18n";
 
 interface ChartTooltipProps {
-  series: ReadonlyArray<{ key: string; label: string; color: string }>;
+  series: ReadonlyArray<{ key: string; label: Message; color: string }>;
   /** Filled in by Recharts. */
   active?: boolean;
   label?: string | number;
@@ -20,7 +21,7 @@ export function ChartTooltip({ series, active, label, payload }: ChartTooltipPro
         <p key={s.key} className="flex items-center justify-between gap-4">
           <span className="inline-flex items-center gap-1.5 text-muted-foreground">
             <span className="size-2 rounded-[2px]" style={{ backgroundColor: s.color }} />
-            {s.label}
+            {t(s.label)}
           </span>
           <span className="font-medium tabular-nums">
             {formatSignedCurrency(values.get(s.key) ?? 0, "expense")}
@@ -28,7 +29,7 @@ export function ChartTooltip({ series, active, label, payload }: ChartTooltipPro
         </p>
       ))}
       <p className="mt-1 flex justify-between gap-4 border-t pt-1 font-semibold">
-        <span>Total</span>
+        <span>{t("Total")}</span>
         <span className="tabular-nums">{formatSignedCurrency(total, "expense")}</span>
       </p>
     </div>
