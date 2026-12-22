@@ -37,3 +37,4 @@ coverage/
 
 # visual check output (npm run screenshots)
 screenshots/
+!app/fastlane/screenshots/

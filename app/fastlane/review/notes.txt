@@ -1,0 +1,5 @@
+Carrot Tracker is the mobile app for a Carrot Tracker server, a personal finance tracker. No login is needed for the review: on the sign-in screen, tap "Try the demo" (German: "Demo ansehen"). The demo has sample data on every screen and runs entirely on the device; no server is contacted. Adding, editing and deleting bookings, importing a sample bank statement, bank sync and the support chat all work in the demo. To leave it: More > End demo.
+
+Account deletion: More > Your account > enter the password > "Delete account" > confirm. In the demo any text works as the password, and deleting ends the demo. With a real account the account and all its data are deleted on the server.
+
+Inviting a person, connecting a new bank and creating a second tracker show "Not available in the demo", because they need a real account. Bank sync with a real account uses Enable Banking, a licensed account information service, which only reads booked transactions and cannot make payments.

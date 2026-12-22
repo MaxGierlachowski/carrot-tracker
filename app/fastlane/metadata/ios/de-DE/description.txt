@@ -1,0 +1,33 @@
+Carrot Tracker hält deine Ausgaben und Einnahmen an einem Ort fest und zeigt dir, wohin dein Geld geht.
+
+ÜBERSICHT
+Der Saldo des gewählten Zeitraums, deine Ausgaben und was als Nächstes ansteht.
+
+BUCHUNGEN
+Jede Buchung, durchsuchbar und filterbar. Ausgaben und Einnahmen sind in Sekunden erfasst, mit Kategorie, Konto, Händler und Datum.
+
+STATISTIKEN
+Ausgaben nach Kategorie, mit den wichtigsten Händlern und Konten jeder Kategorie.
+
+WIEDERKEHRENDE ZAHLUNGEN
+Abos und regelmäßige Zahlungen im Blick. Kommende Zahlungen werden für dich angelegt, und eine Änderung gilt wahlweise für eine Zahlung, für alle künftigen oder für alle.
+
+BUDGETS
+Setze ein Limit für ein Ziel oder eine Saison, verfolge, wie viel noch übrig ist, und führe eine Geschenkliste.
+
+REISEN
+Ordne Buchungen einer Reise zu und sieh, was jede Reise gekostet hat.
+
+IMPORT UND BANKSYNC
+Importiere Kontoauszüge als CSV. Dubletten und wiederkehrende Zahlungen werden erkannt. Oder verbinde deine Bank: Der Zugriff ist nur lesend, über einen lizenzierten Kontoinformationsdienst, und es werden nur gebuchte Umsätze übernommen.
+
+GETEILTE TRACKER
+Lade deinen Partner oder deine Familie zu einem Tracker ein und verwaltet eure Finanzen gemeinsam.
+
+AUTOMATISCHE KATEGORIEN
+Auf Wunsch schlägt eine KI für neue Buchungen eine Kategorie vor. Sie lernt aus deinen eigenen Korrekturen.
+
+PRIVAT VON GRUND AUF
+Keine Werbung, keine Analyse, kein Verkauf von Daten. Deine Daten bleiben auf dem Carrot-Tracker-Server, bei dem du dich anmeldest.
+
+Carrot Tracker braucht ein Konto auf einem Carrot-Tracker-Server. Heller und dunkler Modus werden unterstützt.

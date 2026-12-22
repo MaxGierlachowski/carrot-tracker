@@ -1,0 +1,33 @@
+Carrot Tracker keeps your spending and income in one place and shows you where the money goes.
+
+OVERVIEW
+See the balance of the chosen period, what you spent and what is coming up next.
+
+TRANSACTIONS
+Every booking, searchable and filterable. Add expenses and income in seconds, with category, account, merchant and date.
+
+STATISTICS
+Spending by category, with the top merchants and accounts of each category.
+
+RECURRING PAYMENTS
+Keep subscriptions and regular payments in view. Upcoming payments are created for you, and a change can apply to one payment, to all future ones or to all of them.
+
+BUDGETS
+Set a limit for a goal or a season, follow how much is left, and keep a gift list.
+
+TRIPS
+Assign bookings to a trip and see what each journey cost.
+
+IMPORT AND BANK SYNC
+Import bank statements as CSV. Duplicates and recurring payments are recognised. Or connect your bank: access is read-only, through a licensed account information service, and only booked transactions are imported.
+
+SHARED TRACKERS
+Invite your partner or family to a tracker and keep your finances together.
+
+AUTOMATIC CATEGORIES
+Optionally let AI suggest a category for new bookings. It learns from your own corrections.
+
+PRIVATE BY DESIGN
+No ads, no analytics, no selling of data. Your data stays on the Carrot Tracker server you sign in to.
+
+Carrot Tracker needs an account on a Carrot Tracker server. Light and dark mode are supported.

@@ -1,0 +1,1 @@
+Track spending, budgets, subscriptions and trips, with CSV import and bank sync.
