@@ -25,7 +25,8 @@ export type ScreenKey =
   | "ai"
   | "mcp"
   | "admin"
-  | "account";
+  | "account"
+  | "support";
 
 export interface ScreenInfo {
   label: Message;
@@ -134,6 +135,12 @@ export const screens: Record<ScreenKey, ScreenInfo> = {
     description: msg("Deleting your account"),
     web: "/dashboard/settings/account",
     app: "/settings/account",
+  },
+  support: {
+    label: msg("Support"),
+    description: msg("Ask a question or report a problem"),
+    web: "/dashboard/support",
+    app: "/support",
   },
 };
 

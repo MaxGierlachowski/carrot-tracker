@@ -13,6 +13,7 @@ import {
   FileUp,
   Landmark,
   LogOut,
+  MessageCircle,
   Plane,
   Repeat,
   ShieldAlert,
@@ -42,7 +43,7 @@ import { Card } from "~/components/ui/card";
 import { Icon } from "~/components/ui/icon";
 import { Segmented } from "~/components/ui/segmented";
 import { Text } from "~/components/ui/text";
-import { useCurrentTracker } from "~/lib/queries";
+import { useCurrentTracker, useHasSupport } from "~/lib/queries";
 import { session, useSession } from "~/lib/session";
 import { restoreThemePreference, setThemePreference } from "~/lib/themePreference";
 
@@ -68,6 +69,7 @@ const icons: Record<ScreenKey, LucideIcon> = {
   mcp: Bot,
   admin: ShieldAlert,
   account: CircleUserRound,
+  support: MessageCircle,
 };
 
 interface Entry {
@@ -97,12 +99,14 @@ const groups = [
     entries: entries([...mainScreens, ...dataScreens].filter((k) => !tabScreens.includes(k))),
   },
   { title: msg("Settings"), entries: entries(settingsScreens.filter((k) => k !== "bank")) },
+  { title: msg("Help"), entries: entries(["support"]) },
 ];
 
 /** Every page without a tab of its own, the settings, appearance and the account. */
 export default function More() {
   const { user, serverUrl } = useSession();
   const { isOwner } = useCurrentTracker();
+  const { data: hasSupport = false } = useHasSupport();
   const language = useLanguagePreference();
   const [theme, setTheme] = useState<ThemePreference>("system");
 
@@ -118,28 +122,30 @@ export default function More() {
           {user?.email && <Text className="text-sm text-muted-foreground">{user.email}</Text>}
         </Card>
 
-        {groups.map((group) => (
-          <View key={t(group.title)} className="gap-2">
-            <Text variant="overline" className="px-1" accessibilityRole="header">
-              {t(group.title)}
-            </Text>
-            <Card className="overflow-hidden">
-              {group.entries
-                .filter((entry) => isOwner || !entry.ownerOnly)
-                .map((entry, index) => (
-                  <Fragment key={entry.key}>
-                    {index > 0 && <Divider />}
-                    <ListRow
-                      icon={icons[entry.key]}
-                      label={entry.labels.map((label) => t(label)).join(" · ")}
-                      description={t(entry.description)}
-                      onPress={() => router.push(entry.href)}
-                    />
-                  </Fragment>
-                ))}
-            </Card>
-          </View>
-        ))}
+        {groups
+          .filter((group) => hasSupport || group.entries[0]?.key !== "support")
+          .map((group) => (
+            <View key={t(group.title)} className="gap-2">
+              <Text variant="overline" className="px-1" accessibilityRole="header">
+                {t(group.title)}
+              </Text>
+              <Card className="overflow-hidden">
+                {group.entries
+                  .filter((entry) => isOwner || !entry.ownerOnly)
+                  .map((entry, index) => (
+                    <Fragment key={entry.key}>
+                      {index > 0 && <Divider />}
+                      <ListRow
+                        icon={icons[entry.key]}
+                        label={entry.labels.map((label) => t(label)).join(" · ")}
+                        description={t(entry.description)}
+                        onPress={() => router.push(entry.href)}
+                      />
+                    </Fragment>
+                  ))}
+              </Card>
+            </View>
+          ))}
 
         <Card className="gap-3 p-4">
           <Text variant="label">{t("Appearance")}</Text>

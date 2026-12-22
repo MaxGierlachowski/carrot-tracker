@@ -40,6 +40,8 @@ interface MobileChromeProps {
   user: ShellUser;
   active: NavKey | null;
   initialQuery: string;
+  /** Whether this server has a support chat. */
+  hasSupport: boolean;
 }
 
 /**
@@ -48,7 +50,12 @@ interface MobileChromeProps {
  * `new-transaction-requested` open the sheet; AppSidebar handles them on
  * desktop.
  */
-export default function MobileChrome({ user, active, initialQuery }: MobileChromeProps) {
+export default function MobileChrome({
+  user,
+  active,
+  initialQuery,
+  hasSupport,
+}: MobileChromeProps) {
   const query = useFilterQuery(initialQuery);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -71,6 +78,7 @@ export default function MobileChrome({ user, active, initialQuery }: MobileChrom
 
   const isKeyboardOpen = useKeyboardOpen();
 
+  const moreItems = moreNav.filter((key) => key !== "support" || hasSupport);
   const isMoreActive = active !== null && moreNav.includes(active);
 
   const tab = (key: NavKey) => {
@@ -148,7 +156,7 @@ export default function MobileChrome({ user, active, initialQuery }: MobileChrom
           <div className="flex flex-col gap-5 overflow-y-auto px-4 pb-6">
             <nav aria-label={t("More sections")}>
               <ul className="flex flex-col gap-0.5">
-                {moreNav.map((key) => (
+                {moreItems.map((key) => (
                   <li key={key}>
                     <NavLink
                       item={navItems[key]}
