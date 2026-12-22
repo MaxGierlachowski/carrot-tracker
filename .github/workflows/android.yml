@@ -106,20 +106,20 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           EXPO_PUBLIC_RELEASE: ${{ env.RELEASE }}
-          EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://tracker.hosting.home.mxgi.io' }}
+          EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://carrot-tracker.hosting.home.mxgi.io' }}
         # x86_64 as well, so the emulator in the smoke job runs the very APK that gets released.
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 --no-daemon
 
       - name: Name the APK
         run: |
-          name="CarrotTracker-${RELEASE:-build-${{ github.run_number }}}.apk"
+          name="carrot-tracker-${RELEASE:-build-${{ github.run_number }}}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "../$name"
           ls -lh "../$name"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: CarrotTracker-apk
-          path: CarrotTracker-*.apk
+          name: carrot-tracker-apk
+          path: carrot-tracker-*.apk
 
       - name: Hand the release number to the release job
         id: number
@@ -146,7 +146,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: CarrotTracker-apk
+          name: carrot-tracker-apk
 
       - uses: actions/setup-node@v4
         with:
@@ -184,7 +184,7 @@ jobs:
           # adb reverse: localhost:4321 on the emulator is the server on this runner.
           script: |
             adb reverse tcp:4321 tcp:4321
-            app/scripts/smoke.sh "$(ls CarrotTracker-*.apk | head -1)" http://localhost:4321 demo@example.test demo-password-123
+            app/scripts/smoke.sh "$(ls carrot-tracker-*.apk | head -1)" http://localhost:4321 demo@example.test demo-password-123
 
       - name: Server log
         if: failure()
@@ -201,7 +201,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: CarrotTracker-apk
+          name: carrot-tracker-apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -209,10 +209,10 @@ jobs:
           tag_name: ${{ needs.apk.outputs.release }}
           target_commitish: ${{ github.sha }}
           name: Carrot Tracker ${{ needs.apk.outputs.release }}
-          files: CarrotTracker-*.apk
+          files: carrot-tracker-*.apk
           body: |
             Android app to install directly.
 
-            1. Download `CarrotTracker-${{ needs.apk.outputs.release }}.apk` below and open it on the phone.
+            1. Download `carrot-tracker-${{ needs.apk.outputs.release }}.apk` below and open it on the phone.
             2. If asked, allow installing from this source.
             3. Sign in with your Carrot Tracker account.

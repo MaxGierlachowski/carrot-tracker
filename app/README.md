@@ -27,7 +27,7 @@ names, props and variants.
 The app signs in with the web account. The server answers with the same two
 httpOnly cookies it gives a browser; the app keeps them in secure storage and
 sends them back (`src/lib/cookies.ts`, `src/lib/session.ts`). No server change
-was needed. The default server is `https://tracker.hosting.home.mxgi.io`; it can
+was needed. The default server is `https://carrot-tracker.hosting.home.mxgi.io`; it can
 be changed on the sign in screen.
 
 ## Demo

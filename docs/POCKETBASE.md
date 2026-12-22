@@ -75,11 +75,17 @@ PocketBase service in the same project. The container entrypoint runs the schema
 sync before starting the server, so **deploying a commit brings the database to
 that commit's schema**.
 
+Dokploy serves two domains: <https://carrot-tracker.hosting.home.mxgi.io> (web
+and API, `PUBLIC_SITE_URL`) and
+<https://pocketbase.carrot-tracker.hosting.home.mxgi.io> (PocketBase and its
+dashboard, `POCKETBASE_URL`). Previews run on
+`*.carrot-tracker.hosting.home.mxgi.io`.
+
 Environment variables to set per Dokploy environment:
 
 | Variable                                                  | Notes                                                                      |
 | --------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `POCKETBASE_URL`                                          | Internal URL of the PocketBase service                                     |
+| `POCKETBASE_URL`                                          | `https://pocketbase.carrot-tracker.hosting.home.mxgi.io`                   |
 | `POCKETBASE_ADMIN_EMAIL` / `POCKETBASE_ADMIN_PASSWORD`    | A superuser on that instance                                               |
 | `PUBLIC_SITE_URL`                                         | Also becomes PocketBase's `appURL`, which the verification email link uses |
 | `PB_SYNC_ON_BOOT`                                         | `true` to sync on deploy; `false` to leave the instance untouched          |

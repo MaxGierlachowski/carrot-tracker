@@ -13,14 +13,14 @@ so neither browser nor app ever talks to it (`src/server/services/support.ts`).
 ## Set up
 
 One Chatwoot serves several projects: each gets its own account. Ours runs in
-Dokploy as "Bunny Sip Support (Chatwoot)", with the account "Carrot Tracker".
+Dokploy at <https://support.hosting.home.mxgi.io>, with the account "Carrot Tracker".
 
 1. Create an account and in it an **API** inbox with enforced user identity
    validation.
 2. Set these on the app, from the inbox's settings under Configuration:
 
    ```
-   CHATWOOT_URL=https://<your chatwoot>
+   CHATWOOT_URL=https://support.hosting.home.mxgi.io
    CHATWOOT_INBOX_IDENTIFIER=<inbox identifier>
    CHATWOOT_HMAC_TOKEN=<HMAC token>
    ```

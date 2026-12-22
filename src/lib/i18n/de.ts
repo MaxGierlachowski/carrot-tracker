@@ -302,7 +302,7 @@ export const de: Record<string, string> = {
   // src/pages/terms.astro
   "Terms of Use": "Nutzungsbedingungen",
   "The terms for using this private Carrot Tracker instance, including connected bank accounts.":
-    "Die Bedingungen für die Nutzung dieser privaten Carrot-Tracker-Instanz, einschließlich verbundener Bankkonten.",
+    "Die Bedingungen für die Nutzung dieser privaten Carrot Tracker Instanz, einschließlich verbundener Bankkonten.",
   // src/server/auth.ts
   "No tracker selected": "Kein Tracker ausgewählt",
   "Invalid tracker selection": "Ungültige Tracker-Auswahl",
@@ -653,7 +653,7 @@ export const de: Record<string, string> = {
   "Email confirmed": "E-Mail-Adresse bestätigt",
   "Link expired": "Link abgelaufen",
   "Confirm the email address of your Carrot Tracker account.":
-    "Bestätige die E-Mail-Adresse deines Carrot-Tracker-Kontos.",
+    "Bestätige die E-Mail-Adresse deines Carrot Tracker Kontos.",
   "Your account is ready. Sign in to set up your first tracker.":
     "Dein Konto ist bereit. Melde dich an, um deinen ersten Tracker einzurichten.",
   "This link does not work": "Dieser Link funktioniert nicht",
@@ -661,12 +661,12 @@ export const de: Record<string, string> = {
     "Der Bestätigungslink ist ungültig oder abgelaufen. Registriere dich erneut mit derselben Adresse, dann bekommst du einen neuen Link.",
   // src/pages/dashboard/add-expense.astro
   "Add Expense": "Ausgabe hinzufügen",
-  "Add a new one-time or recurring expense to your spending tracker.":
-    "Füge deinem Tracker eine einmalige oder wiederkehrende Ausgabe hinzu.",
+  "Add a new one-time or recurring expense to Carrot Tracker.":
+    "Füge in Carrot Tracker eine einmalige oder wiederkehrende Ausgabe hinzu.",
   // src/pages/dashboard/add-income.astro
   "Add Income": "Einnahme hinzufügen",
-  "Add a new one-time or recurring income to your spending tracker.":
-    "Füge deinem Tracker eine einmalige oder wiederkehrende Einnahme hinzu.",
+  "Add a new one-time or recurring income to Carrot Tracker.":
+    "Füge in Carrot Tracker eine einmalige oder wiederkehrende Einnahme hinzu.",
   // src/pages/dashboard/budgets.astro
   "Set a spending limit for a goal or a season and see how much is left after every purchase.":
     "Setze ein Limit für ein Ziel oder eine Saison und sieh nach jedem Einkauf, wie viel noch übrig ist.",
@@ -1940,7 +1940,7 @@ export const de: Record<string, string> = {
   "The server did not start a session. Check the address.":
     "Der Server hat keine Sitzung gestartet. Prüfe die Adresse.",
   "Could not sign in": "Die Anmeldung ist fehlgeschlagen",
-  "Sign in with your Carrot Tracker account.": "Melde dich mit deinem Carrot-Tracker-Konto an.",
+  "Sign in with your Carrot Tracker account.": "Melde dich mit deinem Carrot Tracker Konto an.",
   "Sign in or create an account": "Anmelden oder Konto erstellen",
   Server: "Server",
   "The address you open Carrot Tracker at in the browser.":

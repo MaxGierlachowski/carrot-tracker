@@ -34,7 +34,7 @@ const allowedDomains = (
 
 // https://astro.build/config
 export default defineConfig({
-  site: "https://carrot-tracker.app", // Update with your actual domain
+  site: "https://carrot-tracker.hosting.home.mxgi.io",
 
   // Enable server-side rendering for authentication support
   // 'server' mode renders pages on-demand, required for middleware and cookies
@@ -85,7 +85,7 @@ export default defineConfig({
       // Manifest configuration
       manifest: {
         name: "Carrot Tracker",
-        short_name: "Carrot",
+        short_name: "Carrot Tracker",
         description: "Personal finance tracker for expenses and income",
         // theme_color matches the light-mode app background. The JS in BaseLayout
         // updates the <meta name="theme-color"> dynamically for dark mode.

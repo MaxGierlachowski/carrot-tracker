@@ -16,10 +16,10 @@
  *   and never hand it a value that came from a request without checking
  *   membership first.
  */
-import PocketBase from "pocketbase";
+import PocketBase, { type SendOptions } from "pocketbase";
 
 import { env } from "../env";
-import { isUnauthorized } from "./errors";
+import { isPbError, isUnauthorized, isUniqueViolation } from "./errors";
 
 /**
  * The SDK auto-cancels a pending request when an identical one starts, which is
@@ -42,34 +42,50 @@ export function createUserPb(token?: string): PocketBase {
 
 let adminPb: PocketBase | null = null;
 
-/**
- * Process-wide superuser client. The token is long-lived, so it is cached and
- * re-authenticated only when it expires or is rejected.
- */
-export async function getAdminPb(): Promise<PocketBase> {
-  if (adminPb?.authStore.isValid) return adminPb;
+/** True when PocketBase refused a request the way it does for an outdated superuser token. */
+function isSessionRejected(err: unknown): boolean {
+  return isUnauthorized(err) || (isPbError(err) && err.status === 400 && !isUniqueViolation(err));
+}
 
-  const pb = adminPb ?? make();
-  await pb
+async function login(pb: PocketBase): Promise<void> {
+  // A client of its own, so this never runs through the retry in createAdminPb.
+  const { token, record } = await make()
     .collection("_superusers")
     .authWithPassword(env.POCKETBASE_ADMIN_EMAIL, env.POCKETBASE_ADMIN_PASSWORD);
-  adminPb = pb;
+  pb.authStore.save(token, record);
+}
+
+/** A superuser client that signs in again and repeats a request once when its session is rejected. */
+function createAdminPb(): PocketBase {
+  const pb = make();
+  const send = pb.send.bind(pb);
+  pb.send = async <T>(path: string, options: SendOptions): Promise<T> => {
+    try {
+      // The SDK changes the options it is given, so each attempt gets its own copy.
+      return await send<T>(path, { ...options });
+    } catch (err) {
+      if (!isSessionRejected(err)) throw err;
+      await login(pb);
+      return send<T>(path, { ...options });
+    }
+  };
   return pb;
 }
 
 /**
- * Runs `fn` with the superuser client, re-authenticating once if the cached
- * token turns out to be stale (for example after the PocketBase container was
- * restarted with a rotated password).
+ * Process-wide superuser client.
+ *
+ * Every start of the PocketBase container sets the superuser password again,
+ * which ends all its sessions although the token has not expired. PocketBase
+ * then treats the client as a guest: some requests fail, but lists just come
+ * back empty. So the session is checked here, before anyone relies on them;
+ * the retry in `createAdminPb` covers a restart while a request is running.
  */
-export async function withAdminPb<T>(fn: (pb: PocketBase) => Promise<T>): Promise<T> {
-  try {
-    return await fn(await getAdminPb());
-  } catch (err) {
-    if (!isUnauthorized(err)) throw err;
-    adminPb = null;
-    return fn(await getAdminPb());
-  }
+export async function getAdminPb(): Promise<PocketBase> {
+  adminPb ??= createAdminPb();
+  // authRefresh fails for an outdated or missing token, and `send` then signs in and repeats it.
+  await adminPb.collection("_superusers").authRefresh();
+  return adminPb;
 }
 
 /** How long an impersonation token lives, and how long we reuse it. */
@@ -92,9 +108,8 @@ export async function getPbAsUser(userId: string): Promise<PocketBase> {
   const cached = userClients.get(userId);
   if (cached && cached.expires > Date.now() && cached.pb.authStore.isValid) return cached.pb;
 
-  const client = await withAdminPb((admin) =>
-    admin.collection("users").impersonate(userId, IMPERSONATION_SECONDS),
-  );
+  const admin = await getAdminPb();
+  const client = await admin.collection("users").impersonate(userId, IMPERSONATION_SECONDS);
   client.autoCancellation(false);
   userClients.set(userId, { pb: client, expires: Date.now() + IMPERSONATION_REUSE_MS });
   return client;
