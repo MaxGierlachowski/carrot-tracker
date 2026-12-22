@@ -121,7 +121,7 @@ sleep 20
 expect "Sign in screen" "Sign in"
 
 if [ -n "$server" ]; then
-  tap "Server: https://tracker.hosting.home.mxgi.io. Change"
+  tap "Server: https://carrot-tracker.hosting.home.mxgi.io. Change"
   type_into "Server address" "$server"
   type_into "Email" "$email"
   type_into "Password" "$password"

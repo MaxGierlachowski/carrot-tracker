@@ -199,6 +199,29 @@ SETTINGS_ENCRYPTION_KEY   # optional: encrypts stored tracker API keys (default:
 None carry a `PUBLIC_` prefix except `PUBLIC_SITE_URL`, so Astro keeps them
 server-side. Nothing sensitive reaches the client bundle.
 
+## Names and domains
+
+- **Identifiers** are kebab-case: `carrot-tracker` (likewise `bunny-basket`, `burrow-cinema`,
+  `bunny-sip`, `agentbox`). This covers packages, file names, build artifacts and URLs.
+- **Displayed names** have a space: "Carrot Tracker" (likewise "Bunny Basket", "Burrow Cinema",
+  "Bunny Sip", "Agentbox"). This covers the UI, the docs, the App Store and Google Play, in German
+  too: "Carrot Tracker Konto", without hyphens.
+- **Domains** are `<identifier>.hosting.home.mxgi.io`: <https://carrot-tracker.hosting.home.mxgi.io>
+  for web and API, <https://pocketbase.carrot-tracker.hosting.home.mxgi.io> for PocketBase. Shared
+  services: <https://support.hosting.home.mxgi.io> (Chatwoot) and
+  <https://analytics.hosting.home.mxgi.io> (OpenPanel, not connected here).
+
+Exceptions, do not rename them:
+
+- The bundle ID and Android package `io.mxgi.carrottracker`: the stores never allow a change.
+- The app scheme `carrottracker://`: published builds register it, and the server sends bank
+  connections back to it.
+- Keys stored on devices (`carrot-session`, `carrot-theme`, `carrot-language`,
+  `carrot-budget-seen`, `carrot:budget-seen`, `carrot:budget-notes`): renaming one signs people out
+  or loses their settings.
+- `CarrotTracker.xcworkspace` and its scheme in `ios.yml`: `expo prebuild` generates the name.
+- The sender domain in `RESEND_FROM_EMAIL`: it is verified at Resend and is no Dokploy route.
+
 ## Git Workflow
 
 **IMPORTANT**: All changes to the repository must follow proper git workflow:

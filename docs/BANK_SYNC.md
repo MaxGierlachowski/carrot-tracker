@@ -18,7 +18,7 @@ N26 and Erste Bank / Sparkassen among thousands of European banks.
 1. Sign up at <https://enablebanking.com/cp/applications> and register a new
    application:
    - **Environment:** Production
-   - **Redirect URLs:** `https://<your domain>/api/bank/callback` (and
+   - **Redirect URLs:** `https://carrot-tracker.hosting.home.mxgi.io/api/bank/callback` (and
      `http://localhost:4321/api/bank/callback` for local development)
    - Let the control panel generate the key; it downloads `<application id>.pem`.
 2. On the application, click **Activate by linking accounts** and link one of

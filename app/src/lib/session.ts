@@ -12,7 +12,7 @@ import { applyCookieChanges, type CookieChanges, type CookieJar } from "./cookie
 
 /** The production server, unless the build or the user picks another. */
 export const DEFAULT_SERVER_URL =
-  process.env.EXPO_PUBLIC_API_URL ?? "https://tracker.hosting.home.mxgi.io";
+  process.env.EXPO_PUBLIC_API_URL ?? "https://carrot-tracker.hosting.home.mxgi.io";
 
 const STORAGE_KEY = "carrot-session";
 

@@ -79,7 +79,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://tracker.hosting.home.mxgi.io' }}
+          EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://carrot-tracker.hosting.home.mxgi.io' }}
         run: ./gradlew bundleRelease --no-daemon
 
       - name: Check the signing certificate
@@ -91,19 +91,19 @@ jobs:
             echo "::error::The bundle is not signed with the shared upload key."
             exit 1
           fi
-          cp "$aab" ../CarrotTracker.aab
+          cp "$aab" ../carrot-tracker.aab
 
       - uses: actions/upload-artifact@v4
         with:
-          name: CarrotTracker-aab
-          path: CarrotTracker.aab
+          name: carrot-tracker-aab
+          path: carrot-tracker.aab
 
       - name: Upload to internal testing
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: ${{ env.PACKAGE_NAME }}
-          releaseFiles: CarrotTracker.aab
+          releaseFiles: carrot-tracker.aab
           track: internal
           status: completed
           whatsNewDirectory: app/fastlane/whatsnew
