@@ -1,3 +1,5 @@
+import { setLanguagePreference, useLanguagePreference } from "~/lib/languagePreference";
+import { languageOptions, type Message, msg, t } from "@/lib/i18n";
 import Constants from "expo-constants";
 import { type Href, router } from "expo-router";
 import {
@@ -43,10 +45,10 @@ import { useCurrentTracker } from "~/lib/queries";
 import { session, useSession } from "~/lib/session";
 import { restoreThemePreference, setThemePreference } from "~/lib/themePreference";
 
-const themeOptions: { value: ThemePreference; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
+const themeOptions: { value: ThemePreference; label: Message }[] = [
+  { value: "system", label: msg("System") },
+  { value: "light", label: msg("Light") },
+  { value: "dark", label: msg("Dark") },
 ];
 
 const icons: Record<ScreenKey, LucideIcon> = {
@@ -68,8 +70,8 @@ const icons: Record<ScreenKey, LucideIcon> = {
 
 interface Entry {
   key: ScreenKey;
-  label: string;
-  description: string;
+  labels: Message[];
+  description: Message;
   href: Href;
   ownerOnly?: boolean;
 }
@@ -80,8 +82,8 @@ function entries(keys: ScreenKey[]): Entry[] {
   for (const key of keys) {
     const screen = screens[key];
     const same = rows.find((r) => r.href === screen.app);
-    if (same) same.label = `${same.label} and ${screen.label.toLowerCase()}`;
-    else rows.push({ key, ...screen, href: screen.app as Href });
+    if (same) same.labels.push(screen.label);
+    else rows.push({ key, ...screen, labels: [screen.label], href: screen.app as Href });
   }
   return rows;
 }
@@ -89,16 +91,17 @@ function entries(keys: ScreenKey[]): Entry[] {
 // The web's sidebar and settings sections, in the same order, without the tabs.
 const groups = [
   {
-    title: "Money",
+    title: msg("Money"),
     entries: entries([...mainScreens, ...dataScreens].filter((k) => !tabScreens.includes(k))),
   },
-  { title: "Settings", entries: entries(settingsScreens.filter((k) => k !== "bank")) },
+  { title: msg("Settings"), entries: entries(settingsScreens.filter((k) => k !== "bank")) },
 ];
 
 /** Every page without a tab of its own, the settings, appearance and the account. */
 export default function More() {
   const { user, serverUrl } = useSession();
   const { isOwner } = useCurrentTracker();
+  const language = useLanguagePreference();
   const [theme, setTheme] = useState<ThemePreference>("system");
 
   useEffect(() => {
@@ -106,17 +109,17 @@ export default function More() {
   }, []);
 
   return (
-    <Screen top={<TrackerBar />} title="More">
+    <Screen top={<TrackerBar />} title={t("More")}>
       <View className="gap-4 px-4">
         <Card className="gap-1 p-4">
-          <Text className="text-base font-semibold">{user?.name || "Signed in"}</Text>
+          <Text className="text-base font-semibold">{user?.name || t("Signed in")}</Text>
           {user?.email && <Text className="text-sm text-muted-foreground">{user.email}</Text>}
         </Card>
 
         {groups.map((group) => (
-          <View key={group.title} className="gap-2">
+          <View key={t(group.title)} className="gap-2">
             <Text variant="overline" className="px-1" accessibilityRole="header">
-              {group.title}
+              {t(group.title)}
             </Text>
             <Card className="overflow-hidden">
               {group.entries
@@ -126,8 +129,8 @@ export default function More() {
                     {index > 0 && <Divider />}
                     <ListRow
                       icon={icons[entry.key]}
-                      label={entry.label}
-                      description={entry.description}
+                      label={entry.labels.map((label) => t(label)).join(" · ")}
+                      description={t(entry.description)}
                       onPress={() => router.push(entry.href)}
                     />
                   </Fragment>
@@ -137,9 +140,9 @@ export default function More() {
         ))}
 
         <Card className="gap-3 p-4">
-          <Text variant="label">Appearance</Text>
+          <Text variant="label">{t("Appearance")}</Text>
           <Segmented
-            label="Appearance"
+            label={t("Appearance")}
             value={theme}
             options={themeOptions}
             onChange={(next) => {
@@ -147,12 +150,19 @@ export default function More() {
               setThemePreference(next);
             }}
           />
+          <Text variant="label">{t("Language")}</Text>
+          <Segmented
+            label={t("Language")}
+            value={language}
+            options={languageOptions}
+            onChange={setLanguagePreference}
+          />
         </Card>
 
         <Card className="overflow-hidden">
           <ListRow
             icon={ExternalLink}
-            label="Open the web app"
+            label={t("Open the web app")}
             description={serverUrl}
             trailing={<Icon as={ExternalLink} color="muted-foreground" size={18} />}
             onPress={() => Linking.openURL(`${serverUrl}/dashboard`)}
@@ -160,7 +170,7 @@ export default function More() {
         </Card>
 
         <Button variant="outline" icon={LogOut} onPress={() => session.signOut()}>
-          Sign out
+          {t("Sign out")}
         </Button>
 
         <Text variant="caption" className="text-center">

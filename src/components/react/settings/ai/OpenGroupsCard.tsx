@@ -20,6 +20,7 @@ import { api, errorMessage } from "@/lib/api-client";
 import { fileGroup } from "@/lib/categoryActions";
 import { emit, onAppEvent } from "@/lib/events";
 import { formatCurrency } from "@/lib/format";
+import { t, tn } from "@/lib/i18n";
 import type { OpenGroup } from "@/shared/types";
 
 interface OpenGroupRowProps {
@@ -38,7 +39,7 @@ function OpenGroupRow({ group, onFiled }: OpenGroupRowProps) {
       toast.success(await fileGroup(api, group, category));
       onFiled(group);
     } catch (err) {
-      toast.error(errorMessage(err, "The group could not be filed."));
+      toast.error(errorMessage(err, t("The group could not be filed.")));
     } finally {
       setIsSaving(false);
     }
@@ -51,7 +52,7 @@ function OpenGroupRow({ group, onFiled }: OpenGroupRowProps) {
         <p className="truncate font-medium">
           {group.name}{" "}
           <span className="font-normal text-muted-foreground">
-            · {group.count} {group.count === 1 ? "booking" : "bookings"} ·{" "}
+            · {tn("{count} booking", "{count} bookings", group.count)} ·{" "}
             {formatCurrency(group.total)}
           </span>
         </p>
@@ -59,11 +60,11 @@ function OpenGroupRow({ group, onFiled }: OpenGroupRowProps) {
       </div>
       <div className="flex items-center gap-2">
         <label htmlFor={selectId} className="sr-only">
-          Category for {group.name}
+          {t("Category for {name}", { name: group.name })}
         </label>
         <Select value={category} onValueChange={setCategory}>
           <SelectTrigger id={selectId} size="sm" className="w-40">
-            <SelectValue placeholder="Pick a category" />
+            <SelectValue placeholder={t("Pick a category")} />
           </SelectTrigger>
           <SelectContent>
             {categories.map((c) => (
@@ -74,7 +75,7 @@ function OpenGroupRow({ group, onFiled }: OpenGroupRowProps) {
           </SelectContent>
         </Select>
         <Button size="sm" onClick={file} disabled={!category || isSaving}>
-          {isSaving ? "Saving…" : "Apply"}
+          {isSaving ? t("Saving…") : t("Apply")}
         </Button>
       </div>
     </li>
@@ -100,20 +101,22 @@ export function OpenGroupsCard() {
   return (
     <SectionCard
       flush
-      title="Sort out open bookings"
-      description="Bookings in Other or marked for review, grouped by similar merchant. Pick a category once per group."
+      title={t("Sort out open bookings")}
+      description={t(
+        "Bookings in Other or marked for review, grouped by similar merchant. Pick a category once per group.",
+      )}
       contentClassName="[&>ul>li:first-child]:border-t-0"
     >
       {isLoading ? (
-        <LoadingSkeleton count={3} label="Loading open bookings" />
+        <LoadingSkeleton count={3} label={t("Loading open bookings")} />
       ) : error ? (
         <ErrorState message={error} onRetry={refetch} className="m-4" />
       ) : groups.length === 0 ? (
         <EmptyState
           icon={Layers}
           iconKind="ai"
-          title="Nothing left to sort out"
-          description="Every booking has a category you or the AI are sure about."
+          title={t("Nothing left to sort out")}
+          description={t("Every booking has a category you or the AI are sure about.")}
         />
       ) : (
         <ul>

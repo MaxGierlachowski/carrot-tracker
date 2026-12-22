@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { api, errorMessage } from "@/lib/api-client";
+import { t } from "@/lib/i18n";
 import type { AiProvider, ConnectionTest as TestResult } from "@/shared/types";
 
 interface ConnectionTestProps {
@@ -30,7 +31,7 @@ export function ConnectionTest({ provider, draft }: ConnectionTestProps) {
         }),
       );
     } catch (err) {
-      setResult({ ok: false, latencyMs: null, message: errorMessage(err, "The test failed.") });
+      setResult({ ok: false, latencyMs: null, message: errorMessage(err, t("The test failed.")) });
     } finally {
       setIsTesting(false);
     }
@@ -41,7 +42,7 @@ export function ConnectionTest({ provider, draft }: ConnectionTestProps) {
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <Button type="button" variant="outline" size="sm" onClick={run} disabled={isTesting}>
         <PlugZap aria-hidden="true" />
-        {isTesting ? "Testing…" : "Test connection"}
+        {isTesting ? t("Testing…") : t("Test connection")}
       </Button>
       <p role="status" className="flex min-w-0 items-start gap-1.5 text-sm">
         {result && (
@@ -53,7 +54,10 @@ export function ConnectionTest({ provider, draft }: ConnectionTestProps) {
             <span className={result.ok ? "text-foreground" : "font-medium text-destructive"}>
               {result.message}
               {result.latencyMs !== null && (
-                <span className="text-muted-foreground"> ({result.latencyMs} ms)</span>
+                <span className="text-muted-foreground">
+                  {" "}
+                  {t("({latencyMs} ms)", { latencyMs: result.latencyMs })}
+                </span>
               )}
             </span>
           </>

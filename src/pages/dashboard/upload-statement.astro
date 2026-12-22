@@ -2,16 +2,17 @@
 import PageHeader from "@/components/PageHeader.astro";
 import BankStatementUpload from "@/components/react/BankStatementUpload";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
+import { t } from "@/lib/i18n";
 ---
 
 <DashboardLayout
-  title="Import Bank Statement - Carrot Tracker"
-  description="Upload a bank statement CSV to match and discover expenses automatically."
+  title={`${t("Import Bank Statement")} - Carrot Tracker`}
+  description={t("Upload a bank statement CSV to match and discover expenses automatically.")}
   keywords={["upload statement", "bank statement", "CSV upload", "expense matching"]}
 >
   <PageHeader
-    title="Import bank statement"
-    description="CSV from N26, Erste or any bank, up to 5 MB. Duplicates are detected for you."
+    title={t("Import bank statement")}
+    description={t("CSV from N26, Erste or any bank, up to 5 MB. Duplicates are detected for you.")}
   />
   <BankStatementUpload client:load redirectOnSuccess="/dashboard/transactions" />
 </DashboardLayout>

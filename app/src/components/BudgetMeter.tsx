@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { View } from "react-native";
 
 import { budgetToneClasses } from "@/lib/design/variants";
@@ -33,7 +34,7 @@ export function BudgetMeter({
       </View>
       <View
         accessibilityRole="progressbar"
-        accessibilityLabel="Budget used"
+        accessibilityLabel={t("Budget used")}
         accessibilityValue={{ min: 0, max: 100, now: percent }}
         className={cn("relative rounded-full bg-muted", size === "lg" ? "h-3.5" : "h-2.5")}
       >

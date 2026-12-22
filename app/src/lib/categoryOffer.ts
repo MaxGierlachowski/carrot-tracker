@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { Alert } from "react-native";
 
 import { similarOffer } from "@/lib/categoryActions";
@@ -12,7 +13,7 @@ export async function offerSimilar(transactionId: string) {
     const offer = await similarOffer(api, transactionId);
     if (!offer) return;
     Alert.alert(offer.title, offer.description, [
-      { text: "Not now", style: "cancel" },
+      { text: t("Not now"), style: "cancel" },
       {
         text: offer.actionLabel,
         onPress: () =>
@@ -22,7 +23,7 @@ export async function offerSimilar(transactionId: string) {
               invalidateMoney();
               notify(message);
             })
-            .catch((err) => notifyError(err, "Could not apply the category")),
+            .catch((err) => notifyError(err, t("Could not apply the category"))),
       },
     ]);
   } catch {

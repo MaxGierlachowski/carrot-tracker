@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDate, parseApiDate } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { relativeDay } from "@/lib/relativeDay";
 import { cn } from "@/lib/utils";
 import type { Invitation, TrackerMember } from "@/shared/types";
@@ -39,19 +40,24 @@ export function MemberRow({ member, isSelf, canRemove, onRemove }: MemberRowProp
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">
           {name}
-          {isSelf && " (you)"}
+          {isSelf && ` (${t("you")})`}
         </p>
         <p className="truncate text-xs text-muted-foreground">
           {member.name?.trim() ? `${member.email} · ` : ""}
-          {joined && `joined ${joined}`}
+          {joined && t("joined {date}", { date: joined })}
         </p>
       </div>
       <Badge variant={member.role === "owner" ? "brand" : "neutral"}>
-        {member.role === "owner" ? "Owner" : "Member"}
+        {member.role === "owner" ? t("Owner") : t("Member")}
       </Badge>
       {canRemove && (
-        <Button variant="ghost" size="sm" onClick={onRemove} aria-label={`Remove ${name}`}>
-          Remove
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onRemove}
+          aria-label={t("Remove {name}", { name })}
+        >
+          {t("Remove")}
         </Button>
       )}
     </li>
@@ -84,8 +90,10 @@ export function InvitationRow({
         <p className="truncate font-medium">{invitation.invitedEmail}</p>
         <p className="truncate text-xs text-muted-foreground">
           {isExpired
-            ? `Expired ${formatDate(invitation.expiresAt)}, resend to renew it`
-            : `${sent ? `Invited ${sent}` : "Invited"}, not accepted yet`}
+            ? t("Expired {date}, resend to renew it", { date: formatDate(invitation.expiresAt) })
+            : sent
+              ? t("Invited {date}, not accepted yet", { date: sent })
+              : t("Invited, not accepted yet")}
         </p>
         {error && (
           <p id={errorId} role="alert" className="mt-1 text-xs font-medium text-destructive">
@@ -95,25 +103,29 @@ export function InvitationRow({
       </div>
       <div className="ml-auto flex items-center gap-1">
         <Badge variant={isExpired ? "outline" : "warning"} className="mr-1">
-          {isExpired ? "Expired" : "Pending"}
+          {isExpired ? t("Expired") : t("Pending")}
         </Badge>
         <Button
           variant="ghost"
           size="sm"
           onClick={onResend}
           disabled={isResending}
-          aria-label={`Resend invitation to ${invitation.invitedEmail}`}
+          aria-label={t("Resend invitation to {email}", {
+            email: invitation.invitedEmail,
+          })}
           aria-describedby={error ? errorId : undefined}
         >
-          {isResending ? "Sending…" : "Resend"}
+          {isResending ? t("Sending…") : t("Resend")}
         </Button>
         <Button
           variant="ghost"
           size="sm"
           onClick={onRevoke}
-          aria-label={`Revoke invitation to ${invitation.invitedEmail}`}
+          aria-label={t("Revoke invitation to {email}", {
+            email: invitation.invitedEmail,
+          })}
         >
-          Revoke
+          {t("Revoke")}
         </Button>
       </div>
     </li>

@@ -11,7 +11,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { api } from "@/lib/api-client";
+import { getCategoryLabel } from "@/lib/categories";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { unlinkTransfer } from "@/lib/transferPair";
 import type { TransferPair } from "@/shared/types";
 
@@ -21,16 +23,6 @@ interface TransferDetailDialogProps {
   pair: TransferPair | null;
   onUnlink: (linkId: string) => void;
 }
-
-const expenseCategoryLabels: Record<string, string> = {
-  food: "Food & Dining",
-  transport: "Transportation",
-  shopping: "Shopping",
-  bills: "Bills & Utilities",
-  entertainment: "Entertainment",
-  health: "Health & Fitness",
-  other: "Other",
-};
 
 export default function TransferDetailDialog({
   open,
@@ -62,28 +54,28 @@ export default function TransferDetailDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ArrowRight className="h-5 w-5 text-muted-foreground" />
-            Transfer: {pair.fromAccountName} → {pair.toAccountName}
+            {t("Transfer: {route}", { route: `${pair.fromAccountName} → ${pair.toAccountName}` })}
           </DialogTitle>
           <DialogDescription>
-            Consolidated transfer of {formatCurrency(pair.amount)}
+            {t("Consolidated transfer of {amount}", { amount: formatCurrency(pair.amount) })}
           </DialogDescription>
         </DialogHeader>
 
         <div className="mt-4 space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="rounded-lg border bg-destructive/5 p-3">
-              <div className="mb-2 text-xs font-semibold text-destructive uppercase">Expense</div>
+              <div className="mb-2 text-xs font-semibold text-destructive uppercase">
+                {t("Expense")}
+              </div>
               <div className="text-sm font-medium">{pair.expenseDescription}</div>
               <div className="mt-1 text-xs text-muted-foreground">
                 {formatDate(pair.expenseDate)}
               </div>
               <div className="mt-0.5 text-xs text-muted-foreground">
-                From: {pair.fromAccountName}
+                {t("From: {account}", { account: pair.fromAccountName })}
               </div>
               <Badge variant="secondary" className="mt-2 text-xs">
-                {pair.category in expenseCategoryLabels
-                  ? expenseCategoryLabels[pair.category]
-                  : pair.category}
+                {getCategoryLabel(pair.category)}
               </Badge>
               <div className="mt-2 text-sm font-bold text-destructive">
                 -{formatCurrency(pair.amount)}
@@ -92,15 +84,17 @@ export default function TransferDetailDialog({
 
             <div className="rounded-lg border bg-green-500/5 p-3">
               <div className="mb-2 text-xs font-semibold text-green-600 uppercase dark:text-green-400">
-                Income
+                {t("Income")}
               </div>
               <div className="text-sm font-medium">{pair.incomeDescription}</div>
               <div className="mt-1 text-xs text-muted-foreground">
                 {formatDate(pair.incomeDate)}
               </div>
-              <div className="mt-0.5 text-xs text-muted-foreground">To: {pair.toAccountName}</div>
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                {t("To: {account}", { account: pair.toAccountName })}
+              </div>
               <div className="mt-2 text-xs text-muted-foreground">
-                Match confidence: {pair.confidence}%
+                {t("Match confidence: {confidence}%", { confidence: pair.confidence })}
               </div>
               <div className="mt-2 text-sm font-bold text-green-600 dark:text-green-400">
                 +{formatCurrency(pair.amount)}
@@ -122,14 +116,14 @@ export default function TransferDetailDialog({
                 ) : (
                   <Unlink2 className="h-4 w-4" />
                 )}
-                Unlink transactions
+                {t("Unlink transactions")}
               </Button>
             </div>
           )}
 
           {!pair.linkId && (
             <p className="text-center text-xs text-muted-foreground">
-              Auto-detected transfer. Save it to keep it linked across refreshes.
+              {t("Auto-detected transfer. Save it to keep it linked across refreshes.")}
             </p>
           )}
         </div>

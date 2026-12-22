@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { ArrowUpRight, Plus, Unlink } from "lucide-react";
 
 import { Amount } from "@/components/react/shared/Amount";
@@ -6,7 +5,8 @@ import { MerchantAvatar } from "@/components/react/shared/MerchantAvatar";
 import { SectionCard } from "@/components/react/shared/SectionCard";
 import { Button } from "@/components/ui/button";
 import { getCategoryEmoji, getCategoryLabel } from "@/lib/categories";
-import { parseDateString } from "@/lib/format";
+import { formatPattern, parseDateString } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import type { Transaction } from "@/shared/types";
 
 interface LinkedBookingsProps {
@@ -18,54 +18,59 @@ interface LinkedBookingsProps {
 /** The bookings on the trip, oldest first, each removable. */
 export function LinkedBookings({ transactions, onAdd, onRemove }: LinkedBookingsProps) {
   const rows = [...transactions].sort((a, b) => a.date.localeCompare(b.date));
-  const expenses = rows.filter((t) => t.type === "expense").length;
+  const expenses = rows.filter((tx) => tx.type === "expense").length;
 
   return (
     <SectionCard
-      title="Linked bookings"
-      description={`Expenses ${expenses} · Income ${rows.length - expenses}`}
+      title={t("Linked bookings")}
+      description={t("Expenses {expenses} · Income {count}", {
+        expenses,
+        count: rows.length - expenses,
+      })}
       flush
       action={
         <Button variant="outline" size="sm" onClick={onAdd}>
           <Plus />
-          Add bookings
+          {t("Add bookings")}
         </Button>
       }
     >
       {rows.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-muted-foreground">
-          Nothing linked yet. Add the bookings of this trip to see what it cost.
+          {t("Nothing linked yet. Add the bookings of this trip to see what it cost.")}
         </p>
       ) : (
         <ul>
-          {rows.map((t) => (
+          {rows.map((tx) => (
             <li
-              key={t.id}
+              key={tx.id}
               className="flex min-h-16 items-center gap-3 border-b py-2 pr-2 pl-5 last:border-b-0"
             >
-              {t.type === "income" ? (
+              {tx.type === "income" ? (
                 <MerchantAvatar fallbackIcon={ArrowUpRight} fallbackKind="income" />
               ) : (
                 <MerchantAvatar
-                  name={t.merchant?.name ?? t.description}
-                  logoUrl={t.merchant?.logoUrl}
+                  name={tx.merchant?.name ?? tx.description}
+                  logoUrl={tx.merchant?.logoUrl}
                 />
               )}
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{t.description}</p>
+                <p className="truncate font-medium">{tx.description}</p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {format(parseDateString(t.date), "EEE d MMM")} ·{" "}
-                  {t.type === "income"
-                    ? "Income"
-                    : `${getCategoryEmoji(t.category)} ${getCategoryLabel(t.category)}`}
+                  {formatPattern(parseDateString(tx.date), "EEE d MMM")} ·{" "}
+                  {tx.type === "income"
+                    ? t("Income")
+                    : `${getCategoryEmoji(tx.category)} ${getCategoryLabel(tx.category)}`}
                 </p>
               </div>
-              <Amount value={t.amount} kind={t.type} />
+              <Amount value={tx.amount} kind={tx.type} />
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={`Remove ${t.description} from this trip`}
-                onClick={() => onRemove(t)}
+                aria-label={t("Remove {description} from this trip", {
+                  description: tx.description,
+                })}
+                onClick={() => onRemove(tx)}
               >
                 <Unlink className="text-muted-foreground" />
               </Button>

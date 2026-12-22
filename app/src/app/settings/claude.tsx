@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { Copy, KeyRound, Plus } from "lucide-react-native";
@@ -39,10 +40,10 @@ function CopyRow({ label, value }: { label: string; value: string }) {
           variant="outline"
           size="icon"
           icon={Copy}
-          accessibilityLabel={`Copy ${label}`}
+          accessibilityLabel={t("Copy {label}", { label })}
           onPress={async () => {
             await Clipboard.setStringAsync(value);
-            notify(`${label} copied`);
+            notify(t("{label} copied", { label }));
           }}
         />
       </View>
@@ -72,9 +73,9 @@ export default function ConnectClaude() {
 
   const revoke = async (token: ApiToken) => {
     const ok = await confirm({
-      title: `Revoke ${token.name}?`,
-      message: "Anything using this token loses access right away.",
-      confirmLabel: "Revoke",
+      title: t("Revoke {name}?", { name: token.name }),
+      message: t("Anything using this token loses access right away."),
+      confirmLabel: t("Revoke"),
       isDestructive: true,
     });
     if (!ok) return;
@@ -93,25 +94,27 @@ export default function ConnectClaude() {
   return (
     <Page onRefresh={() => tokens.refetch()} isRefreshing={tokens.isRefetching}>
       <Card className="gap-4 p-4">
-        <Text variant="heading">Connect Claude</Text>
+        <Text variant="heading">{t("Connect Claude")}</Text>
         <Text className="text-sm text-muted-foreground">
-          Add Carrot Tracker as a custom connector in Claude with this address and a token. Claude
-          can then read and add bookings in {tracker?.name ?? "this tracker"}.
+          {t(
+            "Add Carrot Tracker as a custom connector in Claude with this address and a token. Claude can then read and add bookings in {name}.",
+            { name: tracker?.name ?? t("this tracker") },
+          )}
         </Text>
-        <CopyRow label="Server address" value={endpoint} />
+        <CopyRow label={t("Server address")} value={endpoint} />
         {created ? (
           <View className="gap-3 rounded-lg bg-brand-soft p-3">
             <Text className="text-sm font-medium text-brand-ink">
-              Copy the token now. It is not shown again.
+              {t("Copy the token now. It is not shown again.")}
             </Text>
-            <CopyRow label="Token" value={created.secret} />
+            <CopyRow label={t("Token")} value={created.secret} />
             <Button variant="outline" onPress={() => setCreated(null)}>
-              Done
+              {t("Done")}
             </Button>
           </View>
         ) : (
           <View className="gap-3">
-            <Field label="Token name">
+            <Field label={t("Token name")}>
               <Input value={name} onChangeText={setName} />
             </Field>
             <Button
@@ -120,16 +123,16 @@ export default function ConnectClaude() {
               disabled={!name.trim()}
               onPress={() => create.mutate()}
             >
-              Create token
+              {t("Create token")}
             </Button>
           </View>
         )}
       </Card>
 
       <Card className="overflow-hidden">
-        <CardHeader title="Your tokens" />
+        <CardHeader title={t("Your tokens")} />
         {(tokens.data ?? []).length === 0 && (
-          <Text className="px-5 pb-5 text-sm text-muted-foreground">No tokens yet.</Text>
+          <Text className="px-5 pb-5 text-sm text-muted-foreground">{t("No tokens yet.")}</Text>
         )}
         {(tokens.data ?? []).map((token) => (
           <View key={token.id}>
@@ -137,10 +140,10 @@ export default function ConnectClaude() {
             <ListRow
               icon={KeyRound}
               label={token.name}
-              description={`${token.prefix}… · ${token.lastUsed ? `last used ${formatDate(token.lastUsed)}` : "never used"}`}
+              description={`${token.prefix}… · ${token.lastUsed ? t("last used {date}", { date: formatDate(token.lastUsed) }) : t("never used")}`}
               trailing={
                 <Button variant="ghost" size="sm" onPress={() => revoke(token)}>
-                  Revoke
+                  {t("Revoke")}
                 </Button>
               }
             />

@@ -5,6 +5,7 @@ import { useApi } from "@/hooks/useApi";
 import { useListLookups } from "@/hooks/useListLookups";
 import type { Filters } from "@/lib/filters";
 import { formatCurrency } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { spendingBars } from "@/lib/spendingBars";
 import { cn } from "@/lib/utils";
 import type { CategoryTotal } from "@/shared/types";
@@ -34,11 +35,11 @@ export function SpendingCard({ filters, query }: SpendingCardProps) {
 
   return (
     <SectionCard
-      title="Where the money went"
-      description="Top categories this period"
+      title={t("Where the money went")}
+      description={t("Top categories this period")}
       action={
         <Button variant="outline" size="sm" asChild>
-          <a href={`/dashboard/statistics${query}`}>Open statistics</a>
+          <a href={`/dashboard/statistics${query}`}>{t("Open statistics")}</a>
         </Button>
       }
     >
@@ -52,7 +53,7 @@ export function SpendingCard({ filters, query }: SpendingCardProps) {
         <p className="text-sm text-expense">{error}</p>
       ) : bars.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">
-          No spending in this period.
+          {t("No spending in this period.")}
         </p>
       ) : (
         <ul className="grid gap-3.5">

@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useHotkey } from "@/hooks/useHotkey";
 import { desktopQuery } from "@/hooks/useMediaQuery";
 import { emit, onAppEvent } from "@/lib/events";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { TransactionType } from "@/shared/types";
 
@@ -64,18 +65,18 @@ export default function AppSidebar({ user, active, initialQuery }: AppSidebarPro
             className={cn(buttonVariants(), "w-full")}
           >
             <Plus />
-            Add transaction
+            {t("Add transaction")}
           </a>
         </TooltipTrigger>
         <TooltipContent side="right">
-          New transaction{" "}
+          {t("New transaction")}{" "}
           <Kbd className="border-primary-foreground/30 bg-transparent text-primary-foreground">
             N
           </Kbd>
         </TooltipContent>
       </Tooltip>
 
-      <nav aria-label="Main" className="flex flex-col gap-4">
+      <nav aria-label={t("Main")} className="flex flex-col gap-4">
         <ul className="flex flex-col gap-0.5">
           {mainNav.map((key) => (
             <li key={key}>
@@ -85,7 +86,7 @@ export default function AppSidebar({ user, active, initialQuery }: AppSidebarPro
         </ul>
         <div className="flex flex-col gap-0.5">
           <p id="nav-data" className="px-3 pb-1 text-xs font-medium text-muted-foreground">
-            Data
+            {t("Data")}
           </p>
           <ul aria-labelledby="nav-data" className="flex flex-col gap-0.5">
             {[...dataNav, "settings" as const].map((key) => (

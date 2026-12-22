@@ -9,6 +9,7 @@ import { useApi } from "@/hooks/useApi";
 import { useConfirm } from "@/hooks/useConfirm";
 import { api, errorMessage, withQuery } from "@/lib/api-client";
 import { emit } from "@/lib/events";
+import { t, tn } from "@/lib/i18n";
 import type { Invitation, TrackerMember } from "@/shared/types";
 
 import { InviteCard } from "./InviteCard";
@@ -25,10 +26,6 @@ interface MembersSettingsProps {
 interface MembersResponse {
   members: TrackerMember[];
   invitations: Invitation[];
-}
-
-function peopleCount(n: number): string {
-  return n === 1 ? "1 person can" : `${n} people can`;
 }
 
 /** Settings · Members: invite, resend or revoke invitations, remove members, leave. */
@@ -52,18 +49,20 @@ export default function MembersSettings({
   const remove = async (member: TrackerMember) => {
     const name = member.name?.trim() || member.email;
     const ok = await confirm({
-      title: `Remove ${name}?`,
-      description: `They lose access to ${trackerName}. Their transactions stay.`,
-      confirmLabel: "Remove member",
+      title: t("Remove {name}?", { name }),
+      description: t("They lose access to {trackerName}. Their transactions stay.", {
+        trackerName,
+      }),
+      confirmLabel: t("Remove member"),
       destructive: true,
     });
     if (!ok) return;
     try {
       await api.delete(withQuery(`/api/trackers/${trackerId}/members`, { userId: member.userId }));
-      toast.success(`${name} was removed`);
+      toast.success(t("{name} was removed", { name }));
       void refetch();
     } catch (err) {
-      toast.error(errorMessage(err, "The member could not be removed."));
+      toast.error(errorMessage(err, t("The member could not be removed.")));
     }
   };
 
@@ -72,7 +71,7 @@ export default function MembersSettings({
     setResendErrors(({ [invitation.id]: _gone, ...rest }) => rest);
     try {
       await api.post(`/api/invitations/${invitation.id}/resend`);
-      toast.success(`Invitation sent again to ${invitation.invitedEmail}`);
+      toast.success(t("Invitation sent again to {email}", { email: invitation.invitedEmail }));
       void refetch();
     } catch (err) {
       setResendErrors((prev) => ({ ...prev, [invitation.id]: errorMessage(err) }));
@@ -83,9 +82,11 @@ export default function MembersSettings({
 
   const revoke = async (invitation: Invitation) => {
     const ok = await confirm({
-      title: "Revoke this invitation?",
-      description: `The link sent to ${invitation.invitedEmail} stops working.`,
-      confirmLabel: "Revoke",
+      title: t("Revoke this invitation?"),
+      description: t("The link sent to {email} stops working.", {
+        email: invitation.invitedEmail,
+      }),
+      confirmLabel: t("Revoke"),
       destructive: true,
     });
     if (!ok) return;
@@ -93,7 +94,7 @@ export default function MembersSettings({
       await api.delete(`/api/invitations/${invitation.id}`);
       emit("invitations-changed");
     } catch (err) {
-      toast.error(errorMessage(err, "The invitation could not be revoked."));
+      toast.error(errorMessage(err, t("The invitation could not be revoked.")));
     }
   };
 
@@ -103,16 +104,20 @@ export default function MembersSettings({
 
       <SectionCard
         flush
-        title="Members"
+        title={t("Members")}
         description={
           data
-            ? `${peopleCount(members.length)} see and edit this tracker`
-            : "Who can see this tracker"
+            ? tn(
+                "{count} person can see and edit this tracker",
+                "{count} people can see and edit this tracker",
+                members.length,
+              )
+            : t("Who can see this tracker")
         }
         contentClassName="[&>ul>li:first-child]:border-t-0"
       >
         {isLoading ? (
-          <LoadingSkeleton count={2} label="Loading members" />
+          <LoadingSkeleton count={2} label={t("Loading members")} />
         ) : error ? (
           <ErrorState message={error} onRetry={refetch} className="m-4" />
         ) : (

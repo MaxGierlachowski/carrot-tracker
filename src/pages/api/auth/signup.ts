@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 
+import { t } from "@/lib/i18n";
 import { isUniqueViolation } from "@/server/db/errors";
 import { createUserPb } from "@/server/db/pb";
 import { handle, json, readBody } from "@/server/http";
@@ -25,8 +26,9 @@ function rateLimited(ip: string): boolean {
 export const POST: APIRoute = handle(async ({ request, clientAddress }) => {
   const { email, password, passwordConfirm } = await readBody(request, signupBody);
 
-  const message =
-    "Check your email. If an account can be created for that address, a verification link is on its way.";
+  const message = t(
+    "Check your email. If an account can be created for that address, a verification link is on its way.",
+  );
 
   if (rateLimited(clientAddress ?? "unknown")) {
     // Same body as success: a rate-limited attacker learns nothing either.

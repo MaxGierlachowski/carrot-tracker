@@ -1,9 +1,9 @@
-import { format } from "date-fns";
 import { useState } from "react";
 
 import { Amount } from "@/components/react/shared/Amount";
 import { useApi } from "@/hooks/useApi";
-import { parseDateString } from "@/lib/format";
+import { formatPattern, parseDateString } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import type { RecurringTemplate, Transaction } from "@/shared/types";
 
 interface SeriesOccurrencesProps {
@@ -36,20 +36,20 @@ export function SeriesOccurrences({ id, series, onEdit, onEnd }: SeriesOccurrenc
   return (
     <div id={id} className="border-t bg-muted/50 pt-1 pr-5 pb-1 pl-4 text-sm sm:pl-[68px]">
       {isLoading ? (
-        <p className="py-3 text-muted-foreground">Loading bookings…</p>
+        <p className="py-3 text-muted-foreground">{t("Loading bookings…")}</p>
       ) : error ? (
         <p className="py-3 text-expense">{error}</p>
       ) : rows.length === 0 ? (
-        <p className="py-3 text-muted-foreground">No bookings yet.</p>
+        <p className="py-3 text-muted-foreground">{t("No bookings yet.")}</p>
       ) : (
-        <ul aria-label={`Bookings of ${series.description}`}>
-          {shown.map((t, i) => {
+        <ul aria-label={t("Bookings of {description}", { description: series.description })}>
+          {shown.map((tx, i) => {
             // Newest first, so the older neighbour is the next row.
-            const older = rows[rows.indexOf(t) + 1];
-            const isChange = older !== undefined && older.amount !== t.amount;
+            const older = rows[rows.indexOf(tx) + 1];
+            const isChange = older !== undefined && older.amount !== tx.amount;
             return (
               <li
-                key={t.id}
+                key={tx.id}
                 className={
                   i === 0
                     ? "flex justify-between gap-4 py-1.5"
@@ -57,12 +57,12 @@ export function SeriesOccurrences({ id, series, onEdit, onEnd }: SeriesOccurrenc
                 }
               >
                 <span>
-                  {format(parseDateString(t.date), "d MMM yyyy")}
+                  {formatPattern(parseDateString(tx.date), "d MMM yyyy")}
                   {isChange && (
-                    <span className="text-muted-foreground"> · price change from here</span>
+                    <span className="text-muted-foreground"> {t("· price change from here")}</span>
                   )}
                 </span>
-                <Amount value={t.amount} kind={t.type} />
+                <Amount value={tx.amount} kind={tx.type} />
               </li>
             );
           })}
@@ -71,14 +71,14 @@ export function SeriesOccurrences({ id, series, onEdit, onEnd }: SeriesOccurrenc
       <div className="flex flex-wrap gap-x-4 border-t border-dashed">
         {rows.length > previewCount && (
           <button type="button" className={linkClass} onClick={() => setIsAll((all) => !all)}>
-            {isAll ? "Show fewer" : `Show all ${rows.length}`}
+            {isAll ? t("Show fewer") : t("Show all {count}", { count: rows.length })}
           </button>
         )}
         <button type="button" className={linkClass} onClick={onEdit}>
-          Edit series
+          {t("Edit series")}
         </button>
         <button type="button" className={`${linkClass} text-expense`} onClick={onEnd}>
-          End or delete series
+          {t("End or delete series")}
         </button>
       </div>
     </div>

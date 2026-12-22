@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useTrips } from "@/hooks/useTrips";
 import { toDateString } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { tripPhase } from "@/lib/trips";
 
 import { NewTripCard } from "./NewTripCard";
@@ -29,36 +30,36 @@ export default function TripsContent() {
     .sort((a, b) => (b.startDate ?? "").localeCompare(a.startDate ?? ""))
     .map((trip) => ({ trip, phase: tripPhase(trip, today) }));
   // A trip under way counts as upcoming: it still has days ahead.
-  const upcoming = withPhase.filter((t) => t.phase === "upcoming" || t.phase === "current");
-  const past = withPhase.filter((t) => t.phase === "past");
+  const upcoming = withPhase.filter((tx) => tx.phase === "upcoming" || tx.phase === "current");
+  const past = withPhase.filter((tx) => tx.phase === "past");
   const shown = filter === "upcoming" ? upcoming : filter === "past" ? past : withPhase;
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Trips"
-        description="Group bookings by trip to see what a holiday really cost."
+        title={t("Trips")}
+        description={t("Group bookings by trip to see what a holiday really cost.")}
         actions={
           <Button onClick={() => setIsCreating(true)}>
             <Plus />
-            New trip
+            {t("New trip")}
           </Button>
         }
       />
       {error ? (
         <ErrorState message={error} onRetry={() => void refetch()} />
       ) : isLoading ? (
-        <LoadingSkeleton variant="cards" count={4} label="Loading trips" />
+        <LoadingSkeleton variant="cards" count={4} label={t("Loading trips")} />
       ) : trips.length === 0 ? (
         <div className="rounded-xl border bg-card">
           <EmptyState
             icon={Plane}
-            title="No trips yet"
-            description="Create a trip, then add its bookings to see what it really cost."
+            title={t("No trips yet")}
+            description={t("Create a trip, then add its bookings to see what it really cost.")}
             action={
               <Button onClick={() => setIsCreating(true)}>
                 <Plus />
-                New trip
+                {t("New trip")}
               </Button>
             }
           />
@@ -67,14 +68,20 @@ export default function TripsContent() {
         <>
           <ToggleGroup
             type="single"
-            aria-label="Show trips"
+            aria-label={t("Show trips")}
             value={filter}
             onValueChange={(value) => value && setFilter(value as TripFilter)}
             className="max-sm:w-full"
           >
-            <ToggleGroupItem value="all">All {withPhase.length}</ToggleGroupItem>
-            <ToggleGroupItem value="upcoming">Upcoming {upcoming.length}</ToggleGroupItem>
-            <ToggleGroupItem value="past">Past {past.length}</ToggleGroupItem>
+            <ToggleGroupItem value="all">
+              {t("All {count}", { count: withPhase.length })}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="upcoming">
+              {t("Upcoming {count}", { count: upcoming.length })}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="past">
+              {t("Past {count}", { count: past.length })}
+            </ToggleGroupItem>
           </ToggleGroup>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {shown.map(({ trip, phase }) => (

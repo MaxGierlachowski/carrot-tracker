@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { router } from "expo-router";
 import { Plus } from "lucide-react-native";
 import { Pressable } from "react-native";
@@ -9,7 +10,7 @@ export function AddButton() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Add transaction"
+      accessibilityLabel={t("Add transaction")}
       onPress={() => router.push("/add")}
       className="absolute right-5 bottom-5 size-14 items-center justify-center rounded-full bg-primary shadow-lg active:opacity-90"
     >

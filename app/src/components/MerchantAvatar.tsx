@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { Image } from "expo-image";
 import { useState } from "react";
 import { View } from "react-native";
@@ -22,7 +23,7 @@ export function MerchantAvatar({ name, logoUrl }: MerchantAvatarProps) {
           source={logoUrl}
           style={{ width: "100%", height: "100%" }}
           contentFit="contain"
-          accessibilityLabel={`${name} logo`}
+          accessibilityLabel={t("{name} logo", { name })}
           onError={() => setHasFailed(true)}
         />
       </View>

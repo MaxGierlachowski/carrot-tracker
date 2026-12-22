@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 import { hrefFor, type NavItem } from "./nav";
@@ -30,7 +31,7 @@ export function NavLink({ item, query, isActive, meta, onNavigate }: NavLinkProp
         aria-hidden="true"
         className={cn("size-4 shrink-0", isActive ? "text-brand" : "text-muted-foreground")}
       />
-      <span className="flex-1 truncate">{item.label}</span>
+      <span className="flex-1 truncate">{t(item.label)}</span>
       {meta}
     </a>
   );

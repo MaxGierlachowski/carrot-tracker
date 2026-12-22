@@ -5,6 +5,7 @@ import { ClientRouter } from "astro:transitions";
 
 import Toaster from "@/components/react/Toaster";
 import SEO from "@/components/SEO.astro";
+import { getLanguage } from "@/lib/i18n";
 
 interface Props {
   title: string;
@@ -19,7 +20,7 @@ const { title, description, image, type, keywords, class: className } = Astro.pr
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={getLanguage()}>
   <head>
     <meta charset="utf-8" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />

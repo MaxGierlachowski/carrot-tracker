@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { type Message, msg, t } from "@/lib/i18n";
 import type { SeriesDraft } from "@/lib/recurring/draft";
 import type { WeekendRoll } from "@/shared/types";
 
@@ -20,10 +21,10 @@ interface MatchingFieldsProps {
   set: SetDraft;
 }
 
-const weekendOptions: { value: WeekendRoll; label: string }[] = [
-  { value: "none", label: "Keep the date" },
-  { value: "preceding", label: "Move to the Friday before" },
-  { value: "following", label: "Move to the Monday after" },
+const weekendOptions: { value: WeekendRoll; label: Message }[] = [
+  { value: "none", label: msg("Keep the date") },
+  { value: "preceding", label: msg("Move to the Friday before") },
+  { value: "following", label: msg("Move to the Monday after") },
 ];
 
 /**
@@ -41,9 +42,9 @@ export function MatchingFields({ draft, set }: MatchingFieldsProps) {
     <details open={isOpen} className="group rounded-lg border">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 text-sm font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <span>
-          Matching bank bookings
+          {t("Matching bank bookings")}
           <span className="block text-xs font-normal text-muted-foreground">
-            Weekends, late payments and price changes
+            {t("Weekends, late payments and price changes")}
           </span>
         </span>
         <ChevronDown
@@ -52,7 +53,7 @@ export function MatchingFields({ draft, set }: MatchingFieldsProps) {
         />
       </summary>
       <div className="flex flex-col gap-4 border-t px-4 pt-3 pb-4">
-        <Field id="series-weekend" label="When the date falls on a weekend">
+        <Field id="series-weekend" label={t("When the date falls on a weekend")}>
           <Select
             value={draft.weekendRoll}
             onValueChange={(value) => set({ weekendRoll: value as WeekendRoll })}
@@ -63,34 +64,38 @@ export function MatchingFields({ draft, set }: MatchingFieldsProps) {
             <SelectContent>
               {weekendOptions.map((o) => (
                 <SelectItem key={o.value} value={o.value}>
-                  {o.label}
+                  {t(o.label)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </Field>
         <div className="grid items-start gap-4 sm:grid-cols-2">
-          <Field id="series-tolerance-days" label="Days early or late" hint="Empty: up to 5 days.">
+          <Field
+            id="series-tolerance-days"
+            label={t("Days early or late")}
+            hint={t("Empty: up to 5 days.")}
+          >
             <Input
               id="series-tolerance-days"
               inputMode="numeric"
               value={draft.toleranceDays}
               onChange={(e) => set({ toleranceDays: e.target.value })}
-              placeholder="Automatic"
+              placeholder={t("Automatic")}
               aria-describedby="series-tolerance-days-hint"
             />
           </Field>
           <Field
             id="series-tolerance-amount"
-            label="Amount may differ by (€)"
-            hint="Empty: learned from past bookings."
+            label={t("Amount may differ by (€)")}
+            hint={t("Empty: learned from past bookings.")}
           >
             <Input
               id="series-tolerance-amount"
               inputMode="decimal"
               value={draft.amountTolerance}
               onChange={(e) => set({ amountTolerance: e.target.value })}
-              placeholder="Automatic"
+              placeholder={t("Automatic")}
               aria-describedby="series-tolerance-amount-hint"
             />
           </Field>

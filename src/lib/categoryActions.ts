@@ -5,6 +5,7 @@
  */
 import type { ApiClient } from "@/lib/api-client";
 import { getCategoryLabel } from "@/lib/categories";
+import { t, tn } from "@/lib/i18n";
 import type {
   AiAccuracyStats,
   ApplySimilarResponse,
@@ -23,16 +24,16 @@ export async function similarOffer(client: ApiClient, transactionId: Id) {
   if (preview.count === 0) return null;
   const label = getCategoryLabel(preview.category);
   return {
-    title: `${preview.count} similar ${preview.count === 1 ? "booking" : "bookings"} found`,
-    description: `Same merchant, not yet confirmed. File them under ${label} too?`,
-    actionLabel: `Apply to ${preview.count} similar`,
+    title: tn("{count} similar booking found", "{count} similar bookings found", preview.count),
+    description: t("Same merchant, not yet confirmed. File them under {label} too?", { label }),
+    actionLabel: t("Apply to {count} similar", { count: preview.count }),
     /** Files them and says how many followed. */
     apply: async () => {
       const done = await client.post<ApplySimilarResponse>("/api/ai/apply-similar", {
         transactionId,
         dryRun: false,
       });
-      return `${done.count} more filed under ${label}`;
+      return t("{count} more filed under {label}", { count: done.count, label });
     },
   };
 }
@@ -41,7 +42,7 @@ export async function similarOffer(client: ApiClient, transactionId: Id) {
 export async function acceptCategories(client: ApiClient, transactionIds: Id[]): Promise<string> {
   const result = await client.post<CorrectionResult>("/api/ai/accept", { transactionIds });
   const count = result.confirmed.length;
-  return count === 1 ? "Category confirmed" : `${count} categories confirmed`;
+  return count === 1 ? t("Category confirmed") : t("{count} categories confirmed", { count });
 }
 
 export const openGroups = (client: ApiClient) => client.get<OpenGroup[]>("/api/ai/open-groups");
@@ -58,11 +59,16 @@ export async function fileGroup(client: ApiClient, group: OpenGroup, category: s
       value: category,
     });
   }
-  return `${group.count} bookings filed under ${category}`;
+  return tn(
+    "{count} booking filed under {category}",
+    "{count} bookings filed under {category}",
+    group.count,
+    { category: getCategoryLabel(category) },
+  );
 }
 
 export const groupLine = (group: OpenGroup) =>
-  `${group.count} ${group.count === 1 ? "booking" : "bookings"}`;
+  tn("{count} booking", "{count} bookings", group.count);
 
 export const aiStats = (client: ApiClient, trackerId: string, days = 30) =>
   client.get<AiAccuracyStats>(`/api/tracker-settings/${trackerId}/ai-stats`, { days });
@@ -71,23 +77,29 @@ export const aiStats = (client: ApiClient, trackerId: string, days = 30) =>
 export function accuracyLine(stats: AiAccuracyStats | undefined): string | null {
   const s = stats?.summary;
   if (!s || s.total === 0) return null;
-  return `${Math.round(s.accuracy)}% kept over the last 30 days, ${s.total} bookings categorized. ${s.corrected} changed by you, the model learns from those.`;
+  return t(
+    "{percent}% kept over the last 30 days, {total} bookings categorized. {corrected} changed by you, the model learns from those.",
+    { percent: Math.round(s.accuracy), total: s.total, corrected: s.corrected },
+  );
 }
 
 /** The result line of "Re-categorize all". */
 export function describeCategorizeAll(r: CategorizeAllResponse): string {
-  const parts = [`${r.updated} of ${r.processed} bookings changed`];
-  if (r.needsReview) parts.push(`${r.needsReview} need a check`);
-  if (r.skipped) parts.push(`${r.skipped} skipped (set by you, or transfers)`);
+  const parts = [
+    t("{updated} of {processed} bookings changed", { updated: r.updated, processed: r.processed }),
+  ];
+  if (r.needsReview) parts.push(t("{needsReview} need a check", { needsReview: r.needsReview }));
+  if (r.skipped)
+    parts.push(t("{skipped} skipped (set by you, or transfers)", { skipped: r.skipped }));
   const ai =
     r.aiStatus === "disabled"
-      ? " AI categorization is off, so only rules and keywords decided."
+      ? t("AI categorization is off, so only rules and keywords decided.")
       : r.aiStatus === "not_configured"
-        ? " No AI provider is set up, so only rules and keywords decided."
+        ? t("No AI provider is set up, so only rules and keywords decided.")
         : r.aiStatus === "failed"
-          ? " The AI was unreachable, so rules and keywords decided."
+          ? t("The AI was unreachable, so rules and keywords decided.")
           : r.aiStatus === "partial"
-            ? " The AI answered only some rows; keywords decided the rest."
+            ? t("The AI answered only some rows; keywords decided the rest.")
             : "";
-  return `${parts.join(", ")}.${ai}`;
+  return `${parts.join(", ")}. ${ai}`.trim();
 }

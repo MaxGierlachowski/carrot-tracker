@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategoryLabel } from "@/lib/categories";
+import { msg, t } from "@/lib/i18n";
 
 /** A category name, or one of these views. */
 export const allCategories = "__all";
@@ -22,12 +23,12 @@ export const needsReview = "__review";
 export const byAi = "__ai";
 
 export const sortOptions = [
-  { value: "date:desc", label: "Newest first" },
-  { value: "date:asc", label: "Oldest first" },
-  { value: "amount:desc", label: "Highest amount" },
-  { value: "amount:asc", label: "Lowest amount" },
-  { value: "description:asc", label: "Description A to Z" },
-  { value: "confidence:asc", label: "Least sure AI first" },
+  { value: "date:desc", label: msg("Newest first") },
+  { value: "date:asc", label: msg("Oldest first") },
+  { value: "amount:desc", label: msg("Highest amount") },
+  { value: "amount:asc", label: msg("Lowest amount") },
+  { value: "description:asc", label: msg("Description A to Z") },
+  { value: "confidence:asc", label: msg("Least sure AI first") },
 ] as const;
 export type SortValue = (typeof sortOptions)[number]["value"];
 
@@ -69,7 +70,7 @@ export function ListToolbar({
 
   return (
     <div className="flex flex-col gap-3">
-      <Field id="transaction-search" label="Search" hideLabel>
+      <Field id="transaction-search" label={t("Search")} hideLabel>
         <div className="relative">
           <Search
             aria-hidden="true"
@@ -80,26 +81,26 @@ export function ListToolbar({
             type="search"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Search description, merchant or amount"
+            placeholder={t("Search description, merchant or amount")}
             className="pl-9"
           />
         </div>
       </Field>
       <div className="flex flex-wrap items-end gap-2">
         {children}
-        <Field id="transaction-category" label="Category" hideLabel className="max-sm:flex-1">
+        <Field id="transaction-category" label={t("Category")} hideLabel className="max-sm:flex-1">
           <Select value={category} onValueChange={onCategory}>
             <SelectTrigger id="transaction-category" className="w-full sm:w-[200px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={allCategories}>All categories</SelectItem>
-              <SelectItem value={needsReview}>Needs review</SelectItem>
-              {aiEnabled && <SelectItem value={byAi}>Categorized by AI</SelectItem>}
+              <SelectItem value={allCategories}>{t("All categories")}</SelectItem>
+              <SelectItem value={needsReview}>{t("Needs review")}</SelectItem>
+              {aiEnabled && <SelectItem value={byAi}>{t("Categorized by AI")}</SelectItem>}
               <SelectSeparator />
               {(["expense", "income"] as const).map((type) => (
                 <SelectGroup key={type}>
-                  <SelectLabel>{type === "expense" ? "Expenses" : "Income"}</SelectLabel>
+                  <SelectLabel>{type === "expense" ? t("Expenses") : t("Income")}</SelectLabel>
                   {categories
                     .filter((c) => c.type === type)
                     .map((c) => (
@@ -112,7 +113,7 @@ export function ListToolbar({
             </SelectContent>
           </Select>
         </Field>
-        <Field id="transaction-sort" label="Sort by" hideLabel className="max-sm:flex-1">
+        <Field id="transaction-sort" label={t("Sort by")} hideLabel className="max-sm:flex-1">
           <Select value={sort} onValueChange={(v) => onSort(v as SortValue)}>
             <SelectTrigger id="transaction-sort" className="w-full sm:w-[170px]">
               <SelectValue />
@@ -122,7 +123,7 @@ export function ListToolbar({
                 .filter((o) => aiEnabled || !o.value.startsWith("confidence"))
                 .map((o) => (
                   <SelectItem key={o.value} value={o.value}>
-                    {o.label}
+                    {t(o.label)}
                   </SelectItem>
                 ))}
             </SelectContent>

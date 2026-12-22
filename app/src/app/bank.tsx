@@ -1,3 +1,5 @@
+import { bankNote } from "@/lib/bankNotes";
+import { type Message, msg, t } from "@/lib/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Landmark, Plus, RefreshCw } from "lucide-react-native";
 import { useState } from "react";
@@ -34,12 +36,12 @@ interface ConnectionsResponse {
   data: BankConnection[];
 }
 
-const statusLabels: Record<BankConnection["status"], string> = {
-  pending: "Waiting for the bank",
-  active: "Connected",
-  expired: "Consent expired",
-  revoked: "Revoked",
-  error: "Error",
+const statusLabels: Record<BankConnection["status"], Message> = {
+  pending: msg("Waiting for the bank"),
+  active: msg("Connected"),
+  expired: msg("Consent expired"),
+  revoked: msg("Revoked"),
+  error: msg("Error"),
 };
 
 /** Settings · Bank sync: connect banks, choose where each bank account books into, sync. */
@@ -82,10 +84,11 @@ export default function BankSync() {
 
   const disconnect = async (c: BankConnection) => {
     const ok = await confirm({
-      title: `Disconnect ${c.bankName}?`,
-      message:
+      title: t("Disconnect {bankName}?", { bankName: c.bankName }),
+      message: t(
         "The bank consent ends and syncing stops. Transactions already imported stay in the tracker.",
-      confirmLabel: "Disconnect",
+      ),
+      confirmLabel: t("Disconnect"),
       isDestructive: true,
     });
     if (ok) await run(`remove-${c.id}`, () => api.delete(`/api/bank/connections/${c.id}`));
@@ -103,14 +106,14 @@ export default function BankSync() {
         <IconTile icon={Landmark} tone="brand" />
         <Text className="flex-1 text-sm">
           {configured
-            ? "Booked transactions sync about every 6 hours through Enable Banking (PSD2)."
-            : "Bank sync is not set up on this server yet."}
+            ? t("Booked transactions sync about every 6 hours through Enable Banking (PSD2).")
+            : t("Bank sync is not set up on this server yet.")}
         </Text>
       </View>
 
       {isOwner && configured && !isPicking && (
         <Button icon={Plus} onPress={() => setIsPicking(true)}>
-          Connect a bank
+          {t("Connect a bank")}
         </Button>
       )}
       {isPicking && (
@@ -118,7 +121,7 @@ export default function BankSync() {
       )}
 
       {configured && list.length === 0 && !isPicking && (
-        <EmptyState icon={Landmark} title="No bank connected yet" />
+        <EmptyState icon={Landmark} title={t("No bank connected yet")} />
       )}
 
       {list.map((c) => {
@@ -129,11 +132,17 @@ export default function BankSync() {
             <View className="gap-1 px-4 pt-4 pb-3">
               <Text className="text-base font-semibold">{c.bankName}</Text>
               <Text variant="caption">
-                {statusLabels[c.status]}
-                {c.validUntil ? ` · consent until ${formatDate(c.validUntil)}` : ""}
-                {c.lastSynced ? ` · synced ${formatDateTime(c.lastSynced)}` : ""}
+                {t(statusLabels[c.status])}
+                {c.validUntil
+                  ? ` · ${t("consent until {date}", { date: formatDate(c.validUntil) })}`
+                  : ""}
+                {c.lastSynced
+                  ? ` · ${t("synced {date}", { date: formatDateTime(c.lastSynced) })}`
+                  : ""}
               </Text>
-              {c.lastError && <Text className="text-sm text-destructive">{c.lastError}</Text>}
+              {c.lastError && (
+                <Text className="text-sm text-destructive">{bankNote(c.lastError)}</Text>
+              )}
             </View>
             {c.accounts.map((account) => (
               <View key={account.id}>
@@ -156,7 +165,7 @@ export default function BankSync() {
                   isLoading={busy === `sync-${c.id}`}
                   onPress={() => sync(c)}
                 >
-                  Sync now
+                  {t("Sync now")}
                 </Button>
               )}
               {isOwner && needsRenewal && (
@@ -166,12 +175,12 @@ export default function BankSync() {
                   isLoading={busy === `connect-${c.bankName}`}
                   onPress={() => connect({ name: c.bankName, country: c.country })}
                 >
-                  Renew
+                  {t("Renew")}
                 </Button>
               )}
               {isOwner && (
                 <Button variant="ghost" size="sm" className="flex-1" onPress={() => disconnect(c)}>
-                  Disconnect
+                  {t("Disconnect")}
                 </Button>
               )}
             </View>
@@ -203,23 +212,23 @@ function BankPicker({ busy, onConnect, onCancel }: BankPickerProps) {
   return (
     <Card className="gap-3 p-4">
       <View className="flex-row items-center justify-between">
-        <Text variant="heading">Connect a bank</Text>
+        <Text variant="heading">{t("Connect a bank")}</Text>
         <Button variant="ghost" size="sm" onPress={onCancel}>
-          Cancel
+          {t("Cancel")}
         </Button>
       </View>
       <ChipPicker
         wrap
-        label="Country"
+        label={t("Country")}
         value={country}
-        options={bankCountries.map((c) => ({ value: c.code, label: c.label }))}
+        options={bankCountries.map((c) => ({ value: c.code, label: t(c.label) }))}
         onChange={setCountry}
       />
       <Input
         value={search}
         onChangeText={setSearch}
-        placeholder="Search banks"
-        accessibilityLabel="Search banks"
+        placeholder={t("Search banks")}
+        accessibilityLabel={t("Search banks")}
       />
       {banks.isLoading ? (
         <LoadingRows count={3} />
@@ -227,7 +236,7 @@ function BankPicker({ busy, onConnect, onCancel }: BankPickerProps) {
         <ErrorState error={banks.error} onRetry={() => banks.refetch()} />
       ) : shown.length === 0 ? (
         <Text className="text-sm text-muted-foreground">
-          No bank found. Try another name or country.
+          {t("No bank found. Try another name or country.")}
         </Text>
       ) : (
         <View className="-mx-4">
@@ -239,7 +248,7 @@ function BankPicker({ busy, onConnect, onCancel }: BankPickerProps) {
               onPress={busy ? undefined : () => onConnect(bank)}
               trailing={
                 busy === `connect-${bank.name}` ? (
-                  <Text variant="caption">Opening…</Text>
+                  <Text variant="caption">{t("Opening…")}</Text>
                 ) : undefined
               }
             />

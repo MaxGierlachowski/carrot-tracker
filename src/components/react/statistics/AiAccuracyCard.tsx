@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { Sparkles } from "lucide-react";
 import { useMemo } from "react";
 import { Line, LineChart, ResponsiveContainer, YAxis } from "recharts";
@@ -9,7 +8,9 @@ import { SectionCard } from "@/components/react/shared/SectionCard";
 import { Badge } from "@/components/ui/badge";
 import { useApi } from "@/hooks/useApi";
 import { useCurrentTracker } from "@/hooks/useTrackers";
-import { parseDateString } from "@/lib/format";
+import { formatPattern, formatPercent, parseDateString } from "@/lib/format";
+import { t } from "@/lib/i18n";
+import { tRich } from "@/lib/i18n/rich";
 import type { AiAccuracyStats } from "@/shared/types";
 
 interface MonthPoint {
@@ -33,7 +34,7 @@ function byMonth(stats: AiAccuracyStats): MonthPoint[] {
     .map(([key, m]) => ({ month: key, accuracy: Math.round((m.correct / m.total) * 100) }));
 }
 
-const monthName = (key: string) => format(parseDateString(`${key}-01`), "MMMM");
+const monthName = (key: string) => formatPattern(parseDateString(`${key}-01`), "MMMM");
 
 /** How often the tracker kept the AI's category over the last six months. */
 export function AiAccuracyCard() {
@@ -48,21 +49,26 @@ export function AiAccuracyCard() {
   const change = first && last && points.length > 1 ? last.accuracy - first.accuracy : null;
 
   return (
-    <SectionCard title="AI accuracy" description="How often you kept the AI's category">
+    <SectionCard title={t("AI accuracy")} description={t("How often you kept the AI's category")}>
       {isLoading || (!tracker && !error) ? (
-        <LoadingSkeleton variant="text" count={3} label="Loading AI accuracy" />
+        <LoadingSkeleton variant="text" count={3} label={t("Loading AI accuracy")} />
       ) : error || !data || data.summary.total === 0 ? (
         <EmptyState
           icon={Sparkles}
           iconKind="ai"
-          title="No AI categories yet"
+          title={t("No AI categories yet")}
           description={
             <>
-              Turn on AI categorization in{" "}
-              <a href="/dashboard/settings/ai" className="font-medium text-foreground underline">
-                Settings
-              </a>{" "}
-              to see how well it does.
+              {tRich("Turn on AI categorization in {settings} to see how well it does.", {
+                settings: (
+                  <a
+                    href="/dashboard/settings/ai"
+                    className="font-medium text-foreground underline"
+                  >
+                    {t("Settings")}
+                  </a>
+                ),
+              })}
             </>
           }
           className="py-4"
@@ -71,20 +77,24 @@ export function AiAccuracyCard() {
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <p className="text-2xl font-semibold tabular-nums">
-              {Math.round(data.summary.accuracy)}%
+              {formatPercent(data.summary.accuracy / 100)}
             </p>
             {change !== null && first && (
               <Badge variant={change >= 0 ? "income" : "warning"}>
-                {change >= 0 ? "+" : "−"}
-                {Math.abs(change)} pts since {monthName(first.month)}
+                {t("{change} pts since {month}", {
+                  change: `${change >= 0 ? "+" : "−"}${Math.abs(change)}`,
+                  month: monthName(first.month),
+                })}
               </Badge>
             )}
           </div>
           <div
             role="img"
-            aria-label={`AI accuracy by month: ${points
-              .map((p) => `${monthName(p.month)} ${p.accuracy}%`)
-              .join(", ")}`}
+            aria-label={t("AI accuracy by month: {months}", {
+              months: points
+                .map((p) => `${monthName(p.month)} ${formatPercent(p.accuracy / 100)}`)
+                .join(", "),
+            })}
           >
             <ResponsiveContainer width="100%" height={90} minWidth={0}>
               <LineChart

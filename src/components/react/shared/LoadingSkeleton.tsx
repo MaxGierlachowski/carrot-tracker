@@ -1,4 +1,5 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface LoadingSkeletonProps {
@@ -15,7 +16,7 @@ interface LoadingSkeletonProps {
 export function LoadingSkeleton({
   variant = "list",
   count = 4,
-  label = "Loading",
+  label = t("Loading"),
   className,
 }: LoadingSkeletonProps) {
   const items = Array.from({ length: count }, (_, i) => i);

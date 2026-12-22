@@ -2,6 +2,7 @@
  * "Where the money went": the largest categories of a period as bars, the
  * rest folded into one. Shared by the web Overview and the native app.
  */
+import { t } from "@/lib/i18n";
 import type { DescribeCategory } from "@/lib/rowDisplay";
 import type { CategoryTotal } from "@/shared/types";
 
@@ -22,23 +23,23 @@ export interface SpendingBar {
 }
 
 export function spendingBars(totals: CategoryTotal[], describe: DescribeCategory): SpendingBar[] {
-  const spent = totals.filter((t) => t.amount > 0);
+  const spent = totals.filter((tx) => tx.amount > 0);
   const rest = spent.slice(topCount);
-  const bars: Omit<SpendingBar, "fill">[] = spent.slice(0, topCount).map((t, i) => {
-    const category = describe(t.category);
+  const bars: Omit<SpendingBar, "fill">[] = spent.slice(0, topCount).map((tx, i) => {
+    const category = describe(tx.category);
     return {
-      key: t.category,
+      key: tx.category,
       label: category.label,
       emoji: category.emoji,
-      amount: t.amount,
+      amount: tx.amount,
       color: barColors[i]!,
     };
   });
   if (rest.length) {
     bars.push({
       key: "rest",
-      label: `${rest.length} more`,
-      amount: rest.reduce((sum, t) => sum + t.amount, 0),
+      label: t("{count} more", { count: rest.length }),
+      amount: rest.reduce((sum, tx) => sum + tx.amount, 0),
       color: "bg-input",
       isRest: true,
     });

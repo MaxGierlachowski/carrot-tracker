@@ -17,6 +17,7 @@ import { SectionCard } from "@/components/react/shared/SectionCard";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useApi } from "@/hooks/useApi";
 import { formatDateLabel, formatPercent } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import type { AiAccuracyStats } from "@/shared/types";
 
 interface AccuracyTrendChartProps {
@@ -49,18 +50,18 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
 
   return (
     <SectionCard
-      title="Accuracy trend"
-      description="Share of AI categories you kept, per day."
+      title={t("Accuracy trend")}
+      description={t("Share of AI categories you kept, per day.")}
       action={
         <ToggleGroup
           type="single"
           value={String(days)}
           onValueChange={(v) => v && setDays(Number(v))}
-          aria-label="Period"
+          aria-label={t("Period")}
           className="inline-flex gap-0.5 rounded-lg bg-muted p-[3px] text-sm font-medium"
         >
           {periods.map((p) => (
-            <ToggleGroupItem key={p} value={String(p)} aria-label={`Last ${p} days`}>
+            <ToggleGroupItem key={p} value={String(p)} aria-label={t("Last {p} days", { p })}>
               {p}d
             </ToggleGroupItem>
           ))}
@@ -68,26 +69,29 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
       }
     >
       {isLoading ? (
-        <LoadingSkeleton variant="text" count={4} label="Loading accuracy" />
+        <LoadingSkeleton variant="text" count={4} label={t("Loading accuracy")} />
       ) : error ? (
         <ErrorState message={error} onRetry={refetch} />
       ) : !s || s.total === 0 ? (
         <EmptyState
           icon={LineChartIcon}
           iconKind="ai"
-          title="No AI categorizations yet"
-          description="The trend appears once the model has categorized bookings."
+          title={t("No AI categorizations yet")}
+          description={t("The trend appears once the model has categorized bookings.")}
         />
       ) : (
         <div className="flex flex-col gap-4">
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Stat label="Categorized" value={String(s.total)} />
-            <Stat label="Changed by you" value={String(s.corrected)} />
-            <Stat label="Kept" value={`${Math.round(s.accuracy)}%`} />
-            <Stat label="Avg. confidence" value={formatPercent(s.averageConfidence)} />
+            <Stat label={t("Categorized")} value={String(s.total)} />
+            <Stat label={t("Changed by you")} value={String(s.corrected)} />
+            <Stat label={t("Kept")} value={formatPercent(s.accuracy / 100)} />
+            <Stat label={t("Avg. confidence")} value={formatPercent(s.averageConfidence)} />
           </dl>
           <figure
-            aria-label={`Kept ${Math.round(s.accuracy)}% over the last ${days} days`}
+            aria-label={t("Kept {percent}% over the last {days} days", {
+              percent: Math.round(s.accuracy),
+              days,
+            })}
             className="h-[220px]"
           >
             <ResponsiveContainer width="100%" height={220} minWidth={0}>
@@ -102,7 +106,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                 />
                 <YAxis
                   domain={[0, 100]}
-                  tickFormatter={(v: number) => `${v}%`}
+                  tickFormatter={(v: number) => formatPercent(v / 100)}
                   tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
                   axisLine={false}
                   tickLine={false}
@@ -114,7 +118,7 @@ export default function AccuracyTrendChart({ trackerId }: AccuracyTrendChartProp
                     borderRadius: 8,
                     color: "var(--popover-foreground)",
                   }}
-                  formatter={(value) => [`${Number(value).toFixed(1)}%`, "Kept"]}
+                  formatter={(value) => [formatPercent(Number(value) / 100, 1), t("Kept")]}
                 />
                 <Line
                   type="monotone"

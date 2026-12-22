@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export interface StepInfo {
@@ -16,7 +17,7 @@ interface ImportStepperProps {
 /** The import progress: done steps carry a check, the current one is outlined. */
 export function ImportStepper({ steps, current }: ImportStepperProps) {
   return (
-    <ol aria-label="Import steps" className="grid gap-2 sm:grid-cols-3">
+    <ol aria-label={t("Import steps")} className="grid gap-2 sm:grid-cols-3">
       {steps.map((step, index) => {
         const isDone = index < current;
         const isCurrent = index === current;
@@ -43,7 +44,7 @@ export function ImportStepper({ steps, current }: ImportStepperProps) {
             <span className="min-w-0">
               <span className="block truncate font-semibold">
                 {step.title}
-                {isDone && <span className="sr-only"> (done)</span>}
+                {isDone && <span className="sr-only"> {t("(done)")}</span>}
               </span>
               <span className="block truncate text-xs text-muted-foreground">{step.detail}</span>
             </span>

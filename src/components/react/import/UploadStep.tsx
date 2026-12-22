@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Account } from "@/shared/types";
 
@@ -52,8 +53,9 @@ export function UploadStep({
 
   const pick = (file: File | undefined) => {
     if (!file) return;
-    if (!isCsv(file)) return setFileError("That is not a CSV file. Export the statement as CSV.");
-    if (file.size > maxBytes) return setFileError("The file is larger than 5 MB.");
+    if (!isCsv(file))
+      return setFileError(t("That is not a CSV file. Export the statement as CSV."));
+    if (file.size > maxBytes) return setFileError(t("The file is larger than 5 MB."));
     setFileError(null);
     onFile(file);
   };
@@ -62,14 +64,16 @@ export function UploadStep({
 
   return (
     <SectionCard
-      title="Upload file"
-      description="Choose the account the bookings belong to, then add the CSV export."
+      title={t("Upload file")}
+      description={t("Choose the account the bookings belong to, then add the CSV export.")}
     >
       <div className="flex flex-col gap-4">
-        <Field id="statement-account" label="Import into account">
+        <Field id="statement-account" label={t("Import into account")}>
           <Select value={accountId} onValueChange={onAccountChange} disabled={isLoadingAccounts}>
             <SelectTrigger id="statement-account" className="w-full sm:max-w-xs">
-              <SelectValue placeholder={isLoadingAccounts ? "Loading accounts…" : "No account"} />
+              <SelectValue
+                placeholder={isLoadingAccounts ? t("Loading accounts…") : t("No account")}
+              />
             </SelectTrigger>
             <SelectContent>
               {accounts.map((a) => (
@@ -106,10 +110,10 @@ export function UploadStep({
           </span>
           <div className="flex flex-col gap-1">
             <p className="font-semibold">
-              {isUploading ? "Reading your statement…" : "Drop a CSV file here"}
+              {isUploading ? t("Reading your statement…") : t("Drop a CSV file here")}
             </p>
             <p id={hintId} className="text-sm text-muted-foreground">
-              N26, Erste, George, Sparkasse and most other banks. Up to 5 MB.
+              {t("N26, Erste, George, Sparkasse and most other banks. Up to 5 MB.")}
             </p>
           </div>
           <input
@@ -130,7 +134,7 @@ export function UploadStep({
             disabled={isUploading}
             onClick={() => inputRef.current?.click()}
           >
-            Choose file
+            {t("Choose file")}
           </Button>
         </div>
         {message && (

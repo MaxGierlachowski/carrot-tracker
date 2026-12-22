@@ -14,7 +14,8 @@ import {
   startOfMonth,
 } from "date-fns";
 
-import { parseDateString, toDateString } from "@/lib/format";
+import { formatPattern, parseDateString, toDateString } from "@/lib/format";
+import { tn } from "@/lib/i18n";
 import type { CostPoint, Statistics } from "@/shared/types";
 
 export type Granularity = "days" | "months";
@@ -63,9 +64,9 @@ export function bucketRange(key: string, granularity: Granularity) {
 
 /** "Jul", "Jul 25" across years, "14 Dec" for a day. */
 export function bucketLabel(key: string, granularity: Granularity, spansYears: boolean): string {
-  if (granularity === "days") return format(parseDateString(key), "d MMM");
+  if (granularity === "days") return formatPattern(parseDateString(key), "d MMM");
   const date = parseDateString(`${key}-01`);
-  return format(date, spansYears ? "MMM yy" : "MMM");
+  return formatPattern(date, spansYears ? "MMM yy" : "MMM");
 }
 
 /** "6 months" for whole months, else "45 days". */
@@ -75,8 +76,8 @@ export function periodLength(start: string, end: string): string {
   const wholeMonths = isSameDay(from, startOfMonth(from)) && isSameDay(to, endOfMonth(to));
   if (wholeMonths) {
     const months = differenceInCalendarMonths(to, from) + 1;
-    return months === 1 ? "1 month" : `${months} months`;
+    return tn("{count} month", "{count} months", months);
   }
   const days = differenceInCalendarDays(to, from) + 1;
-  return days === 1 ? "1 day" : `${days} days`;
+  return tn("{count} day", "{count} days", days);
 }

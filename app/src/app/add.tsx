@@ -1,3 +1,4 @@
+import { type Message, msg, t } from "@/lib/i18n";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
@@ -20,15 +21,15 @@ import { remindBudgets } from "~/lib/budgetReminders";
 import { useAccounts } from "~/lib/queries";
 import { invalidateMoney } from "~/lib/queryClient";
 
-const typeOptions: { value: TransactionType; label: string }[] = [
-  { value: "expense", label: "Expense" },
-  { value: "income", label: "Income" },
+const typeOptions: { value: TransactionType; label: Message }[] = [
+  { value: "expense", label: msg("Expense") },
+  { value: "income", label: msg("Income") },
 ];
 
-const frequencyOptions: { value: Frequency; label: string }[] = [
-  { value: "weekly", label: "Weekly" },
-  { value: "monthly", label: "Monthly" },
-  { value: "yearly", label: "Yearly" },
+const frequencyOptions: { value: Frequency; label: Message }[] = [
+  { value: "weekly", label: msg("Weekly") },
+  { value: "monthly", label: msg("Monthly") },
+  { value: "yearly", label: msg("Yearly") },
 ];
 
 /** The web's Add transaction form, with the same draft, checks and save. */
@@ -60,7 +61,12 @@ export default function Add() {
       router.back();
       if (saved) void remindBudgets(saved.id);
     } catch (err) {
-      setError(errorMessage(err, `Could not save the ${type}`));
+      setError(
+        errorMessage(
+          err,
+          type === "expense" ? t("Could not save the expense") : t("Could not save the income"),
+        ),
+      );
     } finally {
       setIsSaving(false);
     }
@@ -72,16 +78,16 @@ export default function Add() {
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView contentContainerClassName="gap-5 p-4 pb-10" keyboardShouldPersistTaps="handled">
-        <Segmented label="Type" value={type} options={typeOptions} onChange={changeType} />
+        <Segmented label={t("Type")} value={type} options={typeOptions} onChange={changeType} />
 
-        <Field label="Amount">
+        <Field label={t("Amount")}>
           <View className="justify-center">
             <Input
               value={draft.amount}
               onChangeText={set("amount")}
               placeholder="0,00"
               keyboardType="decimal-pad"
-              accessibilityLabel="Amount in euros"
+              accessibilityLabel={t("Amount in euros")}
               className="h-14 pr-10 text-2xl"
               autoFocus
             />
@@ -89,24 +95,24 @@ export default function Add() {
           </View>
         </Field>
 
-        <Field label="Description" hint="Shown in lists and used to find the merchant.">
+        <Field label={t("Description")} hint={t("Shown in lists and used to find the merchant.")}>
           <Input
             value={draft.description}
             onChangeText={set("description")}
-            accessibilityLabel="Description"
-            placeholder="e.g. REWE Markt"
+            accessibilityLabel={t("Description")}
+            placeholder={t("e.g. REWE Markt")}
             autoCapitalize="sentences"
           />
         </Field>
 
-        <Field label="Date">
-          <DateField label="Date" value={draft.date} onChange={set("date")} />
+        <Field label={t("Date")}>
+          <DateField label={t("Date")} value={draft.date} onChange={set("date")} />
         </Field>
 
         {accounts.length > 0 && (
-          <Field label="Account">
+          <Field label={t("Account")}>
             <ChipPicker
-              label="Account"
+              label={t("Account")}
               value={draft.accountId}
               options={accounts.map((a) => ({ value: a.id, label: a.name }))}
               onChange={set("accountId")}
@@ -114,11 +120,14 @@ export default function Add() {
           </Field>
         )}
 
-        <Field label="Category" hint="Leave it on automatic to have one picked after saving.">
+        <Field
+          label={t("Category")}
+          hint={t("Leave it on automatic to have one picked after saving.")}
+        >
           <CategoryPicker
             type={type}
             value={draft.category}
-            leading={[{ value: "", label: "Pick automatically", emoji: "✨" }]}
+            leading={[{ value: "", label: t("Pick automatically"), emoji: "✨" }]}
             onChange={set("category")}
           />
         </Field>
@@ -126,11 +135,13 @@ export default function Add() {
         <View className="gap-4 border-t border-border pt-5">
           <View className="flex-row items-center gap-4">
             <View className="flex-1">
-              <Text variant="label">Repeats</Text>
-              <Text variant="caption">Creates a recurring series and books future dates.</Text>
+              <Text variant="label">{t("Repeats")}</Text>
+              <Text variant="caption">
+                {t("Creates a recurring series and books future dates.")}
+              </Text>
             </View>
             <Switch
-              accessibilityLabel="Repeats"
+              accessibilityLabel={t("Repeats")}
               value={draft.isRecurring}
               onValueChange={set("isRecurring")}
             />
@@ -138,16 +149,16 @@ export default function Add() {
           {draft.isRecurring && (
             <>
               <Segmented
-                label="Frequency"
+                label={t("Frequency")}
                 value={draft.frequency}
                 options={frequencyOptions}
                 onChange={set("frequency")}
               />
-              <Field label="Every" hint="2 with weekly is every other week.">
+              <Field label={t("Every")} hint={t("2 with weekly is every other week.")}>
                 <Input
                   value={draft.interval}
                   onChangeText={set("interval")}
-                  accessibilityLabel="Repeat every"
+                  accessibilityLabel={t("Repeat every")}
                   keyboardType="number-pad"
                 />
               </Field>
@@ -166,7 +177,11 @@ export default function Add() {
         )}
 
         <Button size="lg" onPress={save} isLoading={isSaving}>
-          {draft.isRecurring ? "Save series" : type === "expense" ? "Save expense" : "Save income"}
+          {draft.isRecurring
+            ? t("Save series")
+            : type === "expense"
+              ? t("Save expense")
+              : t("Save income")}
         </Button>
       </ScrollView>
     </KeyboardAvoidingView>

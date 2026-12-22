@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -17,7 +16,8 @@ import {
 } from "@/components/ui/select";
 import { api, errorMessage } from "@/lib/api-client";
 import { emit } from "@/lib/events";
-import { parseDateString } from "@/lib/format";
+import { formatPattern, parseDateString } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { parseRepeatKey, repeatKey, repeatLabel, repeatPresets } from "@/lib/recurring/summary";
 import type { Transaction } from "@/shared/types";
 
@@ -65,10 +65,10 @@ export default function RecurringConversionModal({
       .then(({ similar }) => {
         if (!isCurrent) return;
         setCandidates(similar);
-        setSelected(new Set(similar.map((t) => t.id)));
+        setSelected(new Set(similar.map((tx) => tx.id)));
       })
       .catch(
-        (err) => isCurrent && setError(errorMessage(err, "Could not look for similar bookings")),
+        (err) => isCurrent && setError(errorMessage(err, t("Could not look for similar bookings"))),
       )
       .finally(() => isCurrent && setIsDetecting(false));
     return () => {
@@ -87,8 +87,8 @@ export default function RecurringConversionModal({
     });
 
   const submit = async () => {
-    if (!name.trim()) return setError("Give the series a name.");
-    if (!startDate) return setError("Choose a start date.");
+    if (!name.trim()) return setError(t("Give the series a name."));
+    if (!startDate) return setError(t("Choose a start date."));
     setIsSaving(true);
     setError(null);
     try {
@@ -108,7 +108,7 @@ export default function RecurringConversionModal({
       onSuccess();
       onOpenChange(false);
     } catch (err) {
-      setError(errorMessage(err, "Could not create the recurring series"));
+      setError(errorMessage(err, t("Could not create the recurring series")));
     } finally {
       setIsSaving(false);
     }
@@ -118,16 +118,16 @@ export default function RecurringConversionModal({
     <ResponsiveDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Make recurring"
-      description="Create a series from this booking and link the earlier ones."
+      title={t("Make recurring")}
+      description={t("Create a series from this booking and link the earlier ones.")}
       footer={
         <>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button onClick={submit} disabled={isSaving || isDetecting}>
             {isSaving && <Loader2 className="animate-spin" />}
-            Create series
+            {t("Create series")}
           </Button>
         </>
       }
@@ -138,15 +138,15 @@ export default function RecurringConversionModal({
           <div className="min-w-0">
             <p className="truncate font-medium">{source.description}</p>
             <p className="text-xs text-muted-foreground">
-              {format(parseDateString(source.date), "d MMM yyyy")}
+              {formatPattern(parseDateString(source.date), "d MMM yyyy")}
             </p>
           </div>
           <Amount value={source.amount} kind={source.type} />
         </div>
-        <Field id="convert-name" label="Series name">
+        <Field id="convert-name" label={t("Series name")}>
           <Input id="convert-name" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field id="convert-repeats" label="Repeats">
+        <Field id="convert-repeats" label={t("Repeats")}>
           <Select value={repeat} onValueChange={setRepeat}>
             <SelectTrigger id="convert-repeats" className="w-full">
               <SelectValue />
@@ -164,7 +164,7 @@ export default function RecurringConversionModal({
           </Select>
         </Field>
         <div className="grid items-start gap-4 sm:grid-cols-2">
-          <Field id="convert-start" label="Starts">
+          <Field id="convert-start" label={t("Starts")}>
             <Input
               id="convert-start"
               type="date"
@@ -172,7 +172,7 @@ export default function RecurringConversionModal({
               onChange={(e) => setStartDate(e.target.value)}
             />
           </Field>
-          <Field id="convert-end" label="Ends (optional)">
+          <Field id="convert-end" label={t("Ends (optional)")}>
             <Input
               id="convert-end"
               type="date"
@@ -194,9 +194,9 @@ export default function RecurringConversionModal({
                 : new Set(candidates.map((c) => c.id)),
             )
           }
-          onAdd={(t) => {
-            setCandidates((list) => [t, ...list]);
-            setSelected((prev) => new Set(prev).add(t.id));
+          onAdd={(tx) => {
+            setCandidates((list) => [tx, ...list]);
+            setSelected((prev) => new Set(prev).add(tx.id));
           }}
           isDetecting={isDetecting}
         />

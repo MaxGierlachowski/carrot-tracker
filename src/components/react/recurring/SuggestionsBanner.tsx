@@ -3,8 +3,11 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useRecurringSuggestions } from "@/hooks/useRecurring";
+import { getLanguage, t, tn } from "@/lib/i18n";
 
 import { SuggestionsDialog } from "./SuggestionsDialog";
+
+const joinNames = (names: string[]) => new Intl.ListFormat(getLanguage()).format(names);
 
 /** "We found N recurring payments", with the list a click away. */
 export function SuggestionsBanner() {
@@ -25,16 +28,22 @@ export function SuggestionsBanner() {
         <Sparkles aria-hidden="true" className="size-5 shrink-0 text-ai" />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">
-            We found {count} recurring {count === 1 ? "payment" : "payments"}
+            {tn("We found {count} recurring payment", "We found {count} recurring payments", count)}
           </p>
           <p className="text-muted-foreground">
-            {names.join(" and ")}
-            {more > 0 && ` and ${more} more`} {count === 1 ? "repeats" : "repeat"} regularly. Turn{" "}
-            {count === 1 ? "it" : "them"} into a series to plan ahead.
+            {count === 1
+              ? t("{name} repeats regularly. Turn it into a series to plan ahead.", {
+                  name: names[0],
+                })
+              : t("{names} repeat regularly. Turn them into a series to plan ahead.", {
+                  names: joinNames(
+                    more > 0 ? [...names, t("{count} more", { count: more })] : names,
+                  ),
+                })}
           </p>
         </div>
         <Button variant="outline" size="sm" className="border-ai" onClick={() => setIsOpen(true)}>
-          Review
+          {t("Review")}
         </Button>
       </div>
       <SuggestionsDialog open={isOpen} onOpenChange={setIsOpen} suggestions={suggestions} />

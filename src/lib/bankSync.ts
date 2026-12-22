@@ -1,4 +1,6 @@
+import { bankNote } from "@/lib/bankNotes";
 import { formatDate } from "@/lib/format";
+import { msg, t, tn } from "@/lib/i18n";
 import type { BankSyncResult } from "@/shared/types";
 
 /** What a sync answers, from "Sync now" or from saving an account's mapping. */
@@ -9,16 +11,22 @@ export interface SyncOutcome {
 }
 
 export function summarizeSync(outcome: SyncOutcome): string {
-  if (outcome.status !== "ok") return outcome.message ?? `Sync ${outcome.status}`;
+  if (outcome.status !== "ok")
+    return outcome.message ? bankNote(outcome.message) : t("The sync did not finish.");
   const created = outcome.accounts.reduce((n, a) => n + a.created, 0);
   const matched = outcome.accounts.reduce((n, a) => n + a.matched, 0);
   const failed = outcome.accounts.filter((a) => a.error).length;
-  const parts = [`${created} new`, `${matched} matched to existing`];
-  if (failed) parts.push(`${failed} account(s) failed`);
+  const parts = [t("{created} new", { created }), t("{matched} matched to existing", { matched })];
+  if (failed) parts.push(tn("{count} account failed", "{count} accounts failed", failed));
   const limited = outcome.accounts
     .filter((a) => a.limitedFrom)
-    .map((a) => `${a.name}: the bank only goes back to ${formatDate(a.limitedFrom!)}`);
-  return [`Synced: ${parts.join(", ")}`, ...limited].join(". ");
+    .map((a) =>
+      t("{name}: the bank only goes back to {date}", {
+        name: a.name,
+        date: formatDate(a.limitedFrom!),
+      }),
+    );
+  return [t("Synced: {parts}", { parts: parts.join(", ") }), ...limited].join(". ");
 }
 
 /** Whole days until `iso`, negative once it has passed. */
@@ -32,11 +40,11 @@ export const renewSoonDays = 14;
 
 /** Countries the bank picker offers, the ones Enable Banking covers that we use. */
 export const bankCountries = [
-  { code: "AT", label: "Austria" },
-  { code: "DE", label: "Germany" },
-  { code: "CH", label: "Switzerland" },
-  { code: "IT", label: "Italy" },
-  { code: "NL", label: "Netherlands" },
-  { code: "FR", label: "France" },
-  { code: "ES", label: "Spain" },
+  { code: "AT", label: msg("Austria") },
+  { code: "DE", label: msg("Germany") },
+  { code: "CH", label: msg("Switzerland") },
+  { code: "IT", label: msg("Italy") },
+  { code: "NL", label: msg("Netherlands") },
+  { code: "FR", label: msg("France") },
+  { code: "ES", label: msg("Spain") },
 ];

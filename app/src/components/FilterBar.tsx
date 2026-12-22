@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { Calendar, ChevronLeft, ChevronRight, Wallet } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -35,10 +36,12 @@ export function FilterBar({ showAccount = true }: FilterBarProps) {
   return (
     <View className="flex-row gap-2 px-4">
       <View className="h-11 flex-1 flex-row items-stretch overflow-hidden rounded-md border border-input bg-card">
-        <StepButton label="Previous period" icon={ChevronLeft} range={range} direction={-1} />
+        <StepButton label={t("Previous period")} icon={ChevronLeft} range={range} direction={-1} />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Period: ${formatRangeLabel(range)}. Change`}
+          accessibilityLabel={t("Period: {period}. Change", {
+            period: formatRangeLabel(range),
+          })}
           onPress={() => setIsPeriodOpen(true)}
           className="flex-1 flex-row items-center justify-center gap-2 border-x border-border px-2 active:bg-muted"
         >
@@ -47,7 +50,7 @@ export function FilterBar({ showAccount = true }: FilterBarProps) {
             {formatRangeLabel(range, { short: true })}
           </Text>
         </Pressable>
-        <StepButton label="Next period" icon={ChevronRight} range={range} direction={1} />
+        <StepButton label={t("Next period")} icon={ChevronRight} range={range} direction={1} />
       </View>
       {showAccount && <AccountButton onPress={() => setIsAccountOpen(true)} />}
 
@@ -91,11 +94,11 @@ function AccountButton({ onPress }: { onPress: () => void }) {
   }, [isSuccess, accountId, active]);
 
   if (accounts.length === 0) return null;
-  const name = active?.name ?? "All accounts";
+  const name = active?.name ?? t("All accounts");
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Account: ${name}. Change`}
+      accessibilityLabel={t("Account: {name}. Change", { name })}
       onPress={onPress}
       className="h-11 max-w-[45%] flex-row items-center gap-2 rounded-md border border-input bg-card px-3 active:bg-muted"
     >
@@ -124,24 +127,24 @@ function PeriodSheet({ onClose }: SheetProps) {
   };
 
   return (
-    <Sheet title="Period" isOpen onClose={onClose}>
+    <Sheet title={t("Period")} isOpen onClose={onClose}>
       {rangePresets.map((preset) => (
         <SheetOption
-          key={preset.label}
-          label={preset.label}
+          key={t(preset.label)}
+          label={t(preset.label)}
           isSelected={formatRangeLabel(preset.range()) === label}
           onPress={() => pick(preset.range())}
         />
       ))}
       <View className="gap-2 px-3 pt-4">
-        <Text variant="label">Custom range</Text>
+        <Text variant="label">{t("Custom range")}</Text>
         <View className="flex-row items-center gap-2">
           <View className="flex-1">
-            <DateField label="From" value={from} onChange={setFrom} />
+            <DateField label={t("From")} value={from} onChange={setFrom} />
           </View>
-          <Text variant="caption">to</Text>
+          <Text variant="caption">{t("to")}</Text>
           <View className="flex-1">
-            <DateField label="To" value={to} onChange={setTo} />
+            <DateField label={t("To")} value={to} onChange={setTo} />
           </View>
         </View>
         <Button
@@ -151,7 +154,7 @@ function PeriodSheet({ onClose }: SheetProps) {
             onClose();
           }}
         >
-          Show this range
+          {t("Show this range")}
         </Button>
       </View>
     </Sheet>
@@ -169,8 +172,8 @@ function AccountSheet({ onClose }: SheetProps) {
   };
 
   return (
-    <Sheet title="Account" isOpen onClose={onClose}>
-      <SheetOption label="All accounts" isSelected={!active} onPress={() => pick(null)} />
+    <Sheet title={t("Account")} isOpen onClose={onClose}>
+      <SheetOption label={t("All accounts")} isSelected={!active} onPress={() => pick(null)} />
       {accounts.map((account) => (
         <SheetOption
           key={account.id}

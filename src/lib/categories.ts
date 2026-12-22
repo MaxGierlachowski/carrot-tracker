@@ -11,6 +11,8 @@
  * set and the vocabulary the AI is allowed to answer with.
  */
 
+import { type Message, msg, t } from "@/lib/i18n";
+
 export const EXPENSE_CATEGORIES = [
   "food",
   "transport",
@@ -55,21 +57,21 @@ const EMOJI: Record<string, string> = {
 /** Shown next to a custom category the tracker added itself. */
 const FALLBACK_EMOJI = "📌";
 
-const LABELS: Record<string, string> = {
-  food: "Food & Dining",
-  transport: "Transportation",
-  shopping: "Shopping",
-  bills: "Bills & Utilities",
-  entertainment: "Entertainment",
-  health: "Health & Fitness",
-  salary: "Salary",
-  freelance: "Freelance",
-  investment: "Investment",
-  rental: "Rental Income",
-  business: "Business",
-  gift: "Gift",
-  refund: "Refund",
-  other: "Other",
+const LABELS: Record<string, Message> = {
+  food: msg("Food & Dining"),
+  transport: msg("Transportation"),
+  shopping: msg("Shopping"),
+  bills: msg("Bills & Utilities"),
+  entertainment: msg("Entertainment"),
+  health: msg("Health & Fitness"),
+  salary: msg("Salary"),
+  freelance: msg("Freelance"),
+  investment: msg("Investment"),
+  rental: msg("Rental Income"),
+  business: msg("Business"),
+  gift: msg("Gift"),
+  refund: msg("Refund"),
+  other: msg("Other"),
 };
 
 export function getCategoryEmoji(name: string): string {
@@ -78,7 +80,7 @@ export function getCategoryEmoji(name: string): string {
 
 /** Title-cases an unknown category so a custom one still reads well. */
 export function getCategoryLabel(name: string): string {
-  if (LABELS[name]) return LABELS[name];
+  if (LABELS[name]) return t(LABELS[name]);
   if (!name) return "";
   return name.charAt(0).toUpperCase() + name.slice(1);
 }

@@ -2,6 +2,7 @@
  * Short confirmations and questions, the app's version of the web's toasts and
  * confirm dialogs.
  */
+import { t } from "@/lib/i18n";
 import { Alert, Platform, ToastAndroid } from "react-native";
 
 import { errorMessage } from "@/lib/api-client";
@@ -13,7 +14,7 @@ export function notify(message: string) {
 }
 
 export function notifyError(error: unknown, fallback?: string) {
-  Alert.alert("Something went wrong", errorMessage(error, fallback));
+  Alert.alert(t("Something went wrong"), errorMessage(error, fallback));
 }
 
 interface ConfirmOptions {
@@ -30,7 +31,7 @@ export function confirm({ title, message, confirmLabel, isDestructive }: Confirm
       title,
       message,
       [
-        { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+        { text: t("Cancel"), style: "cancel", onPress: () => resolve(false) },
         {
           text: confirmLabel,
           style: isDestructive ? "destructive" : "default",

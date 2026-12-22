@@ -1,3 +1,5 @@
+import { bankNote } from "@/lib/bankNotes";
+import { t } from "@/lib/i18n";
 import { useQueryClient } from "@tanstack/react-query";
 import { startOfYear } from "date-fns";
 import { useState } from "react";
@@ -30,11 +32,15 @@ function groupIban(iban: string) {
 }
 
 function status(account: BankAccount): { label: string; className: string } {
-  if (account.lastError) return { label: "Error", className: "text-expense" };
-  if (!account.accountId) return { label: "Skipped", className: "text-muted-foreground" };
-  if (!account.syncEnabled) return { label: "Paused", className: "text-muted-foreground" };
-  if (!account.lastSynced) return { label: "Not synced yet", className: "text-muted-foreground" };
-  return { label: `Synced ${relativeDay(account.lastSynced)}`, className: "text-income" };
+  if (account.lastError) return { label: t("Error"), className: "text-expense" };
+  if (!account.accountId) return { label: t("Skipped"), className: "text-muted-foreground" };
+  if (!account.syncEnabled) return { label: t("Paused"), className: "text-muted-foreground" };
+  if (!account.lastSynced)
+    return { label: t("Not synced yet"), className: "text-muted-foreground" };
+  return {
+    label: t("Synced {date}", { date: relativeDay(account.lastSynced) }),
+    className: "text-income",
+  };
 }
 
 interface BankAccountRowProps {
@@ -60,7 +66,7 @@ export function BankAccountRow({ account, canEdit, onChanged }: BankAccountRowPr
         `/api/bank/accounts/${account.id}`,
         body,
       );
-      notify(sync ? summarizeSync(sync) : "Saved");
+      notify(sync ? summarizeSync(sync) : t("Saved"));
       if (body.createAccountName) queryClient.invalidateQueries({ queryKey: ["accounts"] });
       onChanged();
       return true;
@@ -90,15 +96,17 @@ export function BankAccountRow({ account, canEdit, onChanged }: BankAccountRowPr
   };
 
   const facts = [
-    account.iban ? groupIban(account.iban) : (account.details ?? "No IBAN"),
-    account.balance !== null ? `balance ${formatCurrency(account.balance)}` : null,
+    account.iban ? groupIban(account.iban) : (account.details ?? t("No IBAN")),
+    account.balance !== null
+      ? t("balance {amount}", { amount: formatCurrency(account.balance) })
+      : null,
   ].filter(Boolean);
   const badge = status(account);
   const target = accounts.find((a) => a.id === account.accountId);
   const options = [
-    { value: NONE, label: "Don’t import" },
+    { value: NONE, label: t("Don’t import") },
     ...accounts.map((a) => ({ value: a.id, label: a.name })),
-    { value: NEW, label: "New account…" },
+    { value: NEW, label: t("New account…") },
   ];
 
   return (
@@ -109,13 +117,13 @@ export function BankAccountRow({ account, canEdit, onChanged }: BankAccountRowPr
             value={draftName}
             onChangeText={setDraftName}
             placeholder={account.bankName}
-            accessibilityLabel="Account name"
+            accessibilityLabel={t("Account name")}
             maxLength={100}
             autoFocus
           />
           <View className="flex-row gap-2">
             <Button size="sm" className="flex-1" onPress={rename} disabled={isSaving}>
-              Save
+              {t("Save")}
             </Button>
             <Button
               size="sm"
@@ -123,7 +131,7 @@ export function BankAccountRow({ account, canEdit, onChanged }: BankAccountRowPr
               className="flex-1"
               onPress={() => setIsRenaming(false)}
             >
-              Cancel
+              {t("Cancel")}
             </Button>
           </View>
         </View>
@@ -134,20 +142,20 @@ export function BankAccountRow({ account, canEdit, onChanged }: BankAccountRowPr
             <Text variant="caption">{facts.join(" · ")}</Text>
             <Text className={`text-xs font-medium ${badge.className}`}>{badge.label}</Text>
             {account.lastError && (
-              <Text className="text-xs text-destructive">{account.lastError}</Text>
+              <Text className="text-xs text-destructive">{bankNote(account.lastError)}</Text>
             )}
           </View>
           {canEdit && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Rename ${account.name}`}
+              accessibilityLabel={t("Rename {name}", { name: account.name })}
               onPress={() => {
                 setDraftName(account.name);
                 setIsRenaming(true);
               }}
               className="h-9 justify-center px-2"
             >
-              <Text className="text-sm text-muted-foreground underline">Rename</Text>
+              <Text className="text-sm text-muted-foreground underline">{t("Rename")}</Text>
             </Pressable>
           )}
         </View>
@@ -156,10 +164,10 @@ export function BankAccountRow({ account, canEdit, onChanged }: BankAccountRowPr
       {canEdit ? (
         <>
           <View className="gap-1.5">
-            <Text variant="label">Book into</Text>
+            <Text variant="label">{t("Book into")}</Text>
             <ChipPicker
               wrap
-              label={`Account for ${account.name}`}
+              label={t("Account for {name}", { name: account.name })}
               value={isCreating ? NEW : (account.accountId ?? NONE)}
               options={options}
               onChange={choose}
@@ -167,11 +175,11 @@ export function BankAccountRow({ account, canEdit, onChanged }: BankAccountRowPr
           </View>
           {isCreating && (
             <View className="gap-2 rounded-lg bg-muted p-3">
-              <Text variant="label">New account name</Text>
+              <Text variant="label">{t("New account name")}</Text>
               <Input
                 value={newName}
                 onChangeText={setNewName}
-                accessibilityLabel="New account name"
+                accessibilityLabel={t("New account name")}
                 maxLength={255}
               />
               <View className="flex-row gap-2">
@@ -181,7 +189,7 @@ export function BankAccountRow({ account, canEdit, onChanged }: BankAccountRowPr
                   onPress={create}
                   disabled={isSaving || !newName.trim()}
                 >
-                  Create and import
+                  {t("Create and import")}
                 </Button>
                 <Button
                   size="sm"
@@ -189,13 +197,13 @@ export function BankAccountRow({ account, canEdit, onChanged }: BankAccountRowPr
                   className="flex-1"
                   onPress={() => setIsCreating(false)}
                 >
-                  Cancel
+                  {t("Cancel")}
                 </Button>
               </View>
             </View>
           )}
           <View className="gap-1.5">
-            <Text variant="label">Import from</Text>
+            <Text variant="label">{t("Import from")}</Text>
             <ImportFrom
               value={account.syncFrom}
               onChange={(syncFrom) => void patch({ syncFrom })}
@@ -204,9 +212,9 @@ export function BankAccountRow({ account, canEdit, onChanged }: BankAccountRowPr
           </View>
           {account.accountId && (
             <View className="flex-row items-center justify-between">
-              <Text className="text-sm">Sync automatically</Text>
+              <Text className="text-sm">{t("Sync automatically")}</Text>
               <Switch
-                accessibilityLabel={`Sync ${account.name} automatically`}
+                accessibilityLabel={t("Sync {name} automatically", { name: account.name })}
                 value={account.syncEnabled}
                 disabled={isSaving}
                 onValueChange={(syncEnabled) => void patch({ syncEnabled })}
@@ -216,7 +224,7 @@ export function BankAccountRow({ account, canEdit, onChanged }: BankAccountRowPr
         </>
       ) : (
         <Text className="text-sm text-muted-foreground">
-          {target ? `Books into ${target.name}` : "Not imported"}
+          {target ? t("Books into {name}", { name: target.name }) : t("Not imported")}
         </Text>
       )}
     </View>
@@ -236,20 +244,20 @@ function ImportFrom({ value, onChange, name }: ImportFromProps) {
       <Button
         variant="outline"
         size="sm"
-        accessibilityLabel={`Import ${name} from a date`}
+        accessibilityLabel={t("Import {name} from a date", { name })}
         onPress={() => onChange(toDateString(startOfYear(new Date())))}
       >
-        Everything the bank offers · set a date
+        {t("Everything the bank offers · set a date")}
       </Button>
     );
   }
   return (
     <View className="flex-row items-center gap-2">
       <View className="flex-1">
-        <DateField label={`Import ${name} from`} value={value} onChange={onChange} />
+        <DateField label={t("Import {name} from", { name })} value={value} onChange={onChange} />
       </View>
       <Button variant="ghost" size="sm" onPress={() => onChange(null)}>
-        Clear
+        {t("Clear")}
       </Button>
     </View>
   );

@@ -1,8 +1,7 @@
-import { format } from "date-fns";
-
 import { SectionCard } from "@/components/react/shared/SectionCard";
 import { getCategoryEmoji, getCategoryLabel } from "@/lib/categories";
-import { formatCurrency, parseDateString } from "@/lib/format";
+import { formatCurrency, formatPattern, formatPercent, parseDateString } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { tripDates } from "@/lib/trips";
 import type { Transaction, Trip } from "@/shared/types";
 
@@ -16,22 +15,22 @@ const cents = (n: number) => Math.round(n * 100);
 /** One bar per trip day, and the top categories in a footnote. */
 export function SpendingByDay({ trip, expenses }: SpendingByDayProps) {
   const byDay = new Map<string, number>();
-  for (const t of expenses) byDay.set(t.date, (byDay.get(t.date) ?? 0) + cents(t.amount));
+  for (const tx of expenses) byDay.set(tx.date, (byDay.get(tx.date) ?? 0) + cents(tx.amount));
   // Every day of a short trip, quiet ones included; a long one lists booked days.
   const days = tripDates(trip, 21) ?? [...byDay.keys()].sort();
   const rows = days.map((date) => ({ date, amount: (byDay.get(date) ?? 0) / 100 }));
   const largest = Math.max(...rows.map((r) => r.amount), 0);
 
   const byCategory = new Map<string, number>();
-  for (const t of expenses)
-    byCategory.set(t.category, (byCategory.get(t.category) ?? 0) + t.amount);
-  const total = expenses.reduce((sum, t) => sum + t.amount, 0);
+  for (const tx of expenses)
+    byCategory.set(tx.category, (byCategory.get(tx.category) ?? 0) + tx.amount);
+  const total = expenses.reduce((sum, tx) => sum + tx.amount, 0);
   const top = [...byCategory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
 
   return (
-    <SectionCard title="Spending by day" contentClassName="flex flex-col gap-4">
+    <SectionCard title={t("Spending by day")} contentClassName="flex flex-col gap-4">
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No spending linked yet.</p>
+        <p className="text-sm text-muted-foreground">{t("No spending linked yet.")}</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((r) => (
@@ -39,7 +38,7 @@ export function SpendingByDay({ trip, expenses }: SpendingByDayProps) {
               key={r.date}
               className="grid grid-cols-[64px_minmax(0,1fr)_90px] items-center gap-3 text-sm"
             >
-              <span>{format(parseDateString(r.date), "EEE d")}</span>
+              <span>{formatPattern(parseDateString(r.date), "EEE d")}</span>
               <span aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-muted">
                 <span
                   className="block h-full rounded-full bg-chart-1"
@@ -55,13 +54,14 @@ export function SpendingByDay({ trip, expenses }: SpendingByDayProps) {
       )}
       {top.length > 0 && total > 0 && (
         <p className="text-xs text-muted-foreground">
-          By category:{" "}
-          {top
-            .map(
-              ([name, amount]) =>
-                `${getCategoryEmoji(name)} ${getCategoryLabel(name)} ${Math.round((amount / total) * 100)}%`,
-            )
-            .join(", ")}
+          {t("By category: {categories}", {
+            categories: top
+              .map(
+                ([name, amount]) =>
+                  `${getCategoryEmoji(name)} ${getCategoryLabel(name)} ${formatPercent(amount / total)}`,
+              )
+              .join(", "),
+          })}
         </p>
       )}
     </SectionCard>

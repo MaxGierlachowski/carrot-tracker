@@ -3,13 +3,13 @@
  * the item list maths, the reminders after a booking, and the form rules.
  * Screens only lay these out.
  */
-import { format } from "date-fns";
 
 import { parseAmountInput, toAmountInput } from "@/lib/amountInput";
 import type { ApiClient } from "@/lib/api-client";
 import { countedAmount } from "@/lib/budgets";
 import { getCategoryLabel } from "@/lib/categories";
-import { formatCurrency, parseDateString } from "@/lib/format";
+import { formatCurrency, formatPattern, parseDateString } from "@/lib/format";
+import { type Message, msg, t, tn } from "@/lib/i18n";
 import type {
   Budget,
   BudgetCheck,
@@ -26,32 +26,46 @@ import type {
 
 /** "412 € of 500 €". */
 export const spentLabel = (budget: Budget, status: BudgetStatus, decimals = false) =>
-  `${formatCurrency(status.spent, { decimals })} of ${formatCurrency(budget.amount, { decimals })}`;
+  t("{amount} of {total}", {
+    amount: formatCurrency(status.spent, { decimals }),
+    total: formatCurrency(budget.amount, { decimals }),
+  });
 
 /** "88 € left" or "64 € over". */
 export const leftLabel = (status: BudgetStatus, decimals = false) =>
   status.left < 0
-    ? `${formatCurrency(-status.left, { decimals })} over`
-    : `${formatCurrency(status.left, { decimals })} left`;
+    ? t("{amount} over", { amount: formatCurrency(-status.left, { decimals }) })
+    : t("{amount} left", { amount: formatCurrency(status.left, { decimals }) });
 
 /** The reminder line: "88 € of 500 € left, 14 days to go". */
 export function reminderLine(budget: Pick<Budget, "amount">, status: BudgetStatus): string {
   if (status.left < 0) {
-    return `${formatCurrency(-status.left)} over the ${formatCurrency(budget.amount)} budget`;
+    return t("{amount} over the {total} budget", {
+      amount: formatCurrency(-status.left),
+      total: formatCurrency(budget.amount),
+    });
   }
   const days = status.daysLeft;
-  return `${formatCurrency(status.left)} of ${formatCurrency(budget.amount)} left, ${days} ${
-    days === 1 ? "day" : "days"
-  } to go`;
+  return tn(
+    "{amount} of {total} left, {count} day to go",
+    "{amount} of {total} left, {count} days to go",
+    days,
+    { amount: formatCurrency(status.left), total: formatCurrency(budget.amount) },
+  );
 }
 
 export const budgetIcon = (budget: Pick<Budget, "emoji">) => budget.emoji || "💰";
 
 /** "Category Gifts, plus bookings you add". */
 export function ruleLabel(budget: Budget): string {
-  if (budget.categories.length === 0) return "Only bookings you add";
+  if (budget.categories.length === 0) return t("Only bookings you add");
   const names = budget.categories.map(getCategoryLabel).join(", ");
-  return `${budget.categories.length === 1 ? "Category" : "Categories"} ${names}, plus bookings you add`;
+  return tn(
+    "Category {names}, plus bookings you add",
+    "Categories {names}, plus bookings you add",
+    budget.categories.length,
+    { names },
+  );
 }
 
 /** A suggestion carries the status only; this is the budget amount behind it. */
@@ -83,8 +97,8 @@ export const isBought = (item: BudgetItem) => item.done || item.transactionIds.l
 type Amounts = Budget["amounts"];
 
 /** What a booking counts for the budget, money back negative. */
-const signedCents = (t: Transaction, amounts: Amounts = {}) =>
-  Math.round(countedAmount({ amounts }, t) * 100) * (t.type === "income" ? -1 : 1);
+const signedCents = (tx: Transaction, amounts: Amounts = {}) =>
+  Math.round(countedAmount({ amounts }, tx) * 100) * (tx.type === "income" ? -1 : 1);
 
 /** What an item cost so far: its linked bookings, money back subtracted. */
 export function itemSpent(
@@ -93,16 +107,19 @@ export function itemSpent(
   amounts: Amounts = {},
 ): number {
   const cents = item.transactionIds.reduce((total, id) => {
-    const t = byId.get(id);
-    return t ? total + signedCents(t, amounts) : total;
+    const tx = byId.get(id);
+    return tx ? total + signedCents(tx, amounts) : total;
   }, 0);
   return cents / 100;
 }
 
 /** A counted booking's amount for the list: "100 €", plus "of 185 €" when only part counts. */
-export function countedPart(budget: Pick<Budget, "amounts">, t: Transaction) {
-  const amount = countedAmount(budget, t);
-  return { amount, ofTotal: amount < t.amount ? `of ${formatCurrency(t.amount)}` : null };
+export function countedPart(budget: Pick<Budget, "amounts">, tx: Transaction) {
+  const amount = countedAmount(budget, tx);
+  return {
+    amount,
+    ofTotal: amount < tx.amount ? t("of {amount}", { amount: formatCurrency(tx.amount) }) : null,
+  };
 }
 
 /** Counts only `amount` of a booking for the budget; null counts all of it again. */
@@ -117,10 +134,12 @@ export async function setCountedAmount(
 
 /** The line under an item: its note or state, and when a surprise is revealed. */
 export function itemLine(item: BudgetItem): string {
-  const status = item.note ?? (isBought(item) ? "Bought" : "Not bought yet");
+  const status = item.note ?? (isBought(item) ? t("Bought") : t("Not bought yet"));
   if (!item.surpriseUntil) return status;
-  const until = format(parseDateString(item.surpriseUntil), "d MMM");
-  return item.isHidden ? `Revealed on ${until}` : `${status} · surprise until ${until}`;
+  const until = formatPattern(parseDateString(item.surpriseUntil), "d MMM");
+  return item.isHidden
+    ? t("Revealed on {until}", { until })
+    : t("{status} · surprise until {until}", { status, until });
 }
 
 /** The totals of a budget's page: what is planned, what is free, what came back, per day. */
@@ -134,12 +153,13 @@ export function budgetTotals(
   const stillPlanned = open.reduce((total, i) => total + i.plannedAmount, 0);
   const onList = new Set(items.flatMap((i) => i.transactionIds));
   const offList =
-    transactions.filter((t) => !onList.has(t.id)).reduce((c, t) => c + signedCents(t, amounts), 0) /
-    100;
+    transactions
+      .filter((tx) => !onList.has(tx.id))
+      .reduce((c, tx) => c + signedCents(tx, amounts), 0) / 100;
   const moneyBack =
     -transactions
-      .filter((t) => t.type === "income")
-      .reduce((c, t) => c + signedCents(t, amounts), 0) / 100;
+      .filter((tx) => tx.type === "income")
+      .reduce((c, tx) => c + signedCents(tx, amounts), 0) / 100;
   return {
     planned: items.reduce((total, i) => total + i.plannedAmount, 0),
     bought: items.length - open.length,
@@ -157,7 +177,7 @@ export function budgetTotals(
 /** Which bookings an item may be paid by: expenses no other item uses yet. */
 export function itemChoices(items: BudgetItem[], transactions: Transaction[], item?: BudgetItem) {
   const taken = new Set(items.filter((i) => i.id !== item?.id).flatMap((i) => i.transactionIds));
-  return transactions.filter((t) => t.type === "expense" && !taken.has(t.id));
+  return transactions.filter((tx) => tx.type === "expense" && !taken.has(tx.id));
 }
 
 // ------------------------------------------------------------------ reminders
@@ -181,8 +201,10 @@ export function budgetNotes(check: BudgetCheck): BudgetNote[] {
   }));
   const suggested = check.suggested.map((s) => ({
     id: `suggested-${s.budgetId}-${s.transaction.id}`,
-    title: `Part of ${s.budgetTitle}?`,
-    description: `If it counts: ${reminderLine(amountOf(s), s.status)}`,
+    title: t("Part of {title}?", { title: s.budgetTitle }),
+    description: t("If it counts: {result}", {
+      result: reminderLine(amountOf(s), s.status),
+    }),
     tone: "ok" as const,
     include: { budgetId: s.budgetId, transactionId: s.transaction.id },
   }));
@@ -205,10 +227,10 @@ export interface BudgetDraft {
   itemsEnabled: boolean;
 }
 
-export const periodOptions: { value: BudgetPeriod; label: string }[] = [
-  { value: "range", label: "Date range" },
-  { value: "monthly", label: "Every month" },
-  { value: "yearly", label: "Every year" },
+export const periodOptions: { value: BudgetPeriod; label: Message }[] = [
+  { value: "range", label: msg("Date range") },
+  { value: "monthly", label: msg("Every month") },
+  { value: "yearly", label: msg("Every year") },
 ];
 
 export const warnOptions = ["50", "80", "100"];
@@ -238,13 +260,13 @@ export function budgetBody(
 ): Checked<Omit<Budget, "id" | "transactionIds" | "excludedIds" | "amounts">> {
   const amount = parseAmountInput(draft.amount);
   const isRange = draft.period === "range";
-  if (!draft.title.trim()) return { error: "Give the budget a name." };
-  if (!(amount > 0)) return { error: "Enter the budget as an amount, e.g. 500." };
+  if (!draft.title.trim()) return { error: t("Give the budget a name.") };
+  if (!(amount > 0)) return { error: t("Enter the budget as an amount, e.g. 500.") };
   if (isRange && !(draft.startDate && draft.endDate)) {
-    return { error: "Pick the first and the last day of the budget." };
+    return { error: t("Pick the first and the last day of the budget.") };
   }
   if (isRange && draft.endDate < draft.startDate) {
-    return { error: "The budget cannot end before it starts." };
+    return { error: t("The budget cannot end before it starts.") };
   }
   return {
     body: {
@@ -283,8 +305,8 @@ export const itemDraftOf = (item?: BudgetItem): ItemDraft => ({
 /** The fields of a gift list entry, or what the user still has to fix. */
 export function itemBody(draft: ItemDraft) {
   const plannedAmount = draft.planned.trim() ? parseAmountInput(draft.planned) : 0;
-  if (!draft.title.trim()) return { error: "Say who or what it is for." };
-  if (!(plannedAmount >= 0)) return { error: "Enter the planned amount, e.g. 80." };
+  if (!draft.title.trim()) return { error: t("Say who or what it is for.") };
+  if (!(plannedAmount >= 0)) return { error: t("Enter the planned amount, e.g. 80.") };
   return {
     body: {
       title: draft.title.trim(),

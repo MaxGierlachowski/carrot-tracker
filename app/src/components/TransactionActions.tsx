@@ -1,3 +1,5 @@
+import { changeTypeTexts } from "@/lib/changeType";
+import { t } from "@/lib/i18n";
 import { router } from "expo-router";
 import { ArrowLeftRight, ListPlus, Plane, Repeat } from "lucide-react-native";
 import { Fragment, useState } from "react";
@@ -14,12 +16,12 @@ import { Sheet, SheetOption } from "./Sheet";
 import { Card } from "./ui/card";
 
 /** The web's row menu for one booking: type, trip, series. */
-export function TransactionActions({ transaction: t }: { transaction: Transaction }) {
+export function TransactionActions({ transaction: tx }: { transaction: Transaction }) {
   const [picking, setPicking] = useState<"trip" | "series" | null>(null);
   const trips = useTrips();
   const series = useRecurring();
-  const other = t.type === "expense" ? "income" : "expense";
-  const matchingSeries = (series.data ?? []).filter((s) => s.type === t.type);
+  const other = tx.type === "expense" ? "income" : "expense";
+  const matchingSeries = (series.data ?? []).filter((s) => s.type === tx.type);
 
   const run = async (task: () => Promise<unknown>, message: string) => {
     setPicking(null);
@@ -33,31 +35,32 @@ export function TransactionActions({ transaction: t }: { transaction: Transactio
     }
   };
 
+  const texts = changeTypeTexts(other, tx.description);
   const changeType = async () => {
     const ok = await confirm({
-      title: `Change to ${other}?`,
-      message: `${t.description} becomes ${other === "income" ? "an income" : "an expense"}. Its category resets to Other, since categories belong to one direction.`,
-      confirmLabel: `Change to ${other}`,
+      title: texts.title,
+      message: texts.description,
+      confirmLabel: texts.action,
     });
     if (ok) {
       await run(
-        () => api.patch(`/api/transactions/${t.id}`, { type: other, category: "other" }),
-        `Changed to ${other}`,
+        () => api.patch(`/api/transactions/${tx.id}`, { type: other, category: "other" }),
+        texts.done,
       );
     }
   };
 
   const actions = [
-    { icon: ArrowLeftRight, label: `Change to ${other}`, onPress: changeType },
-    { icon: Plane, label: "Assign to trip", onPress: () => setPicking("trip") },
-    ...(t.recurringId
+    { icon: ArrowLeftRight, label: texts.action, onPress: changeType },
+    { icon: Plane, label: t("Assign to trip"), onPress: () => setPicking("trip") },
+    ...(tx.recurringId
       ? []
       : [
-          { icon: ListPlus, label: "Add to a series", onPress: () => setPicking("series") },
+          { icon: ListPlus, label: t("Add to a series"), onPress: () => setPicking("series") },
           {
             icon: Repeat,
-            label: "Make recurring",
-            onPress: () => router.push({ pathname: "/transaction/convert", params: { id: t.id } }),
+            label: t("Make recurring"),
+            onPress: () => router.push({ pathname: "/transaction/convert", params: { id: tx.id } }),
           },
         ]),
   ];
@@ -71,39 +74,47 @@ export function TransactionActions({ transaction: t }: { transaction: Transactio
         </Fragment>
       ))}
 
-      <Sheet title="Assign to trip" isOpen={picking === "trip"} onClose={() => setPicking(null)}>
+      <Sheet
+        title={t("Assign to trip")}
+        isOpen={picking === "trip"}
+        onClose={() => setPicking(null)}
+      >
         {(trips.data?.trips ?? []).map((trip) => (
           <SheetOption
             key={trip.id}
             label={trip.title}
             onPress={() =>
               run(
-                () => api.post(`/api/trips/${trip.id}/transactions`, { transactionIds: [t.id] }),
-                `Added to ${trip.title}`,
+                () => api.post(`/api/trips/${trip.id}/transactions`, { transactionIds: [tx.id] }),
+                t("Added to {title}", { title: trip.title }),
               )
             }
           />
         ))}
         {trips.data?.trips.length === 0 && (
-          <SheetOption label="No trips yet" onPress={() => setPicking(null)} />
+          <SheetOption label={t("No trips yet")} onPress={() => setPicking(null)} />
         )}
       </Sheet>
 
-      <Sheet title="Add to a series" isOpen={picking === "series"} onClose={() => setPicking(null)}>
+      <Sheet
+        title={t("Add to a series")}
+        isOpen={picking === "series"}
+        onClose={() => setPicking(null)}
+      >
         {matchingSeries.map((s) => (
           <SheetOption
             key={s.id}
             label={s.description}
             onPress={() =>
               run(
-                () => api.post(`/api/recurring/${s.id}/assign`, { transactionId: t.id }),
-                `Added to ${s.description}`,
+                () => api.post(`/api/recurring/${s.id}/assign`, { transactionId: tx.id }),
+                t("Added to {description}", { description: s.description }),
               )
             }
           />
         ))}
         {matchingSeries.length === 0 && (
-          <SheetOption label="No series of this type yet" onPress={() => setPicking(null)} />
+          <SheetOption label={t("No series of this type yet")} onPress={() => setPicking(null)} />
         )}
       </Sheet>
     </Card>

@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/select";
 import { useAccounts } from "@/hooks/useAccounts";
 import { ALL_ACCOUNTS_VALUE, resolveAccountSelection, setAccountFilter } from "@/lib/filters";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 interface AccountSwitcherProps {
@@ -43,14 +44,14 @@ export default function AccountSwitcher({ currentAccountId, className }: Account
     >
       {/* A combobox takes no name from its content, hence the label. */}
       <SelectTrigger
-        aria-label={`Account: ${active?.name ?? "All accounts"}`}
+        aria-label={t("Account: {name}", { name: active?.name ?? t("All accounts") })}
         className={cn("min-w-0 font-medium", className)}
       >
         <Wallet />
-        <SelectValue placeholder={error ? "Accounts unavailable" : "All accounts"} />
+        <SelectValue placeholder={error ? t("Accounts unavailable") : t("All accounts")} />
       </SelectTrigger>
       <SelectContent align="end">
-        <SelectItem value={ALL_ACCOUNTS_VALUE}>All accounts</SelectItem>
+        <SelectItem value={ALL_ACCOUNTS_VALUE}>{t("All accounts")}</SelectItem>
         {accounts.map((account) => (
           <SelectItem key={account.id} value={account.id}>
             {account.name}

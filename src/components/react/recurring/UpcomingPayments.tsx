@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { ArrowUpRight, CalendarClock } from "lucide-react";
 import { useState } from "react";
 
@@ -7,8 +6,9 @@ import { EmptyState } from "@/components/react/shared/EmptyState";
 import { MerchantAvatar } from "@/components/react/shared/MerchantAvatar";
 import { SectionCard } from "@/components/react/shared/SectionCard";
 import { Button } from "@/components/ui/button";
-import { parseDateString } from "@/lib/format";
-import { repeatLabel } from "@/lib/recurring/summary";
+import { formatPattern, parseDateString } from "@/lib/format";
+import { t } from "@/lib/i18n";
+import { frequencyLabel } from "@/lib/transactionDisplay";
 import type { UpcomingPayment } from "@/shared/types";
 
 interface UpcomingPaymentsProps {
@@ -18,9 +18,9 @@ interface UpcomingPaymentsProps {
 const previewCount = 5;
 
 function when(p: UpcomingPayment): string {
-  if (p.daysUntil <= 0) return "Today";
-  if (p.daysUntil === 1) return "Tomorrow";
-  return format(parseDateString(p.date), "EEE d MMM");
+  if (p.daysUntil <= 0) return t("Today");
+  if (p.daysUntil === 1) return t("Tomorrow");
+  return formatPattern(parseDateString(p.date), "EEE d MMM");
 }
 
 /** The next 30 days of expected payments. None of them count until booked. */
@@ -30,13 +30,13 @@ export function UpcomingPayments({ upcoming }: UpcomingPaymentsProps) {
 
   return (
     <SectionCard
-      title="Coming up"
-      description="Expected in the next 30 days. They count once booked."
+      title={t("Coming up")}
+      description={t("Expected in the next 30 days. They count once booked.")}
       flush
       action={
         upcoming.length > previewCount && (
           <Button variant="outline" size="sm" onClick={() => setIsAll((all) => !all)}>
-            {isAll ? "Show fewer" : `Show all ${upcoming.length}`}
+            {isAll ? t("Show fewer") : t("Show all {count}", { count: upcoming.length })}
           </Button>
         )
       }
@@ -45,7 +45,7 @@ export function UpcomingPayments({ upcoming }: UpcomingPaymentsProps) {
         <EmptyState
           icon={CalendarClock}
           iconKind="neutral"
-          title="Nothing due in the next 30 days"
+          title={t("Nothing due in the next 30 days")}
           className="py-6"
         />
       ) : (
@@ -66,7 +66,7 @@ export function UpcomingPayments({ upcoming }: UpcomingPaymentsProps) {
               <div className="min-w-0 flex-1 text-sm">
                 <p className="truncate font-medium">{p.description}</p>
                 <p className="text-xs text-muted-foreground">
-                  {when(p)} · {repeatLabel(p.frequency, p.interval).toLowerCase()}
+                  {when(p)} · {frequencyLabel(p.frequency, p.interval)}
                 </p>
               </div>
               <Amount value={p.amount} kind={p.type} />

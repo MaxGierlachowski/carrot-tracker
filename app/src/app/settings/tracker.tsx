@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { LogOut, Mail, User } from "lucide-react-native";
@@ -43,7 +44,7 @@ export default function TrackerSettings() {
   const invite = useMutation({
     mutationFn: () => api.post(`/api/trackers/${trackerId}/invite`, { email: email.trim() }),
     onSuccess: () => {
-      notify(`Invitation sent to ${email.trim()}`);
+      notify(t("Invitation sent to {email}", { email: email.trim() }));
       setEmail("");
       refresh();
     },
@@ -62,34 +63,36 @@ export default function TrackerSettings() {
 
   const removeMember = async (member: TrackerMember) => {
     const ok = await confirm({
-      title: `Remove ${member.name || member.email}?`,
-      message: "They lose access to this tracker. Their bookings stay.",
-      confirmLabel: "Remove",
+      title: t("Remove {name}?", { name: member.name || member.email }),
+      message: t("They lose access to this tracker. Their bookings stay."),
+      confirmLabel: t("Remove"),
       isDestructive: true,
     });
     if (ok) {
       await act(
         () => api.delete(`/api/trackers/${trackerId}/members?userId=${member.userId}`),
-        "Member removed",
+        t("Member removed"),
       );
     }
   };
 
   const cancelInvite = async (invitation: Invitation) => {
     const ok = await confirm({
-      title: `Cancel the invitation to ${invitation.invitedEmail}?`,
-      confirmLabel: "Cancel invitation",
+      title: t("Cancel the invitation to {email}?", {
+        email: invitation.invitedEmail,
+      }),
+      confirmLabel: t("Cancel invitation"),
       isDestructive: true,
     });
     if (ok)
-      await act(() => api.delete(`/api/invitations/${invitation.id}`), "Invitation cancelled");
+      await act(() => api.delete(`/api/invitations/${invitation.id}`), t("Invitation cancelled"));
   };
 
   const leave = async () => {
     const ok = await confirm({
-      title: `Leave ${tracker?.name}?`,
-      message: "You lose access until the owner invites you again.",
-      confirmLabel: "Leave",
+      title: t("Leave {name}?", { name: tracker?.name }),
+      message: t("You lose access until the owner invites you again."),
+      confirmLabel: t("Leave"),
       isDestructive: true,
     });
     if (!ok) return;
@@ -109,32 +112,46 @@ export default function TrackerSettings() {
   return (
     <Page onRefresh={refresh} isRefreshing={members.isRefetching}>
       <Card>
-        <CardHeader title="Tracker" description="The tracker you are working in right now." />
+        <CardHeader
+          title={t("Tracker")}
+          description={t("The tracker you are working in right now.")}
+        />
         <Divider />
         <ListRow
           label={tracker.name}
-          description={isOwner ? "You are the owner" : "You are a member"}
+          description={isOwner ? t("You are the owner") : t("You are a member")}
         />
         <Text className="px-4 pb-4 text-sm text-muted-foreground">
           {isOwner
-            ? "As the owner you invite members, connect banks, set up AI categorization and manage the data of this tracker."
-            : "As a member you can see, add and edit every booking in this tracker. The owner manages members, AI and data."}
+            ? t(
+                "As the owner you invite members, connect banks, set up AI categorization and manage the data of this tracker.",
+              )
+            : t(
+                "As a member you can see, add and edit every booking in this tracker. The owner manages members, AI and data.",
+              )}
         </Text>
       </Card>
 
       <Card className="overflow-hidden">
-        <CardHeader title="Members" description={`${people.length} with access`} />
+        <CardHeader
+          title={t("Members")}
+          description={t("{count} with access", { count: people.length })}
+        />
         {people.map((member) => (
           <View key={member.userId}>
             <Divider />
             <ListRow
               icon={User}
               label={member.name || member.email}
-              description={`${member.role === "owner" ? "Owner" : "Member"} · joined ${formatDate(member.joined)}${member.userId === user?.id ? " · you" : ""}`}
+              description={[
+                member.role === "owner" ? t("Owner") : t("Member"),
+                t("joined {date}", { date: formatDate(member.joined) }),
+                ...(member.userId === user?.id ? [t("you")] : []),
+              ].join(" · ")}
               trailing={
                 isOwner && member.role !== "owner" ? (
                   <Button variant="ghost" size="sm" onPress={() => removeMember(member)}>
-                    Remove
+                    {t("Remove")}
                   </Button>
                 ) : undefined
               }
@@ -146,15 +163,15 @@ export default function TrackerSettings() {
       {isOwner && (
         <Card className="overflow-hidden">
           <CardHeader
-            title="Invite someone"
-            description="They get an email and join once they accept."
+            title={t("Invite someone")}
+            description={t("They get an email and join once they accept.")}
           />
           <View className="gap-3 px-5 pb-5">
-            <Field label="Email">
+            <Field label={t("Email")}>
               <Input
                 value={email}
                 onChangeText={setEmail}
-                placeholder="name@example.com"
+                placeholder={t("name@example.com")}
                 autoCapitalize="none"
                 autoComplete="email"
                 keyboardType="email-address"
@@ -166,7 +183,7 @@ export default function TrackerSettings() {
               disabled={!email.includes("@")}
               onPress={() => invite.mutate()}
             >
-              Send invitation
+              {t("Send invitation")}
             </Button>
           </View>
           {invitations.map((invitation) => (
@@ -175,7 +192,9 @@ export default function TrackerSettings() {
               <ListRow
                 icon={Mail}
                 label={invitation.invitedEmail}
-                description={`Pending · expires ${formatDate(invitation.expiresAt)}`}
+                description={t("Pending · expires {date}", {
+                  date: formatDate(invitation.expiresAt),
+                })}
                 trailing={
                   <View className="flex-row">
                     <Button
@@ -184,14 +203,14 @@ export default function TrackerSettings() {
                       onPress={() =>
                         act(
                           () => api.post(`/api/invitations/${invitation.id}/resend`),
-                          "Invitation sent again",
+                          t("Invitation sent again"),
                         )
                       }
                     >
-                      Resend
+                      {t("Resend")}
                     </Button>
                     <Button variant="ghost" size="sm" onPress={() => cancelInvite(invitation)}>
-                      Cancel
+                      {t("Cancel")}
                     </Button>
                   </View>
                 }
@@ -203,7 +222,7 @@ export default function TrackerSettings() {
 
       {!isOwner && (
         <Button variant="outline" icon={LogOut} onPress={leave}>
-          Leave this tracker
+          {t("Leave this tracker")}
         </Button>
       )}
     </Page>

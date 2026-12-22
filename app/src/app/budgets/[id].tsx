@@ -1,3 +1,4 @@
+import { t, tn } from "@/lib/i18n";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Check, Pencil, Plus } from "lucide-react-native";
 import { useState } from "react";
@@ -55,57 +56,60 @@ export default function BudgetScreen() {
 
   const { budget, status, items, transactions } = data;
   const totals = budgetTotals(status, items, transactions, budget.amounts);
-  const byId = new Map(transactions.map((t) => [t.id, t]));
+  const byId = new Map(transactions.map((tx) => [tx.id, tx]));
   const editedItem = openItem === "new" || openItem === null ? undefined : openItem;
 
   const remove = async () => {
     const ok = await confirm({
-      title: `Delete ${budget.title}?`,
-      message: "Its bookings are kept; the budget and its list are removed for everyone.",
-      confirmLabel: "Delete budget",
+      title: t("Delete {title}?", { title: budget.title }),
+      message: t("Its bookings are kept; the budget and its list are removed for everyone."),
+      confirmLabel: t("Delete budget"),
       isDestructive: true,
     });
     if (!ok) return;
     try {
       await api.delete(`/api/budgets/${budget.id}`);
       invalidateMoney();
-      notify(`${budget.title} deleted`);
+      notify(t("{title} deleted", { title: budget.title }));
       router.back();
     } catch (err) {
       notifyError(err);
     }
   };
 
-  const takeOut = async (t: Transaction) => {
+  const takeOut = async (tx: Transaction) => {
     const ok = await confirm({
-      title: `Take ${t.description} out of the budget?`,
-      message:
+      title: t("Take {description} out of the budget?", { description: tx.description }),
+      message: t(
         "The booking itself is kept. It no longer counts here, even if its category matches.",
-      confirmLabel: "Take out",
+      ),
+      confirmLabel: t("Take out"),
     });
     if (!ok) return;
     try {
-      await api.delete(`/api/budgets/${budget.id}/transactions`, { transactionIds: [t.id] });
+      await api.delete(`/api/budgets/${budget.id}/transactions`, { transactionIds: [tx.id] });
       invalidateMoney();
-      notify("Taken out of the budget");
+      notify(t("Taken out of the budget"));
     } catch (err) {
-      notifyError(err, "Could not take that out of the budget");
+      notifyError(err, t("Could not take that out of the budget"));
     }
   };
 
-  const openRow = (t: Transaction) =>
-    Alert.alert(t.description, undefined, [
+  const openRow = (tx: Transaction) =>
+    Alert.alert(tx.description, undefined, [
       {
-        text: "Open",
-        onPress: () => router.push({ pathname: "/transaction/[id]", params: { id: t.id } }),
+        text: t("Open"),
+        onPress: () => router.push({ pathname: "/transaction/[id]", params: { id: tx.id } }),
       },
-      { text: "Count only part of it", onPress: () => setSplitting(t) },
-      { text: "Take out of the budget", style: "destructive", onPress: () => void takeOut(t) },
-      { text: "Cancel", style: "cancel" },
+      { text: t("Count only part of it"), onPress: () => setSplitting(tx) },
+      { text: t("Take out of the budget"), style: "destructive", onPress: () => void takeOut(tx) },
+      { text: t("Cancel"), style: "cancel" },
     ]);
 
   const perDay =
-    totals.perDay !== null && totals.perDay > 0 ? `${formatCurrency(totals.perDay)} per day` : null;
+    totals.perDay !== null && totals.perDay > 0
+      ? t("{amount} per day", { amount: formatCurrency(totals.perDay) })
+      : null;
 
   return (
     <Page onRefresh={() => refetch()} isRefreshing={isRefetching}>
@@ -113,14 +117,14 @@ export default function BudgetScreen() {
 
       {isEditing ? (
         <Card className="gap-4 p-4">
-          <Text variant="heading">Edit budget</Text>
+          <Text variant="heading">{t("Edit budget")}</Text>
           <BudgetForm
             budget={budget}
             onSaved={() => setIsEditing(false)}
             onCancel={() => setIsEditing(false)}
           />
           <Button variant="ghost" onPress={remove}>
-            Delete budget
+            {t("Delete budget")}
           </Button>
         </Card>
       ) : (
@@ -151,10 +155,10 @@ export default function BudgetScreen() {
               className="flex-1"
               onPress={() => setIsEditing(true)}
             >
-              Edit budget
+              {t("Edit budget")}
             </Button>
             <Button icon={Plus} className="flex-1" onPress={() => setIsLinking(true)}>
-              Add to budget
+              {t("Add to budget")}
             </Button>
           </View>
         </Card>
@@ -163,39 +167,43 @@ export default function BudgetScreen() {
       <View className="flex-row flex-wrap gap-3">
         <StatCard
           className="min-w-[45%] flex-1"
-          label="Budget"
+          label={t("Budget")}
           value={budget.amount}
           kind="neutral"
         />
         <StatCard
           className="min-w-[45%] flex-1"
-          label="Spent"
+          label={t("Spent")}
           value={status.spent}
           kind="expense"
-          caption={`${status.count} ${status.count === 1 ? "booking" : "bookings"}`}
+          caption={tn("{count} booking", "{count} bookings", status.count)}
         />
         {budget.itemsEnabled ? (
           <>
             <StatCard
               className="min-w-[45%] flex-1"
-              label="Still planned"
+              label={t("Still planned")}
               value={totals.stillPlanned}
               kind="neutral"
               caption={
                 items.length
-                  ? `${totals.openCount} ${totals.openCount === 1 ? "item" : "items"} not bought yet`
-                  : "No items yet"
+                  ? tn(
+                      "{count} item not bought yet",
+                      "{count} items not bought yet",
+                      totals.openCount,
+                    )
+                  : t("No items yet")
               }
             />
             <StatCard
               className="min-w-[45%] flex-1"
-              label="Free after plan"
+              label={t("Free after plan")}
               value={Math.abs(totals.freeAfterPlan)}
               kind={totals.freeAfterPlan < 0 ? "expense" : "income"}
               caption={
                 totals.freeAfterPlan < 0
-                  ? "Over, once the plan is bought"
-                  : "Left minus still planned"
+                  ? t("Over, once the plan is bought")
+                  : t("Left minus still planned")
               }
             />
           </>
@@ -203,14 +211,14 @@ export default function BudgetScreen() {
           <>
             <StatCard
               className="min-w-[45%] flex-1"
-              label="Money back"
+              label={t("Money back")}
               value={totals.moneyBack}
               kind="income"
-              caption="Taken off what was spent"
+              caption={t("Taken off what was spent")}
             />
             <StatCard
               className="min-w-[45%] flex-1"
-              label={status.left < 0 ? "Over" : "Left"}
+              label={status.left < 0 ? t("Over") : t("Left")}
               value={Math.abs(status.left)}
               kind={status.left < 0 ? "expense" : "income"}
               caption={perDay ?? undefined}
@@ -224,14 +232,14 @@ export default function BudgetScreen() {
           endpoint={`/api/budgets/${budget.id}/transactions`}
           startDate={status.windowStart}
           endDate={status.windowEnd}
-          linked={transactions.map((t) => t.id)}
+          linked={transactions.map((tx) => tx.id)}
           onDone={() => setIsLinking(false)}
         />
       )}
 
       {splitting && (
         <Card className="gap-4 p-4">
-          <Text variant="heading">Count only part of it</Text>
+          <Text variant="heading">{t("Count only part of it")}</Text>
           <CountPartForm
             key={splitting.id}
             budget={budget}
@@ -243,7 +251,7 @@ export default function BudgetScreen() {
 
       {!budget.itemsEnabled ? null : openItem !== null ? (
         <Card className="gap-4 p-4">
-          <Text variant="heading">{editedItem ? "Edit item" : "Add to the list"}</Text>
+          <Text variant="heading">{editedItem ? t("Edit item") : t("Add to the list")}</Text>
           <BudgetItemForm
             key={editedItem?.id ?? "new"}
             budgetId={budget.id}
@@ -255,22 +263,27 @@ export default function BudgetScreen() {
       ) : (
         <Card className="overflow-hidden">
           <CardHeader
-            title="Items"
+            title={t("Items")}
             description={
               items.length
-                ? `Planned ${formatCurrency(totals.planned)} · bought ${totals.bought} of ${items.length}`
-                : "Plan what you want to buy"
+                ? t("Planned {amount} · bought {bought} of {count}", {
+                    amount: formatCurrency(totals.planned),
+                    bought: totals.bought,
+                    count: items.length,
+                  })
+                : t("Plan what you want to buy")
             }
             action={
               <Button variant="outline" size="sm" icon={Plus} onPress={() => setOpenItem("new")}>
-                Add item
+                {t("Add item")}
               </Button>
             }
           />
           {items.length === 0 ? (
             <Text className="px-5 pb-5 text-sm text-muted-foreground">
-              Add who or what you are buying for, with a planned amount. Tick items off by linking
-              the booking that paid for them.
+              {t(
+                "Add who or what you are buying for, with a planned amount. Tick items off by linking the booking that paid for them.",
+              )}
             </Text>
           ) : (
             <View className="border-t border-border">
@@ -286,8 +299,8 @@ export default function BudgetScreen() {
                 <View className="flex-row items-center gap-3 border-t border-border px-4 py-3">
                   <View className="size-5" />
                   <View className="flex-1">
-                    <Text className="text-sm">Not on the list</Text>
-                    <Text variant="caption">Other counted bookings</Text>
+                    <Text className="text-sm">{t("Not on the list")}</Text>
+                    <Text variant="caption">{t("Other counted bookings")}</Text>
                   </View>
                   <Text className="text-sm">{formatCurrency(totals.offList)}</Text>
                 </View>
@@ -299,13 +312,14 @@ export default function BudgetScreen() {
 
       <Card className="overflow-hidden">
         <CardHeader
-          title="Counted bookings"
-          description="Newest first. Money you got back is taken off."
+          title={t("Counted bookings")}
+          description={t("Newest first. Money you got back is taken off.")}
         />
         {transactions.length === 0 ? (
           <Text className="px-5 pb-5 text-sm text-muted-foreground">
-            Nothing counted yet. Bookings in the chosen categories appear here on their own. Others
-            can be added, and so can money you got back, like friends paying their share.
+            {t(
+              "Nothing counted yet. Bookings in the chosen categories appear here on their own. Others can be added, and so can money you got back, like friends paying their share.",
+            )}
           </Text>
         ) : (
           <View className="border-t border-border">
@@ -315,7 +329,7 @@ export default function BudgetScreen() {
                 <TransactionItem
                   key={row.id}
                   row={{ ...row, amount }}
-                  sub={row.type === "income" ? "Money back" : compactSubLine(row, describe)}
+                  sub={row.type === "income" ? t("Money back") : compactSubLine(row, describe)}
                   amountCaption={ofTotal}
                   onPress={() => openRow(row)}
                 />
@@ -339,7 +353,7 @@ function ItemRow({ item, spent, onPress }: ItemRowProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${item.title}, ${isDone ? "bought" : "not bought yet"}`}
+      accessibilityLabel={`${item.title}, ${isDone ? t("bought") : t("not bought yet")}`}
       disabled={item.isHidden}
       onPress={onPress}
       className="min-h-14 flex-row items-center gap-3 border-t border-border px-4 py-3 first:border-t-0 active:bg-muted"
@@ -364,7 +378,9 @@ function ItemRow({ item, spent, onPress }: ItemRowProps) {
         <Text className={cn("text-sm", !spent && "text-muted-foreground")}>
           {formatCurrency(spent)}
         </Text>
-        <Text variant="caption">of {formatCurrency(item.plannedAmount)}</Text>
+        <Text variant="caption">
+          {t("of {amount}", { amount: formatCurrency(item.plannedAmount) })}
+        </Text>
       </View>
     </Pressable>
   );

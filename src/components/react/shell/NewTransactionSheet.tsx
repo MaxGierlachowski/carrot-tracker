@@ -9,6 +9,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { t } from "@/lib/i18n";
 import type { TransactionType } from "@/shared/types";
 
 interface NewTransactionSheetProps {
@@ -38,19 +39,21 @@ export function NewTransactionSheet({
     >
       <SheetContent side="bottom" className="top-11 gap-0">
         <SheetHeader className="pb-2">
-          <SheetTitle>New transaction</SheetTitle>
-          <SheetDescription className="sr-only">Record an expense or an income.</SheetDescription>
+          <SheetTitle>{t("New transaction")}</SheetTitle>
+          <SheetDescription className="sr-only">
+            {t("Record an expense or an income.")}
+          </SheetDescription>
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-2">
           <ToggleGroup
             type="single"
-            aria-label="Transaction type"
+            aria-label={t("Transaction type")}
             value={type}
             onValueChange={(value) => value && onTypeChange(value as TransactionType)}
             className="w-full"
           >
-            <ToggleGroupItem value="expense">Expense</ToggleGroupItem>
-            <ToggleGroupItem value="income">Income</ToggleGroupItem>
+            <ToggleGroupItem value="expense">{t("Expense")}</ToggleGroupItem>
+            <ToggleGroupItem value="income">{t("Income")}</ToggleGroupItem>
           </ToggleGroup>
           <TransactionForm
             key={`${type}-${session}`}
