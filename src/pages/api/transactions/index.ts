@@ -1,3 +1,5 @@
+import { buildTransactionPage, transferRows } from "@/lib/transactionPage";
+import type { TransactionRow } from "@/lib/transactionQuery";
 import { getTrackerId, requireMembership, requireUser } from "@/server/auth";
 import { getAdminPb } from "@/server/db/pb";
 import { found, handle, json, parse, readBody } from "@/server/http";
@@ -9,16 +11,6 @@ import { materialize } from "@/server/services/recurring";
 import { detectTransfers } from "@/server/services/transfers";
 import type { TransactionQuery } from "@/shared/schemas";
 import { createTransactionBody, transactionQuery } from "@/shared/schemas";
-import type { MonthTotals, Transaction, TransferPair } from "@/shared/types";
-
-/**
- * A row of the list: either a transaction, or a single row standing in for a
- * matched transfer pair whose two legs are hidden.
- */
-type ListRow = Omit<Transaction, "type"> & {
-  type: Transaction["type"] | "transfer";
-  transferPair?: TransferPair;
-};
 
 /**
  * The main transaction list.
@@ -58,7 +50,7 @@ export const GET = handle(async ({ locals, cookies, url }) => {
   const all = await transactionsRepo.listAll(locals.pb, filter);
   const { pairs, hiddenIds } = await detectTransfers(locals.pb, trackerId, all, accounts);
 
-  let visible: ListRow[] = all.filter((t) => !hiddenIds.has(t.id));
+  let visible: TransactionRow[] = all.filter((t) => !hiddenIds.has(t.id));
 
   if (settings.aiEnabled) {
     const entries = await categorizationLog.forTransactions(
@@ -81,85 +73,9 @@ export const GET = handle(async ({ locals, cookies, url }) => {
     if (q.aiCategorized) visible = visible.filter((t) => t.ai);
   }
 
-  // A transfer is never AI-categorized, so it has no place in that view.
-  if (!q.aiCategorized) visible = [...visible, ...transferRows(all, pairs)];
-
-  // The type and category filters run here rather than in the database query so
-  // that they apply to the synthesized transfer rows too, and so that whether a
-  // transfer is recognised at all does not depend on which tab is open: pairing
-  // needs both legs, and a query for expenses alone would never see the income
-  // one, leaving the expense leg to masquerade as ordinary spending.
-  if (q.type) visible = visible.filter((t) => t.type === q.type);
-  if (q.category.length) {
-    const wanted = new Set(q.category);
-    visible = visible.filter((t) => wanted.has(t.category));
-  }
-  if (q.categoryStatus) visible = visible.filter((t) => t.categoryStatus === q.categoryStatus);
-
-  visible = sortTransactions(visible, q.sortBy, q.sortOrder);
-
-  const start = (q.page - 1) * q.perPage;
-  const items = visible.slice(start, start + q.perPage);
-
-  return json({
-    data: items,
-    total: visible.length,
-    page: q.page,
-    perPage: q.perPage,
-    transferPairs: pairs,
-    aiEnabled: settings.aiEnabled,
-    monthTotals: totalsByMonth(visible),
-  });
+  const page = buildTransactionPage(visible, transferRows(all, pairs), q);
+  return json({ ...page, transferPairs: pairs, aiEnabled: settings.aiEnabled });
 });
-
-/**
- * One row per matched pair, built from the expense leg so the row carries real
- * record timestamps and sorts alongside everything else.
- */
-function transferRows(all: Transaction[], pairs: TransferPair[]): ListRow[] {
-  const byId = new Map(all.map((t) => [t.id, t]));
-  return pairs.flatMap((pair) => {
-    const leg = byId.get(pair.expenseId);
-    if (!leg) return [];
-    return [
-      {
-        ...leg,
-        type: "transfer" as const,
-        amount: pair.amount,
-        category: pair.category,
-        transferPair: pair,
-      },
-    ];
-  });
-}
-
-/** Spending and income of the whole filtered set, per `YYYY-MM`, for the list's month headers. */
-function totalsByMonth(rows: ListRow[]): Record<string, MonthTotals> {
-  const totals: Record<string, MonthTotals> = {};
-  for (const row of rows) {
-    if (row.type === "transfer") continue;
-    const month = row.date.slice(0, 7);
-    const entry = (totals[month] ??= { expenses: 0, income: 0 });
-    if (row.type === "expense") entry.expenses += row.amount;
-    else entry.income += row.amount;
-  }
-  return totals;
-}
-
-function sortTransactions(rows: ListRow[], by: string, order: "asc" | "desc"): ListRow[] {
-  const dir = order === "asc" ? 1 : -1;
-  const compare: Record<string, (a: ListRow, b: ListRow) => number> = {
-    date: (a, b) => a.date.localeCompare(b.date),
-    amount: (a, b) => a.amount - b.amount,
-    description: (a, b) => a.description.localeCompare(b.description),
-    category: (a, b) => a.category.localeCompare(b.category),
-    created: (a, b) => a.created.localeCompare(b.created),
-    confidence: (a, b) => (a.ai?.confidence ?? -1) - (b.ai?.confidence ?? -1),
-  };
-  const cmp = compare[by] ?? compare.date!;
-  // `created` breaks ties so paging through equal values is stable.
-  return [...rows].sort((a, b) => cmp(a, b) * dir || b.created.localeCompare(a.created));
-}
 
 export const POST = handle(async ({ request, locals, cookies }) => {
   const user = requireUser(locals);

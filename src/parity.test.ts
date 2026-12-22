@@ -8,6 +8,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { routes } from "@/lib/demo/routes";
 import { type ScreenKey, screens } from "@/lib/navigation";
 
 const root = join(import.meta.dirname, "..");
@@ -17,6 +18,17 @@ const root = join(import.meta.dirname, "..");
  * here is a feature the app does not have.
  */
 const webOnly: Record<string, string> = {};
+
+/** Routes the demo does not answer itself, each with the reason. It says so when asked. */
+const notInDemo: Record<string, string> = {
+  "/api/auth/login": "Signing in leaves the demo",
+  "/api/auth/signup": "Signing up leaves the demo",
+  "/api/bank/complete": "Connecting a bank needs a real bank",
+  "/api/trackers/:id/invite": "An invitation is an email",
+  "/api/invitations/:id/resend": "An invitation is an email",
+  "/api/invitations/:id/:id": "Nobody invites the demo",
+  "/api/trackers/:id/leave": "The demo has only this one tracker",
+};
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -86,6 +98,13 @@ describe("web and app parity", () => {
     const covered = calledBy(["app/src"]);
     const missing = [...web].filter((e) => !covered.has(e) && !(e in webOnly)).sort();
     expect(missing, "Build these in the app too, or explain them in webOnly").toEqual([]);
+  });
+
+  it("the demo answers every API route the app calls", () => {
+    const shape = (path: string) => path.replace(/:\w+/g, ":id");
+    const answered = new Set(Object.keys(routes).map((r) => shape(`/api${r.split(" ")[1]}`)));
+    const missing = [...calledBy(["app/src"])].filter((e) => !answered.has(e) && !(e in notInDemo));
+    expect(missing.sort(), "Answer these in src/lib/demo/routes.ts").toEqual([]);
   });
 
   it("lists no web-only route that the app already calls", () => {

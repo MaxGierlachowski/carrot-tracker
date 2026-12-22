@@ -30,6 +30,12 @@ sends them back (`src/lib/cookies.ts`, `src/lib/session.ts`). No server change
 was needed. The default server is `https://tracker.hosting.home.mxgi.io`; it can
 be changed on the sign in screen.
 
+## Demo
+
+"Try the demo" on the sign in screen opens the app with sample data and no account, for the
+store reviewers. `carrottracker://demo` does the same. Everything stays on the device; "End demo"
+under More leaves it. See "Demo mode" in [AGENTS.md](../AGENTS.md).
+
 ## Screens
 
 The tabs are Overview, Transactions, Statistics and More. More holds every

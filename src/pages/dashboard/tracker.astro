@@ -4,13 +4,12 @@ import OverviewPage from "@/components/react/overview/OverviewPage";
 import { FilterBar } from "@/components/react/shared/FilterBar";
 import DashboardLayout from "@/layouts/DashboardLayout.astro";
 import { t } from "@/lib/i18n";
-import * as trackers from "@/server/repositories/trackers";
+import { currentTracker } from "@/server/currentTracker";
 
 const startDate = Astro.url.searchParams.get("start_date") || undefined;
 const endDate = Astro.url.searchParams.get("end_date") || undefined;
 const accountId = Astro.url.searchParams.get("account_id") || null;
-const trackerId = Astro.cookies.get("current_tracker_id")?.value ?? undefined;
-const tracker = trackerId ? await trackers.getById(Astro.locals.pb, trackerId) : null;
+const tracker = await currentTracker(Astro.locals, Astro.cookies);
 ---
 
 <DashboardLayout

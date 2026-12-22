@@ -35,6 +35,8 @@ export interface ServerLocals {
   /** PocketBase client acting as the signed-in user, or anonymous. */
   pb: PocketBase;
   user: AuthUser | null;
+  /** Set while a signed-out visitor looks around the demo. */
+  demoId?: string;
 }
 
 /** The signed-in user, or a 401. Middleware has already validated the token. */

@@ -2224,4 +2224,19 @@ export const de: Record<string, string> = {
   "This cannot be undone.": "Das lässt sich nicht rückgängig machen.",
   "Your account is deleted.": "Dein Konto ist gelöscht.",
   "Enter your password to confirm.": "Gib zur Bestätigung dein Passwort ein.",
+  "A tracker must keep at least one account": "Ein Tracker braucht mindestens ein Konto",
+  // Demo mode, web and app
+  "Try the demo": "Demo ansehen",
+  "Sample data, no account needed.": "Beispieldaten, ganz ohne Konto.",
+  "End demo": "Demo beenden",
+  "Sample data": "Beispieldaten",
+  "Sample data. Nothing you do here leaves this device.":
+    "Beispieldaten. Nichts, was du hier tust, verlässt dieses Gerät.",
+  "Not available in the demo. It works with your own account.":
+    "In der Demo nicht verfügbar. Mit einem eigenen Konto geht das.",
+  "This is the demo, so your message stays on this device.":
+    "Das ist die Demo, deine Nachricht bleibt also auf diesem Gerät.",
+  "Use the sample statement": "Beispielauszug verwenden",
+  "Sample statement": "Beispielauszug",
+  "The demo brings its own statement": "Die Demo bringt einen eigenen Auszug mit",
 };

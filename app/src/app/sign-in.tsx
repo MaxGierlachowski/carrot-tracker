@@ -188,6 +188,15 @@ export default function SignIn() {
               </Button>
             </Card>
           )}
+
+          <View className="gap-2">
+            <Button variant="outline" size="lg" onPress={() => session.startDemo()}>
+              {t("Try the demo")}
+            </Button>
+            <Text variant="caption" className="text-center">
+              {t("Sample data, no account needed.")}
+            </Text>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

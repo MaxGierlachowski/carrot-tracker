@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 export interface ShellUser {
   email: string;
   name: string | null;
+  isDemo?: boolean;
 }
 
 const themes: { value: ThemePreference; label: Message; icon: typeof Sun }[] = [
@@ -41,6 +42,8 @@ function useThemePreference() {
 export function displayName(user: ShellUser): string {
   return user.name?.trim() || user.email.split("@")[0] || user.email;
 }
+
+const signOutLabel = (user: ShellUser) => (user.isDemo ? t("End demo") : t("Sign out"));
 
 function UserAvatar({ user }: { user: ShellUser }) {
   return (
@@ -108,7 +111,7 @@ export function UserMenu({ user }: { user: ShellUser }) {
           <DropdownMenuSeparator />
           <DropdownMenuItem className="min-h-9" onSelect={() => signOut.current?.requestSubmit()}>
             <LogOut />
-            {t("Sign out")}
+            {signOutLabel(user)}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -172,7 +175,7 @@ export function UserPanel({ user, className }: { user: ShellUser; className?: st
             className="inline-flex h-11 items-center gap-2 rounded-md border border-input bg-card px-4 text-sm font-medium transition-colors outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <LogOut className="size-4" />
-            {t("Sign out")}
+            {signOutLabel(user)}
           </button>
         </form>
       </div>

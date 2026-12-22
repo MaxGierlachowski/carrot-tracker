@@ -256,6 +256,16 @@ export default function AuthForm({ errorMessage: urlError, returnTo, isVerified 
           ? t("New here? A verification link is sent after sign up.")
           : t("We send a verification link before your first sign in.")}
       </p>
+
+      {/* A form, not a link: links are prefetched, which would start the demo. */}
+      <form action="/demo" data-astro-reload className="flex flex-col gap-2 border-t pt-4">
+        <Button type="submit" size="lg" variant="outline" className="w-full">
+          {t("Try the demo")}
+        </Button>
+        <p className="text-center text-sm text-muted-foreground">
+          {t("Sample data, no account needed.")}
+        </p>
+      </form>
     </section>
   );
 }

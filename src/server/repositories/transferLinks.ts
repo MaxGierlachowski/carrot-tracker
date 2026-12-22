@@ -1,19 +1,11 @@
 /** Transfer links: two transactions recorded as one move between own accounts. */
 import type PocketBase from "pocketbase";
 
+import type { TransferLink } from "@/lib/transferPairs";
 import type { Id } from "@/shared/types";
 
 import { f } from "../db/filter";
 import { findInTracker } from "../db/scoped";
-
-export interface TransferLink {
-  id: Id;
-  expenseId: Id;
-  incomeId: Id;
-  confidence: number;
-  matchedBy: "auto" | "manual";
-  status: "active" | "unlinked";
-}
 
 interface TransferLinkRecord {
   id: string;
