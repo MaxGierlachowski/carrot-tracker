@@ -217,6 +217,14 @@ export interface TrackerMember {
   joined: string;
 }
 
+/** What deleting the account does to the user's trackers, by name. */
+export interface AccountDeletionPreview {
+  /** Only the user belongs to these. */
+  deleted: string[];
+  /** Shared ones; `newOwner` is set when the user owns it now. */
+  kept: { name: string; newOwner: string | null }[];
+}
+
 /** Tracker settings as sent to the client. The AI key is never included; only
  *  whether one is stored. */
 /** Which model answers AI categorization first; set by the server environment. */
