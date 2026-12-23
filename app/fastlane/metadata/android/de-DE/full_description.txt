@@ -28,6 +28,6 @@ AUTOMATISCHE KATEGORIEN
 Auf Wunsch schlägt eine KI für neue Buchungen eine Kategorie vor. Sie lernt aus deinen eigenen Korrekturen.
 
 PRIVAT VON GRUND AUF
-Keine Werbung, keine Analyse, kein Verkauf von Daten. Deine Daten bleiben auf dem Carrot Tracker Server, bei dem du dich anmeldest.
+Keine Werbung, kein Verkauf von Daten, Nutzungsstatistik nur mit deiner Zustimmung. Deine Daten bleiben auf dem Carrot Tracker Server, bei dem du dich anmeldest.
 
 Carrot Tracker braucht ein Konto auf einem Carrot Tracker Server. Heller und dunkler Modus werden unterstützt.

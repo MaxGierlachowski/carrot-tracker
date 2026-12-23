@@ -118,6 +118,9 @@ read -r width height < <(adb shell wm size | grep -o "[0-9]*x[0-9]*" | tail -1 |
 adb logcat -c
 adb shell am start -W -n "$package/.MainActivity"
 sleep 20
+# Release builds first ask about usage data (docs/analytics.md). CI says no, so it sends nothing.
+dump
+if grep -q 'text="No, thanks"' ui.xml; then tap "No, thanks"; fi
 expect "Sign in screen" "Sign in"
 
 if [ -n "$server" ]; then

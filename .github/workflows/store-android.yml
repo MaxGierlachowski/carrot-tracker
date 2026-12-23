@@ -80,6 +80,9 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://carrot-tracker.hosting.home.mxgi.io' }}
+          # Opt-in product analytics (docs/analytics.md); builds without them send nothing.
+          EXPO_PUBLIC_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://analytics.hosting.home.mxgi.io/api' }}
+          EXPO_PUBLIC_ANALYTICS_SECRET: ${{ secrets.ANALYTICS_CLIENT_SECRET }}
         run: ./gradlew bundleRelease --no-daemon
 
       - name: Check the signing certificate

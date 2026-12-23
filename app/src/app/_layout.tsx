@@ -11,8 +11,10 @@ import { View } from "react-native";
 
 import { screens } from "@/lib/navigation";
 
+import { AnalyticsConsent } from "~/components/AnalyticsConsent";
 import { Button } from "~/components/ui/button";
 import { Text } from "~/components/ui/text";
+import { startAnalytics, useScreenViews } from "~/lib/analytics";
 import { resetFilters } from "~/lib/filters";
 import { queryClient } from "~/lib/queryClient";
 import { session, useSession } from "~/lib/session";
@@ -99,6 +101,12 @@ function Navigator({ isSignedIn }: { isSignedIn: boolean }) {
   );
 }
 
+/** Screen views and, on the first start, the question whether usage data may be sent. */
+function Analytics() {
+  useScreenViews();
+  return <AnalyticsConsent />;
+}
+
 export default function RootLayout() {
   const { isLoaded, jar } = useSession();
   const isDark = useIsDark();
@@ -114,6 +122,9 @@ export default function RootLayout() {
     if (isLoaded) SplashScreen.hideAsync().catch(() => {});
   }, [isLoaded]);
 
+  // After the session, so the first start can tell a new install from an update.
+  useEffect(() => (isLoaded ? startAnalytics() : undefined), [isLoaded]);
+
   // Signing out leaves nothing of the previous account in memory.
   const isSignedIn = Boolean(jar.pb_auth);
   useEffect(() => {
@@ -128,6 +139,7 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <StatusBar style={isDark ? "light" : "dark"} />
       <Navigator key={language} isSignedIn={isSignedIn} />
+      <Analytics />
     </QueryClientProvider>
   );
 }

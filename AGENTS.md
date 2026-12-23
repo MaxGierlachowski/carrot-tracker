@@ -209,7 +209,8 @@ server-side. Nothing sensitive reaches the client bundle.
 - **Domains** are `<identifier>.hosting.home.mxgi.io`: <https://carrot-tracker.hosting.home.mxgi.io>
   for web and API, <https://pocketbase.carrot-tracker.hosting.home.mxgi.io> for PocketBase. Shared
   services: <https://support.hosting.home.mxgi.io> (Chatwoot) and
-  <https://analytics.hosting.home.mxgi.io> (OpenPanel, not connected here).
+  <https://analytics.hosting.home.mxgi.io> (OpenPanel, used by the mobile app only, see
+  `docs/analytics.md`).
 
 Exceptions, do not rename them:
 
@@ -355,6 +356,14 @@ messages from the server.
 - Format dates with `@/lib/format`. AI prompts and the MCP tools stay English.
 - The web keeps the choice in the `language` cookie, the app in secure storage. Without one, the
   browser or the device decides.
+
+## Product analytics
+
+The mobile app sends usage events to OpenPanel, only after the user agrees (`app/src/lib/analytics.ts`).
+`docs/analytics.md` lists every event and the store privacy answers. Never send amounts, balances,
+budgets, categories, descriptions, merchants, banks, account or trip names, server addresses or
+anything else people type. A new event goes into that list; new kinds of data also into the privacy
+policy (`src/components/legal/Privacy*.astro`).
 
 ## Component and page conventions
 

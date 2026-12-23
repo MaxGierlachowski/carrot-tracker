@@ -16,6 +16,7 @@ import { Segmented } from "~/components/ui/segmented";
 import { Switch } from "~/components/ui/switch";
 import { Text } from "~/components/ui/text";
 import { SurpriseField } from "~/components/SurpriseField";
+import { track } from "~/lib/analytics";
 import { api } from "~/lib/api";
 import { remindBudgets } from "~/lib/budgetReminders";
 import { useAccounts } from "~/lib/queries";
@@ -57,6 +58,7 @@ export default function Add() {
     setError(null);
     try {
       const saved = await saveDraft(api, type, draft);
+      track("transaction_added", { source: "manual" });
       await invalidateMoney();
       router.back();
       if (saved) void remindBudgets(saved.id);

@@ -12,6 +12,7 @@ import { Card } from "~/components/ui/card";
 import { Field, Input } from "~/components/ui/input";
 import { Segmented } from "~/components/ui/segmented";
 import { Text } from "~/components/ui/text";
+import { track } from "~/lib/analytics";
 import { api } from "~/lib/api";
 import { session, useSession } from "~/lib/session";
 
@@ -43,6 +44,7 @@ export default function SignIn() {
     session.setServerUrl(server);
     try {
       await signUp(api, email.trim(), password);
+      track("signed_up");
       setSentTo(email.trim());
     } catch (err) {
       setError(errorMessage(err, t("The account could not be created. Try again.")));
@@ -61,8 +63,8 @@ export default function SignIn() {
         password,
       });
       session.setUser(user);
-      if (!session.isSignedIn())
-        setError(t("The server did not start a session. Check the address."));
+      if (session.isSignedIn()) track("signed_in");
+      else setError(t("The server did not start a session. Check the address."));
     } catch (err) {
       setError(errorMessage(err, t("Could not sign in")));
     } finally {
@@ -190,7 +192,15 @@ export default function SignIn() {
           )}
 
           <View className="gap-2">
-            <Button variant="outline" size="lg" onPress={() => session.startDemo()}>
+            <Button
+              variant="outline"
+              size="lg"
+              onPress={() => {
+                // Tracked before the demo starts: inside it nothing leaves the device.
+                track("demo_started");
+                session.startDemo();
+              }}
+            >
               {t("Try the demo")}
             </Button>
             <Text variant="caption" className="text-center">

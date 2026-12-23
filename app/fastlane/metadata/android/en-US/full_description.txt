@@ -28,6 +28,6 @@ AUTOMATIC CATEGORIES
 Optionally let AI suggest a category for new bookings. It learns from your own corrections.
 
 PRIVATE BY DESIGN
-No ads, no analytics, no selling of data. Your data stays on the Carrot Tracker server you sign in to.
+No ads, no selling of data, usage statistics only with your consent. Your data stays on the Carrot Tracker server you sign in to.
 
 Carrot Tracker needs an account on a Carrot Tracker server. Light and dark mode are supported.
