@@ -30,6 +30,10 @@ const PASSWORD = process.env.POCKETBASE_ADMIN_PASSWORD;
 const live = Boolean(URL && EMAIL && PASSWORD);
 
 const TODAY = todayIso();
+// Payments fall on today's day of the month, so the last one is about a month old whatever the date.
+// Fixed days early in the month were more than 1.5 periods old late in the month, and the detection
+// treats such a subscription as ended.
+const DAY = Math.max(2, Math.min(Number(TODAY.slice(8, 10)), 28));
 
 /** The same day-of-month `monthsBack` months ago, clamped to the month. */
 function monthsAgo(monthsBack: number, day: number): string {
@@ -317,13 +321,13 @@ describe.skipIf(!live)("recurring reconciliation (live PocketBase)", () => {
   it("suggests, accepts and dismisses a detected subscription", async () => {
     for (let back = 6; back >= 1; back--) {
       await bankRow(
-        monthsAgo(back, back % 2 ? 3 : 4),
+        monthsAgo(back, back % 2 ? DAY - 1 : DAY),
         "SEPA-Lastschrift Spotify AB Rg 4711",
         10.99,
       );
     }
     for (const back of [3, 2, 1]) {
-      await bankRow(monthsAgo(back, 10), "SEPA-Lastschrift Vodafone GmbH Kd-Nr 1234", 39.99);
+      await bankRow(monthsAgo(back, DAY), "SEPA-Lastschrift Vodafone GmbH Kd-Nr 1234", 39.99);
     }
     const found = await listSuggestions(pb, trackerId);
     const spotify = found.find((s) => s.merchantKey === "spotify")!;
@@ -337,7 +341,7 @@ describe.skipIf(!live)("recurring reconciliation (live PocketBase)", () => {
 
     await materialize(pb, trackerId, userId);
     const generated = (await rowsOf(accepted!.template)).filter((r) => r.generated);
-    expect(generated.every((r) => r.date > monthsAgo(1, 4))).toBe(true);
+    expect(generated.every((r) => r.date > monthsAgo(1, DAY))).toBe(true);
 
     const vodafone = found.find((s) => s.merchantKey === "vodafone")!;
     expect(vodafone).toBeDefined();
