@@ -28,6 +28,7 @@ import { Card, CardHeader } from "~/components/ui/card";
 import { Field } from "~/components/ui/input";
 import { Icon } from "~/components/ui/icon";
 import { Text } from "~/components/ui/text";
+import { track } from "~/lib/analytics";
 import { api } from "~/lib/api";
 import { notifyError } from "~/lib/feedback";
 import { session } from "~/lib/session";
@@ -108,6 +109,7 @@ export default function ImportStatement() {
         rows.filter((r) => selected.has(r.key)),
         accountId,
       );
+      track("statement_imported");
       invalidateMoney();
       setPhase({ step: "done", outcome });
     } catch (err) {

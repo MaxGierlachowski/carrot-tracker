@@ -8,6 +8,7 @@ import { draftToBody, type SeriesDraft, validateDraft } from "@/lib/recurring/dr
 import { parseRepeatKey, repeatKey, repeatLabel, repeatPresets } from "@/lib/recurring/summary";
 import type { TransactionType, WeekendRoll } from "@/shared/types";
 
+import { track } from "~/lib/analytics";
 import { api } from "~/lib/api";
 import { notify } from "~/lib/feedback";
 import { invalidateMoney } from "~/lib/queryClient";
@@ -64,7 +65,10 @@ export function SeriesForm({ initial }: { initial: SeriesDraft }) {
     try {
       const { type, ...body } = draftToBody(draft);
       if (draft.id) await api.put(`/api/recurring/${draft.id}`, body);
-      else await api.post("/api/recurring", { type, ...body });
+      else {
+        await api.post("/api/recurring", { type, ...body });
+        track("recurring_created", { source: "new" });
+      }
       notify(
         isEdit
           ? t("Series saved")

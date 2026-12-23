@@ -2239,4 +2239,14 @@ export const de: Record<string, string> = {
   "Use the sample statement": "Beispielauszug verwenden",
   "Sample statement": "Beispielauszug",
   "The demo brings its own statement": "Die Demo bringt einen eigenen Auszug mit",
+  // app/src/components/AnalyticsConsent.tsx and the More screen
+  "Help improve Carrot Tracker?": "Hilfst du, Carrot Tracker besser zu machen?",
+  "May we see which screens and features you use, for example that a bank was connected or a budget created? The data runs under a random number, stays on our own server and is never sold. Amounts, categories, merchants, banks, account names and your email are never included.":
+    "Dürfen wir sehen, welche Seiten und Funktionen du nutzt, zum Beispiel dass eine Bank verbunden oder ein Budget angelegt wurde? Die Daten laufen unter einer Zufallsnummer, liegen nur auf unserem eigenen Server und werden nie verkauft. Beträge, Kategorien, Händler, Banken, Kontonamen und deine E-Mail-Adresse sind nie dabei.",
+  "You can change this under More at any time.": "Du kannst das jederzeit unter Mehr ändern.",
+  "No, thanks": "Nein, danke",
+  "Yes, sure": "Ja, gern",
+  "Share usage data": "Nutzungsdaten teilen",
+  "Helps improve Carrot Tracker. Never amounts, names or banks.":
+    "Hilft, Carrot Tracker besser zu machen. Nie Beträge, Namen oder Banken.",
 };

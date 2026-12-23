@@ -20,6 +20,7 @@ import { Card } from "~/components/ui/card";
 import { Field, Input } from "~/components/ui/input";
 import { Switch } from "~/components/ui/switch";
 import { Text } from "~/components/ui/text";
+import { track } from "~/lib/analytics";
 import { api } from "~/lib/api";
 import { notify, notifyError } from "~/lib/feedback";
 import { invalidateMoney } from "~/lib/queryClient";
@@ -95,6 +96,7 @@ function ConvertForm({ source }: { source: Transaction }) {
         accountId: source.accountId,
         additionalTransactionIds: candidates.map((tx) => tx.id).filter((id) => !excluded.has(id)),
       });
+      track("recurring_created", { source: "transaction" });
       notify(t("{name} is now a series", { name: name.trim() }));
       await invalidateMoney();
       router.dismiss(2);

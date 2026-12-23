@@ -37,12 +37,14 @@ import type { ThemePreference } from "@/lib/theme";
 
 import { Divider, ListRow } from "~/components/ListRow";
 import { Screen } from "~/components/Screen";
+import { SwitchRow } from "~/components/SwitchRow";
 import { TrackerBar } from "~/components/TrackerBar";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { Icon } from "~/components/ui/icon";
 import { Segmented } from "~/components/ui/segmented";
 import { Text } from "~/components/ui/text";
+import { analyticsAvailable, setAnalyticsConsent, useAnalytics } from "~/lib/analytics";
 import { useCurrentTracker, useHasSupport } from "~/lib/queries";
 import { session, useSession } from "~/lib/session";
 import { restoreThemePreference, setThemePreference } from "~/lib/themePreference";
@@ -109,6 +111,7 @@ export default function More() {
   const { isOwner } = useCurrentTracker();
   const { data: hasSupport = false } = useHasSupport();
   const language = useLanguagePreference();
+  const { consent } = useAnalytics();
   const [theme, setTheme] = useState<ThemePreference>("system");
 
   useEffect(() => {
@@ -169,6 +172,17 @@ export default function More() {
             onChange={setLanguagePreference}
           />
         </Card>
+
+        {analyticsAvailable && (
+          <Card className="p-4">
+            <SwitchRow
+              label={t("Share usage data")}
+              hint={t("Helps improve Carrot Tracker. Never amounts, names or banks.")}
+              value={consent === true}
+              onChange={setAnalyticsConsent}
+            />
+          </Card>
+        )}
 
         {!isDemo && (
           <Card className="overflow-hidden">

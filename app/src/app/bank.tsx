@@ -25,6 +25,7 @@ import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Text } from "~/components/ui/text";
+import { track } from "~/lib/analytics";
 import { api } from "~/lib/api";
 import { connectBank, describeOutcome } from "~/lib/bankLink";
 import { confirm, notify, notifyError } from "~/lib/feedback";
@@ -77,6 +78,7 @@ export default function BankSync() {
   const sync = (c: BankConnection) =>
     run(`sync-${c.id}`, async () => {
       const outcome = await api.post<SyncOutcome>(`/api/bank/connections/${c.id}/sync`);
+      track("bank_synced");
       notify(summarizeSync(outcome));
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
       queryClient.invalidateQueries({ queryKey: ["summary"] });

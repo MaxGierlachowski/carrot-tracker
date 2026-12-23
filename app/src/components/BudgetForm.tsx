@@ -6,6 +6,7 @@ import { errorMessage } from "@/lib/api-client";
 import { budgetBody, budgetDraftOf, periodOptions, toggled, warnOptions } from "@/lib/budgetView";
 import type { Budget } from "@/shared/types";
 
+import { track } from "~/lib/analytics";
 import { api } from "~/lib/api";
 import { notify } from "~/lib/feedback";
 import { invalidateMoney } from "~/lib/queryClient";
@@ -43,6 +44,7 @@ export function BudgetForm({ budget, onSaved, onCancel }: BudgetFormProps) {
       const saved = budget
         ? await api.patch<Budget>(`/api/budgets/${budget.id}`, body)
         : await api.post<Budget>("/api/budgets", body);
+      if (!budget) track("budget_created");
       invalidateMoney();
       notify(budget ? t("Budget saved") : t("{title} created", { title: saved.title }));
       onSaved(saved);
