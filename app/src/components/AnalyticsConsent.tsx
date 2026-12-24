@@ -14,9 +14,9 @@ const PRIVACY_URL = `${DEFAULT_SERVER_URL}/privacy`;
 
 /** Asks once whether usage data may be sent. Both answers are equally easy; closing counts as no. */
 export function AnalyticsConsent() {
-  const { consent, isLoaded } = useAnalytics();
+  const { consent, loaded } = useAnalytics();
   const answer = useRef(false);
-  if (!analyticsAvailable || !isLoaded || consent !== null) return null;
+  if (!analyticsAvailable || !loaded || consent !== null) return null;
 
   const close = () => setAnalyticsConsent(answer.current);
   const choose = (yes: boolean) => {

@@ -3,6 +3,7 @@ import { msg, t } from "@/lib/i18n";
 import "../global.css";
 
 import { QueryClientProvider } from "@tanstack/react-query";
+import { useScreenViews } from "@mxgi/app-kit/screens";
 import { type ErrorBoundaryProps, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -15,7 +16,7 @@ import { AnalyticsConsent } from "~/components/AnalyticsConsent";
 import { AppUpdates } from "~/components/AppUpdates";
 import { Button } from "~/components/ui/button";
 import { Text } from "~/components/ui/text";
-import { startAnalytics, useScreenViews } from "~/lib/analytics";
+import { startAnalytics, track } from "~/lib/analytics";
 import { resetFilters } from "~/lib/filters";
 import { queryClient } from "~/lib/queryClient";
 import { session, useSession } from "~/lib/session";
@@ -104,7 +105,7 @@ function Navigator({ isSignedIn }: { isSignedIn: boolean }) {
 
 /** Screen views and, on the first start, the question whether usage data may be sent. */
 function Analytics() {
-  useScreenViews();
+  useScreenViews(track);
   return <AnalyticsConsent />;
 }
 

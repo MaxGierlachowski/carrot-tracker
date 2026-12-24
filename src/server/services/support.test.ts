@@ -29,17 +29,20 @@ interface Conversation {
 
 /** Chatwoot's client API in memory. */
 const contacts = new Map<string, Conversation[]>();
+const createdWith: Array<Record<string, unknown>> = [];
 let nextId = 1;
 const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 beforeEach(() => {
   vi.useRealTimers();
   contacts.clear();
+  createdWith.length = 0;
   sentTo.length = 0;
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const path = url.replace("https://chat.example.com/public/api/v1/inboxes/inbox-1/contacts", "");
     const body = init.body ? JSON.parse(String(init.body)) : null;
     if (path === "") {
+      createdWith.push(body);
       if (!contacts.has(body.source_id)) contacts.set(body.source_id, []);
       return answer({ source_id: body.source_id });
     }
@@ -82,6 +85,7 @@ const reply = (user: AuthUser, extra = {}) => ({
   event: "message_created",
   message_type: "outgoing",
   private: false,
+  content: "Hello!",
   conversation: {
     custom_attributes: { language: "de" },
     meta: { sender: { email: user.email } },
@@ -112,6 +116,13 @@ describe("/api/support/messages", () => {
     expect(status).toBe(201);
     expect(conversations).toHaveLength(2);
     expect(texts(body)).toEqual(["Hi", "Still there?", "Another one"]);
+  });
+
+  it("only names a verified address, since Chatwoot joins contacts by it", async () => {
+    const user = newUser();
+    await call(messages.POST, user, { text: "Hi" });
+    await call(messages.POST, { ...newUser(), verified: false }, { text: "Hi" });
+    expect(createdWith.map((contact) => contact.email)).toEqual([user.email, undefined]);
   });
 
   it("marks answers from the team and keeps users apart", async () => {
@@ -164,6 +175,15 @@ describe("/api/support/webhook", () => {
     vi.advanceTimersByTime(60_000);
     await send();
     expect(sentTo).toHaveLength(2);
+  });
+
+  it("finds an unverified address in the conversation", async () => {
+    const conversation = {
+      custom_attributes: { language: "en", email: "new@example.com" },
+      meta: { sender: { email: null } },
+    };
+    await call(webhook.POST, null, reply(newUser(), { conversation }), webhookSecret());
+    expect(sentTo).toEqual(["en new@example.com"]);
   });
 
   it("ignores private notes and the user's own messages", async () => {

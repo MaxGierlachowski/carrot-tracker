@@ -2,9 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import * as SecureStore from "expo-secure-store";
 
 import { AnalyticsConsent } from "~/components/AnalyticsConsent";
-import { getAnalytics, restoreAnalytics } from "~/lib/analytics";
+import { analytics } from "~/lib/analytics";
 
-jest.mock("expo-crypto", () => ({ randomUUID: () => "random-id" }));
 // A build with an analytics server.
 jest.mock("~/lib/analytics", () => ({
   ...jest.requireActual("~/lib/analytics"),
@@ -14,7 +13,7 @@ jest.mock("~/lib/analytics", () => ({
 beforeEach(async () => {
   globalThis.fetch = jest.fn(async () => ({ status: 200 })) as never;
   await SecureStore.deleteItemAsync("carrot-analytics");
-  await restoreAnalytics();
+  await analytics.reload();
 });
 
 test.each([
@@ -24,6 +23,6 @@ test.each([
   await render(<AnalyticsConsent />);
   expect(screen.getByText("Help improve Carrot Tracker?")).toBeTruthy();
   await act(async () => fireEvent.press(screen.getByText(label)));
-  await waitFor(() => expect(getAnalytics().consent).toBe(consent));
+  await waitFor(() => expect(analytics.getState().consent).toBe(consent));
   expect(screen.queryByText(label)).toBeNull();
 });
