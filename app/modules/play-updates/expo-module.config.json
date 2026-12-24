@@ -1,6 +1,0 @@
-{
-  "platforms": ["android"],
-  "android": {
-    "modules": ["io.mxgi.playupdates.PlayUpdatesModule"]
-  }
-}

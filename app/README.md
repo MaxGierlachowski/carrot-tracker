@@ -79,8 +79,8 @@ is the Android versionCode, so each release installs over the previous one.
 Releases are signed with the shared upload key, the same for all apps of the
 account. It lives only in the repository secrets: `ANDROID_KEYSTORE_BASE64`
 (a PKCS12 keystore, base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`
-(`upload`) and `ANDROID_KEY_PASSWORD`. `plugins/withUploadSigning.js` reads them
-at build time. Without them CI signs test builds with the public debug key and
+(`upload`) and `ANDROID_KEY_PASSWORD`. The config plugin of
+[app-kit](https://github.com/MaxGierlachowski/app-kit) reads them at build time. Without them CI signs test builds with the public debug key and
 publishes no release.
 
 ## Stores

@@ -8,6 +8,10 @@ module.exports = ({ config }) => {
   return {
     ...config,
     android,
-    plugins: [...config.plugins, "./plugins/withUploadSigning", "./plugins/withLocalCleartext"],
+    plugins: [
+      ...config.plugins,
+      ["@mxgi/app-kit/app.plugin.js", { androidSigning: true }],
+      "./plugins/withLocalCleartext",
+    ],
   };
 };
