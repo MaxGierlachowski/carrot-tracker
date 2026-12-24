@@ -11,6 +11,7 @@ coverage
 app/node_modules
 app/android
 app/ios
+app/modules/*/android/build
 app/.expo
 app/dist
 app/src/uniwind-types.d.ts

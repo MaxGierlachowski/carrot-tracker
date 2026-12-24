@@ -17,7 +17,7 @@ export const DEFAULT_SERVER_URL =
 const STORAGE_KEY = "carrot-session";
 
 /** Stands in for the session cookie while the demo runs; no server ever sees it. */
-const DEMO_SESSION = "demo";
+export const DEMO_SESSION = "demo";
 
 export interface SessionState {
   serverUrl: string;

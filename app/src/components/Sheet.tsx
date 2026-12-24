@@ -2,6 +2,8 @@ import { t } from "@/lib/i18n";
 import type { ReactNode } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 
+import { useCountSheet } from "~/lib/openSheets";
+
 import { Text } from "./ui/text";
 
 interface SheetProps {
@@ -13,6 +15,7 @@ interface SheetProps {
 
 /** A panel from the bottom edge, the phone's version of the web's popovers and dialogs. */
 export function Sheet({ title, isOpen, onClose, children }: SheetProps) {
+  useCountSheet(isOpen);
   return (
     <Modal visible={isOpen} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable className="flex-1 justify-end bg-black/40" onPress={onClose}>
