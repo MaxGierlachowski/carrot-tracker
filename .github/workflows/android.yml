@@ -86,25 +86,18 @@ jobs:
           EXPO_PUBLIC_RELEASE: ${{ env.RELEASE }}
         run: npx expo prebuild --platform android --no-install
 
-      - name: Require the upload key for releases
-        # A release signed with the public debug key could be replaced by anyone. Test builds may use it.
-        if: env.RELEASE != '' && env.KEYSTORE == ''
-        run: |
-          echo "::error::Set the ANDROID_KEYSTORE_* and ANDROID_KEY_* secrets before publishing a release (see app/README.md)."
-          exit 1
-
-      - name: Signing key
-        if: env.KEYSTORE != ''
-        run: |
-          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.p12"
-          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/upload.p12" >> "$GITHUB_ENV"
+      - uses: MaxGierlachowski/app-kit/actions/android-signing@v0.1.0
+        with:
+          keystore: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          store-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.ANDROID_KEY_ALIAS }}
+          key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          # A release signed with the public debug key could be replaced by anyone. Test builds may use it.
+          required: ${{ env.RELEASE != '' }}
 
       - name: Build release APK
         working-directory: app/android
         env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           EXPO_PUBLIC_RELEASE: ${{ env.RELEASE }}
           EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://carrot-tracker.hosting.home.mxgi.io' }}
           # Opt-in product analytics (docs/analytics.md); builds without them send nothing.
