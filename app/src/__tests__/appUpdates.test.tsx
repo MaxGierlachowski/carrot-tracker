@@ -10,6 +10,13 @@ import { session } from "~/lib/session";
 // the dialogs of this app.
 let mockSegments = ["(tabs)"];
 jest.mock("expo-router", () => ({ useSegments: () => mockSegments }));
+// Store builds run the tests with the analytics settings; an open consent question would hold the dialog back.
+let mockConsentOpen = false;
+jest.mock("~/lib/analytics", () => ({
+  ...jest.requireActual("~/lib/analytics"),
+  analyticsAvailable: true,
+  useAnalytics: () => ({ consent: mockConsentOpen ? null : false }),
+}));
 
 type State = { waiting: UpdateOffer | null; asking: UpdateOffer | null };
 const mockUpdater = {
@@ -59,6 +66,7 @@ beforeEach(async () => {
   alert.mockImplementation(() => {});
   AppState.currentState = "active";
   mockSegments = ["(tabs)"];
+  mockConsentOpen = false;
   mockUpdater.set({ waiting: page, asking: null });
   await session.load();
   session.applyCookies({ pb_auth: "token" } as never);
@@ -100,6 +108,17 @@ it("waits for a form to be left", async () => {
   await wait(5000);
   expect(alert).not.toHaveBeenCalled();
   mockSegments = ["(tabs)"];
+  await view.rerender(<AppUpdates />);
+  await wait(2000);
+  expect(alert).toHaveBeenCalledTimes(1);
+});
+
+it("waits for the first question about usage data", async () => {
+  mockConsentOpen = true;
+  const view = await render(<AppUpdates />);
+  await wait(5000);
+  expect(alert).not.toHaveBeenCalled();
+  mockConsentOpen = false;
   await view.rerender(<AppUpdates />);
   await wait(2000);
   expect(alert).toHaveBeenCalledTimes(1);
