@@ -7,12 +7,9 @@
  * Never track money: no amounts, balances, budgets, categories, descriptions, merchants, banks,
  * account or trip names, server addresses or any other text people type.
  */
-import { createAnalytics, describeDevice } from "@mxgi/app-kit/analytics";
+import { createAnalytics } from "@mxgi/app-kit/analytics";
+import { deviceFacts } from "@mxgi/app-kit/device";
 import { useAnalyticsState, watchVisits } from "@mxgi/app-kit/native";
-import * as Application from "expo-application";
-import * as Device from "expo-device";
-import { getLocales } from "expo-localization";
-import { Platform } from "react-native";
 
 import { secureStorage } from "./secureStorage";
 import { session } from "./session";
@@ -31,15 +28,7 @@ export const analytics = createAnalytics({
   // Secure storage only takes small values.
   persistQueue: false,
   muted: () => session.isDemo(),
-  ...describeDevice({
-    app: "carrot-tracker",
-    release: `${Application.nativeApplicationVersion} (${Application.nativeBuildVersion})`,
-    country: getLocales()[0]?.regionCode,
-    os: Platform.OS === "ios" ? "ios" : "android",
-    osVersion: Device.osVersion,
-    brand: Device.brand,
-    model: Device.modelName,
-  }),
+  ...deviceFacts("carrot-tracker"),
 });
 
 export const { available: analyticsAvailable, track } = analytics;

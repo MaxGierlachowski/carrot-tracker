@@ -86,7 +86,7 @@ jobs:
           EXPO_PUBLIC_RELEASE: ${{ env.RELEASE }}
         run: npx expo prebuild --platform android --no-install
 
-      - uses: MaxGierlachowski/app-kit/actions/android-signing@v0.1.0
+      - uses: MaxGierlachowski/app-kit/actions/android-signing@v0.2.0
         with:
           keystore: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           store-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

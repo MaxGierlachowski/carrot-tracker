@@ -4,25 +4,11 @@ name: Google Play
 # upload key and uploads it to the Google Play track "internal" (internal
 # testing). The versionCode comes from app/app.json; raise it before each upload.
 #
-# A second job uploads the store listing (texts, icon, feature graphic,
-# screenshots and contact details) from app/fastlane/metadata/android. It edits
-# the listing only: no track other than "internal" is touched and nothing is
-# sent to review or production.
-#
 # Secrets: ANDROID_KEYSTORE_BASE64 (PKCS12), ANDROID_KEYSTORE_PASSWORD,
 # ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD, PLAY_SERVICE_ACCOUNT_JSON.
 
 on:
   workflow_dispatch:
-    inputs:
-      bundle:
-        description: Build the app bundle and upload it to internal testing
-        type: boolean
-        default: true
-      listing:
-        description: Upload the store listing from app/fastlane/metadata/android
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -33,7 +19,6 @@ concurrency:
 
 jobs:
   bundle:
-    if: inputs.bundle
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     defaults:
@@ -60,7 +45,7 @@ jobs:
       - run: npm test -- --ci
       - run: npx expo prebuild --platform android --no-install
 
-      - uses: MaxGierlachowski/app-kit/actions/android-signing@v0.1.0
+      - uses: MaxGierlachowski/app-kit/actions/android-signing@v0.2.0
         with:
           keystore: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           store-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -79,29 +64,10 @@ jobs:
       - id: app
         run: echo "code=$(node -p "require('./app.json').expo.android.versionCode")" >> "$GITHUB_OUTPUT"
 
-      - uses: MaxGierlachowski/app-kit/actions/play-upload@v0.1.0
+      - uses: MaxGierlachowski/app-kit/actions/play-upload@v0.2.0
         with:
           package: io.mxgi.carrottracker
           name: carrot-tracker-${{ steps.app.outputs.code }}
           release-name: ${{ steps.app.outputs.code }}
           service-account: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          whats-new: app/fastlane/whatsnew
-
-  listing:
-    if: inputs.listing
-    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-
-      - name: Upload the store listing
-        env:
-          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-        run: node scripts/store/play-listing.mjs
+          whats-new: store/whatsnew

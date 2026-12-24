@@ -12,7 +12,7 @@
     "ci": "npm run lint && npm run typecheck && npm test -- --ci"
   },
   "dependencies": {
-    "@mxgi/app-kit": "https://github.com/MaxGierlachowski/app-kit/releases/download/v0.1.0/mxgi-app-kit-0.1.0.tgz",
+    "@mxgi/app-kit": "https://github.com/MaxGierlachowski/app-kit/releases/download/v0.2.0/mxgi-app-kit-0.2.0.tgz",
     "@react-native-community/datetimepicker": "9.2.1",
     "@tanstack/react-query": "^5.108.4",
     "class-variance-authority": "^0.7.1",
