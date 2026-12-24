@@ -9,7 +9,10 @@ name: TestFlight
 # automatically and fetches the App Store profile through the App Store Connect
 # API key (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8).
 #
-# A second job uploads the App Store listing from app/fastlane/metadata/ios and
+# Once Apple has processed the build, a small job writes its number to the branch
+# app-updates, from where the app learns about it (docs/app-updates.md).
+#
+# Another job uploads the App Store listing from app/fastlane/metadata/ios and
 # the screenshots from app/fastlane/screenshots/ios. It never submits for review.
 
 on:
@@ -132,6 +135,40 @@ jobs:
         run: |
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
           rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+
+  announce:
+    # Tells TestFlight copies of the app about this build (docs/app-updates.md), once Apple has
+    # processed it. The branch app-updates holds nothing but that one file. A push with the
+    # workflow's own token starts no workflow, and none listens to this branch.
+    needs: build
+    # Mostly waiting, so never on the self-hosted Mac.
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Wait until Apple has processed the build
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: node app/scripts/store/testflight-build.mjs > "$RUNNER_TEMP/testflight.json"
+
+      - name: Publish the build number
+        run: |
+          cat "$RUNNER_TEMP/testflight.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          blob=$(git hash-object -w "$RUNNER_TEMP/testflight.json")
+          tree=$(printf '100644 blob %s\ttestflight.json\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" -m "TestFlight build of run $GITHUB_RUN_ID")
+          git push --force origin "${commit}:refs/heads/app-updates"
 
   listing:
     if: inputs.listing

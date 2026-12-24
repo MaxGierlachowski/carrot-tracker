@@ -2249,4 +2249,13 @@ export const de: Record<string, string> = {
   "Share usage data": "Nutzungsdaten teilen",
   "Helps improve Carrot Tracker. Never amounts, names or banks.":
     "Hilft, Carrot Tracker besser zu machen. Nie Beträge, Namen oder Banken.",
+  // app/src/components/AppUpdates.tsx
+  "Update available": "Update verfügbar",
+  "A new version of Carrot Tracker is ready.": "Eine neue Version von Carrot Tracker ist da.",
+  Update: "Aktualisieren",
+  Later: "Später",
+  "Update ready": "Update bereit",
+  "Carrot Tracker restarts briefly to finish the update.":
+    "Carrot Tracker startet kurz neu, um das Update abzuschließen.",
+  Restart: "Neu starten",
 };

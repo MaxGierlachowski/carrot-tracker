@@ -12,6 +12,7 @@ import { View } from "react-native";
 import { screens } from "@/lib/navigation";
 
 import { AnalyticsConsent } from "~/components/AnalyticsConsent";
+import { AppUpdates } from "~/components/AppUpdates";
 import { Button } from "~/components/ui/button";
 import { Text } from "~/components/ui/text";
 import { startAnalytics, useScreenViews } from "~/lib/analytics";
@@ -140,6 +141,7 @@ export default function RootLayout() {
       <StatusBar style={isDark ? "light" : "dark"} />
       <Navigator key={language} isSignedIn={isSignedIn} />
       <Analytics />
+      <AppUpdates />
     </QueryClientProvider>
   );
 }

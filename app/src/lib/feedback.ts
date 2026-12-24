@@ -21,17 +21,24 @@ interface ConfirmOptions {
   title: string;
   message?: string;
   confirmLabel: string;
+  cancelLabel?: string;
   isDestructive?: boolean;
 }
 
 /** Resolves true when the user taps the confirm button. */
-export function confirm({ title, message, confirmLabel, isDestructive }: ConfirmOptions) {
+export function confirm({
+  title,
+  message,
+  confirmLabel,
+  cancelLabel = t("Cancel"),
+  isDestructive,
+}: ConfirmOptions) {
   return new Promise<boolean>((resolve) => {
     Alert.alert(
       title,
       message,
       [
-        { text: t("Cancel"), style: "cancel", onPress: () => resolve(false) },
+        { text: cancelLabel, style: "cancel", onPress: () => resolve(false) },
         {
           text: confirmLabel,
           style: isDestructive ? "destructive" : "default",

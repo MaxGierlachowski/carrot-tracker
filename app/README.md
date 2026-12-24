@@ -99,6 +99,9 @@ key), `IOS_DIST_P12` and `IOS_DIST_PASSWORD` (Apple Distribution certificate),
 Android keys above. Nothing is ever submitted for review or released to
 production by these workflows.
 
+After an upload to TestFlight, `ios.yml` also announces the build to the app's update
+prompt. How the app finds and offers updates: [docs/app-updates.md](../docs/app-updates.md).
+
 The store listings live in `fastlane/`, in German (`de-DE`) and English (`en-US`):
 
 - `metadata/ios/<locale>/*.txt`: name, subtitle, description, keywords,
