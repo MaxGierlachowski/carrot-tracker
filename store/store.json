@@ -1,0 +1,59 @@
+{
+  "bundleId": "io.mxgi.carrottracker",
+  "locales": ["en-US", "de-DE"],
+  "privacyUrl": "https://carrot-tracker.hosting.home.mxgi.io/privacy",
+  "supportUrl": "https://carrot-tracker.hosting.home.mxgi.io",
+  "marketingUrl": "https://carrot-tracker.hosting.home.mxgi.io",
+  "copyright": "2026 Maximilian Gierlachowski",
+  "review": {
+    "firstName": "Maximilian",
+    "lastName": "Gierlachowski",
+    "email": "play-store@alias.mxgi.io",
+    "demoAccountRequired": false
+  },
+  "ios": {
+    "primaryCategory": "FINANCE",
+    "ageRating": {
+      "advertising": false,
+      "ageAssurance": false,
+      "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+      "contests": "NONE",
+      "datingAndRelationships": false,
+      "gambling": false,
+      "gamblingSimulated": "NONE",
+      "gunsOrOtherWeapons": "NONE",
+      "healthOrWellnessTopics": false,
+      "horrorOrFearThemes": "NONE",
+      "lootBox": false,
+      "matureOrSuggestiveThemes": "NONE",
+      "medicalOrTreatmentInformation": "NONE",
+      "messagingAndChat": false,
+      "parentalControls": false,
+      "profanityOrCrudeHumor": "NONE",
+      "sexualContentGraphicAndNudity": "NONE",
+      "sexualContentOrNudity": "NONE",
+      "sharedLocation": false,
+      "socialMedia": false,
+      "socialMediaAgeRestricted": false,
+      "unrestrictedWebAccess": false,
+      "userGeneratedContent": false,
+      "violenceCartoonOrFantasy": "NONE",
+      "violenceRealistic": "NONE",
+      "violenceRealisticProlongedGraphicOrSadistic": "NONE"
+    },
+    "screenshots": {
+      "APP_IPHONE_67": "screenshots/ios",
+      "APP_IPAD_PRO_3GEN_129": "screenshots/ipad"
+    }
+  },
+  "android": {
+    "defaultLanguage": "en-US",
+    "contactEmail": "play-store@alias.mxgi.io",
+    "contactWebsite": "https://carrot-tracker.hosting.home.mxgi.io",
+    "images": {
+      "icon": "graphics/icon-512.png",
+      "featureGraphic": "graphics/feature-graphic.png",
+      "phoneScreenshots": "screenshots/android"
+    }
+  }
+}

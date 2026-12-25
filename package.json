@@ -30,7 +30,7 @@
     "@astrojs/react": "^7.1.10",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
-    "@mxgi/app-kit": "https://github.com/MaxGierlachowski/app-kit/releases/download/v0.1.0/mxgi-app-kit-0.1.0.tgz",
+    "@mxgi/app-kit": "https://github.com/MaxGierlachowski/app-kit/releases/download/v0.2.0/mxgi-app-kit-0.2.0.tgz",
     "@vite-pwa/astro": "^2.0.5",
     "astro": "^7.5.1",
     "class-variance-authority": "^0.7.1",

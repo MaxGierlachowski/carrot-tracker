@@ -88,10 +88,11 @@ publishes no release.
 Both store builds are started by hand (Actions, "Run workflow"). Raise
 `expo.ios.buildNumber` and `expo.android.versionCode` in `app.json` first.
 
-| Workflow                              | Does                                                                                                                           |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `.github/workflows/ios.yml`           | Builds the iOS app and uploads it to TestFlight; optionally uploads the App Store listing                                      |
-| `.github/workflows/store-android.yml` | Builds the app bundle, checks its upload certificate, uploads it to Play internal testing; optionally uploads the Play listing |
+| Workflow                              | Does                                                                                            |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `.github/workflows/ios.yml`           | Builds the iOS app and uploads it to TestFlight (without `upload` it only signs it, as a check) |
+| `.github/workflows/store-android.yml` | Builds the app bundle, checks its upload certificate, uploads it to Play internal testing       |
+| `.github/workflows/store.yml`         | Uploads both store listings                                                                     |
 
 Secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (App Store Connect API
 key), `IOS_DIST_P12` and `IOS_DIST_PASSWORD` (Apple Distribution certificate),
@@ -102,20 +103,11 @@ production by these workflows.
 After an upload to TestFlight, `ios.yml` also announces the build to the app's update
 prompt. How the app finds and offers updates: [docs/app-updates.md](../docs/app-updates.md).
 
-The store listings live in `fastlane/`, in German (`de-DE`) and English (`en-US`):
+The store listings live in [`store/`](../store) in English (`en-US`) and German (`de-DE`): texts in `metadata/`, addresses,
+category, age rating and contact in `store.json`, pictures in `screenshots/` and `graphics/` (`feature-graphic.html` is the
+source of the feature graphic). The layout is the same in all our apps and explained in
+[app-kit](https://github.com/MaxGierlachowski/app-kit/tree/main/actions/store-listing). `whatsnew/whatsnew-<locale>` holds the
+release notes of a Play upload.
 
-- `metadata/ios/<locale>/*.txt`: name, subtitle, description, keywords,
-  promotional text, release notes and URLs; `metadata/ios/*.txt` and
-  `review_information/` hold the copyright, category and review contact.
-  `rating.json` answers the age rating questionnaire.
-- `screenshots/ios/<locale>/`: App Store screenshots (iPhone 6.9", iPad 13").
-- `metadata/android/<locale>/`: Play title, short and full description, and
-  `images/` (512 px icon, feature graphic, screenshots); `details.json` holds the
-  contact details and default language. `assets/feature-graphic.html` is the
-  source of the feature graphic.
-- `whatsnew/whatsnew-<locale>`: release notes of a Play upload.
-
-`scripts/store/app-store-listing.sh` (fastlane deliver) and
-`scripts/store/play-listing.mjs` upload them; the workflows run them with the
-`listing` input. The demo login for the review is entered in App Store Connect
-and Play Console only, never in the repository.
+The workflow `store.yml` uploads them, by default as a dry run that only lists what would change. It never submits anything
+for review. The demo login for the review is entered in App Store Connect and Play Console only, never in the repository.

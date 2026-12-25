@@ -10,7 +10,17 @@ module.exports = ({ config }) => {
     android,
     plugins: [
       ...config.plugins,
-      ["@mxgi/app-kit/app.plugin.js", { androidSigning: true }],
+      [
+        "@mxgi/app-kit/app.plugin.js",
+        {
+          androidSigning: true,
+          // The same as App Privacy in App Store Connect (docs/analytics.md).
+          privacy: {
+            analytics: true,
+            linked: ["EmailAddress", "Name", "OtherFinancialInfo", "CustomerSupport", "UserID"],
+          },
+        },
+      ],
       "./plugins/withLocalCleartext",
     ],
   };

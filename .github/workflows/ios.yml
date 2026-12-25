@@ -5,27 +5,19 @@ name: TestFlight
 # (expo.ios.buildNumber); raise it before each upload.
 #
 # Signing: the shared Apple Distribution certificate (IOS_DIST_P12, base64, and
-# IOS_DIST_PASSWORD) goes into a temporary keychain. Xcode then signs
-# automatically and fetches the App Store profile through the App Store Connect
-# API key (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8).
+# IOS_DIST_PASSWORD) goes into a temporary keychain. The App Store profile comes
+# from the App Store Connect API (key ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8).
 #
 # Once Apple has processed the build, a small job writes its number to the branch
 # app-updates, from where the app learns about it (docs/app-updates.md).
-#
-# Another job uploads the App Store listing from app/fastlane/metadata/ios and
-# the screenshots from app/fastlane/screenshots/ios. It never submits for review.
 
 on:
   workflow_dispatch:
     inputs:
-      build:
-        description: Build the app and upload it to TestFlight
+      upload:
+        description: Upload to TestFlight (off, only sign it as a check)
         type: boolean
         default: true
-      listing:
-        description: Upload the App Store listing and screenshots
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -36,7 +28,6 @@ concurrency:
 
 jobs:
   build:
-    if: inputs.build
     # GitHub's macOS image, or the self-hosted Mac when vars.RUNNER is set.
     runs-on: ${{ vars.RUNNER || 'macos-26' }}
     timeout-minutes: 90
@@ -69,9 +60,9 @@ jobs:
       - run: npx expo prebuild --platform ios
 
       - name: Sign and upload to TestFlight
-        uses: MaxGierlachowski/app-kit/actions/ios-build@v0.1.0
+        uses: MaxGierlachowski/app-kit/actions/ios-build@v0.2.0
         with:
-          mode: upload
+          mode: ${{ inputs.upload && 'upload' || 'sign' }}
           team-id: ${{ vars.APPLE_TEAM_ID || secrets.APPLE_TEAM_ID }}
           asc-key-id: ${{ secrets.ASC_KEY_ID }}
           asc-issuer-id: ${{ secrets.ASC_ISSUER_ID }}
@@ -84,6 +75,7 @@ jobs:
     # processed it. The branch app-updates holds nothing but that one file. A push with the
     # workflow's own token starts no workflow, and none listens to this branch.
     needs: build
+    if: inputs.upload
     # Mostly waiting, so never on the self-hosted Mac.
     runs-on: ubuntu-latest
     timeout-minutes: 100
@@ -95,39 +87,10 @@ jobs:
       - id: app
         run: echo "build=$(node -p "require('./app/app.json').expo.ios.buildNumber")" >> "$GITHUB_OUTPUT"
 
-      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.0
+      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.2.0
         with:
           bundle-id: io.mxgi.carrottracker
           wait-for: ${{ steps.app.outputs.build }}
           asc-key-id: ${{ secrets.ASC_KEY_ID }}
           asc-issuer-id: ${{ secrets.ASC_ISSUER_ID }}
           asc-key: ${{ secrets.ASC_KEY_P8 }}
-
-  listing:
-    if: inputs.listing
-    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: app
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: ruby/setup-ruby@v1
-        if: runner.environment == 'github-hosted'
-        with:
-          ruby-version: "3.3"
-
-      - run: gem install fastlane --no-document
-        if: runner.environment == 'github-hosted'
-
-      - name: fastlane on the self-hosted Mac
-        if: runner.environment != 'github-hosted'
-        run: command -v fastlane || { echo "::error::Install fastlane on the runner (brew install fastlane)"; exit 1; }
-
-      - name: Upload the App Store listing
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: scripts/store/app-store-listing.sh
