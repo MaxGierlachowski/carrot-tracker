@@ -1,0 +1,12 @@
+{
+  "id": "io.mxgi.carrottracker",
+  "appId": "6850352895",
+  "testflight": {
+    "ios": {
+      "version": "0.1.0",
+      "build": "7",
+      "minOs": "16.4",
+      "expires": "2027-03-26T14:32:27-07:00"
+    }
+  }
+}
