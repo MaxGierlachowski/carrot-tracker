@@ -2255,7 +2255,8 @@ export const de: Record<string, string> = {
   Update: "Aktualisieren",
   Later: "Später",
   "Update ready": "Update bereit",
-  "Carrot Tracker restarts briefly to finish the update.":
-    "Carrot Tracker startet kurz neu, um das Update abzuschließen.",
-  Restart: "Neu starten",
+  "Downloading update": "Update wird geladen",
+  "Installing update": "Update wird installiert",
+  "Update failed": "Update fehlgeschlagen",
+  Install: "Installieren",
 };

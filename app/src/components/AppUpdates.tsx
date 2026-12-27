@@ -19,13 +19,10 @@ function useIsCalm(): boolean {
 }
 
 async function ask(offer: UpdateOffer) {
-  const isRestart = offer.kind === "restart";
   const isAccepted = await confirm({
-    title: isRestart ? t("Update ready") : t("Update available"),
-    message: isRestart
-      ? t("Carrot Tracker restarts briefly to finish the update.")
-      : t("A new version of Carrot Tracker is ready."),
-    confirmLabel: isRestart ? t("Restart") : t("Update"),
+    title: t("Update available"),
+    message: t("A new version of Carrot Tracker is ready."),
+    confirmLabel: t("Update"),
     cancelLabel: t("Later"),
   });
   if (isAccepted) await updater.accept(offer);

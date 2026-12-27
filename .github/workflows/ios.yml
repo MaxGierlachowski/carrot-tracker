@@ -60,7 +60,7 @@ jobs:
       - run: npx expo prebuild --platform ios
 
       - name: Sign and upload to TestFlight
-        uses: MaxGierlachowski/app-kit/actions/ios-build@v0.2.0
+        uses: MaxGierlachowski/app-kit/actions/ios-build@v0.3.0
         with:
           mode: ${{ inputs.upload && 'upload' || 'sign' }}
           team-id: ${{ vars.APPLE_TEAM_ID || secrets.APPLE_TEAM_ID }}
@@ -87,7 +87,7 @@ jobs:
       - id: app
         run: echo "build=$(node -p "require('./app/app.json').expo.ios.buildNumber")" >> "$GITHUB_OUTPUT"
 
-      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.2.0
+      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.3.0
         with:
           bundle-id: io.mxgi.carrottracker
           wait-for: ${{ steps.app.outputs.build }}
