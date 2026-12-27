@@ -4,18 +4,22 @@ When a newer version exists for the way this copy was installed, the app offers 
 with our other apps in [app-kit](https://github.com/MaxGierlachowski/app-kit). Here are only its settings
 (`app/src/lib/updates.ts`), the moment and the dialogs (`app/src/components/AppUpdates.tsx`).
 
-| Installed from | How a newer version is found                                                  | What happens                                                                                      |
-| -------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Google Play    | Google's In-App Updates API, for every track                                  | Google's own dialog (flexible flow), download in the background, then "Update ready" with Restart |
-| App Store      | `itunes.apple.com/lookup` for the device's country, then the Austrian store   | "Update available", opens the App Store page                                                      |
-| TestFlight     | `https://carrot-tracker.hosting.home.mxgi.io/app/updates.json`                | "Update available", opens the app in TestFlight                                                   |
-| Anything else  | Not checked: APKs from GitHub, development and ad hoc builds, emulators, demo | Nothing                                                                                           |
+| Installed from | How a newer version is found                                                  | What happens                                                                       |
+| -------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Google Play    | Google's In-App Updates API, for every track                                  | Google's own dialog (flexible flow), then a banner with the download and "Install" |
+| App Store      | `itunes.apple.com/lookup` for the device's country, then the Austrian store   | "Update available", opens the App Store page                                       |
+| TestFlight     | `https://carrot-tracker.hosting.home.mxgi.io/app/updates.json`                | "Update available", opens the app in TestFlight                                    |
+| Anything else  | Not checked: APKs from GitHub, development and ad hoc builds, emulators, demo | Nothing                                                                            |
 
 - **Where a copy came from**: on Android the package that installed it (`com.android.vending`). On iOS
   a store build has no provisioning profile, and the name of its receipt tells the App Store from
   TestFlight.
 - **When**: on start and on return to the app, at most every 15 minutes, only when signed in. The
   dialog waits until a tab is open without a sheet, the keyboard or the usage data question.
+- **Banner**: after a yes to Google's dialog, `app/src/components/UpdateBanner.tsx` shows the download
+  above the tab bar and then "Install". It stays until the update is installed, also after a restart
+  of the app. TestFlight and the App Store load updates themselves and report nothing to the app, so
+  there is no banner on iOS.
 - **"Later"**: a version is offered once a day at most, whatever the answer was. A newer one may be
   offered at once. The device keeps this under `carrot-update-asked`.
 - **Errors**: offline or on any error the app stays silent. If Google's dialog fails to open, our own

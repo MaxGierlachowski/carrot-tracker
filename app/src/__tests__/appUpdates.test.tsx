@@ -37,7 +37,6 @@ jest.mock("~/lib/updates", () => ({
       return () => mockUpdater.listeners.delete(listener);
     },
     check: () => mockUpdater.check(),
-    downloaded: async () => {},
     present: async () => mockUpdater.set({ waiting: null, asking: mockUpdater.state.waiting }),
     dismiss: () => mockUpdater.set({ ...mockUpdater.state, asking: null }),
     accept: (offer: UpdateOffer) => mockUpdater.accept(offer),
@@ -90,16 +89,6 @@ it('does nothing after "Later"', async () => {
   await wait(2000);
   await press("Later");
   expect(mockUpdater.accept).not.toHaveBeenCalled();
-});
-
-it("offers the restart after a download from Google Play", async () => {
-  const restart: UpdateOffer = { ...page, kind: "restart", source: "play", key: "play:restart" };
-  mockUpdater.set({ waiting: restart, asking: null });
-  await render(<AppUpdates />);
-  await wait(2000);
-  expect(alert.mock.lastCall?.[0]).toBe("Update ready");
-  await press("Restart");
-  expect(mockUpdater.accept).toHaveBeenCalledWith(restart);
 });
 
 it("waits for a form to be left", async () => {

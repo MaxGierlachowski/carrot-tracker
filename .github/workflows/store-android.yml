@@ -45,7 +45,7 @@ jobs:
       - run: npm test -- --ci
       - run: npx expo prebuild --platform android --no-install
 
-      - uses: MaxGierlachowski/app-kit/actions/android-signing@v0.2.0
+      - uses: MaxGierlachowski/app-kit/actions/android-signing@v0.3.0
         with:
           keystore: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           store-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -64,7 +64,7 @@ jobs:
       - id: app
         run: echo "code=$(node -p "require('./app.json').expo.android.versionCode")" >> "$GITHUB_OUTPUT"
 
-      - uses: MaxGierlachowski/app-kit/actions/play-upload@v0.2.0
+      - uses: MaxGierlachowski/app-kit/actions/play-upload@v0.3.0
         with:
           package: io.mxgi.carrottracker
           name: carrot-tracker-${{ steps.app.outputs.code }}
