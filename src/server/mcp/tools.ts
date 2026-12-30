@@ -12,7 +12,14 @@
 import type PocketBase from "pocketbase";
 import * as z from "zod";
 
-import type { Account, RecurringTemplate, Transaction } from "@/shared/types";
+import { defaultWarnAt } from "@/lib/budgets";
+import type {
+  Account,
+  Budget,
+  BudgetSummary,
+  RecurringTemplate,
+  Transaction,
+} from "@/shared/types";
 
 import { getAdminPb } from "../db/pb";
 import { HttpError } from "../http";
@@ -24,7 +31,7 @@ import * as transactionsRepo from "../repositories/transactions";
 import * as trips from "../repositories/trips";
 import { confirmCategories } from "../services/ai/feedback";
 import { categorizeNewRows, logCategoryPicks } from "../services/autoCategorize";
-import { listSummaries } from "../services/budgets";
+import { detail as budgetDetail, listSummaries } from "../services/budgets";
 import {
   assignToSeries,
   convertToRecurring,
@@ -136,6 +143,23 @@ function compactSeries(s: RecurringTemplate, accounts: Account[]) {
   };
 }
 
+function compactBudget({ budget, status }: BudgetSummary) {
+  return {
+    id: budget.id,
+    title: budget.title,
+    amount: budget.amount,
+    period: budget.period,
+    from: status.windowStart,
+    to: status.windowEnd,
+    categories: budget.categories,
+    spent: status.spent,
+    left: status.left,
+    daysLeft: status.daysLeft,
+    active: status.isActive,
+    bookings: status.count,
+  };
+}
+
 /** A service's deliberate refusal (wrong direction, date taken) reads as a tool error. */
 async function asTool<T>(work: Promise<T>): Promise<T> {
   try {
@@ -175,6 +199,12 @@ async function loadSeries(ctx: McpContext, seriesId: string): Promise<RecurringT
   );
   if (!series) throw new ToolError(`No recurring series ${seriesId} in this tracker.`);
   return series;
+}
+
+async function loadBudget(ctx: McpContext, budgetId: string): Promise<Budget> {
+  const budget = await budgetsRepo.getInTracker(ctx.pb, ctx.trackerId, budgetId);
+  if (!budget) throw new ToolError(`No budget ${budgetId} in this tracker.`);
+  return budget;
 }
 
 /** Categories are free text, but a typo should not quietly create a new one. */
@@ -834,20 +864,110 @@ const listBudgets = tool({
   input: z.object({}),
   async run(_args, ctx) {
     const rows = await listSummaries(ctx.pb, ctx.trackerId);
-    return rows.map(({ budget, status }) => ({
-      id: budget.id,
-      title: budget.title,
-      amount: budget.amount,
-      period: budget.period,
-      from: status.windowStart,
-      to: status.windowEnd,
-      categories: budget.categories,
-      spent: status.spent,
-      left: status.left,
-      daysLeft: status.daysLeft,
-      active: status.isActive,
-      bookings: status.count,
-    }));
+    return rows.map(compactBudget);
+  },
+});
+
+const budgetInput = z.object({
+  title: z.string().trim().min(1).max(200),
+  amount: money.max(10_000_000).describe("The limit in EUR for each period."),
+  period: z
+    .enum(["monthly", "yearly", "range"])
+    .describe("monthly and yearly start again every period; range runs once, between two dates."),
+  startDate: date.describe("First day, only for period range."),
+  endDate: date.describe("Last day, only for period range."),
+  categories: z
+    .array(z.string())
+    .max(50)
+    .describe(
+      "Expense categories that count on their own, see list_categories. " +
+        "Empty: only transactions added with assign_to_budget count.",
+    ),
+  emoji: z.string().trim().max(16),
+  warnAt: z.number().int().min(0).max(100).describe("Warn at this percentage used; 0 is off."),
+});
+
+/** Only a range has dates, and it needs both. */
+function budgetDates(period: Budget["period"], start?: string | null, end?: string | null) {
+  if (period !== "range") return { startDate: null, endDate: null };
+  if (!start || !end || start > end) {
+    throw new ToolError("A date range needs startDate and endDate, in that order.");
+  }
+  return { startDate: start, endDate: end };
+}
+
+const checkBudgetCategories = (ctx: McpContext, categories: string[]) =>
+  Promise.all(categories.map((c) => checkCategory(ctx, c, "expense")));
+
+const getBudgetDetails = tool({
+  name: "get_budget_details",
+  title: "Budget details",
+  description: "One budget with where it stands and the transactions that count for it.",
+  annotations: { readOnlyHint: true },
+  input: z.object({ id }),
+  async run(args, ctx) {
+    const budget = await loadBudget(ctx, args.id);
+    const found = await budgetDetail(ctx.pb, ctx.trackerId, budget);
+    return { ...compactBudget(found), transactions: found.transactions.map(compactTransaction) };
+  },
+});
+
+const createBudget = tool({
+  name: "create_budget",
+  title: "Create a budget",
+  description:
+    "Adds a spending limit, for every month, every year or a date range. Check list_budgets " +
+    "first so the same budget is not created twice.",
+  input: budgetInput.partial().required({ title: true, amount: true, period: true }),
+  async run(args, ctx) {
+    const { categories = [], startDate, endDate, ...rest } = args;
+    const created = await budgetsRepo.create(ctx.pb, ctx.userId, ctx.trackerId, {
+      askOnMatch: true,
+      notifyEach: true,
+      warnAt: defaultWarnAt,
+      ...rest,
+      ...budgetDates(args.period, startDate, endDate),
+      categories: await checkBudgetCategories(ctx, categories),
+    });
+    return { created: compactBudget(await budgetDetail(ctx.pb, ctx.trackerId, created)) };
+  },
+});
+
+const updateBudget = tool({
+  name: "update_budget",
+  title: "Edit a budget",
+  description:
+    "Changes a budget. Fields left out stay as they are; categories replaces the whole list.",
+  annotations: { idempotentHint: true },
+  input: budgetInput.partial().extend({ id }),
+  async run(args, ctx) {
+    const { id: budgetId, categories, startDate, endDate, ...rest } = args;
+    const budget = await loadBudget(ctx, budgetId);
+    const updated = await budgetsRepo.update(ctx.pb, budget.id, {
+      ...rest,
+      ...budgetDates(
+        args.period ?? budget.period,
+        startDate ?? budget.startDate,
+        endDate ?? budget.endDate,
+      ),
+      categories: categories && (await checkBudgetCategories(ctx, categories)),
+    });
+    return { updated: compactBudget(await budgetDetail(ctx.pb, ctx.trackerId, updated)) };
+  },
+});
+
+const deleteBudget = tool({
+  name: "delete_budget",
+  title: "Delete a budget",
+  description:
+    "Deletes a budget and its planned items. The transactions stay. " +
+    "Confirm with the user before deleting.",
+  annotations: { destructiveHint: true },
+  input: z.object({ id }),
+  async run(args, ctx) {
+    const budget = await loadBudget(ctx, args.id);
+    await budgetsRepo.remove(ctx.pb, budget.id);
+    return { deleted: budget.title };
   },
 });
 
@@ -864,8 +984,7 @@ const assignToBudget = tool({
     remove: z.boolean().default(false).describe("Take the transactions out instead."),
   }),
   async run(args, ctx) {
-    const budget = await budgetsRepo.getInTracker(ctx.pb, ctx.trackerId, args.budgetId);
-    if (!budget) throw new ToolError(`No budget ${args.budgetId}.`);
+    const budget = await loadBudget(ctx, args.budgetId);
     for (const txId of args.transactionIds) await loadTransaction(ctx, txId);
     const updated = args.remove
       ? await budgetsRepo.exclude(ctx.pb, budget.id, args.transactionIds)
@@ -949,5 +1068,9 @@ export const coreTools: ReadonlyArray<McpTool<McpContext, z.ZodType>> = [
   listTrips,
   assignToTrip,
   listBudgets,
+  getBudgetDetails,
+  createBudget,
+  updateBudget,
+  deleteBudget,
   assignToBudget,
 ];

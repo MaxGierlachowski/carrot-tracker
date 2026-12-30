@@ -45,6 +45,12 @@ Revoke it from the same screen; it stops working immediately.
 | `convert_to_recurring`     | Turn a payment into a series and attach earlier look-alikes       |
 | `list_trips`               | Trips                                                             |
 | `assign_to_trip`           | Add or remove transactions on a trip                              |
+| `list_budgets`             | Budgets with what is spent and left in the current period         |
+| `get_budget_details`       | One budget and the transactions that count for it                 |
+| `create_budget`            | New monthly, yearly or date range budget                          |
+| `update_budget`            | Edit a budget                                                     |
+| `delete_budget`            | Delete a budget (keeps its transactions)                          |
+| `assign_to_budget`         | Count transactions in a budget or take them out                   |
 | `list_bank_connections`    | Connected banks, consent expiry, which account each imports into  |
 | `sync_bank_accounts`       | Pull new bookings from the banks now                              |
 
